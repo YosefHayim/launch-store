@@ -18,11 +18,12 @@ export interface CliDependencies {
   out?: (message: string) => void;
 }
 
-export class UsageError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'UsageError';
-  }
+function usageError(message: string): Error {
+  return Object.assign(new Error(message), { usage: true });
+}
+
+function isUsageError(error: unknown): boolean {
+  return error instanceof Error && 'usage' in error && error.usage == true;
 }
 
 interface Flags {
@@ -70,7 +71,7 @@ export async function runCli(
   const commandKnown = isCommand(command);
 
   if (!commandKnown) {
-    throw new UsageError(`Unknown command ${command}.`);
+    throw usageError(`Unknown command ${command}.`);
   }
 
   const flags = parseFlags(argv.slice(1));
@@ -131,7 +132,7 @@ function parseFlags(args: readonly string[]): Flags {
     const flag = args[index] ?? '';
 
     if (['--help', '-h'].includes(flag)) {
-      throw new UsageError('Command help is not available; run launch --help.');
+      throw usageError('Command help is not available; run launch --help.');
     }
 
     if (['--yes', '-y'].includes(flag)) {
@@ -168,7 +169,7 @@ function parseFlags(args: readonly string[]): Flags {
       const configMissing = value == null || value.startsWith('--');
 
       if (configMissing) {
-        throw new UsageError('--config needs a path.');
+        throw usageError('--config needs a path.');
       }
 
       flags.config = value;
@@ -183,7 +184,7 @@ function parseFlags(args: readonly string[]): Flags {
       const platform = readPlatform(value);
 
       if (platform == null) {
-        throw new UsageError('--platform needs ios or android.');
+        throw usageError('--platform needs ios or android.');
       }
 
       flags.platform = platform;
@@ -192,7 +193,7 @@ function parseFlags(args: readonly string[]): Flags {
       continue;
     }
 
-    throw new UsageError(`Unknown flag ${flag}.`);
+    throw usageError(`Unknown flag ${flag}.`);
   }
 
   return flags;
@@ -202,27 +203,27 @@ function validateFlags(command: Command, flags: Flags): void {
   const jsonSupported = command == 'doctor' || command == 'status';
 
   if (flags.json && !jsonSupported) {
-    throw new UsageError(`--json is not available for ${command}.`);
+    throw usageError(`--json is not available for ${command}.`);
   }
 
   if (flags.live && command != 'status') {
-    throw new UsageError('--live is only available for status.');
+    throw usageError('--live is only available for status.');
   }
 
   if (flags.readiness && command != 'status') {
-    throw new UsageError('--readiness is only available for status.');
+    throw usageError('--readiness is only available for status.');
   }
 
   if (flags.live && flags.readiness) {
-    throw new UsageError('Use --live or --readiness, not both.');
+    throw usageError('Use --live or --readiness, not both.');
   }
 
   if (flags.platform != null && command != 'ship') {
-    throw new UsageError('--platform is only available for ship.');
+    throw usageError('--platform is only available for ship.');
   }
 
   if (flags.yes && command != 'ship') {
-    throw new UsageError('--yes is only available for ship.');
+    throw usageError('--yes is only available for ship.');
   }
 }
 
@@ -277,11 +278,11 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   try {
     await runCli(argv);
   } catch (error) {
-    const usageError = error instanceof UsageError;
+    const usage = isUsageError(error);
     const message = error instanceof Error ? error.message : String(error);
 
-    console.error(usageError ? `Usage error: ${message}` : `Error: ${message}`);
-    process.exitCode = usageError ? 2 : 1;
+    console.error(usage ? `Usage error: ${message}` : `Error: ${message}`);
+    process.exitCode = usage ? 2 : 1;
   }
 }
 

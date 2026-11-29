@@ -4,7 +4,7 @@
 // visible in the process list. That is the same trade-off the previous CLI
 // made; use env vars on shared machines.
 
-import { CommandError, systemRunner } from './process.ts';
+import { commandExitCode, systemRunner } from './process.ts';
 import type { AppleCredentials } from './types.ts';
 import { readJson, readObject, readText } from './values.ts';
 
@@ -147,7 +147,7 @@ export async function readRawItem(runner: SecretRunner, account: string): Promis
 
     return decodeSecret(result.stdout);
   } catch (error) {
-    if (error instanceof CommandError && error.exitCode == ITEM_NOT_FOUND) {
+    if (commandExitCode(error) == ITEM_NOT_FOUND) {
       return null;
     }
 

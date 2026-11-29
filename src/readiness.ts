@@ -9,6 +9,8 @@ export interface ManualBlocker {
   label: string;
   detail: string;
   url: string;
+  /** Official documentation behind this blocker; `url` is where the user goes to resolve it. */
+  source: string;
 }
 
 const RESOLVED_BY_CHECK: Record<string, string> = {
@@ -50,6 +52,8 @@ function catalogFor(config: LaunchConfig): ManualBlocker[] {
         detail:
           'Create an App Manager API key in Users and Access → Integrations, then save its key ID, issuer ID, and .p8 with launch init.',
         url: 'https://appstoreconnect.apple.com/access/integrations/api',
+        source:
+          'https://developer.apple.com/documentation/appstoreconnectapi/creating-api-keys-for-app-store-connect-api',
       },
       {
         code: 'APP_RECORD',
@@ -57,6 +61,8 @@ function catalogFor(config: LaunchConfig): ManualBlocker[] {
         label: 'Create the App Store app record',
         detail: 'There is no POST /v1/apps; create the app once and connect its bundle ID.',
         url: 'https://appstoreconnect.apple.com/apps',
+        source:
+          'https://developer.apple.com/help/app-store-connect/create-an-app-record/add-a-new-app',
       },
       {
         code: 'AGREEMENTS_TAX_BANKING',
@@ -64,6 +70,8 @@ function catalogFor(config: LaunchConfig): ManualBlocker[] {
         label: 'Accept agreements, tax, and banking',
         detail: 'App Store Connect requires these before a version can be submitted.',
         url: 'https://appstoreconnect.apple.com/agreements',
+        source:
+          'https://developer.apple.com/help/app-store-connect/manage-agreements/sign-and-update-agreements',
       },
       {
         code: 'APP_PRIVACY',
@@ -71,6 +79,8 @@ function catalogFor(config: LaunchConfig): ManualBlocker[] {
         label: 'Complete App Privacy details',
         detail: 'The nutrition label cannot be set through the App Store Connect API.',
         url: 'https://appstoreconnect.apple.com/apps',
+        source:
+          'https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy',
       },
       {
         code: 'EXPORT_COMPLIANCE',
@@ -78,6 +88,8 @@ function catalogFor(config: LaunchConfig): ManualBlocker[] {
         label: 'Answer export compliance',
         detail: 'Document the export declaration in App Store Connect for this app.',
         url: 'https://appstoreconnect.apple.com/apps',
+        source:
+          'https://developer.apple.com/help/app-store-connect/manage-app-information/overview-of-export-compliance',
       },
     );
   }
@@ -90,6 +102,7 @@ function catalogFor(config: LaunchConfig): ManualBlocker[] {
         label: 'Create the Play app and enroll in App Signing',
         detail: 'The service account cannot create the Play app record or opt into App Signing.',
         url: 'https://play.google.com/console',
+        source: 'https://support.google.com/googleplay/android-developer/answer/9859152',
       },
       {
         code: 'PLAY_SERVICE_ACCOUNT',
@@ -97,14 +110,16 @@ function catalogFor(config: LaunchConfig): ManualBlocker[] {
         label: 'Grant Play Android Publisher access',
         detail:
           'Create a service account, grant it Android Publisher access, and store its JSON with launch init.',
-        url: 'https://cloud.google.com/iam/docs/service-account-overview',
+        url: 'https://play.google.com/console/users-and-permissions',
+        source: 'https://developers.google.com/android-publisher/getting_started',
       },
       {
         code: 'PLAY_PAYMENTS_PROFILE',
         store: 'google',
         label: 'Create a payments profile for paid apps',
         detail: 'Paid apps need a Play payments profile before catalog APIs can publish products.',
-        url: 'https://support.google.com/googleplay/android-developer/answer/6334375',
+        url: 'https://play.google.com/console',
+        source: 'https://support.google.com/googleplay/android-developer/answer/7161426',
       },
     );
   }

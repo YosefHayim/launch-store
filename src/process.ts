@@ -4,14 +4,18 @@ import { spawn } from 'node:child_process';
 
 import type { CommandOptions, CommandResult, CommandRunner } from './types.ts';
 
-export class CommandError extends Error {
-  readonly exitCode: number | null;
+export function commandError(command: string, code: number | null, stderr: string): Error {
+  return Object.assign(new Error(`${command} exited ${String(code)}. ${stderr.trim()}`), {
+    exitCode: code,
+  });
+}
 
-  constructor(command: string, code: number | null, stderr: string) {
-    super(`${command} exited ${String(code)}. ${stderr.trim()}`);
-    this.name = 'CommandError';
-    this.exitCode = code;
+export function commandExitCode(error: unknown): number | null {
+  if (error instanceof Error && 'exitCode' in error && typeof error.exitCode == 'number') {
+    return error.exitCode;
   }
+
+  return null;
 }
 
 export const systemRunner: CommandRunner = {
@@ -39,7 +43,7 @@ export const systemRunner: CommandRunner = {
 
       child.once('close', function finish(code: number | null): void {
         if (code != 0) {
-          reject(new CommandError(command, code, stderr));
+          reject(commandError(command, code, stderr));
 
           return;
         }

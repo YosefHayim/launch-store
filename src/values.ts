@@ -27,3 +27,12 @@ export function readText(fields: Record<string, unknown>, name: string): string 
 
   return value;
 }
+
+// One stable envelope for every agent-facing command.
+export function writeJsonEnvelope(
+  out: (message: string) => void,
+  command: string,
+  fields: Record<string, unknown>,
+): void {
+  out(JSON.stringify({ schemaVersion: 1, command, ...fields }, null, 2));
+}

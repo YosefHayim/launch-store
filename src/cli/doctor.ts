@@ -2,8 +2,8 @@ import { loadConfig } from '../config.ts';
 import { runDoctor, type DoctorCheck } from '../apple/doctor.ts';
 import { manualBlockersFor } from '../readiness.ts';
 import type { LaunchConfig } from '../types.ts';
+import { writeJsonEnvelope } from '../values.ts';
 import type { CliUi } from './ui.ts';
-import { writeJson } from './json.ts';
 
 export interface DoctorCommandOptions {
   ui: CliUi;
@@ -24,7 +24,7 @@ export async function runDoctorCommand(options: DoctorCommandOptions): Promise<v
   if (options.json == true) {
     const out = options.out ?? console.log;
 
-    writeJson(out, 'doctor', {
+    writeJsonEnvelope(out, 'doctor', {
       ok: failures.length == 0,
       checks,
       manualBlockers: manualBlockersFor(config, checks),

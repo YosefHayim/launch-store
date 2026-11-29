@@ -3,7 +3,7 @@ import { readLiveStatus, type LiveStatus } from '../live.ts';
 import { manualBlockersFor } from '../readiness.ts';
 import { readState, type LaunchState } from '../state.ts';
 import type { LaunchConfig } from '../types.ts';
-import { writeJson } from './json.ts';
+import { writeJsonEnvelope } from '../values.ts';
 import type { CliUi } from './ui.ts';
 
 export interface StatusCommandOptions {
@@ -29,7 +29,7 @@ export async function runStatusCommand(options: StatusCommandOptions): Promise<v
   if (options.json == true) {
     const out = options.out ?? console.log;
 
-    writeJson(out, 'status', {
+    writeJsonEnvelope(out, 'status', {
       mode,
       local: state.lastShip ?? null,
       live,
