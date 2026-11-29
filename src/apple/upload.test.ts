@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { readObject } from '../values.ts';
+import { readObject, readText } from '../values.ts';
 import type { AppleDocument } from './client.ts';
 import { uploadIpa, waitForBuild, type AppleUploadClient } from './upload.ts';
 
@@ -105,7 +105,7 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
   );
   assert.equal(committedAttributes['uploaded'], true);
   assert.equal(
-    committedAttributes['sourceFileChecksum'],
+    readCommittedChecksum(committedAttributes),
     createHash('md5').update(bytes).digest('hex'),
   );
 });
@@ -162,4 +162,19 @@ function readCommittedAttributes(
   const commitResource = readObject(document['data'], 'commit resource');
 
   return readObject(commitResource['attributes'], 'commit attributes');
+}
+
+function readCommittedChecksum(attributes: Record<string, unknown>): string {
+  // The documented commit body nests the hash under sourceFileChecksums.file.
+  const checksums = readObject(attributes['sourceFileChecksums'], 'source file checksums');
+  const file = readObject(checksums['file'], 'file checksum');
+
+  assert.equal(readText(file, 'algorithm'), 'MD5');
+  const hash = readText(file, 'hash');
+
+  if (hash == null) {
+    throw new Error('The commit document has no checksum hash.');
+  }
+
+  return hash;
 }

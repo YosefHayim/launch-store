@@ -97,11 +97,17 @@ export async function uploadIpa(
     .update(await readFile(input.ipaPath))
     .digest('hex');
 
+  // ASC expects the MD5 value inside the Checksums.file object.
   await client.request('PATCH', `/buildUploadFiles/${reservedFile.id}`, {
     data: {
       type: 'buildUploadFiles',
       id: reservedFile.id,
-      attributes: { uploaded: true, sourceFileChecksum: checksum },
+      attributes: {
+        uploaded: true,
+        sourceFileChecksums: {
+          file: { algorithm: 'MD5', hash: checksum },
+        },
+      },
     },
   });
 }
