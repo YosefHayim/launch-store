@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { runCli, UsageError } from './main.ts';
+
+test('runCli prints the four-command help', async function help(): Promise<void> {
+  const lines: string[] = [];
+  await runCli(['--help'], {
+    out(message) {
+      lines.push(message);
+    },
+  });
+
+  assert.match(lines[0] ?? '', /launch/);
+  assert.match(lines[0] ?? '', /init/);
+  assert.match(lines[0] ?? '', /doctor/);
+  assert.match(lines[0] ?? '', /ship/);
+  assert.match(lines[0] ?? '', /status/);
+});
+
+test('runCli rejects an invalid platform with a usage error', async function invalidPlatform(): Promise<void> {
+  await assert.rejects(function parseBadPlatform() {
+    return runCli(['ship', '--platform', 'windows']);
+  }, UsageError);
+});
+
+test('runCli rejects a missing config value', async function missingConfig(): Promise<void> {
+  await assert.rejects(function parseMissingConfig() {
+    return runCli(['doctor', '--config']);
+  }, /--config needs a path/);
+});

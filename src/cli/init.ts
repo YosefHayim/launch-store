@@ -1,0 +1,127 @@
+// Interactive setup: one config file and two keychain items.
+
+import { readFile, stat, writeFile } from 'node:fs/promises';
+import { basename, resolve } from 'node:path';
+
+import { printConfig } from '../config.ts';
+import { saveAppleCredentials, saveGoogleCredentials, systemSecretRunner } from '../keychain.ts';
+import type { AndroidConfig, IosConfig, LaunchConfig } from '../types.ts';
+import type { CliUi } from './ui.ts';
+
+export interface InitOptions {
+  ui: CliUi;
+  cwd?: string;
+}
+
+export async function runInit(options: InitOptions): Promise<LaunchConfig> {
+  const ui = options.ui;
+  const cwd = options.cwd ?? process.cwd();
+  const defaultName = basename(cwd);
+  ui.intro('launch init');
+  const platformChoice = await ui.select('What are you shipping?', [
+    { value: 'ios', label: 'iOS' },
+    { value: 'android', label: 'Android' },
+    { value: 'both', label: 'iOS and Android', hint: 'recommended' },
+  ]);
+  const name = await ui.text('Project name', defaultName);
+  const projectPath = await ui.text('Project root', '.');
+  const config: LaunchConfig = { name, projectPath };
+
+  if (platformChoice === 'ios' || platformChoice === 'both') {
+    config.ios = await askIos(ui, name, projectPath);
+  }
+
+  if (platformChoice === 'android' || platformChoice === 'both') {
+    config.android = await askAndroid(ui, name, projectPath);
+  }
+
+  const configPath = resolve(cwd, 'launch.config.ts');
+
+  if (await exists(configPath)) {
+    const overwrite = await ui.confirm('launch.config.ts exists. Replace it?');
+
+    if (!overwrite) {
+      throw new Error('Cancelled.');
+    }
+  }
+
+  await writeFile(configPath, printConfig(config), 'utf8');
+  ui.note(
+    'One-time Apple UI: create the API key in Users and Access → Integrations, create the App Store app record, and accept agreements/tax/banking. launch doctor checks the rest.',
+    'Before you ship',
+  );
+  ui.outro(`Wrote ${configPath}`);
+
+  return config;
+}
+
+async function askIos(ui: CliUi, name: string, projectPath: string): Promise<IosConfig> {
+  const bundleId = await ui.text('iOS bundle ID', `com.example.${safeName(name)}`);
+  const version = await ui.text('iOS version', '1.0.0');
+  const buildNumber = await askNumber(ui, 'First iOS build number', 1);
+  const scheme = await ui.text('Xcode scheme', safeName(name));
+
+  ui.info('Apple API key');
+  const keyId = await ui.text('Key ID');
+  const issuerId = await ui.text('Issuer ID');
+  const keyInput = await ui.password('.p8 path or private key contents');
+  const privateKey = await readPathOrValue(keyInput);
+  await saveAppleCredentials({ keyId, issuerId, privateKey }, systemSecretRunner);
+  ui.info('Apple key saved in the macOS keychain.');
+
+  return {
+    name,
+    bundleId,
+    version,
+    buildNumber,
+    scheme,
+    projectPath,
+  };
+}
+
+async function askAndroid(ui: CliUi, name: string, projectPath: string): Promise<AndroidConfig> {
+  const packageName = await ui.text('Android package name', `com.example.${safeName(name)}`);
+  const version = await ui.text('Android version name', '1.0.0');
+  const versionCode = await askNumber(ui, 'First Android version code', 1);
+  const track = await ui.text('Play track', 'production');
+
+  ui.info('Play service account');
+  const serviceAccountInput = await ui.password('service account JSON path or contents');
+  const serviceAccountJson = await readPathOrValue(serviceAccountInput);
+  await saveGoogleCredentials(packageName, serviceAccountJson, systemSecretRunner);
+  ui.info('Play service account saved in the macOS keychain.');
+
+  return { name, packageName, version, versionCode, track, projectPath };
+}
+
+async function askNumber(ui: CliUi, message: string, fallback: number): Promise<number> {
+  const answer = await ui.text(message, String(fallback));
+  const parsed = Number(answer);
+
+  if (!Number.isInteger(parsed) || parsed < 1) {
+    throw new Error(`${message} must be a whole number above zero.`);
+  }
+
+  return parsed;
+}
+
+async function readPathOrValue(value: string): Promise<string> {
+  const path = resolve(value);
+  const isPath = await exists(path);
+
+  return isPath ? await readFile(path, 'utf8') : value;
+}
+
+async function exists(path: string): Promise<boolean> {
+  try {
+    await stat(path);
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function safeName(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, '');
+}

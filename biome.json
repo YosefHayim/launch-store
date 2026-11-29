@@ -3,7 +3,7 @@
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!!src/apple/generated/schema.ts", "!!schema/launch.config.schema.json"]
+    "includes": ["**"]
   },
   "formatter": {
     "enabled": true,
@@ -16,11 +16,6 @@
       "quoteStyle": "single",
       "trailingCommas": "all",
       "semicolons": "always"
-    }
-  },
-  "css": {
-    "parser": {
-      "tailwindDirectives": true
     }
   },
   "assist": {
@@ -89,7 +84,7 @@
   },
   "overrides": [
     {
-      "includes": ["**/*.config.ts", "launch.config.example.ts", "examples/hello-world/App.tsx"],
+      "includes": ["**/*.config.ts", "launch.config.example.ts"],
       "linter": { "rules": { "style": { "noDefaultExport": "off" } } }
     },
     {

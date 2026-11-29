@@ -1,0 +1,166 @@
+// Creates the distribution certificate and App Store profile through ASC.
+// The private key goes into the macOS keychain; no secret is written to the repo.
+
+import { randomBytes } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir, homedir } from 'node:os';
+import { join } from 'node:path';
+
+import type { AppleClient } from './client.ts';
+import { readRawItem, systemSecretRunner, writeRawItem, type SecretRunner } from '../keychain.ts';
+import type { CommandRunner, SigningAssets } from '../types.ts';
+
+export interface EnsureSigningInput {
+  appName: string;
+  bundleId: string;
+  version: string;
+}
+
+export interface SigningDependencies {
+  runner: CommandRunner;
+  secrets?: SecretRunner;
+  homeDirectory?: string;
+}
+
+export async function ensureSigning(
+  client: AppleClient,
+  input: EnsureSigningInput,
+  dependencies: SigningDependencies,
+  existing?: SigningAssets,
+): Promise<SigningAssets> {
+  if (existing != null) {
+    return existing;
+  }
+
+  const secrets = dependencies.secrets ?? systemSecretRunner;
+  const identityAccount = `ios:${input.bundleId}:identity`;
+  const certificateName = `${input.appName} Launch Distribution`;
+  const profileName = `${input.appName} Launch App Store`;
+  const bundleIdId = await client.findOrCreateBundleId(input.bundleId, input.appName);
+  const workDir = await mkdtemp(join(tmpdir(), 'launch-sign-'));
+
+  try {
+    const keyPath = join(workDir, 'key.pem');
+    const csrPath = join(workDir, 'request.csr');
+    await dependencies.runner.run('openssl', [
+      'req',
+      '-new',
+      '-newkey',
+      'rsa:2048',
+      '-nodes',
+      '-keyout',
+      keyPath,
+      '-out',
+      csrPath,
+      '-subj',
+      `/CN=${certificateName}`,
+    ]);
+    const csr = await readFile(csrPath, 'utf8');
+    const certificate = await client.createCertificate(csr);
+    const certificateDerPath = join(workDir, 'certificate.cer');
+    const certificatePemPath = join(workDir, 'certificate.pem');
+    await writeFile(certificateDerPath, Buffer.from(certificate.content, 'base64'));
+    await dependencies.runner.run('openssl', [
+      'x509',
+      '-inform',
+      'DER',
+      '-in',
+      certificateDerPath,
+      '-out',
+      certificatePemPath,
+    ]);
+
+    const passphrase = randomBytes(16).toString('hex');
+    const identityPath = join(workDir, 'identity.p12');
+    await dependencies.runner.run('openssl', [
+      'pkcs12',
+      '-export',
+      '-inkey',
+      keyPath,
+      '-in',
+      certificatePemPath,
+      '-out',
+      identityPath,
+      '-passout',
+      `pass:${passphrase}`,
+    ]);
+    const identityP12 = (await readFile(identityPath)).toString('base64');
+    await writeRawItem(secrets, identityAccount, identityP12);
+    await dependencies.runner.run('security', [
+      'import',
+      identityPath,
+      '-P',
+      passphrase,
+      '-T',
+      '/usr/bin/codesign',
+      '-T',
+      '/usr/bin/xcodebuild',
+    ]);
+
+    const profile = await client.createProfile({
+      name: profileName,
+      bundleIdId,
+      certificateId: certificate.id,
+    });
+    const profilePath = join(workDir, `${input.bundleId}.mobileprovision`);
+    await writeFile(profilePath, Buffer.from(profile.content, 'base64'));
+    const profileDump = await dependencies.runner.run('security', ['cms', '-D', '-i', profilePath]);
+    const uuid = readProfileUuid(profileDump.stdout);
+    const teamId = readProfileTeamId(profileDump.stdout);
+    await installProfile(profilePath, uuid, dependencies.homeDirectory ?? homedir());
+
+    return {
+      bundleIdId,
+      certificateId: certificate.id,
+      certificateName,
+      profileName,
+      teamId,
+      identityAccount,
+    };
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+}
+
+export async function hasStoredIdentity(
+  account: string,
+  secrets: SecretRunner = systemSecretRunner,
+): Promise<boolean> {
+  const value = await readRawItem(secrets, account);
+
+  return value != null && value.length > 0;
+}
+
+async function installProfile(
+  profilePath: string,
+  uuid: string,
+  homeDirectory: string,
+): Promise<void> {
+  const directory = join(homeDirectory, 'Library', 'MobileDevice', 'Provisioning Profiles');
+  await mkdir(directory, { recursive: true });
+  await writeFile(join(directory, `${uuid}.mobileprovision`), await readFile(profilePath));
+}
+
+function readProfileUuid(profileDump: string): string {
+  const match = profileDump.match(/<key>UUID<\/key>\s*<string>([^<]+)<\/string>/);
+  const uuid = match?.[1];
+
+  if (uuid == null || uuid.length === 0) {
+    throw new Error('Could not read the UUID from the provisioning profile.');
+  }
+
+  return uuid;
+}
+
+function readProfileTeamId(profileDump: string): string {
+  const match = profileDump.match(
+    /<key>TeamIdentifier<\/key>\s*<array>\s*<string>([^<]+)<\/string>/,
+  );
+  const teamId = match?.[1];
+
+  if (teamId == null || teamId.length === 0) {
+    throw new Error('Could not read the team ID from the provisioning profile.');
+  }
+
+  return teamId;
+}
