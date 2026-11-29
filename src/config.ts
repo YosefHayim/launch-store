@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import type { AndroidConfig, AppReleaseType, IosConfig, LaunchConfig } from './types.ts';
+import { readObject, readText } from './values.ts';
 
 export function defineConfig(config: LaunchConfig): LaunchConfig {
   return readConfig(config);
@@ -11,11 +12,11 @@ export function defineConfig(config: LaunchConfig): LaunchConfig {
 
 export async function loadConfig(configPath?: string): Promise<LaunchConfig> {
   const fullPath = resolve(process.cwd(), configPath ?? 'launch.config.ts');
-  const loaded = (await import(pathToFileURL(fullPath).href)) as { default?: unknown };
-  const candidate = loaded.default;
-  const isMissing = candidate == null;
+  const loaded: unknown = await import(pathToFileURL(fullPath).href);
+  const fields = readObject(loaded, 'launch.config.ts module');
+  const candidate = fields['default'];
 
-  if (isMissing) {
+  if (candidate == null) {
     throw new Error(`${fullPath} needs a default export from defineConfig(...).`);
   }
 
@@ -23,16 +24,23 @@ export async function loadConfig(configPath?: string): Promise<LaunchConfig> {
 }
 
 function readConfig(candidate: unknown): LaunchConfig {
-  const fields = readRecord(candidate, 'launch.config.ts');
-  const name = readText(fields['name'], 'name');
-  const projectPath = readText(fields['projectPath'], 'projectPath');
-  const ios = readOptional(fields['ios'], readIos);
-  const android = readOptional(fields['android'], readAndroid);
-  const hasPlatform = [ios, android].some(function isPresent(section) {
-    return section != null;
-  });
+  const fields = readObject(candidate, 'launch.config.ts');
+  const name = requireText(fields, 'name', 'name');
+  const projectPath = requireText(fields, 'projectPath', 'projectPath');
+  const iosValue = fields['ios'];
+  const androidValue = fields['android'];
+  let ios: IosConfig | null = null;
+  let android: AndroidConfig | null = null;
 
-  if (!hasPlatform) {
+  if (iosValue != null) {
+    ios = readIos(iosValue);
+  }
+
+  if (androidValue != null) {
+    android = readAndroid(androidValue);
+  }
+
+  if (ios == null && android == null) {
     throw new Error('launch.config.ts needs an ios or android block.');
   }
 
@@ -45,46 +53,35 @@ function readConfig(candidate: unknown): LaunchConfig {
 }
 
 function readIos(candidate: unknown): IosConfig {
-  const fields = readRecord(candidate, 'ios');
+  const fields = readObject(candidate, 'ios');
   const releaseType = readReleaseType(fields['releaseType']);
 
   return {
-    name: readText(fields['name'], 'ios.name'),
-    bundleId: readText(fields['bundleId'], 'ios.bundleId'),
-    version: readText(fields['version'], 'ios.version'),
+    name: requireText(fields, 'name', 'ios.name'),
+    bundleId: requireText(fields, 'bundleId', 'ios.bundleId'),
+    version: requireText(fields, 'version', 'ios.version'),
     buildNumber: readWholeNumber(fields['buildNumber'], 'ios.buildNumber'),
-    scheme: readText(fields['scheme'], 'ios.scheme'),
-    projectPath: readText(fields['projectPath'], 'ios.projectPath'),
+    scheme: requireText(fields, 'scheme', 'ios.scheme'),
+    projectPath: requireText(fields, 'projectPath', 'ios.projectPath'),
     ...(releaseType == null ? {} : { releaseType }),
   };
 }
 
 function readAndroid(candidate: unknown): AndroidConfig {
-  const fields = readRecord(candidate, 'android');
+  const fields = readObject(candidate, 'android');
   const releaseNotes = readReleaseNotes(fields['releaseNotes']);
   const rolloutFraction = readRolloutFraction(fields['rolloutFraction']);
 
   return {
-    name: readText(fields['name'], 'android.name'),
-    packageName: readText(fields['packageName'], 'android.packageName'),
-    version: readText(fields['version'], 'android.version'),
+    name: requireText(fields, 'name', 'android.name'),
+    packageName: requireText(fields, 'packageName', 'android.packageName'),
+    version: requireText(fields, 'version', 'android.version'),
     versionCode: readWholeNumber(fields['versionCode'], 'android.versionCode'),
-    track: readText(fields['track'], 'android.track'),
-    projectPath: readText(fields['projectPath'], 'android.projectPath'),
+    track: requireText(fields, 'track', 'android.track'),
+    projectPath: requireText(fields, 'projectPath', 'android.projectPath'),
     ...(releaseNotes == null ? {} : { releaseNotes }),
     ...(rolloutFraction == null ? {} : { rolloutFraction }),
   };
-}
-
-function readOptional<Section>(
-  candidate: unknown,
-  reader: (value: unknown) => Section,
-): Section | null {
-  if (candidate == null) {
-    return null;
-  }
-
-  return reader(candidate);
 }
 
 function readReleaseType(candidate: unknown): AppReleaseType | null {
@@ -92,21 +89,15 @@ function readReleaseType(candidate: unknown): AppReleaseType | null {
     return null;
   }
 
-  const isSupported = isReleaseType(candidate);
-
-  if (!isSupported) {
-    throw new Error('ios.releaseType must be manual or afterApproval.');
+  if (candidate == 'manual') {
+    return 'manual';
   }
 
-  return candidate;
-}
-
-function isReleaseType(candidate: unknown): candidate is AppReleaseType {
-  if (typeof candidate != 'string') {
-    return false;
+  if (candidate == 'afterApproval') {
+    return 'afterApproval';
   }
 
-  return ['manual', 'afterApproval'].includes(candidate);
+  throw new Error('ios.releaseType must be manual or afterApproval.');
 }
 
 function readReleaseNotes(candidate: unknown): Record<string, string> | null {
@@ -114,27 +105,11 @@ function readReleaseNotes(candidate: unknown): Record<string, string> | null {
     return null;
   }
 
-  if (typeof candidate != 'object') {
-    throw new Error('android.releaseNotes must be an object of locale and note pairs.');
-  }
-
-  if (candidate == null) {
-    throw new Error('android.releaseNotes must be an object of locale and note pairs.');
-  }
-
-  if (Array.isArray(candidate)) {
-    throw new Error('android.releaseNotes must be an object of locale and note pairs.');
-  }
-
-  const notes = candidate as Record<string, unknown>;
+  const fields = readObject(candidate, 'android.releaseNotes');
   const cleaned: Record<string, string> = {};
 
-  for (const [locale, note] of Object.entries(notes)) {
-    if (typeof note != 'string') {
-      throw new Error(`android.releaseNotes.${locale} must be text.`);
-    }
-
-    if (note.length == 0) {
+  for (const [locale, note] of Object.entries(fields)) {
+    if (typeof note != 'string' || note.length == 0) {
       throw new Error(`android.releaseNotes.${locale} must be text.`);
     }
 
@@ -149,59 +124,25 @@ function readRolloutFraction(candidate: unknown): number | null {
     return null;
   }
 
-  if (typeof candidate != 'number') {
-    throw new Error('android.rolloutFraction must be a number between 0 and 1.');
-  }
-
-  if (candidate <= 0) {
-    throw new Error('android.rolloutFraction must be a number between 0 and 1.');
-  }
-
-  if (candidate >= 1) {
+  if (typeof candidate != 'number' || candidate <= 0 || candidate >= 1) {
     throw new Error('android.rolloutFraction must be a number between 0 and 1.');
   }
 
   return candidate;
 }
 
-function readRecord(candidate: unknown, label: string): Record<string, unknown> {
-  if (typeof candidate != 'object') {
-    throw new Error(`${label} must be an object.`);
+function requireText(fields: Record<string, unknown>, name: string, label: string): string {
+  const value = readText(fields, name);
+
+  if (value == null) {
+    throw new Error(`${label} is required.`);
   }
 
-  if (candidate == null) {
-    throw new Error(`${label} must be an object.`);
-  }
-
-  if (Array.isArray(candidate)) {
-    throw new Error(`${label} must be an object.`);
-  }
-
-  return candidate as Record<string, unknown>;
-}
-
-function readText(candidate: unknown, fieldName: string): string {
-  if (typeof candidate != 'string') {
-    throw new Error(`${fieldName} must be text.`);
-  }
-
-  if (candidate.length == 0) {
-    throw new Error(`${fieldName} is required.`);
-  }
-
-  return candidate;
+  return value;
 }
 
 function readWholeNumber(candidate: unknown, fieldName: string): number {
-  if (typeof candidate != 'number') {
-    throw new Error(`${fieldName} must be a whole number above zero.`);
-  }
-
-  if (!Number.isInteger(candidate)) {
-    throw new Error(`${fieldName} must be a whole number above zero.`);
-  }
-
-  if (candidate < 1) {
+  if (typeof candidate != 'number' || !Number.isInteger(candidate) || candidate < 1) {
     throw new Error(`${fieldName} must be a whole number above zero.`);
   }
 

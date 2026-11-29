@@ -4,6 +4,16 @@ import { spawn } from 'node:child_process';
 
 import type { CommandOptions, CommandResult, CommandRunner } from './types.ts';
 
+export class CommandError extends Error {
+  readonly exitCode: number | null;
+
+  constructor(command: string, code: number | null, stderr: string) {
+    super(`${command} exited ${String(code)}. ${stderr.trim()}`);
+    this.name = 'CommandError';
+    this.exitCode = code;
+  }
+}
+
 export const systemRunner: CommandRunner = {
   async run(command, args, options) {
     return new Promise<CommandResult>(function settle(resolve, reject) {
@@ -28,16 +38,8 @@ export const systemRunner: CommandRunner = {
       child.once('error', reject);
 
       child.once('close', function finish(code: number | null): void {
-        const isFailure = code != 0;
-
-        if (isFailure) {
-          const error = new Error(
-            `${command} exited ${String(code)}. ${stderr.trim()}`,
-          ) as Error & {
-            exitCode: number | null;
-          };
-          error.exitCode = code;
-          reject(error);
+        if (code != 0) {
+          reject(new CommandError(command, code, stderr));
 
           return;
         }
@@ -60,9 +62,7 @@ export async function runChecked(
 }
 
 function buildEnvironment(overrides: Record<string, string> | undefined): NodeJS.ProcessEnv {
-  const hasOverrides = overrides != null;
-
-  if (!hasOverrides) {
+  if (overrides == null) {
     return { ...process.env };
   }
 

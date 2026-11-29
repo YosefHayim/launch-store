@@ -4,10 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import type { AppleClient } from './client.ts';
 import type { SecretRunner } from '../keychain.ts';
-import { ensureSigning } from './signing.ts';
 import type { CommandRunner } from '../types.ts';
+import { ensureSigning, type SigningClient } from './signing.ts';
 
 test('ensureSigning creates a certificate and profile through ASC', async function createSigning(): Promise<void> {
   const commands: string[] = [];
@@ -53,7 +52,7 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
       return { stdout: '', stderr: '' };
     },
   };
-  const client = {
+  const client: SigningClient = {
     async findOrCreateBundleId() {
       return 'bundle-1';
     },
@@ -63,7 +62,7 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
     async createProfile() {
       return { id: 'profile-1', content: Buffer.from('profile').toString('base64') };
     },
-  } as unknown as AppleClient;
+  };
   const homeDirectory = await mkdtemp(join(tmpdir(), 'launch-home-'));
   const assets = await ensureSigning(
     client,
@@ -74,12 +73,12 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
   assert.equal(assets.bundleIdId, 'bundle-1');
   assert.equal(assets.teamId, 'TEAM1');
   assert.ok(
-    commands.some(function isReq(command) {
+    commands.some(function reqCommandFound(command) {
       return command.startsWith('openssl req');
     }),
   );
   assert.ok(
-    commands.some(function isImport(command) {
+    commands.some(function importCommandFound(command) {
       return command.startsWith('security import');
     }),
   );

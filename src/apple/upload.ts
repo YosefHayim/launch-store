@@ -4,13 +4,9 @@ import { createHash } from 'node:crypto';
 import { open, readFile, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 
-import {
-  type AppleClient,
-  type AppleDocument,
-  type AppleResource,
-  readAttribute,
-  readCreatedResource,
-} from './client.ts';
+import type { AppleDocument, AppleResource } from './client.ts';
+import { readCreatedResource, readAttribute } from './client.ts';
+import { readObject, readText } from '../values.ts';
 
 interface UploadOperation {
   url: string;
@@ -18,6 +14,11 @@ interface UploadOperation {
   offset: number;
   length: number;
   headers: Record<string, string>;
+}
+
+export interface AppleUploadClient {
+  request(method: string, path: string, document?: unknown): Promise<AppleDocument>;
+  findBuild(appId: string, version: string, buildNumber: number): Promise<AppleResource | null>;
 }
 
 export interface UploadIosBuildInput {
@@ -41,7 +42,7 @@ export interface ProcessedBuild {
 }
 
 export async function uploadIpa(
-  client: AppleClient,
+  client: AppleUploadClient,
   input: UploadIosBuildInput,
   dependencies: UploadDependencies = {},
 ): Promise<void> {
@@ -75,9 +76,8 @@ export async function uploadIpa(
   });
   const reservedFile = readCreatedResource(reserved);
   const operations = readUploadOperations(reservedFile);
-  const hasOperations = operations.length > 0;
 
-  if (!hasOperations) {
+  if (operations.length == 0) {
     throw new Error('App Store Connect reserved the IPA but returned no upload parts.');
   }
 
@@ -99,7 +99,7 @@ export async function uploadIpa(
 }
 
 export async function waitForBuild(
-  client: AppleClient,
+  client: AppleUploadClient,
   appId: string,
   version: string,
   buildNumber: number,
@@ -109,31 +109,24 @@ export async function waitForBuild(
   const interval = dependencies.pollIntervalMilliseconds ?? 5000;
   const sleep = dependencies.sleep ?? sleepMilliseconds;
 
-  async function poll(attempt: number): Promise<ProcessedBuild> {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    // Each poll needs the previous result; parallel polling would not make sense.
+    // biome-ignore lint/performance/noAwaitInLoops: polling is intentionally sequential.
     const build = await client.findBuild(appId, version, buildNumber);
     const state = build == null ? null : readAttribute(build, 'processingState');
-    const isReady = build != null && state == 'VALID';
-    const isRejected = isRejectedState(state);
-    const isTimedOut = attempt >= attempts;
 
-    if (isReady) {
+    if (build != null && state == 'VALID') {
       return { id: build.id, version };
     }
 
-    if (isRejected) {
+    if (state == 'FAILED' || state == 'INVALID') {
       throw new Error(`App Store Connect could not process the build (${state}).`);
     }
 
-    if (isTimedOut) {
-      throw new Error('Timed out waiting for App Store Connect to process the build.');
-    }
-
     await sleep(interval);
-
-    return poll(attempt + 1);
   }
 
-  return poll(0);
+  throw new Error('Timed out waiting for App Store Connect to process the build.');
 }
 
 async function putAllChunks(
@@ -142,25 +135,17 @@ async function putAllChunks(
   fileSize: number,
   fetchImpl: typeof fetch,
 ): Promise<void> {
-  async function putBatch(start: number): Promise<void> {
-    const isDone = start >= operations.length;
-
-    if (isDone) {
-      return;
-    }
-
+  for (let start = 0; start < operations.length; start += 4) {
     const batch = operations.slice(start, start + 4);
 
+    // Apple throttles upload parts, so only one batch is sent at a time.
+    // biome-ignore lint/performance/noAwaitInLoops: upload batches are intentionally sequential.
     await Promise.all(
       batch.map(function put(operation) {
         return putChunk(operation, ipaPath, fileSize, fetchImpl);
       }),
     );
-
-    return putBatch(start + 4);
   }
-
-  return putBatch(0);
 }
 
 async function putChunk(
@@ -169,8 +154,7 @@ async function putChunk(
   fileSize: number,
   fetchImpl: typeof fetch,
 ): Promise<void> {
-  const isLastChunk = operation.length == 0;
-  const length = isLastChunk ? fileSize - operation.offset : operation.length;
+  const length = operation.length == 0 ? fileSize - operation.offset : operation.length;
   const chunk = await readFileRange(ipaPath, operation.offset, length);
   let uploadResult: Response;
 
@@ -204,9 +188,8 @@ async function readFileRange(filePath: string, offset: number, length: number): 
 
 function readUploadOperations(resource: AppleResource): UploadOperation[] {
   const candidate = resource.attributes['uploadOperations'];
-  const isValid = Array.isArray(candidate);
 
-  if (!isValid) {
+  if (!Array.isArray(candidate)) {
     return [];
   }
 
@@ -214,28 +197,16 @@ function readUploadOperations(resource: AppleResource): UploadOperation[] {
 }
 
 function readUploadOperation(entry: unknown): UploadOperation {
-  if (typeof entry != 'object') {
-    throw new Error('App Store Connect returned an invalid upload part.');
-  }
-
-  if (entry == null) {
-    throw new Error('App Store Connect returned an invalid upload part.');
-  }
-
-  const fields = entry as Record<string, unknown>;
+  const fields = readObject(entry, 'App Store Connect upload part');
   const url = fields['url'];
 
-  if (typeof url != 'string') {
-    throw new Error('App Store Connect returned an upload part with no URL.');
-  }
-
-  if (url.length == 0) {
+  if (typeof url != 'string' || url.length == 0) {
     throw new Error('App Store Connect returned an upload part with no URL.');
   }
 
   return {
     url,
-    method: readText(fields['method']) ?? 'PUT',
+    method: readText(fields, 'method') ?? 'PUT',
     offset: readNumber(fields['offset']) ?? 0,
     length: readNumber(fields['length']) ?? 0,
     headers: readHeaders(fields['requestHeaders']),
@@ -244,30 +215,21 @@ function readUploadOperation(entry: unknown): UploadOperation {
 
 function readHeaders(candidate: unknown): Record<string, string> {
   const headers: Record<string, string> = {};
-  const isValid = Array.isArray(candidate);
 
-  if (!isValid) {
+  if (!Array.isArray(candidate)) {
     return headers;
   }
 
   candidate.forEach(function collect(header) {
-    if (typeof header != 'object') {
+    if (header == null || typeof header != 'object' || Array.isArray(header)) {
       return;
     }
 
-    if (header == null) {
-      return;
-    }
+    const fields = readObject(header, 'App Store Connect upload header');
+    const name = readText(fields, 'name');
+    const value = readText(fields, 'value');
 
-    const fields = header as Record<string, unknown>;
-    const name = readText(fields['name']);
-    const value = readText(fields['value']);
-
-    if (name == null) {
-      return;
-    }
-
-    if (value == null) {
+    if (name == null || value == null) {
       return;
     }
 
@@ -277,34 +239,12 @@ function readHeaders(candidate: unknown): Record<string, string> {
   return headers;
 }
 
-function isRejectedState(state: string | null): boolean {
-  if (state == 'FAILED') {
-    return true;
-  }
-
-  if (state == 'INVALID') {
-    return true;
-  }
-
-  return false;
-}
-
-function readText(candidate: unknown): string | null {
-  if (typeof candidate != 'string') {
-    return null;
-  }
-
-  if (candidate.length == 0) {
+function readNumber(candidate: unknown): number | null {
+  if (typeof candidate != 'number') {
     return null;
   }
 
   return candidate;
-}
-
-function readNumber(candidate: unknown): number | null {
-  const isNumber = typeof candidate == 'number';
-
-  return isNumber ? candidate : null;
 }
 
 function sleepMilliseconds(milliseconds: number): Promise<void> {
@@ -312,6 +252,3 @@ function sleepMilliseconds(milliseconds: number): Promise<void> {
     setTimeout(resolve, milliseconds);
   });
 }
-
-// Keeps the document type in this module's public surface for tests that stub request().
-export type UploadDocument = AppleDocument;

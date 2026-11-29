@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import type { Platform } from '../types.ts';
+import { readJson, readObject, readText } from '../values.ts';
 import { runDoctorCommand } from './doctor.ts';
 import { runInit } from './init.ts';
 import { runShipCommand } from './ship.ts';
@@ -30,9 +31,7 @@ interface Flags {
   yes: boolean;
 }
 
-const COMMANDS = ['init', 'doctor', 'ship', 'status'] as const;
-
-type Command = (typeof COMMANDS)[number];
+type Command = 'init' | 'doctor' | 'ship' | 'status';
 
 export async function runCli(
   argv: readonly string[],
@@ -48,48 +47,48 @@ export async function runCli(
     return;
   }
 
-  const isHelpRequest = ['--help', '-h', 'help'].includes(command);
+  const helpRequested = ['--help', '-h', 'help'].includes(command);
 
-  if (isHelpRequest) {
+  if (helpRequested) {
     out(help());
 
     return;
   }
 
-  const isVersionRequest = ['--version', '-v', 'version'].includes(command);
+  const versionRequested = ['--version', '-v', 'version'].includes(command);
 
-  if (isVersionRequest) {
+  if (versionRequested) {
     out(readVersion());
 
     return;
   }
 
-  const isKnownCommand = isCommand(command);
+  const commandKnown = isCommand(command);
 
-  if (!isKnownCommand) {
+  if (!commandKnown) {
     throw new UsageError(`Unknown command ${command}.`);
   }
 
   const flags = parseFlags(argv.slice(1));
-  const isInit = command == 'init';
+  const initRequested = command == 'init';
 
-  if (isInit) {
+  if (initRequested) {
     await runInit({ ui });
 
     return;
   }
 
-  const isDoctor = command == 'doctor';
+  const doctorRequested = command == 'doctor';
 
-  if (isDoctor) {
+  if (doctorRequested) {
     await runDoctorCommand({ ui, ...(flags.config == null ? {} : { configPath: flags.config }) });
 
     return;
   }
 
-  const isShip = command == 'ship';
+  const shipRequested = command == 'ship';
 
-  if (isShip) {
+  if (shipRequested) {
     await runShipCommand({
       ui,
       yes: flags.yes,
@@ -104,7 +103,7 @@ export async function runCli(
 }
 
 function isCommand(value: string): value is Command {
-  return COMMANDS.includes(value as Command);
+  return value == 'init' || value == 'doctor' || value == 'ship' || value == 'status';
 }
 
 function parseFlags(args: readonly string[]): Flags {
@@ -127,12 +126,9 @@ function parseFlags(args: readonly string[]): Flags {
 
     if (flag == '--config') {
       const value = args[index + 1];
+      const configMissing = value == null || value.startsWith('--');
 
-      if (value == null) {
-        throw new UsageError('--config needs a path.');
-      }
-
-      if (value.startsWith('--')) {
+      if (configMissing) {
         throw new UsageError('--config needs a path.');
       }
 
@@ -144,18 +140,13 @@ function parseFlags(args: readonly string[]): Flags {
 
     if (flag == '--platform') {
       const value = args[index + 1];
+      const platform = readPlatform(value);
 
-      if (value == null) {
+      if (platform == null) {
         throw new UsageError('--platform needs ios or android.');
       }
 
-      const isSupported = ['ios', 'android'].includes(value);
-
-      if (!isSupported) {
-        throw new UsageError('--platform needs ios or android.');
-      }
-
-      flags.platform = value as Platform;
+      flags.platform = platform;
       index += 2;
 
       continue;
@@ -165,6 +156,18 @@ function parseFlags(args: readonly string[]): Flags {
   }
 
   return flags;
+}
+
+function readPlatform(value: string | undefined): Platform | null {
+  if (value == 'ios') {
+    return 'ios';
+  }
+
+  if (value == 'android') {
+    return 'android';
+  }
+
+  return null;
 }
 
 function help(): string {
@@ -187,20 +190,26 @@ One-time UI: create an ASC API key, create the App Store app record, accept agre
 
 function readVersion(): string {
   const packagePath = fileURLToPath(new URL('../../package.json', import.meta.url));
-  const packageJson = JSON.parse(readFileSync(packagePath, 'utf8')) as { version: string };
+  const text = readFileSync(packagePath, 'utf8');
+  const fields = readObject(readJson(text, 'package.json'), 'package.json');
+  const version = readText(fields, 'version');
 
-  return packageJson.version;
+  if (version == null) {
+    throw new Error('package.json needs a version.');
+  }
+
+  return version;
 }
 
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<void> {
   try {
     await runCli(argv);
   } catch (error) {
-    const isUsage = error instanceof UsageError;
+    const usageError = error instanceof UsageError;
     const message = error instanceof Error ? error.message : String(error);
 
-    console.error(isUsage ? `Usage error: ${message}` : `Error: ${message}`);
-    process.exitCode = isUsage ? 2 : 1;
+    console.error(usageError ? `Usage error: ${message}` : `Error: ${message}`);
+    process.exitCode = usageError ? 2 : 1;
   }
 }
 

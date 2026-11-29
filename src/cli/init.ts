@@ -42,9 +42,9 @@ export async function runInit(options: InitOptions): Promise<LaunchConfig> {
   }
 
   const configPath = resolve(cwd, 'launch.config.ts');
-  const hasConfig = await exists(configPath);
+  const configExists = await exists(configPath);
 
-  if (hasConfig) {
+  if (configExists) {
     const overwrite = await ui.confirm('launch.config.ts exists. Replace it?');
 
     if (!overwrite) {
@@ -129,9 +129,9 @@ async function askAndroid(ui: CliUi, name: string, projectPath: string): Promise
 async function askNumber(ui: CliUi, message: string, fallback: number): Promise<number> {
   const answer = await ui.text(message, String(fallback));
   const parsed = Number(answer);
-  const isValid = isWholeAboveZero(parsed);
+  const numberValid = Number.isInteger(parsed) && parsed > 0;
 
-  if (!isValid) {
+  if (!numberValid) {
     throw new Error(`${message} must be a whole number above zero.`);
   }
 
@@ -140,9 +140,9 @@ async function askNumber(ui: CliUi, message: string, fallback: number): Promise<
 
 async function readPathOrValue(value: string): Promise<string> {
   const path = resolve(value);
-  const isPath = await exists(path);
+  const pathExists = await exists(path);
 
-  if (isPath) {
+  if (pathExists) {
     return readFile(path, 'utf8');
   }
 
@@ -173,33 +173,13 @@ function readOptionalFraction(value: string): number | null {
   }
 
   const fraction = Number(value);
-  const isValid = isRolloutFraction(fraction);
+  const fractionValid = Number.isFinite(fraction) && fraction > 0 && fraction < 1;
 
-  if (!isValid) {
+  if (!fractionValid) {
     throw new Error('Staged rollout fraction must be a number between 0 and 1.');
   }
 
   return fraction;
-}
-
-function isWholeAboveZero(value: number): boolean {
-  if (!Number.isInteger(value)) {
-    return false;
-  }
-
-  return value > 0;
-}
-
-function isRolloutFraction(value: number): boolean {
-  if (!Number.isFinite(value)) {
-    return false;
-  }
-
-  if (value <= 0) {
-    return false;
-  }
-
-  return value < 1;
 }
 
 function safeName(value: string): string {

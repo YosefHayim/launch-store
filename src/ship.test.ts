@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import type { AppleClient, AppleDocument } from './apple/client.ts';
+import type { AppleDocument, AppleReleaseClient } from './apple/client.ts';
 import type { SecretRunner } from './keychain.ts';
 import { ship } from './ship.ts';
 import type { CommandRunner, LaunchConfig } from './types.ts';
@@ -30,7 +30,7 @@ test('ship builds, uploads, attaches the build, and submits iOS', async function
     'utf8',
   );
   let reviewed = false;
-  const appleClient = {
+  const appleClient: AppleReleaseClient = {
     async findApp() {
       return { id: 'app-1', attributes: {} };
     },
@@ -73,7 +73,19 @@ test('ship builds, uploads, attaches the build, and submits iOS', async function
 
       return 'submission-1';
     },
-  } as unknown as AppleClient;
+    async findOrCreateBundleId() {
+      return 'bundle-1';
+    },
+    async createCertificate() {
+      return { id: 'cert-1', content: '' };
+    },
+    async createProfile() {
+      return { id: 'profile-1', content: '' };
+    },
+    async findEditableVersion() {
+      return null;
+    },
+  };
   const runner: CommandRunner = {
     async run(command, args) {
       if (command == 'xcodebuild' && args.includes('-exportArchive')) {
@@ -117,9 +129,9 @@ test('ship builds, uploads, attaches the build, and submits iOS', async function
         return [];
       },
       upload: {
-        fetchImpl: async function fakeFetch() {
+        fetchImpl: async function fakeFetch(): Promise<Response> {
           return new Response(null, { status: 200 });
-        } as typeof fetch,
+        },
         pollAttempts: 1,
       },
     },

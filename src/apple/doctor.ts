@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { readAppleCredentials, readGoogleCredentials } from '../keychain.ts';
 import { systemRunner } from '../process.ts';
 import type { CommandRunner, LaunchConfig } from '../types.ts';
+import { readJson, readObject, readText } from '../values.ts';
 import { AppleClient } from './client.ts';
 
 export type CheckStatus = 'ok' | 'warn' | 'fail';
@@ -121,9 +122,12 @@ async function googleCredentialsCheck(
 ): Promise<DoctorCheck> {
   try {
     const serviceAccount = await pickServiceAccount(packageName, supplied);
-    const fields = JSON.parse(serviceAccount) as Record<string, unknown>;
-    const email = fields['client_email'];
-    const detail = typeof email == 'string' ? email : packageName;
+    const fields = readObject(
+      readJson(serviceAccount, 'Play service account'),
+      'Play service account',
+    );
+    const email = readText(fields, 'client_email');
+    const detail = email ?? packageName;
 
     return {
       label: 'Play service account',

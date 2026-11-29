@@ -6,6 +6,7 @@ import type { ReadStream } from 'node:fs';
 import { androidpublisher, auth } from '@googleapis/androidpublisher';
 
 import type { AndroidConfig } from '../types.ts';
+import { readJson, readObject, readText } from '../values.ts';
 
 export interface PlayReleaseInput {
   app: AndroidConfig;
@@ -95,9 +96,8 @@ export async function releaseToPlay(
 ): Promise<string> {
   const edit = await client.edits.insert({ packageName: input.app.packageName });
   const editId = edit.data.id;
-  const isMissing = editId == null;
 
-  if (isMissing) {
+  if (editId == null) {
     throw new Error('Google Play opened an edit without an id.');
   }
 
@@ -107,7 +107,6 @@ export async function releaseToPlay(
     media: { mimeType: 'application/octet-stream', body: createReadStream(input.aabPath) },
   });
   const versionCode = uploaded.data.versionCode ?? input.app.versionCode;
-  const releases = readTrackReleases(input.app, versionCode);
 
   await client.edits.tracks.update({
     packageName: input.app.packageName,
@@ -115,7 +114,7 @@ export async function releaseToPlay(
     track: input.app.track,
     requestBody: {
       track: input.app.track,
-      releases,
+      releases: readTrackReleases(input.app, versionCode),
     },
   });
 
@@ -135,27 +134,26 @@ function readTrackReleases(app: AndroidConfig, versionCode: number): PlayRelease
     versionCodes: [String(versionCode)],
     status: readReleaseStatus(app),
   };
-  const fraction = app.rolloutFraction;
 
-  if (fraction != null) {
-    release.userFraction = fraction;
+  if (app.rolloutFraction != null) {
+    release.userFraction = app.rolloutFraction;
   }
 
-  const notes = app.releaseNotes;
+  if (app.releaseNotes != null) {
+    const notes: PlayReleaseNotes[] = [];
 
-  if (notes != null) {
-    release.releaseNotes = Object.entries(notes).map(function toNote(entry) {
-      return { language: entry[0], text: entry[1] };
-    });
+    for (const [language, text] of Object.entries(app.releaseNotes)) {
+      notes.push({ language, text });
+    }
+
+    release.releaseNotes = notes;
   }
 
   return [release];
 }
 
 function readReleaseStatus(app: AndroidConfig): string {
-  const hasFraction = app.rolloutFraction != null;
-
-  if (hasFraction) {
+  if (app.rolloutFraction != null) {
     return 'inProgress';
   }
 
@@ -163,35 +161,12 @@ function readReleaseStatus(app: AndroidConfig): string {
 }
 
 function readServiceAccount(text: string): { client_email: string; private_key: string } {
-  let parsed: unknown;
+  const label = 'Play service account';
+  const fields = readObject(readJson(text, label), label);
+  const email = readText(fields, 'client_email');
+  const privateKey = readText(fields, 'private_key');
 
-  try {
-    parsed = JSON.parse(text) as unknown;
-  } catch (error) {
-    throw new Error('The Play service account is not valid JSON.', { cause: error });
-  }
-
-  if (typeof parsed != 'object') {
-    throw new Error('The Play service account must be a JSON object.');
-  }
-
-  if (parsed == null) {
-    throw new Error('The Play service account must be a JSON object.');
-  }
-
-  if (Array.isArray(parsed)) {
-    throw new Error('The Play service account must be a JSON object.');
-  }
-
-  const fields = parsed as Record<string, unknown>;
-  const email = fields['client_email'];
-  const privateKey = fields['private_key'];
-
-  if (typeof email != 'string') {
-    throw new Error('The Play service account needs client_email and private_key.');
-  }
-
-  if (typeof privateKey != 'string') {
+  if (email == null || privateKey == null) {
     throw new Error('The Play service account needs client_email and private_key.');
   }
 

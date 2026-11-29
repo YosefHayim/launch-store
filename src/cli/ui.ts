@@ -72,19 +72,19 @@ async function askText(message: string, initialValue?: string): Promise<string> 
     ...(initialValue == null ? {} : { initialValue }),
   });
 
-  return readAnswer<string>(answer, message);
+  return readTextAnswer(answer, message);
 }
 
 async function askPassword(message: string): Promise<string> {
   assertInteractive('password prompt');
   const answer = await password({ message });
 
-  return readAnswer<string>(answer, message);
+  return readTextAnswer(answer, message);
 }
 
 async function askSelect(message: string, options: readonly PromptOption[]): Promise<string> {
   assertInteractive('select prompt');
-  const answer = await select<string>({
+  const answer = await select({
     message,
     options: options.map(function toClackOption(option) {
       return {
@@ -94,14 +94,14 @@ async function askSelect(message: string, options: readonly PromptOption[]): Pro
     }),
   });
 
-  return readAnswer<string>(answer, message);
+  return readTextAnswer(answer, message);
 }
 
 async function askConfirm(message: string): Promise<boolean> {
   assertInteractive('confirmation');
   const answer = await confirm({ message });
 
-  return readAnswer<boolean>(answer, message);
+  return readBooleanAnswer(answer, message);
 }
 
 function assertInteractive(kind: string): void {
@@ -112,10 +112,28 @@ function assertInteractive(kind: string): void {
   }
 }
 
-function readAnswer<T>(answer: unknown, label: string): T {
+function readTextAnswer(answer: unknown, label: string): string {
+  rejectCancellation(answer, label);
+
+  if (typeof answer != 'string' || answer.length == 0) {
+    throw new Error(`Expected text at ${label}.`);
+  }
+
+  return answer;
+}
+
+function readBooleanAnswer(answer: unknown, label: string): boolean {
+  rejectCancellation(answer, label);
+
+  if (typeof answer != 'boolean') {
+    throw new Error(`Expected a yes or no answer at ${label}.`);
+  }
+
+  return answer;
+}
+
+function rejectCancellation(answer: unknown, label: string): void {
   if (isCancel(answer)) {
     throw new Error(`Cancelled at ${label}.`);
   }
-
-  return answer as T;
 }

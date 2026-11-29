@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 import type { ShipResult, SigningAssets } from './types.ts';
+import { readJson, readObject, readText } from './values.ts';
 
 export interface StoredShip {
   at: string;
@@ -20,17 +21,11 @@ export interface LaunchState {
 export async function readState(projectPath: string): Promise<LaunchState> {
   try {
     const text = await readFile(statePath(projectPath), 'utf8');
-    const parsed = JSON.parse(text) as LaunchState;
+    const value = readJson(text, 'launch state');
 
-    if (!isRecord(parsed)) {
-      return {};
-    }
-
-    return parsed;
+    return readLaunchState(value);
   } catch (error) {
-    const isMissing = isMissingStateFile(error);
-
-    if (isMissing) {
+    if (error instanceof Error && 'code' in error && error.code == 'ENOENT') {
       return {};
     }
 
@@ -68,26 +63,132 @@ function statePath(projectPath: string): string {
   return join(projectPath, '.launch', 'state.json');
 }
 
-function isRecord(value: unknown): boolean {
-  if (typeof value != 'object') {
-    return false;
+function readLaunchState(value: unknown): LaunchState {
+  if (value == null || typeof value != 'object' || Array.isArray(value)) {
+    return {};
   }
 
-  return value != null;
+  const fields = readObject(value, 'launch state');
+  const state: LaunchState = {};
+  const signing = readIosSigning(fields['signing']);
+  const lastShip = readStoredShip(fields['lastShip']);
+
+  if (signing != null) {
+    state.signing = { ios: signing };
+  }
+
+  if (lastShip != null) {
+    state.lastShip = lastShip;
+  }
+
+  return state;
 }
 
-function isMissingStateFile(error: unknown): boolean {
-  if (!isErrnoException(error)) {
-    return false;
+function readIosSigning(value: unknown): SigningAssets | null {
+  if (value == null || typeof value != 'object' || Array.isArray(value)) {
+    return null;
   }
 
-  return error.code == 'ENOENT';
+  const iosValue = readObject(value, 'launch state signing')['ios'];
+
+  if (iosValue == null || typeof iosValue != 'object' || Array.isArray(iosValue)) {
+    return null;
+  }
+
+  const fields = readObject(iosValue, 'launch state iOS signing');
+  const bundleIdId = readText(fields, 'bundleIdId');
+  const certificateId = readText(fields, 'certificateId');
+  const certificateName = readText(fields, 'certificateName');
+  const profileName = readText(fields, 'profileName');
+  const teamId = readText(fields, 'teamId');
+  const identityAccount = readText(fields, 'identityAccount');
+  const signingComplete =
+    bundleIdId != null &&
+    certificateId != null &&
+    certificateName != null &&
+    profileName != null &&
+    teamId != null &&
+    identityAccount != null;
+
+  if (!signingComplete) {
+    return null;
+  }
+
+  return {
+    bundleIdId,
+    certificateId,
+    certificateName,
+    profileName,
+    teamId,
+    identityAccount,
+  };
 }
 
-function isErrnoException(error: unknown): error is NodeJS.ErrnoException {
-  if (!(error instanceof Error)) {
-    return false;
+function readStoredShip(value: unknown): StoredShip | null {
+  if (value == null || typeof value != 'object' || Array.isArray(value)) {
+    return null;
   }
 
-  return 'code' in error;
+  const fields = readObject(value, 'launch state ship');
+  const at = readText(fields, 'at');
+  const resultsValue = fields['results'];
+
+  if (at == null || !Array.isArray(resultsValue)) {
+    return null;
+  }
+
+  const results: ShipResult[] = [];
+
+  for (const resultValue of resultsValue) {
+    const result = readShipResult(resultValue);
+
+    if (result == null) {
+      return null;
+    }
+
+    results.push(result);
+  }
+
+  return { at, results };
+}
+
+function readShipResult(value: unknown): ShipResult | null {
+  if (value == null || typeof value != 'object' || Array.isArray(value)) {
+    return null;
+  }
+
+  const fields = readObject(value, 'launch ship result');
+  const platform = readText(fields, 'platform');
+  const artifact = readText(fields, 'artifact');
+  const uploaded = fields['uploaded'];
+  const submitted = fields['submitted'];
+  const detailsValue = fields['details'];
+
+  if (platform != 'ios' && platform != 'android') {
+    return null;
+  }
+
+  if (artifact == null) {
+    return null;
+  }
+
+  if (typeof uploaded != 'boolean' || typeof submitted != 'boolean') {
+    return null;
+  }
+
+  if (!Array.isArray(detailsValue)) {
+    return null;
+  }
+
+  const details: string[] = [];
+
+  for (const detail of detailsValue) {
+    if (typeof detail != 'string') {
+      return null;
+    }
+
+    details.push(detail);
+  }
+
+  return { platform, artifact, uploaded, submitted, details };
 }

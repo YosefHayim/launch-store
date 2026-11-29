@@ -1,6 +1,5 @@
 // The two build paths. No provider layer: xcodebuild or Gradle, then the artifact path.
 
-import type { Dirent } from 'node:fs';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -72,12 +71,12 @@ export async function compileIos(
   );
 
   const files = await readdir(outputDirectory);
-  const ipa = files.find(function isIpa(name) {
+  const ipa = files.find(function nameEndsWithIpa(name) {
     return name.endsWith('.ipa');
   });
-  const isMissing = ipa == null;
+  const ipaMissing = ipa == null;
 
-  if (isMissing) {
+  if (ipaMissing) {
     throw new Error(`xcodebuild finished but no .ipa was found in ${outputDirectory}.`);
   }
 
@@ -91,12 +90,12 @@ export async function compileAndroid(app: AndroidConfig, runner: CommandRunner):
 
   const outputDirectory = join(androidDirectory, 'app', 'build', 'outputs', 'bundle', 'release');
   const files = await readdir(outputDirectory);
-  const aab = files.find(function isAab(name) {
+  const aab = files.find(function nameEndsWithAab(name) {
     return name.endsWith('.aab');
   });
-  const isMissing = aab == null;
+  const aabMissing = aab == null;
 
-  if (isMissing) {
+  if (aabMissing) {
     throw new Error(`Gradle finished but no .aab was found in ${outputDirectory}.`);
   }
 
@@ -105,33 +104,25 @@ export async function compileAndroid(app: AndroidConfig, runner: CommandRunner):
 
 async function findIosProject(directory: string): Promise<NativeProject> {
   const entries = await readdir(directory, { withFileTypes: true });
-  const workspace = entries.find(function isWorkspace(entry) {
-    return isDirectoryWithSuffix(entry, '.xcworkspace');
+  const workspace = entries.find(function directoryEndsWithWorkspace(entry) {
+    return entry.isDirectory() && entry.name.endsWith('.xcworkspace');
   });
-  const hasWorkspace = workspace != null;
+  const workspaceFound = workspace != null;
 
-  if (hasWorkspace) {
+  if (workspaceFound) {
     return { flag: '-workspace', name: workspace.name };
   }
 
-  const project = entries.find(function isProject(entry) {
-    return isDirectoryWithSuffix(entry, '.xcodeproj');
+  const project = entries.find(function directoryEndsWithProject(entry) {
+    return entry.isDirectory() && entry.name.endsWith('.xcodeproj');
   });
-  const hasProject = project != null;
+  const projectFound = project != null;
 
-  if (hasProject) {
+  if (projectFound) {
     return { flag: '-project', name: project.name };
   }
 
   throw new Error(`No .xcworkspace or .xcodeproj was found in ${directory}.`);
-}
-
-function isDirectoryWithSuffix(entry: Dirent, suffix: string): boolean {
-  if (!entry.isDirectory()) {
-    return false;
-  }
-
-  return entry.name.endsWith(suffix);
 }
 
 function exportOptionsPlist(bundleId: string, profileName: string, teamId: string): string {

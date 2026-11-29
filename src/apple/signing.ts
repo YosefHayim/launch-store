@@ -8,7 +8,13 @@ import { join } from 'node:path';
 
 import { readRawItem, systemSecretRunner, writeRawItem, type SecretRunner } from '../keychain.ts';
 import type { CommandRunner, SigningAssets } from '../types.ts';
-import type { AppleClient } from './client.ts';
+import type { CreateProfileInput } from './client.ts';
+
+export interface SigningClient {
+  findOrCreateBundleId(identifier: string, name: string): Promise<string>;
+  createCertificate(csrContent: string): Promise<{ id: string; content: string }>;
+  createProfile(input: CreateProfileInput): Promise<{ id: string; content: string }>;
+}
 
 export interface EnsureSigningInput {
   appName: string;
@@ -23,7 +29,7 @@ export interface SigningDependencies {
 }
 
 export async function ensureSigning(
-  client: AppleClient,
+  client: SigningClient,
   input: EnsureSigningInput,
   dependencies: SigningDependencies,
   existing?: SigningAssets,
@@ -165,12 +171,9 @@ async function installProfile(
 function readProfileUuid(profileDump: string): string {
   const match = profileDump.match(/<key>UUID<\/key>\s*<string>([^<]+)<\/string>/);
   const uuid = match?.[1];
+  const uuidMissing = uuid == null || uuid.length == 0;
 
-  if (uuid == null) {
-    throw new Error('Could not read the UUID from the provisioning profile.');
-  }
-
-  if (uuid.length == 0) {
+  if (uuidMissing) {
     throw new Error('Could not read the UUID from the provisioning profile.');
   }
 
@@ -182,12 +185,9 @@ function readProfileTeamId(profileDump: string): string {
     /<key>TeamIdentifier<\/key>\s*<array>\s*<string>([^<]+)<\/string>/,
   );
   const teamId = match?.[1];
+  const teamIdMissing = teamId == null || teamId.length == 0;
 
-  if (teamId == null) {
-    throw new Error('Could not read the team ID from the provisioning profile.');
-  }
-
-  if (teamId.length == 0) {
+  if (teamIdMissing) {
     throw new Error('Could not read the team ID from the provisioning profile.');
   }
 

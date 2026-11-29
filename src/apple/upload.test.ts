@@ -5,8 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import type { AppleClient, AppleDocument } from './client.ts';
-import { uploadIpa, waitForBuild } from './upload.ts';
+import { readObject } from '../values.ts';
+import type { AppleDocument } from './client.ts';
+import { uploadIpa, waitForBuild, type AppleUploadClient } from './upload.ts';
 
 test('uploadIpa sends reserved chunks and commits the checksum', async function upload(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-upload-'));
@@ -15,7 +16,7 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
   await writeFile(ipaPath, bytes);
   const uploaded: Buffer[] = [];
   let commitDocument: Record<string, unknown> | null = null;
-  const client = {
+  const client: AppleUploadClient = {
     async request(method: string, path: string, document?: unknown): Promise<AppleDocument> {
       if (method == 'POST' && path == '/buildUploads') {
         return { data: [{ id: 'build-upload', attributes: {} }] };
@@ -49,23 +50,33 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
         };
       }
 
-      commitDocument = document as Record<string, unknown>;
+      commitDocument = readObject(document, 'commit document');
 
       return { data: [] };
     },
-  } as unknown as AppleClient;
-  const fetchImpl = async function fakeFetch(input, init) {
-    const isUploadPartUrl = ['https://upload.example/one', 'https://upload.example/two'].includes(
-      String(input),
-    );
+    async findBuild() {
+      return null;
+    },
+  };
+  async function fakeFetch(
+    input: Parameters<typeof fetch>[0],
+    init?: RequestInit,
+  ): Promise<Response> {
+    const uploadPartUrlKnown = [
+      'https://upload.example/one',
+      'https://upload.example/two',
+    ].includes(String(input));
 
-    assert.equal(isUploadPartUrl, true);
-    const headers = init?.headers as Record<string, string>;
-    assert.equal(headers['x-part'] ?? 'two', String(input).endsWith('one') ? 'one' : 'two');
-    uploaded.push(Buffer.from(init?.body as Uint8Array));
+    assert.equal(uploadPartUrlKnown, true);
+    const headers = new Headers(init?.headers);
+    const expectedHeader = String(input).endsWith('one') ? 'one' : 'two';
+
+    assert.equal(headers.get('x-part') ?? 'two', expectedHeader);
+    uploaded.push(readUploadPart(init?.body));
 
     return new Response(null, { status: 200 });
-  } as typeof fetch;
+  }
+
   await uploadIpa(
     client,
     {
@@ -75,11 +86,9 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
       buildNumber: 1,
       ipaPath,
     },
-    { fetchImpl },
+    { fetchImpl: fakeFetch },
   );
-  const committedAttributes = (commitDocument?.['data'] as unknown as Record<string, unknown>)?.[
-    'attributes'
-  ] as Record<string, unknown>;
+  const committedAttributes = readCommittedAttributes(commitDocument);
 
   assert.equal(uploaded.length, 2);
   assert.equal(Buffer.concat(uploaded).toString('utf8'), 'hello world');
@@ -92,7 +101,10 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
 
 test('waitForBuild polls until the build is valid', async function wait(): Promise<void> {
   let findCalls = 0;
-  const client = {
+  const client: AppleUploadClient = {
+    async request(): Promise<AppleDocument> {
+      return { data: [] };
+    },
     async findBuild() {
       findCalls += 1;
 
@@ -100,7 +112,7 @@ test('waitForBuild polls until the build is valid', async function wait(): Promi
         ? { id: 'build-1', attributes: { processingState: 'PROCESSING' } }
         : { id: 'build-2', attributes: { processingState: 'VALID' } };
     },
-  } as unknown as AppleClient;
+  };
   const build = await waitForBuild(client, 'app-1', '1.0.0', 1, {
     sleep: async function noSleep(): Promise<void> {},
   });
@@ -108,3 +120,35 @@ test('waitForBuild polls until the build is valid', async function wait(): Promi
   assert.equal(build.id, 'build-2');
   assert.equal(findCalls, 2);
 });
+
+function readUploadPart(uploadPart: RequestInit['body']): Buffer {
+  if (uploadPart == null) {
+    throw new Error('The upload part has no body.');
+  }
+
+  if (typeof uploadPart == 'string') {
+    return Buffer.from(uploadPart);
+  }
+
+  if (uploadPart instanceof ArrayBuffer) {
+    return Buffer.from(uploadPart);
+  }
+
+  if (ArrayBuffer.isView(uploadPart)) {
+    return Buffer.from(uploadPart.buffer, uploadPart.byteOffset, uploadPart.byteLength);
+  }
+
+  throw new Error('Unexpected upload body.');
+}
+
+function readCommittedAttributes(
+  document: Record<string, unknown> | null,
+): Record<string, unknown> {
+  if (document == null) {
+    throw new Error('The commit document was not captured.');
+  }
+
+  const commitResource = readObject(document['data'], 'commit resource');
+
+  return readObject(commitResource['attributes'], 'commit attributes');
+}
