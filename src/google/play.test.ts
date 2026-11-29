@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { releaseToPlay, type PlayEditClient, type PlayRelease } from './play.ts';
+import { readPlayTrack, releaseToPlay, type PlayEditClient, type PlayRelease } from './play.ts';
 
 test('releaseToPlay validates, uploads, and commits a completed release', async function release(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-play-'));
@@ -32,6 +32,9 @@ test('releaseToPlay validates, uploads, and commits a completed release', async 
         },
       },
       tracks: {
+        async get() {
+          return { data: { track: 'production', releases: [] } };
+        },
         async update(params) {
           calls.push('update');
           // This flow sends exactly one release in the track update.
@@ -80,6 +83,9 @@ test('releaseToPlay sends release notes and a staged rollout fraction', async fu
         },
       },
       tracks: {
+        async get() {
+          return { data: { track: 'production', releases: [] } };
+        },
         async update(params) {
           // This flow sends exactly one release in the track update.
           capturedRelease = params.requestBody.releases[0] ?? null;
@@ -109,5 +115,69 @@ test('releaseToPlay sends release notes and a staged rollout fraction', async fu
     status: 'inProgress',
     userFraction: 0.1,
     releaseNotes: [{ language: 'en-US', text: 'Faster startup.' }],
+  });
+});
+
+test('readPlayTrack opens an edit without committing and returns releases', async function track(): Promise<void> {
+  const calls: string[] = [];
+  const client: PlayEditClient = {
+    edits: {
+      async insert() {
+        calls.push('insert');
+
+        return { data: { id: 'read-edit' } };
+      },
+      async validate() {
+        calls.push('validate');
+      },
+      bundles: {
+        async upload() {
+          calls.push('upload');
+
+          return { data: { versionCode: 1 } };
+        },
+      },
+      tracks: {
+        async get(params) {
+          calls.push('get');
+          assert.equal(params.editId, 'read-edit');
+          assert.equal(params.track, 'production');
+
+          return {
+            data: {
+              track: 'production',
+              releases: [
+                {
+                  versionCodes: ['12'],
+                  status: 'inProgress',
+                  userFraction: 0.1,
+                  releaseNotes: [{ language: 'en-US', text: 'Faster startup.' }],
+                },
+              ],
+            },
+          };
+        },
+        async update() {
+          calls.push('update');
+        },
+      },
+      async commit() {
+        calls.push('commit');
+      },
+    },
+  };
+  const status = await readPlayTrack(client, 'com.demo.app', 'production');
+
+  assert.deepEqual(calls, ['insert', 'get']);
+  assert.deepEqual(status, {
+    track: 'production',
+    releases: [
+      {
+        versionCodes: ['12'],
+        status: 'inProgress',
+        userFraction: 0.1,
+        releaseNotes: [{ language: 'en-US', text: 'Faster startup.' }],
+      },
+    ],
   });
 });

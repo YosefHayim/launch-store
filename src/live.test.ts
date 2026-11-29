@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+import { generateKeyPairSync } from 'node:crypto';
+import test from 'node:test';
+
+import type { AppleCredentials, LaunchConfig } from './types.ts';
+import { readLiveStatus } from './live.ts';
+import type { PlayEditClient } from './google/play.ts';
+
+const config: LaunchConfig = {
+  name: 'Demo',
+  projectPath: '.',
+  ios: {
+    name: 'Demo',
+    bundleId: 'com.demo.app',
+    version: '1.0.0',
+    buildNumber: 1,
+    scheme: 'Demo',
+    projectPath: '.',
+  },
+  android: {
+    name: 'Demo',
+    packageName: 'com.demo.app',
+    version: '1.0.0',
+    versionCode: 1,
+    track: 'production',
+    projectPath: '.',
+  },
+};
+
+test('readLiveStatus reads both stores without publishing', async function live(): Promise<void> {
+  const playCalls: string[] = [];
+  const playClient: PlayEditClient = {
+    edits: {
+      async insert() {
+        playCalls.push('insert');
+
+        return { data: { id: 'read-edit' } };
+      },
+      async validate() {
+        playCalls.push('validate');
+      },
+      bundles: {
+        async upload() {
+          playCalls.push('upload');
+
+          return { data: { versionCode: 1 } };
+        },
+      },
+      tracks: {
+        async get() {
+          playCalls.push('get');
+
+          return { data: { track: 'production', releases: [] } };
+        },
+        async update() {
+          playCalls.push('update');
+        },
+      },
+      async commit() {
+        playCalls.push('commit');
+      },
+    },
+  };
+  const status = await readLiveStatus(config, {
+    appleCredentials: createCredentials(),
+    appleFetch: async function appleFetch(input): Promise<Response> {
+      const url = String(input);
+
+      if (url.includes('/apps?')) {
+        return documentResponse({ data: [{ id: 'app-1', attributes: { name: 'Demo' } }] });
+      }
+
+      if (url.includes('/appStoreVersions?')) {
+        return documentResponse({
+          data: [{ id: 'version-1', attributes: { versionString: '1.0.0' } }],
+        });
+      }
+
+      if (url.includes('/build?')) {
+        return documentResponse({
+          data: { id: 'build-2', attributes: { version: '2', processingState: 'VALID' } },
+        });
+      }
+
+      if (url.includes('/reviewSubmissions?')) {
+        return documentResponse({ data: [] });
+      }
+
+      return documentResponse({ data: [] }, 404);
+    },
+    async googleServiceAccount() {
+      return '{}';
+    },
+    createPlayClient() {
+      return playClient;
+    },
+  });
+
+  assert.equal(status.ios?.buildNumber, '2');
+  assert.equal(status.ios?.version, '1.0.0');
+  assert.deepEqual(status.android, { track: 'production', releases: [] });
+  assert.deepEqual(playCalls, ['insert', 'get']);
+});
+
+function createCredentials(): AppleCredentials {
+  const pair = generateKeyPairSync('ec', {
+    namedCurve: 'prime256v1',
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+  });
+
+  return { keyId: 'KEY', issuerId: 'ISSUER', privateKey: pair.privateKey };
+}
+
+function documentResponse(document: unknown, status = 200): Response {
+  return new Response(JSON.stringify(document), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}

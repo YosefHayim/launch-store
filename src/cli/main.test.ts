@@ -17,6 +17,9 @@ test('runCli prints the four-command help', async function help(): Promise<void>
   assert.match(lines[0] ?? '', /doctor/);
   assert.match(lines[0] ?? '', /ship/);
   assert.match(lines[0] ?? '', /status/);
+  assert.match(lines[0] ?? '', /--json/);
+  assert.match(lines[0] ?? '', /--live/);
+  assert.match(lines[0] ?? '', /--readiness/);
 });
 
 test('runCli rejects an invalid platform with a usage error', async function invalidPlatform(): Promise<void> {
@@ -29,4 +32,16 @@ test('runCli rejects a missing config value', async function missingConfig(): Pr
   await assert.rejects(function parseMissingConfig() {
     return runCli(['doctor', '--config']);
   }, /--config needs a path/);
+});
+
+test('runCli rejects live status on other commands', async function badLive(): Promise<void> {
+  await assert.rejects(function parseBadLive() {
+    return runCli(['doctor', '--live']);
+  }, /--live is only available for status/);
+});
+
+test('runCli rejects conflicting status modes', async function badStatusModes(): Promise<void> {
+  await assert.rejects(function parseBothModes() {
+    return runCli(['status', '--live', '--readiness']);
+  }, /Use --live or --readiness/);
 });

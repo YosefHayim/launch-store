@@ -26,6 +26,11 @@ export interface PlayRelease {
   releaseNotes?: PlayReleaseNotes[];
 }
 
+export interface PlayTrackStatus {
+  track: string;
+  releases: PlayRelease[];
+}
+
 export interface PlayEditClient {
   edits: {
     /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/insert */
@@ -44,6 +49,13 @@ export interface PlayEditClient {
     };
 
     tracks: {
+      /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/get */
+      get(params: {
+        packageName: string;
+        editId: string;
+        track: string;
+      }): Promise<{ data: unknown }>;
+
       /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/update */
       update(params: {
         packageName: string;
@@ -88,6 +100,9 @@ export function createPlayClient(serviceAccountJson: string): PlayEditClient {
         },
       },
       tracks: {
+        async get(params) {
+          return client.edits.tracks.get(params);
+        },
         async update(params) {
           await client.edits.tracks.update(params);
         },
@@ -96,6 +111,44 @@ export function createPlayClient(serviceAccountJson: string): PlayEditClient {
         await client.edits.commit(params);
       },
     },
+  };
+}
+
+/**
+ * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/insert
+ * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/get
+ */
+export async function readPlayTrack(
+  client: PlayEditClient,
+  packageName: string,
+  track: string,
+): Promise<PlayTrackStatus> {
+  // A read opens an edit but never validates, commits, or publishes it.
+  const edit = await client.edits.insert({ packageName });
+  const editId = edit.data.id;
+
+  if (editId == null) {
+    throw new Error('Google Play opened an edit without an id.');
+  }
+
+  const trackResult = await client.edits.tracks.get({ packageName, editId, track });
+  const fields = readObject(trackResult.data, 'Play track');
+  const releasesValue = fields['releases'];
+  const releases: PlayRelease[] = [];
+
+  if (Array.isArray(releasesValue)) {
+    for (const value of releasesValue) {
+      const release = readPlayRelease(value);
+
+      if (release != null) {
+        releases.push(release);
+      }
+    }
+  }
+
+  return {
+    track: readText(fields, 'track') ?? track,
+    releases,
   };
 }
 
@@ -175,6 +228,62 @@ function readReleaseStatus(app: AndroidConfig): string {
   }
 
   return 'completed';
+}
+
+function readPlayRelease(value: unknown): PlayRelease | null {
+  const fields = readObject(value, 'Play release');
+  const status = readText(fields, 'status');
+  const versionCodesValue = fields['versionCodes'];
+
+  if (status == null || !Array.isArray(versionCodesValue)) {
+    return null;
+  }
+
+  const release: PlayRelease = {
+    status,
+    versionCodes: readStringList(versionCodesValue),
+  };
+  const fraction = fields['userFraction'];
+
+  if (typeof fraction == 'number' && fraction > 0 && fraction < 1) {
+    release.userFraction = fraction;
+  }
+
+  const notesValue = fields['releaseNotes'];
+
+  if (Array.isArray(notesValue)) {
+    release.releaseNotes = readPlayReleaseNotes(notesValue);
+  }
+
+  return release;
+}
+
+function readStringList(values: readonly unknown[]): string[] {
+  const list: string[] = [];
+
+  for (const value of values) {
+    if (typeof value == 'string' && value.length > 0) {
+      list.push(value);
+    }
+  }
+
+  return list;
+}
+
+function readPlayReleaseNotes(values: readonly unknown[]): PlayReleaseNotes[] {
+  const notes: PlayReleaseNotes[] = [];
+
+  for (const value of values) {
+    const fields = readObject(value, 'Play release note');
+    const language = readText(fields, 'language');
+    const text = readText(fields, 'text');
+
+    if (language != null && text != null) {
+      notes.push({ language, text });
+    }
+  }
+
+  return notes;
 }
 
 function readServiceAccount(text: string): { client_email: string; private_key: string } {

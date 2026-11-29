@@ -21,6 +21,17 @@ export interface AppleResource {
   attributes: Record<string, unknown>;
 }
 
+export interface AppleLiveState {
+  appId: string | null;
+  version: string | null;
+  appStoreState: string | null;
+  releaseType: string | null;
+  buildNumber: string | null;
+  buildProcessingState: string | null;
+  reviewState: string | null;
+  phasedReleaseState: string | null;
+}
+
 export interface AppleClientOptions {
   fetchImpl?: typeof fetch;
   sleep?: (milliseconds: number) => Promise<void>;
@@ -72,6 +83,14 @@ export interface AppleReleaseClient {
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds */
   findBuild(appId: string, version: string, buildNumber: number): Promise<AppleResource | null>;
+
+  /**
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-appstoreversions
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversions-_id_-build
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-reviewsubmissions
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversions-_id_-appstoreversionphasedrelease
+   */
+  readStoreState(appId: string, version: string): Promise<AppleLiveState>;
 
   /**
    * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-reviewsubmissions
@@ -280,6 +299,53 @@ export class AppleClient implements AppleReleaseClient {
   }
 
   /**
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-appstoreversions
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversions-_id_-build
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-reviewsubmissions
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversions-_id_-appstoreversionphasedrelease
+   */
+  async readStoreState(appId: string, version: string): Promise<AppleLiveState> {
+    const versions = readResourceList(
+      await this.request(
+        'GET',
+        `/apps/${appId}/appStoreVersions?limit=50&fields[appStoreVersions]=versionString,appStoreState,releaseType`,
+      ),
+    );
+    const current =
+      versions.find(function versionMatches(resource) {
+        return readAttribute(resource, 'versionString') == version;
+      }) ?? versions[0];
+
+    if (current == null) {
+      return emptyAppleLiveState(appId);
+    }
+
+    const build = readSingleResource(
+      await this.request(
+        'GET',
+        `/appStoreVersions/${current.id}/build?fields[builds]=version,processingState`,
+      ),
+    );
+    const reviews = readResourceList(
+      await this.request(
+        'GET',
+        `/apps/${appId}/reviewSubmissions?limit=1&sort=-createdDate&fields[reviewSubmissions]=state`,
+      ),
+    );
+
+    return {
+      appId,
+      version: readAttribute(current, 'versionString'),
+      appStoreState: readAttribute(current, 'appStoreState'),
+      releaseType: readAttribute(current, 'releaseType'),
+      buildNumber: build == null ? null : readAttribute(build, 'version'),
+      buildProcessingState: build == null ? null : readAttribute(build, 'processingState'),
+      reviewState: reviews[0] == null ? null : readAttribute(reviews[0], 'state'),
+      phasedReleaseState: await this.readPhasedReleaseState(current.id),
+    };
+  }
+
+  /**
    * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-reviewsubmissions
    * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-reviewsubmissionitems
    * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-reviewsubmissions-_id_
@@ -313,6 +379,25 @@ export class AppleClient implements AppleReleaseClient {
     });
 
     return submission.id;
+  }
+
+  private async readPhasedReleaseState(versionId: string): Promise<string | null> {
+    try {
+      const phased = readSingleResource(
+        await this.request(
+          'GET',
+          `/appStoreVersions/${versionId}/appStoreVersionPhasedRelease?fields[appStoreVersionPhasedReleases]=phasedReleaseState`,
+        ),
+      );
+
+      return phased == null ? null : readAttribute(phased, 'phasedReleaseState');
+    } catch (error) {
+      if (isMissingResource(error)) {
+        return null;
+      }
+
+      throw error;
+    }
   }
 
   private async readToken(): Promise<string> {
@@ -357,7 +442,7 @@ export class AppleClient implements AppleReleaseClient {
         return this.send(attempt + 1, method, pathOrUrl, init);
       }
 
-      throw new AppleRequestError(appleFailure(method, pathOrUrl, status, detail), status);
+      throw new Error(appleFailure(method, pathOrUrl, status, detail));
     }
 
     if (apiResult.status == 204) {
@@ -396,16 +481,6 @@ export function signAppleToken(credentials: AppleCredentials): string {
   return `${prefix}.${base64Url(signature)}`;
 }
 
-export class AppleRequestError extends Error {
-  readonly status: number;
-
-  constructor(message: string, status: number) {
-    super(message);
-    this.name = 'AppleRequestError';
-    this.status = status;
-  }
-}
-
 export function readResourceList(document: AppleDocument): AppleResource[] {
   const listed = document.data;
 
@@ -425,6 +500,33 @@ export function readCreatedResource(document: AppleDocument): AppleResource {
   }
 
   return created;
+}
+
+function readSingleResource(document: AppleDocument): AppleResource | null {
+  const resourceData = document.data;
+
+  if (resourceData == null || typeof resourceData != 'object' || Array.isArray(resourceData)) {
+    return null;
+  }
+
+  return readResourceEntry(resourceData);
+}
+
+function emptyAppleLiveState(appId: string): AppleLiveState {
+  return {
+    appId,
+    version: null,
+    appStoreState: null,
+    releaseType: null,
+    buildNumber: null,
+    buildProcessingState: null,
+    reviewState: null,
+    phasedReleaseState: null,
+  };
+}
+
+function isMissingResource(error: unknown): boolean {
+  return error instanceof Error && error.message.includes('(404)');
 }
 
 export function readAttribute(resource: AppleResource, name: string): string | null {

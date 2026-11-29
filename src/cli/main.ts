@@ -29,6 +29,9 @@ interface Flags {
   config?: string;
   platform?: Platform;
   yes: boolean;
+  json: boolean;
+  live: boolean;
+  readiness: boolean;
 }
 
 type Command = 'init' | 'doctor' | 'ship' | 'status';
@@ -71,6 +74,7 @@ export async function runCli(
   }
 
   const flags = parseFlags(argv.slice(1));
+  validateFlags(command, flags);
   const initRequested = command == 'init';
 
   if (initRequested) {
@@ -82,7 +86,12 @@ export async function runCli(
   const doctorRequested = command == 'doctor';
 
   if (doctorRequested) {
-    await runDoctorCommand({ ui, ...(flags.config == null ? {} : { configPath: flags.config }) });
+    await runDoctorCommand({
+      ui,
+      out,
+      json: flags.json,
+      ...(flags.config == null ? {} : { configPath: flags.config }),
+    });
 
     return;
   }
@@ -100,7 +109,14 @@ export async function runCli(
     return;
   }
 
-  await runStatusCommand({ ui, ...(flags.config == null ? {} : { configPath: flags.config }) });
+  await runStatusCommand({
+    ui,
+    out,
+    json: flags.json,
+    live: flags.live,
+    readiness: flags.readiness,
+    ...(flags.config == null ? {} : { configPath: flags.config }),
+  });
 }
 
 function isCommand(value: string): value is Command {
@@ -108,7 +124,7 @@ function isCommand(value: string): value is Command {
 }
 
 function parseFlags(args: readonly string[]): Flags {
-  const flags: Flags = { yes: false };
+  const flags: Flags = { yes: false, json: false, live: false, readiness: false };
   let index = 0;
 
   while (index < args.length) {
@@ -120,6 +136,27 @@ function parseFlags(args: readonly string[]): Flags {
 
     if (['--yes', '-y'].includes(flag)) {
       flags.yes = true;
+      index += 1;
+
+      continue;
+    }
+
+    if (flag == '--json') {
+      flags.json = true;
+      index += 1;
+
+      continue;
+    }
+
+    if (flag == '--live') {
+      flags.live = true;
+      index += 1;
+
+      continue;
+    }
+
+    if (flag == '--readiness') {
+      flags.readiness = true;
       index += 1;
 
       continue;
@@ -161,6 +198,34 @@ function parseFlags(args: readonly string[]): Flags {
   return flags;
 }
 
+function validateFlags(command: Command, flags: Flags): void {
+  const jsonSupported = command == 'doctor' || command == 'status';
+
+  if (flags.json && !jsonSupported) {
+    throw new UsageError(`--json is not available for ${command}.`);
+  }
+
+  if (flags.live && command != 'status') {
+    throw new UsageError('--live is only available for status.');
+  }
+
+  if (flags.readiness && command != 'status') {
+    throw new UsageError('--readiness is only available for status.');
+  }
+
+  if (flags.live && flags.readiness) {
+    throw new UsageError('Use --live or --readiness, not both.');
+  }
+
+  if (flags.platform != null && command != 'ship') {
+    throw new UsageError('--platform is only available for ship.');
+  }
+
+  if (flags.yes && command != 'ship') {
+    throw new UsageError('--yes is only available for ship.');
+  }
+}
+
 function readPlatform(value: string | undefined): Platform | null {
   if (value == 'ios') {
     return 'ios';
@@ -184,8 +249,11 @@ Commands:
 
 Flags:
   --config <path>       Use another launch.config.ts
-  --platform ios|android Ship one platform
-  -y, --yes             Skip confirmation prompts (CI)
+  --platform ios|android Ship one platform (ship only)
+  -y, --yes             Skip confirmation prompts (ship only)
+  --json                Machine-readable output (doctor, status)
+  --live                Read live store state (status only)
+  --readiness           List remaining manual blockers (status only)
 
 One-time UI: create an ASC API key, create the App Store app record, accept agreements/tax/banking.
 `;

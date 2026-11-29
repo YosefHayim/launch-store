@@ -1,16 +1,38 @@
 import { loadConfig } from '../config.ts';
 import { runDoctor, type DoctorCheck } from '../apple/doctor.ts';
+import { manualBlockersFor } from '../readiness.ts';
+import type { LaunchConfig } from '../types.ts';
 import type { CliUi } from './ui.ts';
+import { writeJson } from './json.ts';
 
 export interface DoctorCommandOptions {
   ui: CliUi;
+  out?: (message: string) => void;
+  json?: boolean;
+  config?: LaunchConfig;
   configPath?: string;
-  checks?: (config: Awaited<ReturnType<typeof loadConfig>>) => Promise<DoctorCheck[]>;
+  checks?: (config: LaunchConfig) => Promise<DoctorCheck[]>;
 }
 
 export async function runDoctorCommand(options: DoctorCommandOptions): Promise<void> {
-  const config = await loadConfig(options.configPath);
+  const config = options.config ?? (await loadConfig(options.configPath));
   const checks = await (options.checks ?? runDoctor)(config);
+  const failures = checks.filter(function isFailure(check) {
+    return check.status == 'fail';
+  });
+
+  if (options.json == true) {
+    const out = options.out ?? console.log;
+
+    writeJson(out, 'doctor', {
+      ok: failures.length == 0,
+      checks,
+      manualBlockers: manualBlockersFor(config, checks),
+    });
+
+    return;
+  }
+
   options.ui.intro('launch doctor');
 
   checks.forEach(function print(check) {
@@ -30,9 +52,6 @@ export async function runDoctorCommand(options: DoctorCommandOptions): Promise<v
     options.ui.error(message);
   });
 
-  const failures = checks.filter(function isFailure(check) {
-    return check.status == 'fail';
-  });
   options.ui.outro(
     failures.length == 0 ? 'Ready to ship.' : `${String(failures.length)} check(s) need attention.`,
   );

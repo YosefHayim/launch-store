@@ -48,6 +48,72 @@ test('request retries a transient App Store Connect failure', async function ret
   assert.equal(urls.length, 2);
 });
 
+test('request throws a plain error with the store status and detail', async function requestFailure(): Promise<void> {
+  const client = new AppleClient(credentials, {
+    async fetchImpl(): Promise<Response> {
+      return jsonDocument({ errors: [{ detail: 'Forbidden resource' }] }, 403);
+    },
+  });
+
+  await assert.rejects(function readForbidden() {
+    return client.findApp('com.demo.app');
+  }, /App Store Connect GET \/apps.*\(403\): Forbidden resource/);
+});
+
+test('readStoreState returns live version, build, review, and phased-release state', async function liveState(): Promise<void> {
+  const client = new AppleClient(credentials, {
+    async fetchImpl(input: Parameters<typeof fetch>[0]): Promise<Response> {
+      const url = String(input);
+
+      if (url.includes('/appStoreVersions?')) {
+        return jsonDocument({
+          data: [
+            {
+              id: 'version-1',
+              attributes: {
+                versionString: '1.2.0',
+                appStoreState: 'WAITING_FOR_REVIEW',
+                releaseType: 'AFTER_APPROVAL',
+              },
+            },
+          ],
+        });
+      }
+
+      if (url.includes('/appStoreVersions/version-1/build?')) {
+        return jsonDocument({
+          data: { id: 'build-7', attributes: { version: '7', processingState: 'VALID' } },
+        });
+      }
+
+      if (url.includes('/reviewSubmissions?')) {
+        return jsonDocument({
+          data: [{ id: 'submission-1', attributes: { state: 'InReview' } }],
+        });
+      }
+
+      return jsonDocument({
+        data: {
+          id: 'phased-1',
+          attributes: { phasedReleaseState: 'INACTIVE' },
+        },
+      });
+    },
+  });
+  const state = await client.readStoreState('app-1', '1.2.0');
+
+  assert.deepEqual(state, {
+    appId: 'app-1',
+    version: '1.2.0',
+    appStoreState: 'WAITING_FOR_REVIEW',
+    releaseType: 'AFTER_APPROVAL',
+    buildNumber: '7',
+    buildProcessingState: 'VALID',
+    reviewState: 'InReview',
+    phasedReleaseState: 'INACTIVE',
+  });
+});
+
 test('ensureVersion creates a version and attaches the processed build', async function ensureVersion(): Promise<void> {
   const calls: { method: string; url: string; sentDocument: string }[] = [];
   const client = new AppleClient(credentials, {

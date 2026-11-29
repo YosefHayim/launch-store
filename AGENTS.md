@@ -4,7 +4,8 @@ Working rules for this rebuild branch. Usage is in `README.md`.
 
 ## Product shape
 
-- The CLI has four commands: `init`, `doctor`, `ship`, `status`.
+- The CLI starts with four commands: `init`, `doctor`, `ship`, `status`.
+- Approved growth adds narrow roots `rollout`, `testflight`, `listing`, and `catalog`, one workflow family each. Do not add a root per endpoint.
 - `ship` owns the release path. Do not split it back into build/release steps.
 - Minimize store UI. Automate every App Store Connect or Play step the APIs support.
 - Keep the dependency surface small: `@clack/prompts` and `@googleapis/androidpublisher` only.

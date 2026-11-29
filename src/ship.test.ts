@@ -65,6 +65,18 @@ test('ship builds, uploads, attaches the build, and submits iOS', async function
     async findBuild() {
       return { id: 'build-1', attributes: { processingState: 'VALID' } };
     },
+    async readStoreState(appId, version) {
+      return {
+        appId,
+        version,
+        appStoreState: null,
+        releaseType: null,
+        buildNumber: null,
+        buildProcessingState: null,
+        reviewState: null,
+        phasedReleaseState: null,
+      };
+    },
     async ensureVersion() {
       return 'version-1';
     },

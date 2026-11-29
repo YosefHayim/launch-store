@@ -22,7 +22,15 @@ launch ship --platform ios
 launch ship --platform android
 launch ship --yes              # non-interactive / CI
 launch doctor --config ./apps/demo/launch.config.ts
+launch doctor --json
+launch status --json
+launch status --live --json    # query live Apple/Play state; no release side effects
+launch status --readiness --json
 ```
+
+`--json` emits `{ "schemaVersion": 1, ... }`. Exit codes are `0` for success, `1` for runtime or preflight failure, and `2` for usage errors. `--live` opens a transient Play edit for the read but never validates or commits it.
+
+Approved next roots, added one workflow family at a time: `rollout`, `testflight`, `listing`, and `catalog`. There is no root per store endpoint.
 
 ## What still needs the store UI
 
@@ -116,7 +124,8 @@ pnpm launch --help
 
 Included:
 
-- Four commands: `init`, `doctor`, `ship`, `status`
+- Four stable commands: `init`, `doctor`, `ship`, `status`
+- `--json` output, live read-only status, and exact manual-blocker reporting
 - iOS signing through the App Store Connect API
 - iOS build upload, automatic release timing, and App Review submission
 - Android AAB upload, release notes, staged rollout, and track release through the official Google SDK
