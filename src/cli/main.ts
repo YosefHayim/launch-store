@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// A four-word CLI. No Commander; errors map to exit codes 1 and 2.
+// A small command tree. No Commander; errors map to exit codes 1 and 2.
 
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -9,6 +9,7 @@ import type { Platform } from '../types.ts';
 import { readJson, readObject, readText } from '../values.ts';
 import { runDoctorCommand } from './doctor.ts';
 import { runInit } from './init.ts';
+import { type RolloutAction, runRolloutCommand } from './rollout.ts';
 import { runShipCommand } from './ship.ts';
 import { runStatusCommand } from './status.ts';
 import { createCliUi, type CliUi } from './ui.ts';
@@ -29,13 +30,15 @@ function isUsageError(error: unknown): boolean {
 interface Flags {
   config?: string;
   platform?: Platform;
+  versionCode?: string;
   yes: boolean;
   json: boolean;
   live: boolean;
   readiness: boolean;
+  dryRun: boolean;
 }
 
-type Command = 'init' | 'doctor' | 'ship' | 'status';
+type Command = 'init' | 'doctor' | 'ship' | 'status' | 'rollout';
 
 export async function runCli(
   argv: readonly string[],
@@ -74,8 +77,10 @@ export async function runCli(
     throw usageError(`Unknown command ${command}.`);
   }
 
-  const flags = parseFlags(argv.slice(1));
-  validateFlags(command, flags);
+  const rolloutAction = command == 'rollout' ? readRolloutAction(argv[1]) : null;
+  const flagStart = command == 'rollout' ? 2 : 1;
+  const flags = parseFlags(argv.slice(flagStart));
+  validateFlags(command, rolloutAction, flags);
   const initRequested = command == 'init';
 
   if (initRequested) {
@@ -103,8 +108,24 @@ export async function runCli(
     await runShipCommand({
       ui,
       yes: flags.yes,
+      dryRun: flags.dryRun,
       ...(flags.config == null ? {} : { configPath: flags.config }),
       ...(flags.platform == null ? {} : { platform: flags.platform }),
+    });
+
+    return;
+  }
+
+  if (command == 'rollout' && rolloutAction != null) {
+    await runRolloutCommand({
+      ui,
+      out,
+      action: rolloutAction,
+      yes: flags.yes,
+      json: flags.json,
+      ...(flags.config == null ? {} : { configPath: flags.config }),
+      ...(flags.platform == null ? {} : { platform: flags.platform }),
+      ...(flags.versionCode == null ? {} : { versionCode: flags.versionCode }),
     });
 
     return;
@@ -121,11 +142,31 @@ export async function runCli(
 }
 
 function isCommand(value: string): value is Command {
-  return value == 'init' || value == 'doctor' || value == 'ship' || value == 'status';
+  return (
+    value == 'init' ||
+    value == 'doctor' ||
+    value == 'ship' ||
+    value == 'status' ||
+    value == 'rollout'
+  );
+}
+
+function readRolloutAction(value: string | undefined): RolloutAction {
+  if (value == 'status' || value == 'hold' || value == 'resume' || value == 'schedule') {
+    return value;
+  }
+
+  throw usageError('rollout needs status, hold, resume, or schedule.');
 }
 
 function parseFlags(args: readonly string[]): Flags {
-  const flags: Flags = { yes: false, json: false, live: false, readiness: false };
+  const flags: Flags = {
+    yes: false,
+    json: false,
+    live: false,
+    readiness: false,
+    dryRun: false,
+  };
   let index = 0;
 
   while (index < args.length) {
@@ -163,6 +204,13 @@ function parseFlags(args: readonly string[]): Flags {
       continue;
     }
 
+    if (flag == '--dry-run') {
+      flags.dryRun = true;
+      index += 1;
+
+      continue;
+    }
+
     if (flag == '--config') {
       // Value flags consume the token after the flag name.
       const value = args[index + 1];
@@ -193,14 +241,27 @@ function parseFlags(args: readonly string[]): Flags {
       continue;
     }
 
+    if (flag == '--version-code') {
+      const value = args[index + 1];
+
+      if (value == null || !/^\d+$/.test(value)) {
+        throw usageError('--version-code needs a whole number.');
+      }
+
+      flags.versionCode = value;
+      index += 2;
+
+      continue;
+    }
+
     throw usageError(`Unknown flag ${flag}.`);
   }
 
   return flags;
 }
 
-function validateFlags(command: Command, flags: Flags): void {
-  const jsonSupported = command == 'doctor' || command == 'status';
+function validateFlags(command: Command, action: RolloutAction | null, flags: Flags): void {
+  const jsonSupported = command == 'doctor' || command == 'status' || command == 'rollout';
 
   if (flags.json && !jsonSupported) {
     throw usageError(`--json is not available for ${command}.`);
@@ -218,12 +279,24 @@ function validateFlags(command: Command, flags: Flags): void {
     throw usageError('Use --live or --readiness, not both.');
   }
 
-  if (flags.platform != null && command != 'ship') {
-    throw usageError('--platform is only available for ship.');
+  if (flags.platform != null && command != 'ship' && command != 'rollout') {
+    throw usageError('--platform is only available for ship and rollout.');
   }
 
-  if (flags.yes && command != 'ship') {
-    throw usageError('--yes is only available for ship.');
+  if (flags.dryRun && command != 'ship') {
+    throw usageError('--dry-run is only available for ship.');
+  }
+
+  if (flags.versionCode != null && command != 'rollout') {
+    throw usageError('--version-code is only available for rollout.');
+  }
+
+  if (flags.yes && command != 'ship' && command != 'rollout') {
+    throw usageError('--yes is only available for ship and rollout.');
+  }
+
+  if (command == 'rollout' && action != 'status' && action != null && flags.platform == null) {
+    throw usageError('--platform is required to change a rollout.');
   }
 }
 
@@ -243,18 +316,24 @@ function help(): string {
   return `launch — ship mobile apps with as little store UI as possible
 
 Commands:
-  init     Write launch.config.ts and save store credentials
-  doctor   Check tools, credentials, and App Store prerequisites
-  ship     Build, sign, upload, and submit for review
-  status   Show the last ship
+  init            Write launch.config.ts and save store credentials
+  doctor          Check tools, credentials, and App Store prerequisites
+  ship            Build, sign, upload, and submit for review
+  status          Show the last ship
+  rollout status  Read live phased-release or Play track state
+  rollout hold    Pause an Apple phased release or halt a Play rollout
+  rollout resume  Resume a paused or halted rollout
+  rollout schedule Start Apple's seven-day phased release (Play: manual blocker)
 
 Flags:
   --config <path>       Use another launch.config.ts
-  --platform ios|android Ship one platform (ship only)
-  -y, --yes             Skip confirmation prompts (ship only)
-  --json                Machine-readable output (doctor, status)
+  --platform ios|android Ship or roll out one platform
+  -y, --yes             Skip confirmation prompts (ship, rollout)
+  --json                Machine-readable output (doctor, status, rollout)
   --live                Read live store state (status only)
   --readiness           List remaining manual blockers (status only)
+  --dry-run             Preview ship steps without store changes (ship only)
+  --version-code <n>    Target one Play release (rollout only)
 
 One-time UI: create an ASC API key, create the App Store app record, accept agreements/tax/banking.
 `;

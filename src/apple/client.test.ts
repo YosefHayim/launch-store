@@ -199,6 +199,52 @@ test('submitForReview creates a submission and submits it', async function submi
   assert.deepEqual(methods, ['POST', 'POST', 'PATCH']);
 });
 
+test('phased release endpoints post, patch, and read documented shapes', async function phasedRelease(): Promise<void> {
+  const calls: { method: string; sentDocument: Record<string, unknown> }[] = [];
+  const client = new AppleClient(credentials, {
+    async fetchImpl(_input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> {
+      const method = init?.method ?? 'GET';
+      const sentDocument =
+        init?.body == null
+          ? {}
+          : readObject(readJson(String(init.body), 'phased request'), 'phased request');
+
+      calls.push({ method, sentDocument });
+
+      if (method == 'POST') {
+        return jsonDocument({
+          data: [{ id: 'phased-1', attributes: { phasedReleaseState: 'INACTIVE' } }],
+        });
+      }
+
+      return jsonDocument({
+        data: { id: 'phased-1', attributes: { phasedReleaseState: 'PAUSED' } },
+      });
+    },
+  });
+  const started = await client.startPhasedRelease('version-1');
+  const paused = await client.setPhasedReleaseState('phased-1', 'PAUSED');
+  const read = await client.readPhasedRelease('version-1');
+  const posted = readObject(calls[0]?.sentDocument['data'] ?? {}, 'posted data');
+  const relationships = readObject(posted['relationships'], 'relationships');
+  const relatedVersion = readObject(
+    readObject(relationships['appStoreVersion'], 'appStoreVersion')['data'],
+    'relationship data',
+  );
+  const patched = readObject(calls[1]?.sentDocument['data'] ?? {}, 'patched data');
+
+  assert.deepEqual(started, { id: 'phased-1', state: 'INACTIVE' });
+  assert.deepEqual(paused, { id: 'phased-1', state: 'PAUSED' });
+  assert.deepEqual(read, { id: 'phased-1', state: 'PAUSED' });
+  assert.equal(posted['type'], 'appStoreVersionPhasedReleases');
+  assert.equal(relatedVersion['id'], 'version-1');
+  assert.equal(relatedVersion['type'], 'appStoreVersions');
+  assert.equal(patched['id'], 'phased-1');
+  assert.deepEqual(readObject(patched['attributes'], 'attributes'), {
+    phasedReleaseState: 'PAUSED',
+  });
+});
+
 function createCredentials(): AppleCredentials {
   const pair = generateKeyPairSync('ec', {
     namedCurve: 'prime256v1',

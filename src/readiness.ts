@@ -19,6 +19,15 @@ const RESOLVED_BY_CHECK: Record<string, string> = {
   PLAY_SERVICE_ACCOUNT: 'google.serviceAccount',
 };
 
+export const PLAY_ROLLOUT_SCHEDULE: ManualBlocker = {
+  code: 'PLAY_ROLLOUT_SCHEDULE',
+  store: 'google',
+  label: 'Schedule the Play rollout in Play Console',
+  detail: 'The Play API changes live track state; it has no endpoint to schedule a future rollout.',
+  url: 'https://play.google.com/console',
+  source: 'https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/update',
+};
+
 export function manualBlockersFor(
   config: LaunchConfig,
   checks: readonly DoctorCheck[] = [],

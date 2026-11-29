@@ -4,7 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { readPlayTrack, releaseToPlay, type PlayEditClient, type PlayRelease } from './play.ts';
+import {
+  readPlayTrack,
+  releaseToPlay,
+  setPlayRollout,
+  type PlayEditClient,
+  type PlayRelease,
+} from './play.ts';
 
 test('releaseToPlay validates, uploads, and commits a completed release', async function release(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-play-'));
@@ -180,4 +186,81 @@ test('readPlayTrack opens an edit without committing and returns releases', asyn
       },
     ],
   });
+});
+
+function rolloutClient(releases: PlayRelease[]): {
+  client: PlayEditClient;
+  calls: string[];
+  updated: PlayRelease[];
+} {
+  const calls: string[] = [];
+  const updated: PlayRelease[] = [];
+
+  return {
+    calls,
+    updated,
+    client: {
+      edits: {
+        async insert() {
+          calls.push('insert');
+
+          return { data: { id: 'rollout-edit' } };
+        },
+        async validate() {
+          calls.push('validate');
+        },
+        bundles: {
+          async upload() {
+            return { data: {} };
+          },
+        },
+        tracks: {
+          async get() {
+            calls.push('get');
+
+            return { data: { track: 'production', releases } };
+          },
+          async update(params) {
+            calls.push('update');
+            updated.push(...params.requestBody.releases);
+          },
+        },
+        async commit() {
+          calls.push('commit');
+        },
+      },
+    },
+  };
+}
+
+test('setPlayRollout halts the active staged release and commits', async function halt(): Promise<void> {
+  const fixture = rolloutClient([
+    { versionCodes: ['12'], status: 'inProgress', userFraction: 0.05 },
+    { versionCodes: ['11'], status: 'completed' },
+  ]);
+  const status = await setPlayRollout(fixture.client, {
+    packageName: 'com.demo.app',
+    track: 'production',
+    status: 'halted',
+  });
+
+  assert.deepEqual(fixture.calls, ['insert', 'get', 'update', 'validate', 'commit']);
+  assert.deepEqual(fixture.updated, [
+    { versionCodes: ['12'], status: 'halted', userFraction: 0.05 },
+    { versionCodes: ['11'], status: 'completed' },
+  ]);
+  assert.equal(status.releases[0]?.status, 'halted');
+});
+
+test('setPlayRollout resumes a halted staged release at its fraction', async function resume(): Promise<void> {
+  const fixture = rolloutClient([{ versionCodes: ['12'], status: 'halted', userFraction: 0.1 }]);
+  await setPlayRollout(fixture.client, {
+    packageName: 'com.demo.app',
+    track: 'production',
+    status: 'resume',
+  });
+
+  assert.deepEqual(fixture.updated, [
+    { versionCodes: ['12'], status: 'inProgress', userFraction: 0.1 },
+  ]);
 });

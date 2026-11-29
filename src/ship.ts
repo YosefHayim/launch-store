@@ -12,7 +12,9 @@ import {
   systemSecretRunner,
   type SecretRunner,
 } from './keychain.ts';
+import { readLiveStatus, type LiveStatus } from './live.ts';
 import { systemRunner } from './process.ts';
+import { manualBlockersFor, type ManualBlocker } from './readiness.ts';
 import { readState, recordShip } from './state.ts';
 import type {
   AppleCredentials,
@@ -44,6 +46,81 @@ export interface ShipOptions {
   config: LaunchConfig;
   platforms: readonly Platform[];
   dependencies?: ShipDependencies;
+}
+
+export interface ShipPlanStep {
+  platform: Platform;
+  step: string;
+  detail: string;
+}
+
+export interface ShipPlan {
+  platforms: Platform[];
+  steps: ShipPlanStep[];
+  checks: DoctorCheck[];
+  live: LiveStatus;
+  manualBlockers: ManualBlocker[];
+}
+
+export interface PlanDependencies {
+  doctor?: (config: LaunchConfig) => Promise<DoctorCheck[]>;
+  liveReader?: (config: LaunchConfig) => Promise<LiveStatus>;
+}
+
+/** A read-only preview: no builds, uploads, commits, submissions, or state writes. */
+export async function planShip(
+  config: LaunchConfig,
+  platforms: readonly Platform[],
+  dependencies: PlanDependencies = {},
+): Promise<ShipPlan> {
+  const checks = await (dependencies.doctor ?? runDoctor)(config);
+  const live = await (dependencies.liveReader ?? readLiveStatus)(config);
+
+  return {
+    platforms: [...platforms],
+    steps: platforms.flatMap(function planPlatform(platform): ShipPlanStep[] {
+      if (platform == 'ios' && config.ios != null) {
+        return [
+          {
+            platform,
+            step: 'Build IPA',
+            detail: `Archive scheme ${config.ios.scheme} and export a distribution IPA.`,
+          },
+          {
+            platform,
+            step: 'Upload build',
+            detail: `Upload build ${String(config.ios.buildNumber)} for version ${config.ios.version}.`,
+          },
+          {
+            platform,
+            step: 'Submit for review',
+            detail: `Attach the build to ${config.ios.version} and submit (${config.ios.releaseType ?? 'afterApproval'}).`,
+          },
+        ];
+      }
+
+      if (platform == 'android' && config.android != null) {
+        return [
+          { platform, step: 'Build AAB', detail: 'Run the Gradle release bundle task.' },
+          {
+            platform,
+            step: 'Upload bundle',
+            detail: `Release on track ${config.android.track} at ${describeFraction(config.android.rolloutFraction)}.`,
+          },
+          { platform, step: 'Commit release', detail: 'Validate and commit the Play edit.' },
+        ];
+      }
+
+      return [];
+    }),
+    checks,
+    live,
+    manualBlockers: manualBlockersFor(config, checks),
+  };
+}
+
+function describeFraction(fraction: number | undefined): string {
+  return fraction == null ? '100%' : `${String(fraction * 100)}%`;
 }
 
 export async function ship(options: ShipOptions): Promise<ShipResult[]> {

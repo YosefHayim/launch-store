@@ -11,6 +11,10 @@ launch init     # write launch.config.ts, save credentials in the macOS keychain
 launch doctor   # check tools, credentials, and store prerequisites
 launch ship     # build, sign, upload, wait, attach, and submit
 launch status   # show the last ship
+launch rollout status   # read live phased-release or Play track state
+launch rollout hold     # pause an Apple phased release or halt a Play rollout
+launch rollout resume   # resume a paused or halted rollout
+launch rollout schedule # start Apple's seven-day phased release
 ```
 
 `ship` is the product. It does not ask you to run `build` and then `release`; one command takes a release from source to review/track.
@@ -20,17 +24,22 @@ Flags:
 ```bash
 launch ship --platform ios
 launch ship --platform android
+launch ship --dry-run          # read-only plan; no builds, uploads, or store changes
 launch ship --yes              # non-interactive / CI
 launch doctor --config ./apps/demo/launch.config.ts
 launch doctor --json
 launch status --json
 launch status --live --json    # query live Apple/Play state; no release side effects
 launch status --readiness --json
+launch rollout status --json
+launch rollout hold --platform ios --yes
+launch rollout resume --platform android --version-code 12 --yes --json
+launch rollout schedule --platform ios --yes
 ```
 
 `--json` emits `{ "schemaVersion": 1, ... }`. Exit codes are `0` for success, `1` for runtime or preflight failure, and `2` for usage errors. `--live` opens a transient Play edit for the read but never validates or commits it.
 
-Approved next roots, added one workflow family at a time: `rollout`, `testflight`, `listing`, and `catalog`. There is no root per store endpoint.
+`rollout` is the first added workflow root. Still to add one workflow family at a time: `testflight`, `listing`, and `catalog`. There is no root per store endpoint.
 
 ## What still needs the store UI
 
@@ -43,6 +52,8 @@ Three one-time Apple steps cannot be automated away with an App Store Connect AP
 After that, `launch ship` automates bundle ID creation, signing certificate creation, App Store provisioning profile creation, Xcode build/export, IPA upload, build-processing wait, version creation/attachment, release timing, and App Review submission. By default iOS versions are set to release automatically after approval; set `ios.releaseType` to `'manual'` if you want to press the final release button yourself.
 
 Android needs a Play service account with Android Publisher access. `init` stores it in the macOS keychain. `launch ship` opens a Play edit, uploads the AAB, updates the track, validates the edit, and commits it. Play release notes, staged rollouts, and a safe “error if changes are already in review” commit policy are config-driven.
+
+`launch rollout` covers post-release control that the APIs support: Apple phased-release scheduling, hold, and resume use the documented phased-release endpoints; Play hold and resume use `edits.tracks.update` plus validate and commit. Play has no public endpoint to schedule a future rollout, so `rollout schedule --platform android` returns the exact `PLAY_ROLLOUT_SCHEDULE` manual blocker with its source URL instead of pretending to automate it.
 
 ## Config
 
@@ -124,8 +135,8 @@ pnpm launch --help
 
 Included:
 
-- Four stable commands: `init`, `doctor`, `ship`, `status`
-- `--json` output, live read-only status, and exact manual-blocker reporting
+- Stable roots: `init`, `doctor`, `ship`, `status`, and `rollout`
+- `--json` output, live read-only status, read-only ship dry-run, and exact manual-blocker reporting with official source URLs
 - iOS signing through the App Store Connect API
 - iOS build upload, automatic release timing, and App Review submission
 - Android AAB upload, release notes, staged rollout, and track release through the official Google SDK

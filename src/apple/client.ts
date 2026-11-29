@@ -32,6 +32,13 @@ export interface AppleLiveState {
   phasedReleaseState: string | null;
 }
 
+export interface ApplePhasedRelease {
+  id: string;
+  state: string | null;
+}
+
+export type PhasedReleaseChange = 'PAUSED' | 'ACTIVE';
+
 export interface AppleClientOptions {
   fetchImpl?: typeof fetch;
   sleep?: (milliseconds: number) => Promise<void>;
@@ -83,6 +90,15 @@ export interface AppleReleaseClient {
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds */
   findBuild(appId: string, version: string, buildNumber: number): Promise<AppleResource | null>;
+
+  /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversions-_id_-appstoreversionphasedrelease */
+  readPhasedRelease(versionId: string): Promise<ApplePhasedRelease | null>;
+
+  /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appstoreversionphasedreleases */
+  startPhasedRelease(versionId: string): Promise<ApplePhasedRelease>;
+
+  /** @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appstoreversionphasedreleases-_id_ */
+  setPhasedReleaseState(releaseId: string, state: PhasedReleaseChange): Promise<ApplePhasedRelease>;
 
   /**
    * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-appstoreversions
@@ -332,6 +348,7 @@ export class AppleClient implements AppleReleaseClient {
         `/apps/${appId}/reviewSubmissions?limit=1&sort=-createdDate&fields[reviewSubmissions]=state`,
       ),
     );
+    const phased = await this.readPhasedRelease(current.id);
 
     return {
       appId,
@@ -341,7 +358,7 @@ export class AppleClient implements AppleReleaseClient {
       buildNumber: build == null ? null : readAttribute(build, 'version'),
       buildProcessingState: build == null ? null : readAttribute(build, 'processingState'),
       reviewState: reviews[0] == null ? null : readAttribute(reviews[0], 'state'),
-      phasedReleaseState: await this.readPhasedReleaseState(current.id),
+      phasedReleaseState: phased == null ? null : phased.state,
     };
   }
 
@@ -381,7 +398,8 @@ export class AppleClient implements AppleReleaseClient {
     return submission.id;
   }
 
-  private async readPhasedReleaseState(versionId: string): Promise<string | null> {
+  /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversions-_id_-appstoreversionphasedrelease */
+  async readPhasedRelease(versionId: string): Promise<ApplePhasedRelease | null> {
     try {
       const phased = readSingleResource(
         await this.request(
@@ -390,7 +408,7 @@ export class AppleClient implements AppleReleaseClient {
         ),
       );
 
-      return phased == null ? null : readAttribute(phased, 'phasedReleaseState');
+      return phased == null ? null : readPhasedReleaseResource(phased);
     } catch (error) {
       if (isMissingResource(error)) {
         return null;
@@ -398,6 +416,43 @@ export class AppleClient implements AppleReleaseClient {
 
       throw error;
     }
+  }
+
+  /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appstoreversionphasedreleases */
+  async startPhasedRelease(versionId: string): Promise<ApplePhasedRelease> {
+    const created = await this.request('POST', '/appStoreVersionPhasedReleases', {
+      data: {
+        type: 'appStoreVersionPhasedReleases',
+        attributes: { phasedReleaseState: 'INACTIVE' },
+        relationships: {
+          appStoreVersion: { data: { type: 'appStoreVersions', id: versionId } },
+        },
+      },
+    });
+
+    return readPhasedReleaseResource(readCreatedResource(created));
+  }
+
+  /** @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appstoreversionphasedreleases-_id_ */
+  async setPhasedReleaseState(
+    releaseId: string,
+    state: PhasedReleaseChange,
+  ): Promise<ApplePhasedRelease> {
+    const updated = readSingleResource(
+      await this.request('PATCH', `/appStoreVersionPhasedReleases/${releaseId}`, {
+        data: {
+          id: releaseId,
+          type: 'appStoreVersionPhasedReleases',
+          attributes: { phasedReleaseState: state },
+        },
+      }),
+    );
+
+    if (updated == null) {
+      throw new Error('App Store Connect returned no phased release.');
+    }
+
+    return readPhasedReleaseResource(updated);
   }
 
   private async readToken(): Promise<string> {
@@ -510,6 +565,10 @@ function readSingleResource(document: AppleDocument): AppleResource | null {
   }
 
   return readResourceEntry(resourceData);
+}
+
+function readPhasedReleaseResource(resource: AppleResource): ApplePhasedRelease {
+  return { id: resource.id, state: readAttribute(resource, 'phasedReleaseState') };
 }
 
 function emptyAppleLiveState(appId: string): AppleLiveState {
