@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import type { SecretRunner } from '../keychain.ts';
+import type { CommandRunner } from '../types.ts';
+import { ensureSigning, type SigningClient } from './signing.ts';
+
+test('ensureSigning creates a certificate and profile through ASC', async function createSigning(): Promise<void> {
+  const commands: string[] = [];
+  const runner: CommandRunner = {
+    async run(command, args) {
+      commands.push(`${command} ${args.join(' ')}`);
+
+      // The first arg selects the openssl subcommand.
+      if (command == 'openssl' && args[0] == 'req') {
+        // Output paths follow the -out and -keyout flag names.
+        await writeFile(args[args.indexOf('-out') + 1] ?? '', 'csr');
+        await writeFile(args[args.indexOf('-keyout') + 1] ?? '', 'key');
+      }
+
+      if (command == 'openssl' && args[0] == 'pkcs12') {
+        await writeFile(args[args.indexOf('-out') + 1] ?? '', 'p12');
+      }
+
+      if (command == 'security' && args[0] == 'cms') {
+        return {
+          stdout:
+            '<key>UUID</key><string>UUID-1</string><key>TeamIdentifier</key><array><string>TEAM1</string></array>',
+          stderr: '',
+        };
+      }
+
+      return { stdout: '', stderr: '' };
+    },
+  };
+  const items = new Map<string, string>();
+  const secrets: SecretRunner = {
+    async run(command, args) {
+      assert.equal(command, 'security');
+
+      if (args[0] == 'find-generic-password') {
+        throw Object.assign(new Error('missing'), { exitCode: 44 });
+      }
+
+      const accountIndex = args.indexOf('-a');
+      const valueIndex = args.indexOf('-w');
+      const account = args[accountIndex + 1] ?? '';
+      const value = args[valueIndex + 1] ?? '';
+      items.set(account, value);
+
+      return { stdout: '', stderr: '' };
+    },
+  };
+  const client: SigningClient = {
+    async findOrCreateBundleId() {
+      return 'bundle-1';
+    },
+    async createCertificate() {
+      return { id: 'cert-1', content: Buffer.from('certificate').toString('base64') };
+    },
+    async createProfile() {
+      return { id: 'profile-1', content: Buffer.from('profile').toString('base64') };
+    },
+  };
+  const homeDirectory = await mkdtemp(join(tmpdir(), 'launch-home-'));
+  const assets = await ensureSigning(
+    client,
+    { appName: 'Demo', bundleId: 'com.demo.app', version: '1.0.0' },
+    { runner, secrets, homeDirectory },
+  );
+
+  assert.equal(assets.bundleIdId, 'bundle-1');
+  assert.equal(assets.teamId, 'TEAM1');
+  assert.ok(
+    commands.some(function reqCommandFound(command) {
+      return command.startsWith('openssl req');
+    }),
+  );
+  assert.ok(
+    commands.some(function importCommandFound(command) {
+      return command.startsWith('security import');
+    }),
+  );
+  assert.ok(items.has('ios:com.demo.app:identity'));
+  const installed = await stat(
+    join(
+      homeDirectory,
+      'Library',
+      'MobileDevice',
+      'Provisioning Profiles',
+      'UUID-1.mobileprovision',
+    ),
+  );
+  assert.equal(installed.isFile(), true);
+  assert.equal(
+    await readFile(
+      join(
+        homeDirectory,
+        'Library',
+        'MobileDevice',
+        'Provisioning Profiles',
+        'UUID-1.mobileprovision',
+      ),
+      'utf8',
+    ),
+    'profile',
+  );
+});

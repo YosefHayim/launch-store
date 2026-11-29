@@ -1,20 +1,25 @@
 import { defineConfig } from 'launch-store';
 
 export default defineConfig({
-  credentials: 'local',
-  storage: 'local',
-  buildEngine: 'xcode',
-  profiles: {
-    production: {
-      name: 'production',
-      envFile: '.env.production',
-      ssl: true,
-      sizeBudgetMB: 200,
-    },
-    preview: {
-      name: 'preview',
-      envFile: '.env.preview',
-      sizeBudgetMB: 200,
-    },
+  name: 'Demo',
+  projectPath: '.',
+  ios: {
+    name: 'Demo',
+    bundleId: 'com.example.demo',
+    version: '1.0.0',
+    buildNumber: 1,
+    scheme: 'Demo',
+    projectPath: '.',
+    releaseType: 'afterApproval',
+  },
+  android: {
+    name: 'Demo',
+    packageName: 'com.example.demo',
+    version: '1.0.0',
+    versionCode: 1,
+    track: 'internal',
+    projectPath: '.',
+    releaseNotes: { 'en-US': 'Faster startup.' },
+    rolloutFraction: 0.1,
   },
 });

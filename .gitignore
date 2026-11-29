@@ -1,15 +1,11 @@
 # dependencies
 node_modules/
 
-# build (tsc output, launch artifacts, Expo prebuild native projects, mod types)
+# build and local state
 dist/
-.turbo/
-.worktrees/
-.claude-plugin/*/.claude-plugin/types/
 *.tsbuildinfo
 .launch/
-ios/
-android/
+.worktrees/
 
 # env
 .env
@@ -32,6 +28,3 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
-
-# local
-.worktrees/
