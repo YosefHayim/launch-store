@@ -22,13 +22,13 @@ export async function readState(projectPath: string): Promise<LaunchState> {
     const text = await readFile(statePath(projectPath), 'utf8');
     const parsed = JSON.parse(text) as LaunchState;
 
-    if (typeof parsed !== 'object' || parsed === null) {
+    if (!isRecord(parsed)) {
       return {};
     }
 
     return parsed;
   } catch (error) {
-    const isMissing = isErrnoException(error) && error.code === 'ENOENT';
+    const isMissing = isMissingStateFile(error);
 
     if (isMissing) {
       return {};
@@ -40,7 +40,9 @@ export async function readState(projectPath: string): Promise<LaunchState> {
 
 export async function writeState(projectPath: string, state: LaunchState): Promise<void> {
   const path = statePath(projectPath);
+
   await mkdir(resolve(projectPath, '.launch'), { recursive: true });
+
   await writeFile(path, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
 }
 
@@ -66,6 +68,26 @@ function statePath(projectPath: string): string {
   return join(projectPath, '.launch', 'state.json');
 }
 
+function isRecord(value: unknown): boolean {
+  if (typeof value != 'object') {
+    return false;
+  }
+
+  return value != null;
+}
+
+function isMissingStateFile(error: unknown): boolean {
+  if (!isErrnoException(error)) {
+    return false;
+  }
+
+  return error.code == 'ENOENT';
+}
+
 function isErrnoException(error: unknown): error is NodeJS.ErrnoException {
-  return error instanceof Error && 'code' in error;
+  if (!(error instanceof Error)) {
+    return false;
+  }
+
+  return 'code' in error;
 }

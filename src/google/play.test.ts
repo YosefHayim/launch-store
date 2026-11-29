@@ -4,20 +4,24 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { releaseToPlay, type PlayEditClient } from './play.ts';
+import { releaseToPlay, type PlayEditClient, type PlayRelease } from './play.ts';
 
-test('releaseToPlay uploads the bundle and updates the track', async function release(): Promise<void> {
+test('releaseToPlay validates, uploads, and commits a completed release', async function release(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-play-'));
   const aabPath = join(directory, 'app.aab');
   await writeFile(aabPath, 'aab');
   const calls: string[] = [];
-  const captured: { request?: { releases: { versionCodes: string[]; status: string }[] } } = {};
+  let capturedRelease: PlayRelease | null = null;
+  let reviewBehavior = '';
   const client: PlayEditClient = {
     edits: {
       async insert() {
         calls.push('insert');
 
         return { data: { id: 'edit-1' } };
+      },
+      async validate() {
+        calls.push('validate');
       },
       bundles: {
         async upload(params) {
@@ -30,11 +34,12 @@ test('releaseToPlay uploads the bundle and updates the track', async function re
       tracks: {
         async update(params) {
           calls.push('update');
-          captured.request = params.requestBody;
+          capturedRelease = params.requestBody.releases[0] ?? null;
         },
       },
-      async commit() {
+      async commit(params) {
         calls.push('commit');
+        reviewBehavior = params.changesInReviewBehavior;
       },
     },
   };
@@ -52,6 +57,55 @@ test('releaseToPlay uploads the bundle and updates the track', async function re
   });
 
   assert.equal(versionCode, '12');
-  assert.deepEqual(calls, ['insert', 'upload', 'update', 'commit']);
-  assert.deepEqual(captured.request?.releases, [{ versionCodes: ['12'], status: 'completed' }]);
+  assert.deepEqual(calls, ['insert', 'upload', 'update', 'validate', 'commit']);
+  assert.deepEqual(capturedRelease, { versionCodes: ['12'], status: 'completed' });
+  assert.equal(reviewBehavior, 'ERROR_IF_IN_REVIEW');
+});
+
+test('releaseToPlay sends release notes and a staged rollout fraction', async function staged(): Promise<void> {
+  const directory = await mkdtemp(join(tmpdir(), 'launch-play-rollout-'));
+  const aabPath = join(directory, 'app.aab');
+  await writeFile(aabPath, 'aab');
+  let capturedRelease: PlayRelease | null = null;
+  const client: PlayEditClient = {
+    edits: {
+      async insert() {
+        return { data: { id: 'edit-2' } };
+      },
+      async validate() {},
+      bundles: {
+        async upload() {
+          return { data: { versionCode: 13 } };
+        },
+      },
+      tracks: {
+        async update(params) {
+          capturedRelease = params.requestBody.releases[0] ?? null;
+        },
+      },
+      async commit() {},
+    },
+  };
+  const versionCode = await releaseToPlay(client, {
+    app: {
+      name: 'Demo',
+      packageName: 'com.demo.app',
+      version: '1.1.0',
+      versionCode: 13,
+      track: 'production',
+      projectPath: '.',
+      releaseNotes: { 'en-US': 'Faster startup.' },
+      rolloutFraction: 0.1,
+    },
+    aabPath,
+    serviceAccountJson: '{}',
+  });
+
+  assert.equal(versionCode, '13');
+  assert.deepEqual(capturedRelease, {
+    versionCodes: ['13'],
+    status: 'inProgress',
+    userFraction: 0.1,
+    releaseNotes: [{ language: 'en-US', text: 'Faster startup.' }],
+  });
 });

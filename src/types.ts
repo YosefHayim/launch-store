@@ -2,6 +2,8 @@
 
 export type Platform = 'ios' | 'android';
 
+export type AppReleaseType = 'manual' | 'afterApproval';
+
 export interface IosConfig {
   name: string;
   bundleId: string;
@@ -9,6 +11,7 @@ export interface IosConfig {
   buildNumber: number;
   scheme: string;
   projectPath: string;
+  releaseType?: AppReleaseType;
 }
 
 export interface AndroidConfig {
@@ -18,6 +21,8 @@ export interface AndroidConfig {
   versionCode: number;
   track: string;
   projectPath: string;
+  releaseNotes?: Record<string, string>;
+  rolloutFraction?: number;
 }
 
 export interface LaunchConfig {

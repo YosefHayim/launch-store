@@ -3,10 +3,10 @@
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { AppleClient } from './client.ts';
 import { readAppleCredentials, readGoogleCredentials } from '../keychain.ts';
 import { systemRunner } from '../process.ts';
 import type { CommandRunner, LaunchConfig } from '../types.ts';
+import { AppleClient } from './client.ts';
 
 export type CheckStatus = 'ok' | 'warn' | 'fail';
 
@@ -28,9 +28,9 @@ export async function runDoctor(
 ): Promise<DoctorCheck[]> {
   const checks: DoctorCheck[] = [];
   const runner = dependencies.runner ?? systemRunner;
+  const ios = config.ios;
 
-  if (config.ios != null) {
-    const ios = config.ios;
+  if (ios != null) {
     checks.push(await commandCheck('Xcode', 'xcodebuild', ['-version'], runner));
     checks.push(await pathCheck('iOS project', join(ios.projectPath, 'ios')));
     checks.push(await appleCredentialsCheck(dependencies.appleCredentials));
@@ -43,8 +43,9 @@ export async function runDoctor(
     });
   }
 
-  if (config.android != null) {
-    const android = config.android;
+  const android = config.android;
+
+  if (android != null) {
     checks.push(await commandCheck('Java', 'java', ['-version'], runner));
     checks.push(await pathCheck('Android project', join(android.projectPath, 'android')));
     checks.push(
@@ -74,12 +75,9 @@ async function commandCheck(
 async function pathCheck(label: string, path: string): Promise<DoctorCheck> {
   try {
     const info = await stat(path);
+    const status = info.isDirectory() ? 'ok' : 'fail';
 
-    return {
-      label,
-      status: info.isDirectory() ? 'ok' : 'fail',
-      detail: path,
-    };
+    return { label, status, detail: path };
   } catch {
     return { label, status: 'fail', detail: `${path} does not exist.` };
   }
@@ -89,7 +87,7 @@ async function appleCredentialsCheck(
   supplied: Awaited<ReturnType<typeof readAppleCredentials>> | undefined,
 ): Promise<DoctorCheck> {
   try {
-    const credentials = supplied ?? (await readAppleCredentials());
+    const credentials = await pickAppleCredentials(supplied);
 
     return {
       label: 'Apple API key',
@@ -106,8 +104,9 @@ async function appleAppCheck(
   supplied: Awaited<ReturnType<typeof readAppleCredentials>> | undefined,
 ): Promise<DoctorCheck> {
   try {
-    const credentials = supplied ?? (await readAppleCredentials());
+    const credentials = await pickAppleCredentials(supplied);
     const client = new AppleClient(credentials);
+
     await client.findApp(bundleId);
 
     return { label: 'App Store app', status: 'ok', detail: bundleId };
@@ -121,19 +120,40 @@ async function googleCredentialsCheck(
   supplied: ((packageName: string) => Promise<string>) | undefined,
 ): Promise<DoctorCheck> {
   try {
-    const serviceAccount =
-      supplied == null ? await readGoogleCredentials(packageName) : await supplied(packageName);
-    const record = JSON.parse(serviceAccount) as Record<string, unknown>;
-    const email = record['client_email'];
+    const serviceAccount = await pickServiceAccount(packageName, supplied);
+    const fields = JSON.parse(serviceAccount) as Record<string, unknown>;
+    const email = fields['client_email'];
+    const detail = typeof email == 'string' ? email : packageName;
 
     return {
       label: 'Play service account',
       status: 'ok',
-      detail: typeof email === 'string' ? email : packageName,
+      detail,
     };
   } catch (error) {
     return { label: 'Play service account', status: 'fail', detail: readErrorMessage(error) };
   }
+}
+
+async function pickAppleCredentials(
+  supplied: Awaited<ReturnType<typeof readAppleCredentials>> | undefined,
+): Promise<Awaited<ReturnType<typeof readAppleCredentials>>> {
+  if (supplied != null) {
+    return supplied;
+  }
+
+  return readAppleCredentials();
+}
+
+async function pickServiceAccount(
+  packageName: string,
+  supplied: ((packageName: string) => Promise<string>) | undefined,
+): Promise<string> {
+  if (supplied == null) {
+    return readGoogleCredentials(packageName);
+  }
+
+  return supplied(packageName);
 }
 
 function readErrorMessage(error: unknown): string {

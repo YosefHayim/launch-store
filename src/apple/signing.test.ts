@@ -15,16 +15,16 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
     async run(command, args) {
       commands.push(`${command} ${args.join(' ')}`);
 
-      if (command === 'openssl' && args[0] === 'req') {
+      if (command == 'openssl' && args[0] == 'req') {
         await writeFile(args[args.indexOf('-out') + 1] ?? '', 'csr');
         await writeFile(args[args.indexOf('-keyout') + 1] ?? '', 'key');
       }
 
-      if (command === 'openssl' && args[0] === 'pkcs12') {
+      if (command == 'openssl' && args[0] == 'pkcs12') {
         await writeFile(args[args.indexOf('-out') + 1] ?? '', 'p12');
       }
 
-      if (command === 'security' && args[0] === 'cms') {
+      if (command == 'security' && args[0] == 'cms') {
         return {
           stdout:
             '<key>UUID</key><string>UUID-1</string><key>TeamIdentifier</key><array><string>TEAM1</string></array>',
@@ -40,7 +40,7 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
     async run(command, args) {
       assert.equal(command, 'security');
 
-      if (args[0] === 'find-generic-password') {
+      if (args[0] == 'find-generic-password') {
         throw Object.assign(new Error('missing'), { exitCode: 44 });
       }
 

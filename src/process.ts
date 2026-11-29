@@ -16,15 +16,21 @@ export const systemRunner: CommandRunner = {
 
       child.stdout.setEncoding('utf8');
       child.stderr.setEncoding('utf8');
+
       child.stdout.on('data', function collectOut(chunk: string): void {
         stdout += chunk;
       });
+
       child.stderr.on('data', function collectErr(chunk: string): void {
         stderr += chunk;
       });
+
       child.once('error', reject);
+
       child.once('close', function finish(code: number | null): void {
-        if (code !== 0) {
+        const isFailure = code != 0;
+
+        if (isFailure) {
           const error = new Error(
             `${command} exited ${String(code)}. ${stderr.trim()}`,
           ) as Error & {
@@ -32,8 +38,10 @@ export const systemRunner: CommandRunner = {
           };
           error.exitCode = code;
           reject(error);
+
           return;
         }
+
         resolve({ stdout, stderr });
       });
     });
@@ -52,7 +60,9 @@ export async function runChecked(
 }
 
 function buildEnvironment(overrides: Record<string, string> | undefined): NodeJS.ProcessEnv {
-  if (overrides == null) {
+  const hasOverrides = overrides != null;
+
+  if (!hasOverrides) {
     return { ...process.env };
   }
 

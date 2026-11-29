@@ -33,6 +33,8 @@ Keep files flat where they are. Do not add Effect, Commander, provider registrie
 - Tests are colocated `*.test.ts` files using `node:test`; inject `fetch`, runners, keychain, and clients.
 - Public behavior is exported from `src/index.ts`; internal modules import files directly with `.ts` extensions.
 - Comments explain hidden intent only.
+- Biome is the only linter. The Grit plugins in `biome-plugins/` run through `pnpm lint`; there is no ESLint.
+- This branch intentionally has no Turbo and no checked-in `.claude` state. Those are explicit exceptions to the personal rules.
 
 ## Gate
 

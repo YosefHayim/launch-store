@@ -14,14 +14,14 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
   const bytes = Buffer.from('hello world', 'utf8');
   await writeFile(ipaPath, bytes);
   const uploaded: Buffer[] = [];
-  let commitBody: Record<string, unknown> | null = null;
+  let commitDocument: Record<string, unknown> | null = null;
   const client = {
-    async request(method: string, path: string, body?: unknown): Promise<AppleDocument> {
-      if (method === 'POST' && path === '/buildUploads') {
+    async request(method: string, path: string, document?: unknown): Promise<AppleDocument> {
+      if (method == 'POST' && path == '/buildUploads') {
         return { data: [{ id: 'build-upload', attributes: {} }] };
       }
 
-      if (method === 'POST' && path === '/buildUploadFiles') {
+      if (method == 'POST' && path == '/buildUploadFiles') {
         return {
           data: [
             {
@@ -49,17 +49,17 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
         };
       }
 
-      commitBody = body as Record<string, unknown>;
+      commitDocument = document as Record<string, unknown>;
 
       return { data: [] };
     },
   } as unknown as AppleClient;
   const fetchImpl = async function fakeFetch(input, init) {
-    assert.equal(
-      String(input) === 'https://upload.example/one' ||
-        String(input) === 'https://upload.example/two',
-      true,
+    const isUploadPartUrl = ['https://upload.example/one', 'https://upload.example/two'].includes(
+      String(input),
     );
+
+    assert.equal(isUploadPartUrl, true);
     const headers = init?.headers as Record<string, string>;
     assert.equal(headers['x-part'] ?? 'two', String(input).endsWith('one') ? 'one' : 'two');
     uploaded.push(Buffer.from(init?.body as Uint8Array));
@@ -77,7 +77,7 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
     },
     { fetchImpl },
   );
-  const committedAttributes = (commitBody?.['data'] as unknown as Record<string, unknown>)?.[
+  const committedAttributes = (commitDocument?.['data'] as unknown as Record<string, unknown>)?.[
     'attributes'
   ] as Record<string, unknown>;
 
@@ -96,7 +96,7 @@ test('waitForBuild polls until the build is valid', async function wait(): Promi
     async findBuild() {
       findCalls += 1;
 
-      return findCalls === 1
+      return findCalls == 1
         ? { id: 'build-1', attributes: { processingState: 'PROCESSING' } }
         : { id: 'build-2', attributes: { processingState: 'VALID' } };
     },

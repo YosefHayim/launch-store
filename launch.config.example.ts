@@ -10,6 +10,7 @@ export default defineConfig({
     buildNumber: 1,
     scheme: 'Demo',
     projectPath: '.',
+    releaseType: 'afterApproval',
   },
   android: {
     name: 'Demo',
@@ -18,5 +19,7 @@ export default defineConfig({
     versionCode: 1,
     track: 'internal',
     projectPath: '.',
+    releaseNotes: { 'en-US': 'Faster startup.' },
+    rolloutFraction: 0.1,
   },
 });

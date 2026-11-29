@@ -30,6 +30,10 @@ interface Flags {
   yes: boolean;
 }
 
+const COMMANDS = ['init', 'doctor', 'ship', 'status'] as const;
+
+type Command = (typeof COMMANDS)[number];
+
 export async function runCli(
   argv: readonly string[],
   dependencies: CliDependencies = {},
@@ -38,37 +42,54 @@ export async function runCli(
   const ui = dependencies.ui ?? createCliUi();
   const command = argv[0];
 
-  if (command == null || command === '--help' || command === '-h' || command === 'help') {
+  if (command == null) {
     out(help());
 
     return;
   }
 
-  if (command === '--version' || command === '-v' || command === 'version') {
+  const isHelpRequest = ['--help', '-h', 'help'].includes(command);
+
+  if (isHelpRequest) {
+    out(help());
+
+    return;
+  }
+
+  const isVersionRequest = ['--version', '-v', 'version'].includes(command);
+
+  if (isVersionRequest) {
     out(readVersion());
 
     return;
   }
 
-  if (!isCommand(command)) {
+  const isKnownCommand = isCommand(command);
+
+  if (!isKnownCommand) {
     throw new UsageError(`Unknown command ${command}.`);
   }
 
   const flags = parseFlags(argv.slice(1));
+  const isInit = command == 'init';
 
-  if (command === 'init') {
+  if (isInit) {
     await runInit({ ui });
 
     return;
   }
 
-  if (command === 'doctor') {
+  const isDoctor = command == 'doctor';
+
+  if (isDoctor) {
     await runDoctorCommand({ ui, ...(flags.config == null ? {} : { configPath: flags.config }) });
 
     return;
   }
 
-  if (command === 'ship') {
+  const isShip = command == 'ship';
+
+  if (isShip) {
     await runShipCommand({
       ui,
       yes: flags.yes,
@@ -82,10 +103,6 @@ export async function runCli(
   await runStatusCommand({ ui, ...(flags.config == null ? {} : { configPath: flags.config }) });
 }
 
-const COMMANDS = ['init', 'doctor', 'ship', 'status'] as const;
-
-type Command = (typeof COMMANDS)[number];
-
 function isCommand(value: string): value is Command {
   return COMMANDS.includes(value as Command);
 }
@@ -95,39 +112,52 @@ function parseFlags(args: readonly string[]): Flags {
   let index = 0;
 
   while (index < args.length) {
-    const flag = args[index];
+    const flag = args[index] ?? '';
 
-    if (flag === '--help' || flag === '-h') {
+    if (['--help', '-h'].includes(flag)) {
       throw new UsageError('Command help is not available; run launch --help.');
     }
 
-    if (flag === '--yes' || flag === '-y') {
+    if (['--yes', '-y'].includes(flag)) {
       flags.yes = true;
       index += 1;
+
       continue;
     }
 
-    if (flag === '--config') {
+    if (flag == '--config') {
       const value = args[index + 1];
 
-      if (value == null || value.startsWith('--')) {
+      if (value == null) {
+        throw new UsageError('--config needs a path.');
+      }
+
+      if (value.startsWith('--')) {
         throw new UsageError('--config needs a path.');
       }
 
       flags.config = value;
       index += 2;
+
       continue;
     }
 
-    if (flag === '--platform') {
+    if (flag == '--platform') {
       const value = args[index + 1];
 
-      if (value !== 'ios' && value !== 'android') {
+      if (value == null) {
         throw new UsageError('--platform needs ios or android.');
       }
 
-      flags.platform = value;
+      const isSupported = ['ios', 'android'].includes(value);
+
+      if (!isSupported) {
+        throw new UsageError('--platform needs ios or android.');
+      }
+
+      flags.platform = value as Platform;
       index += 2;
+
       continue;
     }
 
@@ -168,6 +198,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   } catch (error) {
     const isUsage = error instanceof UsageError;
     const message = error instanceof Error ? error.message : String(error);
+
     console.error(isUsage ? `Usage error: ${message}` : `Error: ${message}`);
     process.exitCode = isUsage ? 2 : 1;
   }
@@ -175,6 +206,6 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
 
 const entryPath = process.argv[1];
 
-if (entryPath != null && import.meta.url === pathToFileURL(entryPath).href) {
+if (entryPath != null && import.meta.url == pathToFileURL(entryPath).href) {
   await main();
 }

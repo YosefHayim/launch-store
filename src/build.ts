@@ -1,5 +1,6 @@
 // The two build paths. No provider layer: xcodebuild or Gradle, then the artifact path.
 
+import type { Dirent } from 'node:fs';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -19,6 +20,7 @@ export async function compileIos(
   const nativeProject = await findIosProject(iosDirectory);
   const outputDirectory = join(app.projectPath, 'build', 'ios');
   const archivePath = join(app.projectPath, 'build', `${app.scheme}.xcarchive`);
+
   await mkdir(outputDirectory, { recursive: true });
 
   const signingArguments = [
@@ -48,10 +50,12 @@ export async function compileIos(
   );
 
   const exportOptionsPath = join(outputDirectory, 'ExportOptions.plist');
+
   await writeFile(
     exportOptionsPath,
     exportOptionsPlist(app.bundleId, signing.profileName, signing.teamId),
   );
+
   await runner.run(
     'xcodebuild',
     [
@@ -71,8 +75,9 @@ export async function compileIos(
   const ipa = files.find(function isIpa(name) {
     return name.endsWith('.ipa');
   });
+  const isMissing = ipa == null;
 
-  if (ipa == null) {
+  if (isMissing) {
     throw new Error(`xcodebuild finished but no .ipa was found in ${outputDirectory}.`);
   }
 
@@ -81,14 +86,17 @@ export async function compileIos(
 
 export async function compileAndroid(app: AndroidConfig, runner: CommandRunner): Promise<string> {
   const androidDirectory = join(app.projectPath, 'android');
+
   await runner.run('./gradlew', ['bundleRelease'], { cwd: androidDirectory });
+
   const outputDirectory = join(androidDirectory, 'app', 'build', 'outputs', 'bundle', 'release');
   const files = await readdir(outputDirectory);
   const aab = files.find(function isAab(name) {
     return name.endsWith('.aab');
   });
+  const isMissing = aab == null;
 
-  if (aab == null) {
+  if (isMissing) {
     throw new Error(`Gradle finished but no .aab was found in ${outputDirectory}.`);
   }
 
@@ -98,22 +106,32 @@ export async function compileAndroid(app: AndroidConfig, runner: CommandRunner):
 async function findIosProject(directory: string): Promise<NativeProject> {
   const entries = await readdir(directory, { withFileTypes: true });
   const workspace = entries.find(function isWorkspace(entry) {
-    return entry.isDirectory() && entry.name.endsWith('.xcworkspace');
+    return isDirectoryWithSuffix(entry, '.xcworkspace');
   });
+  const hasWorkspace = workspace != null;
 
-  if (workspace != null) {
+  if (hasWorkspace) {
     return { flag: '-workspace', name: workspace.name };
   }
 
   const project = entries.find(function isProject(entry) {
-    return entry.isDirectory() && entry.name.endsWith('.xcodeproj');
+    return isDirectoryWithSuffix(entry, '.xcodeproj');
   });
+  const hasProject = project != null;
 
-  if (project != null) {
+  if (hasProject) {
     return { flag: '-project', name: project.name };
   }
 
   throw new Error(`No .xcworkspace or .xcodeproj was found in ${directory}.`);
+}
+
+function isDirectoryWithSuffix(entry: Dirent, suffix: string): boolean {
+  if (!entry.isDirectory()) {
+    return false;
+  }
+
+  return entry.name.endsWith(suffix);
 }
 
 function exportOptionsPlist(bundleId: string, profileName: string, teamId: string): string {

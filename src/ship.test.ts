@@ -35,11 +35,11 @@ test('ship builds, uploads, attaches the build, and submits iOS', async function
       return { id: 'app-1', attributes: {} };
     },
     async request(_method: string, path: string): Promise<AppleDocument> {
-      if (path === '/buildUploads') {
+      if (path == '/buildUploads') {
         return { data: [{ id: 'upload-1', attributes: {} }] };
       }
 
-      if (path === '/buildUploadFiles') {
+      if (path == '/buildUploadFiles') {
         return {
           data: [
             {
@@ -76,7 +76,7 @@ test('ship builds, uploads, attaches the build, and submits iOS', async function
   } as unknown as AppleClient;
   const runner: CommandRunner = {
     async run(command, args) {
-      if (command === 'xcodebuild' && args.includes('-exportArchive')) {
+      if (command == 'xcodebuild' && args.includes('-exportArchive')) {
         const exportPath = args[args.indexOf('-exportPath') + 1] ?? '';
         await writeFile(join(exportPath, 'Demo.ipa'), 'ipa');
       }

@@ -5,6 +5,7 @@
     "ignoreUnknown": true,
     "includes": ["**"]
   },
+  "plugins": ["biome-plugins/no-import-alias.grit", "biome-plugins/no-generic-client-name.grit"],
   "formatter": {
     "enabled": true,
     "indentStyle": "space",
@@ -61,6 +62,7 @@
         "useTopLevelRegex": "off"
       },
       "suspicious": {
+        "noDoubleEquals": "off",
         "noUnknownAttribute": "off",
         "noUnnecessaryConditions": "off",
         "noControlCharactersInRegex": "off",

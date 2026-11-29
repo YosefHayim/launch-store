@@ -53,40 +53,42 @@ export async function ship(options: ShipOptions): Promise<ShipResult[]> {
   let signing: SigningAssets | undefined;
 
   async function shipPlatform(index: number): Promise<void> {
-    if (index >= options.platforms.length) {
+    const platform = options.platforms[index];
+    const isDone = platform == null;
+
+    if (isDone) {
       return;
     }
 
-    const platform = options.platforms[index];
+    const isIos = platform == 'ios';
+    const isAndroid = platform == 'android';
 
-    if (platform === 'ios') {
-      const app = options.config.ios;
-
-      if (app == null) {
-        throw new Error('launch.config.ts has no ios block.');
-      }
-
-      const result = await shipIos(app, dependencies, runner, signing);
-      results.push(result.result);
-      signing = result.signing;
-    } else if (platform === 'android') {
-      const app = options.config.android;
-
-      if (app == null) {
-        throw new Error('launch.config.ts has no android block.');
-      }
-
-      results.push(await shipAndroid(app, dependencies, runner));
-    } else {
+    if (!isIos && !isAndroid) {
       throw new Error('Unknown platform.');
     }
+
+    if (isIos) {
+      const app = requireIosConfig(options.config);
+      const shipped = await shipIos(app, dependencies, runner, signing);
+
+      results.push(shipped.result);
+      signing = shipped.signing;
+
+      return shipPlatform(index + 1);
+    }
+
+    const app = requireAndroidConfig(options.config);
+
+    results.push(await shipAndroid(app, dependencies, runner));
 
     return shipPlatform(index + 1);
   }
 
   await preflight(options.config, dependencies);
-  await confirm(dependencies, 'Build and submit this release?');
+  await confirmShip(dependencies, 'Build and submit this release?');
+
   await shipPlatform(0);
+
   await recordShip(options.config.projectPath, results, signing);
 
   return results;
@@ -95,15 +97,17 @@ export async function ship(options: ShipOptions): Promise<ShipResult[]> {
 async function preflight(config: LaunchConfig, dependencies: ShipDependencies): Promise<void> {
   const checks = await (dependencies.doctor ?? runDoctor)(config);
   const failures = checks.filter(function isFailure(check) {
-    return check.status === 'fail';
+    return check.status == 'fail';
   });
+  const hasFailures = failures.length > 0;
 
-  if (failures.length > 0) {
+  if (hasFailures) {
     const details = failures
       .map(function describe(check) {
         return `- ${check.label}: ${check.detail}`;
       })
       .join('\n');
+
     throw new Error(`Preflight failed:\n${details}`);
   }
 }
@@ -114,25 +118,23 @@ async function shipIos(
   runner: CommandRunner,
   existingSigning: SigningAssets | undefined,
 ): Promise<{ result: ShipResult; signing: SigningAssets }> {
-  const credentials = dependencies.appleCredentials ?? (await readAppleCredentials());
-  const client = dependencies.appleClient ?? new AppleClient(credentials);
+  const client = await pickAppleClient(dependencies);
   const appleApp = await client.findApp(app.bundleId);
   const stored = await readState(app.projectPath);
   const previous = stored.signing?.ios;
-  const hasIdentity =
-    previous == null
-      ? false
-      : await hasStoredIdentity(
-          previous.identityAccount,
-          dependencies.secrets ?? systemSecretRunner,
-        );
+  const secrets = dependencies.secrets ?? systemSecretRunner;
+
+  const hasIdentity = await hasUsableIdentity(previous, secrets);
+  const signingSource = pickSigningSource(previous, hasIdentity, existingSigning);
   const signing = await ensureSigning(
     client,
     { appName: app.name, bundleId: app.bundleId, version: app.version },
-    { runner, secrets: dependencies.secrets ?? systemSecretRunner },
-    hasIdentity ? previous : existingSigning,
+    { runner, secrets },
+    signingSource,
   );
+
   const ipaPath = await compileIos(app, signing, runner);
+
   await uploadIpa(
     client,
     {
@@ -144,6 +146,7 @@ async function shipIos(
     },
     dependencies.upload,
   );
+
   const build = await waitForBuild(
     client,
     appleApp.id,
@@ -151,7 +154,13 @@ async function shipIos(
     app.buildNumber,
     dependencies.upload,
   );
-  const versionId = await client.ensureVersion(appleApp.id, app.version, build.id);
+  const versionId = await client.ensureVersion(
+    appleApp.id,
+    app.version,
+    build.id,
+    app.releaseType ?? 'afterApproval',
+  );
+
   await client.submitForReview(appleApp.id, versionId);
 
   return {
@@ -177,15 +186,10 @@ async function shipAndroid(
   dependencies: ShipDependencies,
   runner: CommandRunner,
 ): Promise<ShipResult> {
-  const serviceAccount =
-    dependencies.playServiceAccount == null
-      ? await readGoogleCredentials(app.packageName)
-      : await dependencies.playServiceAccount(app.packageName);
+  const serviceAccount = await readPlayServiceAccount(app.packageName, dependencies);
   const aabPath = await compileAndroid(app, runner);
-  const client =
-    dependencies.playClient == null
-      ? createPlayClient(serviceAccount)
-      : dependencies.playClient(serviceAccount);
+  const client = pickPlayClient(serviceAccount, dependencies);
+
   const versionCode = await releaseToPlay(client, {
     app,
     aabPath,
@@ -205,8 +209,99 @@ async function shipAndroid(
   };
 }
 
-async function confirm(dependencies: ShipDependencies, message: string): Promise<void> {
-  if (dependencies.yes === true) {
+function requireIosConfig(config: LaunchConfig): NonNullable<LaunchConfig['ios']> {
+  if (config.ios != null) {
+    return config.ios;
+  }
+
+  throw new Error('launch.config.ts has no ios block.');
+}
+
+function requireAndroidConfig(config: LaunchConfig): NonNullable<LaunchConfig['android']> {
+  if (config.android != null) {
+    return config.android;
+  }
+
+  throw new Error('launch.config.ts has no android block.');
+}
+
+async function pickAppleClient(dependencies: ShipDependencies): Promise<AppleClient> {
+  const suppliedClient = dependencies.appleClient;
+
+  if (suppliedClient != null) {
+    return suppliedClient;
+  }
+
+  const credentials = await pickAppleCredentials(dependencies);
+
+  return new AppleClient(credentials);
+}
+
+async function pickAppleCredentials(dependencies: ShipDependencies): Promise<AppleCredentials> {
+  const suppliedCredentials = dependencies.appleCredentials;
+
+  if (suppliedCredentials != null) {
+    return suppliedCredentials;
+  }
+
+  return readAppleCredentials();
+}
+
+async function hasUsableIdentity(
+  previous: SigningAssets | undefined,
+  secrets: SecretRunner,
+): Promise<boolean> {
+  if (previous == null) {
+    return false;
+  }
+
+  return hasStoredIdentity(previous.identityAccount, secrets);
+}
+
+function pickSigningSource(
+  previous: SigningAssets | undefined,
+  hasIdentity: boolean,
+  fallback: SigningAssets | undefined,
+): SigningAssets | undefined {
+  if (!hasIdentity) {
+    return fallback;
+  }
+
+  if (previous == null) {
+    return fallback;
+  }
+
+  return previous;
+}
+
+async function readPlayServiceAccount(
+  packageName: string,
+  dependencies: ShipDependencies,
+): Promise<string> {
+  const supplied = dependencies.playServiceAccount;
+
+  if (supplied == null) {
+    return readGoogleCredentials(packageName);
+  }
+
+  return supplied(packageName);
+}
+
+function pickPlayClient(
+  serviceAccountJson: string,
+  dependencies: ShipDependencies,
+): PlayEditClient {
+  const supplied = dependencies.playClient;
+
+  if (supplied == null) {
+    return createPlayClient(serviceAccountJson);
+  }
+
+  return supplied(serviceAccountJson);
+}
+
+async function confirmShip(dependencies: ShipDependencies, message: string): Promise<void> {
+  if (dependencies.yes) {
     return;
   }
 

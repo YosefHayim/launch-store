@@ -13,9 +13,22 @@ export interface PlayReleaseInput {
   serviceAccountJson: string;
 }
 
+export interface PlayReleaseNotes {
+  language: string;
+  text: string;
+}
+
+export interface PlayRelease {
+  versionCodes: string[];
+  status: string;
+  userFraction?: number;
+  releaseNotes?: PlayReleaseNotes[];
+}
+
 export interface PlayEditClient {
   edits: {
     insert(params: { packageName: string }): Promise<{ data: { id?: string | null } }>;
+    validate(params: { packageName: string; editId: string }): Promise<unknown>;
     bundles: {
       upload(params: {
         packageName: string;
@@ -30,11 +43,15 @@ export interface PlayEditClient {
         track: string;
         requestBody: {
           track: string;
-          releases: { versionCodes: string[]; status: string }[];
+          releases: PlayRelease[];
         };
       }): Promise<unknown>;
     };
-    commit(params: { packageName: string; editId: string }): Promise<unknown>;
+    commit(params: {
+      packageName: string;
+      editId: string;
+      changesInReviewBehavior: 'ERROR_IF_IN_REVIEW';
+    }): Promise<unknown>;
   };
 }
 
@@ -51,6 +68,9 @@ export function createPlayClient(serviceAccountJson: string): PlayEditClient {
     edits: {
       async insert(params) {
         return client.edits.insert(params);
+      },
+      async validate(params) {
+        await client.edits.validate(params);
       },
       bundles: {
         async upload(params) {
@@ -75,8 +95,9 @@ export async function releaseToPlay(
 ): Promise<string> {
   const edit = await client.edits.insert({ packageName: input.app.packageName });
   const editId = edit.data.id;
+  const isMissing = editId == null;
 
-  if (editId == null) {
+  if (isMissing) {
     throw new Error('Google Play opened an edit without an id.');
   }
 
@@ -86,18 +107,59 @@ export async function releaseToPlay(
     media: { mimeType: 'application/octet-stream', body: createReadStream(input.aabPath) },
   });
   const versionCode = uploaded.data.versionCode ?? input.app.versionCode;
+  const releases = readTrackReleases(input.app, versionCode);
+
   await client.edits.tracks.update({
     packageName: input.app.packageName,
     editId,
     track: input.app.track,
     requestBody: {
       track: input.app.track,
-      releases: [{ versionCodes: [String(versionCode)], status: 'completed' }],
+      releases,
     },
   });
-  await client.edits.commit({ packageName: input.app.packageName, editId });
+
+  await client.edits.validate({ packageName: input.app.packageName, editId });
+
+  await client.edits.commit({
+    packageName: input.app.packageName,
+    editId,
+    changesInReviewBehavior: 'ERROR_IF_IN_REVIEW',
+  });
 
   return String(versionCode);
+}
+
+function readTrackReleases(app: AndroidConfig, versionCode: number): PlayRelease[] {
+  const release: PlayRelease = {
+    versionCodes: [String(versionCode)],
+    status: readReleaseStatus(app),
+  };
+  const fraction = app.rolloutFraction;
+
+  if (fraction != null) {
+    release.userFraction = fraction;
+  }
+
+  const notes = app.releaseNotes;
+
+  if (notes != null) {
+    release.releaseNotes = Object.entries(notes).map(function toNote(entry) {
+      return { language: entry[0], text: entry[1] };
+    });
+  }
+
+  return [release];
+}
+
+function readReleaseStatus(app: AndroidConfig): string {
+  const hasFraction = app.rolloutFraction != null;
+
+  if (hasFraction) {
+    return 'inProgress';
+  }
+
+  return 'completed';
 }
 
 function readServiceAccount(text: string): { client_email: string; private_key: string } {
@@ -109,15 +171,27 @@ function readServiceAccount(text: string): { client_email: string; private_key: 
     throw new Error('The Play service account is not valid JSON.', { cause: error });
   }
 
-  if (typeof parsed !== 'object' || parsed === null) {
+  if (typeof parsed != 'object') {
     throw new Error('The Play service account must be a JSON object.');
   }
 
-  const record = parsed as Record<string, unknown>;
-  const email = record['client_email'];
-  const privateKey = record['private_key'];
+  if (parsed == null) {
+    throw new Error('The Play service account must be a JSON object.');
+  }
 
-  if (typeof email !== 'string' || typeof privateKey !== 'string') {
+  if (Array.isArray(parsed)) {
+    throw new Error('The Play service account must be a JSON object.');
+  }
+
+  const fields = parsed as Record<string, unknown>;
+  const email = fields['client_email'];
+  const privateKey = fields['private_key'];
+
+  if (typeof email != 'string') {
+    throw new Error('The Play service account needs client_email and private_key.');
+  }
+
+  if (typeof privateKey != 'string') {
     throw new Error('The Play service account needs client_email and private_key.');
   }
 

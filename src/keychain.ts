@@ -15,7 +15,9 @@ export interface SecretRunner {
 
 export const systemSecretRunner: SecretRunner = {
   async run(command, args) {
-    if (process.platform !== 'darwin') {
+    const isMacos = process.platform == 'darwin';
+
+    if (!isMacos) {
       throw new Error('The keychain needs macOS. Use the LAUNCH_* environment variables instead.');
     }
 
@@ -28,24 +30,30 @@ export const systemSecretRunner: SecretRunner = {
 
       child.stdout.setEncoding('utf8');
       child.stderr.setEncoding('utf8');
+
       child.stdout.on('data', function collectOut(chunk: string): void {
         stdout += chunk;
       });
+
       child.stderr.on('data', function collectErr(chunk: string): void {
         stderr += chunk;
       });
+
       child.once('error', reject);
+
       child.once('close', function finish(code: number | null): void {
-        if (code !== 0) {
+        const isFailure = code != 0;
+
+        if (isFailure) {
           const error = new Error(
             `${command} exited ${String(code)}. ${stderr.trim()}`,
-          ) as Error & {
-            exitCode: number | null;
-          };
+          ) as Error & { exitCode: number | null };
           error.exitCode = code;
           reject(error);
+
           return;
         }
+
         resolve({ stdout, stderr });
       });
     });
@@ -85,13 +93,18 @@ export async function readGoogleCredentials(
   runner: SecretRunner = systemSecretRunner,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<string> {
-  const fromEnv = env['LAUNCH_GOOGLE_SERVICE_ACCOUNT'];
-  const value =
-    fromEnv != null && fromEnv.length > 0
-      ? fromEnv
-      : await readRawItem(runner, `google:${packageName}`);
+  const value = await readGoogleValue(packageName, runner, env);
+  const isMissing = value == null;
 
-  if (value == null || value.length === 0) {
+  if (isMissing) {
+    throw new Error(
+      `No Play service account for ${packageName}. Run launch init, or set LAUNCH_GOOGLE_SERVICE_ACCOUNT.`,
+    );
+  }
+
+  const isEmpty = value.length == 0;
+
+  if (isEmpty) {
     throw new Error(
       `No Play service account for ${packageName}. Run launch init, or set LAUNCH_GOOGLE_SERVICE_ACCOUNT.`,
     );
@@ -115,15 +128,28 @@ function readAppleFromEnv(env: NodeJS.ProcessEnv): AppleCredentials | null {
   const keyId = env['LAUNCH_APPLE_KEY_ID'];
   const issuerId = env['LAUNCH_APPLE_ISSUER_ID'];
   const privateKey = env['LAUNCH_APPLE_PRIVATE_KEY'];
-  const isComplete =
-    keyId != null &&
-    keyId.length > 0 &&
-    issuerId != null &&
-    issuerId.length > 0 &&
-    privateKey != null &&
-    privateKey.length > 0;
 
-  if (!isComplete) {
+  if (keyId == null) {
+    return null;
+  }
+
+  if (keyId.length == 0) {
+    return null;
+  }
+
+  if (issuerId == null) {
+    return null;
+  }
+
+  if (issuerId.length == 0) {
+    return null;
+  }
+
+  if (privateKey == null) {
+    return null;
+  }
+
+  if (privateKey.length == 0) {
     return null;
   }
 
@@ -131,18 +157,25 @@ function readAppleFromEnv(env: NodeJS.ProcessEnv): AppleCredentials | null {
 }
 
 function readAppleFromJson(text: string): AppleCredentials {
-  const record = readJsonObject(text, 'Apple key');
-  const keyId = readField(record, 'keyId');
-  const issuerId = readField(record, 'issuerId');
-  const privateKey = readField(record, 'privateKey');
+  const fields = readJsonObject(text, 'Apple key');
+  const keyId = readField(fields, 'keyId');
+  const issuerId = readField(fields, 'issuerId');
+  const privateKey = readField(fields, 'privateKey');
 
   return { keyId, issuerId, privateKey };
 }
 
-function readField(record: Record<string, unknown>, name: string): string {
-  const value = record[name];
+function readField(fields: Record<string, unknown>, name: string): string {
+  const value = fields[name];
+  const isMissing = typeof value != 'string';
 
-  if (typeof value !== 'string' || value.length === 0) {
+  if (isMissing) {
+    throw new Error(`The stored Apple key needs ${name}.`);
+  }
+
+  const isEmpty = value.length == 0;
+
+  if (isEmpty) {
     throw new Error(`The stored Apple key needs ${name}.`);
   }
 
@@ -158,11 +191,37 @@ function readJsonObject(text: string, label: string): Record<string, unknown> {
     throw new Error(`${label} is not valid JSON.`, { cause: error });
   }
 
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+  if (typeof parsed != 'object') {
+    throw new Error(`${label} must be a JSON object.`);
+  }
+
+  if (parsed == null) {
+    throw new Error(`${label} must be a JSON object.`);
+  }
+
+  if (Array.isArray(parsed)) {
     throw new Error(`${label} must be a JSON object.`);
   }
 
   return parsed as Record<string, unknown>;
+}
+
+async function readGoogleValue(
+  packageName: string,
+  runner: SecretRunner,
+  env: NodeJS.ProcessEnv,
+): Promise<string | null> {
+  const fromEnv = env['LAUNCH_GOOGLE_SERVICE_ACCOUNT'];
+
+  if (fromEnv == null) {
+    return readRawItem(runner, `google:${packageName}`);
+  }
+
+  if (fromEnv.length == 0) {
+    return readRawItem(runner, `google:${packageName}`);
+  }
+
+  return fromEnv;
 }
 
 export async function readRawItem(runner: SecretRunner, account: string): Promise<string | null> {
@@ -179,8 +238,9 @@ export async function readRawItem(runner: SecretRunner, account: string): Promis
     return decodeSecret(result.stdout);
   } catch (error) {
     const exitCode = readExitCode(error);
+    const isMissing = exitCode == ITEM_NOT_FOUND;
 
-    if (exitCode === ITEM_NOT_FOUND) {
+    if (isMissing) {
       return null;
     }
 
@@ -212,7 +272,8 @@ export async function writeRawItem(
 }
 
 function decodeSecret(stdout: string): string {
-  const text = stdout.endsWith('\n') ? stdout.slice(0, -1) : stdout;
+  const hasTrailingNewline = stdout.endsWith('\n');
+  const text = hasTrailingNewline ? stdout.slice(0, -1) : stdout;
   const isLegacyJson = text.startsWith('{');
 
   if (isLegacyJson) {
@@ -223,12 +284,21 @@ function decodeSecret(stdout: string): string {
 }
 
 function readExitCode(error: unknown): number | null {
-  if (typeof error !== 'object' || error === null) {
+  if (typeof error != 'object') {
     return null;
   }
 
-  const record = error as { exitCode?: unknown };
-  const code = record.exitCode;
+  if (error == null) {
+    return null;
+  }
 
-  return typeof code === 'number' ? code : null;
+  const fields = error as { exitCode?: unknown };
+  const code = fields.exitCode;
+  const hasCode = typeof code == 'number';
+
+  if (!hasCode) {
+    return null;
+  }
+
+  return code;
 }

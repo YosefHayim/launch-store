@@ -32,6 +32,51 @@ test('defineConfig validates both platforms', function validateBothPlatforms(): 
   assert.equal(config.android?.versionCode, 1);
 });
 
+test('defineConfig validates release metadata options', function validateReleaseOptions(): void {
+  const config = defineConfig({
+    name: 'Demo',
+    projectPath: '.',
+    ios: {
+      name: 'Demo',
+      bundleId: 'com.demo.app',
+      version: '1.0.0',
+      buildNumber: 1,
+      scheme: 'Demo',
+      projectPath: '.',
+      releaseType: 'manual',
+    },
+    android: {
+      name: 'Demo',
+      packageName: 'com.demo.app',
+      version: '1.0.0',
+      versionCode: 1,
+      track: 'production',
+      projectPath: '.',
+      releaseNotes: { 'en-US': 'Faster startup.' },
+      rolloutFraction: 0.1,
+    },
+  });
+
+  assert.equal(config.ios?.releaseType, 'manual');
+  assert.deepEqual(config.android?.releaseNotes, { 'en-US': 'Faster startup.' });
+  assert.equal(config.android?.rolloutFraction, 0.1);
+  assert.throws(function rejectBadFraction() {
+    defineConfig({
+      name: 'Demo',
+      projectPath: '.',
+      android: {
+        name: 'Demo',
+        packageName: 'com.demo.app',
+        version: '1.0.0',
+        versionCode: 1,
+        track: 'production',
+        projectPath: '.',
+        rolloutFraction: 1,
+      },
+    });
+  }, /rolloutFraction/);
+});
+
 test('defineConfig rejects a config with no platforms', function rejectEmptyConfig(): void {
   assert.throws(function defineEmpty() {
     defineConfig({ name: 'Demo', projectPath: '.' });

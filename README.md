@@ -32,9 +32,9 @@ Three one-time Apple steps cannot be automated away with an App Store Connect AP
 2. Create the App Store app record and connect its bundle ID. There is no `POST /v1/apps`.
 3. Accept agreements, tax, and banking.
 
-After that, `launch ship` automates bundle ID creation, signing certificate creation, App Store provisioning profile creation, Xcode build/export, IPA upload, build-processing wait, version creation/attachment, and App Review submission. `launch doctor` names any prerequisite that is still missing.
+After that, `launch ship` automates bundle ID creation, signing certificate creation, App Store provisioning profile creation, Xcode build/export, IPA upload, build-processing wait, version creation/attachment, release timing, and App Review submission. By default iOS versions are set to release automatically after approval; set `ios.releaseType` to `'manual'` if you want to press the final release button yourself.
 
-Android needs a Play service account with Android Publisher access. `init` stores it in the macOS keychain.
+Android needs a Play service account with Android Publisher access. `init` stores it in the macOS keychain. `launch ship` opens a Play edit, uploads the AAB, updates the track, validates the edit, and commits it. Play release notes, staged rollouts, and a safe “error if changes are already in review” commit policy are config-driven.
 
 ## Config
 
@@ -53,6 +53,7 @@ export default defineConfig({
     buildNumber: 1,
     scheme: 'Demo',
     projectPath: '.',
+    releaseType: 'afterApproval',
   },
   android: {
     name: 'Demo',
@@ -61,9 +62,13 @@ export default defineConfig({
     versionCode: 1,
     track: 'production',
     projectPath: '.',
+    releaseNotes: { 'en-US': 'Faster startup.' },
+    rolloutFraction: 0.1,
   },
 });
 ```
+
+`releaseType`, `releaseNotes`, and `rolloutFraction` are optional. Omit `rolloutFraction` for a full rollout; omit `releaseNotes` if the listing already has them.
 
 Node 24 executes this TypeScript file directly. There is no `jiti`, `tsx`, or schema runtime.
 
@@ -113,8 +118,8 @@ Included:
 
 - Four commands: `init`, `doctor`, `ship`, `status`
 - iOS signing through the App Store Connect API
-- iOS build upload and App Review submission
-- Android AAB upload and track release through the official Google SDK
+- iOS build upload, automatic release timing, and App Review submission
+- Android AAB upload, release notes, staged rollout, and track release through the official Google SDK
 - Plain config validation with no schema runtime
 - macOS keychain and CI environment variables
 

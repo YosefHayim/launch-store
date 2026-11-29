@@ -6,10 +6,10 @@ import { basename } from 'node:path';
 
 import {
   type AppleClient,
-  readAttribute,
-  readCreatedResource,
   type AppleDocument,
   type AppleResource,
+  readAttribute,
+  readCreatedResource,
 } from './client.ts';
 
 interface UploadOperation {
@@ -58,6 +58,7 @@ export async function uploadIpa(
   });
   const buildUpload = readCreatedResource(created);
   const fileSize = (await stat(input.ipaPath)).size;
+
   const reserved = await client.request('POST', '/buildUploadFiles', {
     data: {
       type: 'buildUploadFiles',
@@ -74,15 +75,20 @@ export async function uploadIpa(
   });
   const reservedFile = readCreatedResource(reserved);
   const operations = readUploadOperations(reservedFile);
+  const hasOperations = operations.length > 0;
 
-  if (operations.length === 0) {
+  if (!hasOperations) {
     throw new Error('App Store Connect reserved the IPA but returned no upload parts.');
   }
 
-  await putAllChunks(operations, input.ipaPath, fileSize, dependencies.fetchImpl ?? fetch);
+  const uploadFetch = dependencies.fetchImpl ?? fetch;
+
+  await putAllChunks(operations, input.ipaPath, fileSize, uploadFetch);
+
   const checksum = createHash('md5')
     .update(await readFile(input.ipaPath))
     .digest('hex');
+
   await client.request('PATCH', `/buildUploadFiles/${reservedFile.id}`, {
     data: {
       type: 'buildUploadFiles',
@@ -106,16 +112,19 @@ export async function waitForBuild(
   async function poll(attempt: number): Promise<ProcessedBuild> {
     const build = await client.findBuild(appId, version, buildNumber);
     const state = build == null ? null : readAttribute(build, 'processingState');
+    const isReady = build != null && state == 'VALID';
+    const isRejected = isRejectedState(state);
+    const isTimedOut = attempt >= attempts;
 
-    if (build != null && state === 'VALID') {
+    if (isReady) {
       return { id: build.id, version };
     }
 
-    if (state === 'FAILED' || state === 'INVALID') {
+    if (isRejected) {
       throw new Error(`App Store Connect could not process the build (${state}).`);
     }
 
-    if (attempt >= attempts) {
+    if (isTimedOut) {
       throw new Error('Timed out waiting for App Store Connect to process the build.');
     }
 
@@ -134,11 +143,14 @@ async function putAllChunks(
   fetchImpl: typeof fetch,
 ): Promise<void> {
   async function putBatch(start: number): Promise<void> {
-    if (start >= operations.length) {
+    const isDone = start >= operations.length;
+
+    if (isDone) {
       return;
     }
 
     const batch = operations.slice(start, start + 4);
+
     await Promise.all(
       batch.map(function put(operation) {
         return putChunk(operation, ipaPath, fileSize, fetchImpl);
@@ -157,12 +169,13 @@ async function putChunk(
   fileSize: number,
   fetchImpl: typeof fetch,
 ): Promise<void> {
-  const length = operation.length === 0 ? fileSize - operation.offset : operation.length;
+  const isLastChunk = operation.length == 0;
+  const length = isLastChunk ? fileSize - operation.offset : operation.length;
   const chunk = await readFileRange(ipaPath, operation.offset, length);
-  let reply: Response;
+  let uploadResult: Response;
 
   try {
-    reply = await fetchImpl(operation.url, {
+    uploadResult = await fetchImpl(operation.url, {
       method: operation.method,
       headers: operation.headers,
       body: chunk,
@@ -171,8 +184,8 @@ async function putChunk(
     throw new Error(`Could not upload a build part to ${operation.url}.`, { cause: error });
   }
 
-  if (!reply.ok) {
-    throw new Error(`App Store Connect build part upload failed (${String(reply.status)}).`);
+  if (!uploadResult.ok) {
+    throw new Error(`App Store Connect build part upload failed (${String(uploadResult.status)}).`);
   }
 }
 
@@ -191,8 +204,9 @@ async function readFileRange(filePath: string, offset: number, length: number): 
 
 function readUploadOperations(resource: AppleResource): UploadOperation[] {
   const candidate = resource.attributes['uploadOperations'];
+  const isValid = Array.isArray(candidate);
 
-  if (!Array.isArray(candidate)) {
+  if (!isValid) {
     return [];
   }
 
@@ -200,56 +214,97 @@ function readUploadOperations(resource: AppleResource): UploadOperation[] {
 }
 
 function readUploadOperation(entry: unknown): UploadOperation {
-  if (typeof entry !== 'object' || entry === null) {
+  if (typeof entry != 'object') {
     throw new Error('App Store Connect returned an invalid upload part.');
   }
 
-  const record = entry as Record<string, unknown>;
-  const url = record['url'];
+  if (entry == null) {
+    throw new Error('App Store Connect returned an invalid upload part.');
+  }
 
-  if (typeof url !== 'string' || url.length === 0) {
+  const fields = entry as Record<string, unknown>;
+  const url = fields['url'];
+
+  if (typeof url != 'string') {
+    throw new Error('App Store Connect returned an upload part with no URL.');
+  }
+
+  if (url.length == 0) {
     throw new Error('App Store Connect returned an upload part with no URL.');
   }
 
   return {
     url,
-    method: readText(record['method']) ?? 'PUT',
-    offset: readNumber(record['offset']) ?? 0,
-    length: readNumber(record['length']) ?? 0,
-    headers: readHeaders(record['requestHeaders']),
+    method: readText(fields['method']) ?? 'PUT',
+    offset: readNumber(fields['offset']) ?? 0,
+    length: readNumber(fields['length']) ?? 0,
+    headers: readHeaders(fields['requestHeaders']),
   };
 }
 
 function readHeaders(candidate: unknown): Record<string, string> {
   const headers: Record<string, string> = {};
+  const isValid = Array.isArray(candidate);
 
-  if (!Array.isArray(candidate)) {
+  if (!isValid) {
     return headers;
   }
 
   candidate.forEach(function collect(header) {
-    if (typeof header !== 'object' || header === null) {
+    if (typeof header != 'object') {
       return;
     }
 
-    const record = header as Record<string, unknown>;
-    const name = readText(record['name']);
-    const value = readText(record['value']);
-
-    if (name != null && value != null) {
-      headers[name] = value;
+    if (header == null) {
+      return;
     }
+
+    const fields = header as Record<string, unknown>;
+    const name = readText(fields['name']);
+    const value = readText(fields['value']);
+
+    if (name == null) {
+      return;
+    }
+
+    if (value == null) {
+      return;
+    }
+
+    headers[name] = value;
   });
 
   return headers;
 }
 
+function isRejectedState(state: string | null): boolean {
+  if (state == 'FAILED') {
+    return true;
+  }
+
+  if (state == 'INVALID') {
+    return true;
+  }
+
+  return false;
+}
+
 function readText(candidate: unknown): string | null {
-  return typeof candidate === 'string' && candidate.length > 0 ? candidate : null;
+  if (typeof candidate != 'string') {
+    return null;
+  }
+
+  if (candidate.length == 0) {
+    return null;
+  }
+
+  return candidate;
 }
 
 function readNumber(candidate: unknown): number | null {
-  return typeof candidate === 'number' ? candidate : null;
+  const isNumber = typeof candidate == 'number';
+
+  return isNumber ? candidate : null;
 }
 
 function sleepMilliseconds(milliseconds: number): Promise<void> {

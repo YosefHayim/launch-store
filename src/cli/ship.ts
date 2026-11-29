@@ -36,7 +36,7 @@ export async function runShipCommand(options: ShipCommandOptions): Promise<void>
   });
   options.ui.outro(
     results.some(function isIos(result) {
-      return result.platform === 'ios';
+      return result.platform == 'ios';
     })
       ? 'Shipped. Open App Store Connect to see review status.'
       : 'Shipped. Open Google Play Console to see release status.',

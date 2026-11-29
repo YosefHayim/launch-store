@@ -3,7 +3,6 @@ node_modules/
 
 # build and local state
 dist/
-.turbo/
 *.tsbuildinfo
 .launch/
 .worktrees/
@@ -29,4 +28,3 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
-.claude/settings.local.json

@@ -1,16 +1,16 @@
 // @clack/prompts is the only interactive dependency. No raw terminal handling.
 
 import {
-  confirm as clackConfirm,
-  intro as clackIntro,
+  confirm,
+  intro,
   isCancel,
   isTTY,
   log,
-  note as clackNote,
-  outro as clackOutro,
-  password as clackPassword,
-  select as clackSelect,
-  text as clackText,
+  note,
+  outro,
+  password,
+  select,
+  text,
 } from '@clack/prompts';
 
 export interface PromptOption {
@@ -34,12 +34,8 @@ export interface CliUi {
 
 export function createCliUi(): CliUi {
   return {
-    intro(message) {
-      clackIntro(message);
-    },
-    outro(message) {
-      clackOutro(message);
-    },
+    intro: showIntro,
+    outro: showOutro,
     info(message) {
       log.step(message);
     },
@@ -49,19 +45,29 @@ export function createCliUi(): CliUi {
     error(message) {
       log.error(message);
     },
-    note(message, title) {
-      clackNote(message, title);
-    },
-    text: textPrompt,
-    password: passwordPrompt,
-    select: selectPrompt,
-    confirm: confirmPrompt,
+    note: showNote,
+    text: askText,
+    password: askPassword,
+    select: askSelect,
+    confirm: askConfirm,
   };
 }
 
-async function textPrompt(message: string, initialValue?: string): Promise<string> {
+function showIntro(message: string): void {
+  intro(message);
+}
+
+function showOutro(message: string): void {
+  outro(message);
+}
+
+function showNote(message: string, title?: string): void {
+  note(message, title);
+}
+
+async function askText(message: string, initialValue?: string): Promise<string> {
   assertInteractive('text prompt');
-  const answer = await clackText({
+  const answer = await text({
     message,
     ...(initialValue == null ? {} : { initialValue }),
   });
@@ -69,16 +75,16 @@ async function textPrompt(message: string, initialValue?: string): Promise<strin
   return readAnswer<string>(answer, message);
 }
 
-async function passwordPrompt(message: string): Promise<string> {
+async function askPassword(message: string): Promise<string> {
   assertInteractive('password prompt');
-  const answer = await clackPassword({ message });
+  const answer = await password({ message });
 
   return readAnswer<string>(answer, message);
 }
 
-async function selectPrompt(message: string, options: readonly PromptOption[]): Promise<string> {
+async function askSelect(message: string, options: readonly PromptOption[]): Promise<string> {
   assertInteractive('select prompt');
-  const answer = await clackSelect<string>({
+  const answer = await select<string>({
     message,
     options: options.map(function toClackOption(option) {
       return {
@@ -91,9 +97,9 @@ async function selectPrompt(message: string, options: readonly PromptOption[]): 
   return readAnswer<string>(answer, message);
 }
 
-async function confirmPrompt(message: string): Promise<boolean> {
+async function askConfirm(message: string): Promise<boolean> {
   assertInteractive('confirmation');
-  const answer = await clackConfirm({ message });
+  const answer = await confirm({ message });
 
   return readAnswer<boolean>(answer, message);
 }
