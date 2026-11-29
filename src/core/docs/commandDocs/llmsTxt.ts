@@ -76,7 +76,7 @@ ${everyCommand}
 - [Example app](./examples/hello-world): a worked Expo / React Native \`app.json\` + \`launch.config.ts\`.
 - [CONTRIBUTING](./CONTRIBUTING.md): dev setup, the quality gate, adding a provider, tests, and CI.
 - [AGENTS](./AGENTS.md): working rules for AI agents and contributors.
-- [PROJECT](./PROJECT.md), [CONTEXT](./CONTEXT.md), and [LANGUAGE](./LANGUAGE.md): product direction, architecture context, and domain language.
+- [PROJECT](./PROJECT.md): product direction.
 
 ## Source
 

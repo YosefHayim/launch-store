@@ -92,4 +92,3 @@ review how domains partition the tree.
 
 - [AGENTS.md](./AGENTS.md) — module ownership and validation gate
 - [CONTRIBUTING.md](./CONTRIBUTING.md) — setup and quality gate
-- [CONTEXT.md](./CONTEXT.md) — architecture map

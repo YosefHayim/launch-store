@@ -1,7 +1,7 @@
 # PROJECT.md — launch-store
 
 Purpose and direction. Read this to understand *why* the project exists and where
-it's going; read `CONTEXT.md` for how it's shaped, and `LANGUAGE.md` for the words.
+it's going.
 
 
 Purpose and direction for **Launch** - the internal compass for contributors and agents.

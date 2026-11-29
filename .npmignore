@@ -16,7 +16,6 @@ tsconfig*.json
 vitest.config.*
 
 # Local notes & generated noise.
-CONTEXT.md
 AGENTS.md
 llms.txt
 *.log

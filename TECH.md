@@ -1,6 +1,6 @@
 # TECH.md
 
-The technical vocabulary behind Launch: React Native, Expo, Apple, Google Play, signing, build tooling, and distribution. Launch-owned domain language stays in [LANGUAGE.md](./LANGUAGE.md), while the CLI teaching source stays in [src/core/terminal/glossary.ts](./src/core/terminal/glossary.ts).
+The technical vocabulary behind Launch: React Native, Expo, Apple, Google Play, signing, build tooling, and distribution. Launch-owned domain words are taught by the CLI from [src/core/terminal/glossary.ts](./src/core/terminal/glossary.ts).
 
 This guide assumes the reader is new to the mobile-store ecosystem. Run `launch explain <topic>` for the shorter runtime definition of a supported topic.
 

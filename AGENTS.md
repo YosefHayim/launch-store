@@ -16,7 +16,7 @@ Config the engineering skills read.
 
 - **Issue tracker:** GitHub issues on `YosefHayim/launch-store`, via the `gh` CLI.
 - **Triage labels:** the five canonical triage roles, mapped to their default label strings.
-- **Domain docs:** single-context - `CONTEXT.md` + `LANGUAGE.md` + `TECH.md` at the repo root.
+- **Domain docs:** `TECH.md` at the repo root.
 
 ## Repo Layout - Who Owns What
 
@@ -80,8 +80,7 @@ Do not create flat `src/core/*.ts` files. Pick the purpose folder that owns the 
 ### Source Of Truth Files
 
 - Product direction: [PROJECT.md](./PROJECT.md).
-- Architecture orientation: [CONTEXT.md](./CONTEXT.md).
-- Domain language: [LANGUAGE.md](./LANGUAGE.md) and runtime teaching text in `src/core/terminal/glossary.ts`.
+- Domain language: runtime teaching text in `src/core/terminal/glossary.ts`.
 - Technical ecosystem language: [TECH.md](./TECH.md).
 - Config schema: Effect Schema in `src/core/config/`; zod is migration debt.
 
