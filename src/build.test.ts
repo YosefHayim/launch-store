@@ -25,6 +25,7 @@ test('compileIos archives, exports, and returns the IPA', async function buildIo
       commands.push([command, ...args]);
 
       if (args.includes('-exportArchive')) {
+        // The output path follows the -exportPath flag name.
         const exportPath = args[args.indexOf('-exportPath') + 1] ?? '';
         await writeFile(join(exportPath, 'Demo.ipa'), 'ipa');
       }
@@ -47,6 +48,7 @@ test('compileIos archives, exports, and returns the IPA', async function buildIo
   const exportOptions = commands.find(function isExport(command) {
     return command.includes('-exportOptionsPlist');
   });
+  // The plist path follows the -exportOptionsPlist flag name.
   const plistPath = exportOptions?.[exportOptions.indexOf('-exportOptionsPlist') + 1] ?? '';
 
   assert.match(ipaPath, /Demo\.ipa$/);

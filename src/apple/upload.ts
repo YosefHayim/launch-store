@@ -18,6 +18,8 @@ interface UploadOperation {
 
 export interface AppleUploadClient {
   request(method: string, path: string, document?: unknown): Promise<AppleDocument>;
+
+  /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds */
   findBuild(appId: string, version: string, buildNumber: number): Promise<AppleResource | null>;
 }
 
@@ -41,6 +43,11 @@ export interface ProcessedBuild {
   version: string;
 }
 
+/**
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-builduploads
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-builduploadfiles
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-builduploadfiles-_id_
+ */
 export async function uploadIpa(
   client: AppleUploadClient,
   input: UploadIosBuildInput,
@@ -75,6 +82,7 @@ export async function uploadIpa(
     },
   });
   const reservedFile = readCreatedResource(reserved);
+  // The reservation response contains the pre-signed PUT parts for the IPA.
   const operations = readUploadOperations(reservedFile);
 
   if (operations.length == 0) {
@@ -98,6 +106,7 @@ export async function uploadIpa(
   });
 }
 
+/** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds */
 export async function waitForBuild(
   client: AppleUploadClient,
   appId: string,
@@ -154,6 +163,7 @@ async function putChunk(
   fileSize: number,
   fetchImpl: typeof fetch,
 ): Promise<void> {
+  // A zero length means "send the rest of the file from this offset".
   const length = operation.length == 0 ? fileSize - operation.offset : operation.length;
   const chunk = await readFileRange(ipaPath, operation.offset, length);
   let uploadResult: Response;

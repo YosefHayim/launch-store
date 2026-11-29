@@ -28,16 +28,23 @@ export interface PlayRelease {
 
 export interface PlayEditClient {
   edits: {
+    /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/insert */
     insert(params: { packageName: string }): Promise<{ data: { id?: string | null } }>;
+
+    /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/validate */
     validate(params: { packageName: string; editId: string }): Promise<unknown>;
+
     bundles: {
+      /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.bundles/upload */
       upload(params: {
         packageName: string;
         editId: string;
         media: { mimeType: string; body: ReadStream };
       }): Promise<{ data: { versionCode?: number | null } }>;
     };
+
     tracks: {
+      /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/update */
       update(params: {
         packageName: string;
         editId: string;
@@ -48,6 +55,8 @@ export interface PlayEditClient {
         };
       }): Promise<unknown>;
     };
+
+    /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/commit */
     commit(params: {
       packageName: string;
       editId: string;
@@ -90,6 +99,13 @@ export function createPlayClient(serviceAccountJson: string): PlayEditClient {
   };
 }
 
+/**
+ * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/insert
+ * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.bundles/upload
+ * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/update
+ * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/validate
+ * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/commit
+ */
 export async function releaseToPlay(
   client: PlayEditClient,
   input: PlayReleaseInput,
@@ -106,6 +122,7 @@ export async function releaseToPlay(
     editId,
     media: { mimeType: 'application/octet-stream', body: createReadStream(input.aabPath) },
   });
+  // Play assigns the version code from the bundle; config is the fallback.
   const versionCode = uploaded.data.versionCode ?? input.app.versionCode;
 
   await client.edits.tracks.update({

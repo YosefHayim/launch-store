@@ -14,7 +14,7 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
   const ipaPath = join(directory, 'app.ipa');
   const bytes = Buffer.from('hello world', 'utf8');
   await writeFile(ipaPath, bytes);
-  const uploaded: Buffer[] = [];
+  const uploaded: { part: string; bytes: Buffer }[] = [];
   let commitDocument: Record<string, unknown> | null = null;
   const client: AppleUploadClient = {
     async request(method: string, path: string, document?: unknown): Promise<AppleDocument> {
@@ -72,7 +72,8 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
     const expectedHeader = String(input).endsWith('one') ? 'one' : 'two';
 
     assert.equal(headers.get('x-part') ?? 'two', expectedHeader);
-    uploaded.push(readUploadPart(init?.body));
+    // Parallel parts finish out of order, so keep the part name for sorting.
+    uploaded.push({ part: expectedHeader, bytes: readUploadPart(init?.body) });
 
     return new Response(null, { status: 200 });
   }
@@ -91,7 +92,17 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
   const committedAttributes = readCommittedAttributes(commitDocument);
 
   assert.equal(uploaded.length, 2);
-  assert.equal(Buffer.concat(uploaded).toString('utf8'), 'hello world');
+  uploaded.sort(function byPart(left, right) {
+    return left.part.localeCompare(right.part);
+  });
+  assert.equal(
+    Buffer.concat(
+      uploaded.map(function readBytes(entry) {
+        return entry.bytes;
+      }),
+    ).toString('utf8'),
+    'hello world',
+  );
   assert.equal(committedAttributes['uploaded'], true);
   assert.equal(
     committedAttributes['sourceFileChecksum'],

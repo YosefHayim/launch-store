@@ -11,6 +11,7 @@ test('runCli prints the four-command help', async function help(): Promise<void>
     },
   });
 
+  // Help is printed as one string, so it lands in the first captured line.
   assert.match(lines[0] ?? '', /launch/);
   assert.match(lines[0] ?? '', /init/);
   assert.match(lines[0] ?? '', /doctor/);

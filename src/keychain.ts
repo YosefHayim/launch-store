@@ -183,6 +183,7 @@ function decodeSecret(stdout: string): string {
   const hasTrailingNewline = stdout.endsWith('\n');
 
   if (hasTrailingNewline) {
+    // `security` appends one newline after the value; drop only that byte.
     text = stdout.slice(0, -1);
   }
 

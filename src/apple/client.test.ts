@@ -10,6 +10,7 @@ const credentials = createCredentials();
 
 test('signAppleToken creates an ES256 JWT with the Apple audience', function signToken(): void {
   const token = signAppleToken(credentials);
+  // A JWT is three base64url parts: header, claims, signature.
   const parts = token.split('.');
   const headerText = Buffer.from(parts[0] ?? '', 'base64url').toString('utf8');
   const claimsText = Buffer.from(parts[1] ?? '', 'base64url').toString('utf8');

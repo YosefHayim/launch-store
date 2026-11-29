@@ -39,6 +39,7 @@ export async function runCli(
 ): Promise<void> {
   const out = dependencies.out ?? console.log;
   const ui = dependencies.ui ?? createCliUi();
+  // The first token is the command; everything after it is flags.
   const command = argv[0];
 
   if (command == null) {
@@ -125,6 +126,7 @@ function parseFlags(args: readonly string[]): Flags {
     }
 
     if (flag == '--config') {
+      // Value flags consume the token after the flag name.
       const value = args[index + 1];
       const configMissing = value == null || value.startsWith('--');
 
@@ -139,6 +141,7 @@ function parseFlags(args: readonly string[]): Flags {
     }
 
     if (flag == '--platform') {
+      // Value flags consume the token after the flag name.
       const value = args[index + 1];
       const platform = readPlatform(value);
 
@@ -201,6 +204,7 @@ function readVersion(): string {
   return version;
 }
 
+// Skip the Node binary and script path; the rest are CLI arguments.
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<void> {
   try {
     await runCli(argv);
@@ -213,6 +217,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   }
 }
 
+// Node puts the launched script at argv[1]; compare it to this module URL.
 const entryPath = process.argv[1];
 
 if (entryPath != null && import.meta.url == pathToFileURL(entryPath).href) {

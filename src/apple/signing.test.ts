@@ -14,7 +14,9 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
     async run(command, args) {
       commands.push(`${command} ${args.join(' ')}`);
 
+      // The first arg selects the openssl subcommand.
       if (command == 'openssl' && args[0] == 'req') {
+        // Output paths follow the -out and -keyout flag names.
         await writeFile(args[args.indexOf('-out') + 1] ?? '', 'csr');
         await writeFile(args[args.indexOf('-keyout') + 1] ?? '', 'key');
       }

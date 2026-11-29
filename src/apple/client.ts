@@ -40,18 +40,44 @@ export interface AppleReleaseClient {
     document?: unknown,
     accept?: string,
   ): Promise<AppleDocument>;
+
+  /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps */
   findApp(bundleId: string): Promise<AppleResource>;
+
+  /**
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-bundleids
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-bundleids
+   */
   findOrCreateBundleId(identifier: string, name: string): Promise<string>;
+
+  /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-certificates */
   createCertificate(csrContent: string): Promise<{ id: string; content: string }>;
+
+  /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-profiles */
   createProfile(input: CreateProfileInput): Promise<{ id: string; content: string }>;
+
+  /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-appstoreversions */
   findEditableVersion(appId: string, versionString: string): Promise<AppleResource | null>;
+
+  /**
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appstoreversions
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appstoreversions-_id_
+   */
   ensureVersion(
     appId: string,
     versionString: string,
     buildId?: string,
     releaseType?: AppReleaseType,
   ): Promise<string>;
+
+  /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds */
   findBuild(appId: string, version: string, buildNumber: number): Promise<AppleResource | null>;
+
+  /**
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-reviewsubmissions
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-reviewsubmissionitems
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-reviewsubmissions-_id_
+   */
   submitForReview(appId: string, versionId: string): Promise<string>;
 }
 
@@ -95,9 +121,11 @@ export class AppleClient implements AppleReleaseClient {
     return this.send(0, method, path, init);
   }
 
+  /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps */
   async findApp(bundleId: string): Promise<AppleResource> {
     const path = `/apps?filter[bundleId]=${encodeURIComponent(bundleId)}&limit=1&fields[apps]=name,bundleId`;
     const document = await this.request('GET', path);
+    // The query asks for one app, so the first resource is the bundle ID match.
     const app = readResourceList(document)[0];
 
     if (app == null) {
@@ -109,8 +137,13 @@ export class AppleClient implements AppleReleaseClient {
     return app;
   }
 
+  /**
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-bundleids
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-bundleids
+   */
   async findOrCreateBundleId(identifier: string, name: string): Promise<string> {
     const path = `/bundleIds?filter[identifier]=${encodeURIComponent(identifier)}&limit=1`;
+    // The query asks for one bundle ID, so the first resource is the existing match.
     const existing = readResourceList(await this.request('GET', path))[0];
 
     if (existing != null) {
@@ -127,6 +160,7 @@ export class AppleClient implements AppleReleaseClient {
     return readCreatedResource(created).id;
   }
 
+  /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-certificates */
   async createCertificate(csrContent: string): Promise<{ id: string; content: string }> {
     const created = await this.request('POST', '/certificates', {
       data: {
@@ -144,6 +178,7 @@ export class AppleClient implements AppleReleaseClient {
     return { id: certificate.id, content };
   }
 
+  /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-profiles */
   async createProfile(input: CreateProfileInput): Promise<{ id: string; content: string }> {
     const created = await this.request('POST', '/profiles', {
       data: {
@@ -167,8 +202,10 @@ export class AppleClient implements AppleReleaseClient {
     return { id: profile.id, content };
   }
 
+  /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-appstoreversions */
   async findEditableVersion(appId: string, versionString: string): Promise<AppleResource | null> {
-    const path = `/appStoreVersions?filter[app]=${appId}&limit=50&fields[appStoreVersions]=versionString,appStoreState`;
+    // The app-scoped route is the documented way to list versions for one app.
+    const path = `/apps/${appId}/appStoreVersions?limit=50&fields[appStoreVersions]=versionString,appStoreState`;
     const versions = readResourceList(await this.request('GET', path));
     const matchingVersion = versions.find(function versionMatches(resource) {
       return readAttribute(resource, 'versionString') == versionString;
@@ -185,6 +222,10 @@ export class AppleClient implements AppleReleaseClient {
     );
   }
 
+  /**
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appstoreversions
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appstoreversions-_id_
+   */
   async ensureVersion(
     appId: string,
     versionString: string,
@@ -219,6 +260,7 @@ export class AppleClient implements AppleReleaseClient {
     return versionId;
   }
 
+  /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds */
   async findBuild(
     appId: string,
     version: string,
@@ -227,6 +269,7 @@ export class AppleClient implements AppleReleaseClient {
     const path = `/builds?filter[app]=${appId}&filter[version]=${encodeURIComponent(version)}&filter[processingState]=VALID&limit=50&sort=-createdDate&fields[builds]=version,processingState`;
     const builds = readResourceList(await this.request('GET', path));
 
+    // Prefer the exact build number; ASC sorts newest first, so index 0 is the newest fallback.
     return (
       builds.find(function buildNumberMatches(resource) {
         return readAttribute(resource, 'version') == String(buildNumber);
@@ -236,6 +279,11 @@ export class AppleClient implements AppleReleaseClient {
     );
   }
 
+  /**
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-reviewsubmissions
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-reviewsubmissionitems
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-reviewsubmissions-_id_
+   */
   async submitForReview(appId: string, versionId: string): Promise<string> {
     const created = await this.request('POST', '/reviewSubmissions', {
       data: {
@@ -320,6 +368,7 @@ export class AppleClient implements AppleReleaseClient {
   }
 }
 
+/** @see https://developer.apple.com/documentation/appstoreconnectapi/generating-tokens-for-api-requests */
 export function signAppleToken(credentials: AppleCredentials): string {
   const header = base64Url(JSON.stringify({ alg: 'ES256', kid: credentials.keyId, typ: 'JWT' }));
   const issuedAtSeconds = Math.floor(Date.now() / 1000);
@@ -368,6 +417,7 @@ export function readResourceList(document: AppleDocument): AppleResource[] {
 }
 
 export function readCreatedResource(document: AppleDocument): AppleResource {
+  // Create responses put the new resource first in the JSON:API data array.
   const created = readResourceList(document)[0];
 
   if (created == null) {
@@ -448,6 +498,7 @@ function readAppleErrorDetail(errorText: string): string | null {
     return null;
   }
 
+  // One detail is enough for the error message.
   const first = errors[0];
 
   if (first == null || typeof first != 'object' || Array.isArray(first)) {

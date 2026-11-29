@@ -11,8 +11,16 @@ import type { CommandRunner, SigningAssets } from '../types.ts';
 import type { CreateProfileInput } from './client.ts';
 
 export interface SigningClient {
+  /**
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-bundleids
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-bundleids
+   */
   findOrCreateBundleId(identifier: string, name: string): Promise<string>;
+
+  /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-certificates */
   createCertificate(csrContent: string): Promise<{ id: string; content: string }>;
+
+  /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-profiles */
   createProfile(input: CreateProfileInput): Promise<{ id: string; content: string }>;
 }
 
@@ -28,6 +36,10 @@ export interface SigningDependencies {
   homeDirectory?: string;
 }
 
+/**
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-certificates
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-profiles
+ */
 export async function ensureSigning(
   client: SigningClient,
   input: EnsureSigningInput,
@@ -169,6 +181,7 @@ async function installProfile(
 }
 
 function readProfileUuid(profileDump: string): string {
+  // `security cms -D` prints the profile plist; capture group 1 is the UUID value.
   const match = profileDump.match(/<key>UUID<\/key>\s*<string>([^<]+)<\/string>/);
   const uuid = match?.[1];
   const uuidMissing = uuid == null || uuid.length == 0;
@@ -181,6 +194,7 @@ function readProfileUuid(profileDump: string): string {
 }
 
 function readProfileTeamId(profileDump: string): string {
+  // The plist stores the team ID as the first string in the TeamIdentifier array.
   const match = profileDump.match(
     /<key>TeamIdentifier<\/key>\s*<array>\s*<string>([^<]+)<\/string>/,
   );

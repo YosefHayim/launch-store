@@ -89,6 +89,7 @@ test('ship builds, uploads, attaches the build, and submits iOS', async function
   const runner: CommandRunner = {
     async run(command, args) {
       if (command == 'xcodebuild' && args.includes('-exportArchive')) {
+        // The output path follows the -exportPath flag name.
         const exportPath = args[args.indexOf('-exportPath') + 1] ?? '';
         await writeFile(join(exportPath, 'Demo.ipa'), 'ipa');
       }
@@ -99,6 +100,7 @@ test('ship builds, uploads, attaches the build, and submits iOS', async function
   const secrets: SecretRunner = {
     async run(command, args) {
       assert.equal(command, 'security');
+      // The first arg selects the keychain action.
       assert.equal(args[0], 'find-generic-password');
 
       return { stdout: `${Buffer.from('stored-p12').toString('base64')}\n`, stderr: '' };
@@ -138,6 +140,7 @@ test('ship builds, uploads, attaches the build, and submits iOS', async function
   });
 
   assert.equal(results.length, 1);
+  // Only iOS shipped, so the first result is the iOS result.
   assert.equal(results[0]?.submitted, true);
   assert.equal(reviewed, true);
 });

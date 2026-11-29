@@ -34,6 +34,7 @@ test('releaseToPlay validates, uploads, and commits a completed release', async 
       tracks: {
         async update(params) {
           calls.push('update');
+          // This flow sends exactly one release in the track update.
           capturedRelease = params.requestBody.releases[0] ?? null;
         },
       },
@@ -80,6 +81,7 @@ test('releaseToPlay sends release notes and a staged rollout fraction', async fu
       },
       tracks: {
         async update(params) {
+          // This flow sends exactly one release in the track update.
           capturedRelease = params.requestBody.releases[0] ?? null;
         },
       },

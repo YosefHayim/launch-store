@@ -65,7 +65,16 @@ async function commandCheck(
 ): Promise<DoctorCheck> {
   try {
     const result = await runner.run(command, args);
-    const firstLine = result.stdout.split('\n')[0] ?? result.stderr.split('\n')[0] ?? 'available';
+    // Version tools print to stdout or stderr; use the first non-empty line.
+    let firstLine = result.stdout.split('\n')[0] ?? '';
+
+    if (firstLine.length == 0) {
+      firstLine = result.stderr.split('\n')[0] ?? '';
+    }
+
+    if (firstLine.length == 0) {
+      firstLine = 'available';
+    }
 
     return { label, status: 'ok', detail: firstLine.trim() };
   } catch (error) {
