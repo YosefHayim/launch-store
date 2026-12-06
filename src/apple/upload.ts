@@ -6,7 +6,7 @@ import { basename } from 'node:path';
 
 import type { AppleDocument, AppleResource } from './client.ts';
 import { readCreatedResource, readAttribute } from './client.ts';
-import { readObject, readText } from '../values.ts';
+import { readObject, readText } from '../unknown-fields.ts';
 
 interface UploadOperation {
   url: string;

@@ -6,10 +6,10 @@ import {
   setPlayRollout,
   type PlayEditClient,
   type PlayTrackStatus,
-} from './google/play.ts';
+} from './google-play.ts';
 import { readAppleCredentials, readGoogleCredentials } from './keychain.ts';
-import { PLAY_ROLLOUT_SCHEDULE, type ManualBlocker } from './readiness.ts';
-import type { AndroidConfig, IosConfig, LaunchConfig, Platform } from './types.ts';
+import { PLAY_ROLLOUT_SCHEDULE, type ManualBlocker } from './manual-blockers.ts';
+import type { AndroidConfig, IosConfig, LaunchConfig, Platform } from './launch-settings.ts';
 
 export type RolloutChangeAction = 'hold' | 'resume' | 'schedule';
 

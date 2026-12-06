@@ -4,9 +4,9 @@
 // visible in the process list. That is the same trade-off the previous CLI
 // made; use env vars on shared machines.
 
-import { commandExitCode, systemRunner } from './process.ts';
-import type { AppleCredentials } from './types.ts';
-import { readJson, readObject, readText } from './values.ts';
+import { commandExitCode, systemRunner } from './command-runner.ts';
+import type { AppleCredentials } from './apple/client.ts';
+import { readJson, readObject, readText } from './unknown-fields.ts';
 
 const SERVICE = 'launch';
 const ITEM_NOT_FOUND = 44;

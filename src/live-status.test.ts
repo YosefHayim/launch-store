@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import test from 'node:test';
 
-import type { AppleCredentials, LaunchConfig } from './types.ts';
-import { readLiveStatus } from './live.ts';
-import type { PlayEditClient } from './google/play.ts';
+import type { AppleCredentials } from './apple/client.ts';
+import type { LaunchConfig } from './launch-settings.ts';
+import { readLiveStatus } from './live-status.ts';
+import type { PlayEditClient } from './google-play.ts';
 
 const config: LaunchConfig = {
   name: 'Demo',

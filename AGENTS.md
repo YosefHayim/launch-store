@@ -14,14 +14,21 @@ Working rules for this rebuild branch. Usage is in `README.md`.
 
 ```text
 src/
-  apple/     ASC client, upload, signing, doctor checks
-  cli/       argv parser, prompts, and four command files
-  google/    Play SDK adapter
-  build.ts   xcodebuild and Gradle
-  ship.ts    orchestration
-  config.ts  plain config validation
-  state.ts   non-secret local state
-  index.ts   public barrel
+  apple/               App Store Connect client, upload, signing
+  cli/                 argv parser, prompts, and one file per command
+  build.ts             xcodebuild and Gradle
+  command-runner.ts    runs external tools
+  doctor.ts            setup checks for tools, folders, and stores
+  google-play.ts       Play SDK adapter
+  keychain.ts          credentials in the macOS keychain
+  launch-history.ts    non-secret local history (.launch/state.json)
+  launch-settings.ts   launch.config.ts types and validation
+  live-status.ts       live store status
+  manual-blockers.ts   store steps the APIs cannot do
+  rollout.ts           hold, resume, and schedule rollouts
+  ship.ts              orchestration
+  unknown-fields.ts    reads fields from unknown JSON
+  index.ts             public barrel
 ```
 
 Keep files flat where they are. Do not add Effect, Commander, provider registries, generated API mirrors, or a command per store feature.

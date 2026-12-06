@@ -6,9 +6,9 @@ import {
   type PlayEditClient,
   type PlayTrackStatus,
   readPlayTrack,
-} from './google/play.ts';
+} from './google-play.ts';
 import { readAppleCredentials, readGoogleCredentials } from './keychain.ts';
-import type { LaunchConfig } from './types.ts';
+import type { LaunchConfig } from './launch-settings.ts';
 
 export interface LiveStatus {
   ios: AppleLiveState | null;

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import type { SecretRunner } from '../keychain.ts';
-import type { CommandRunner } from '../types.ts';
+import type { CommandRunner } from '../command-runner.ts';
 import { ensureSigning, type SigningClient } from './signing.ts';
 
 test('ensureSigning creates a certificate and profile through ASC', async function createSigning(): Promise<void> {

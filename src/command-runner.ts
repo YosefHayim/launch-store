@@ -2,7 +2,19 @@
 
 import { spawn } from 'node:child_process';
 
-import type { CommandOptions, CommandResult, CommandRunner } from './types.ts';
+export interface CommandOptions {
+  cwd?: string;
+  env?: Record<string, string>;
+}
+
+export interface CommandResult {
+  stdout: string;
+  stderr: string;
+}
+
+export interface CommandRunner {
+  run(command: string, args: readonly string[], options?: CommandOptions): Promise<CommandResult>;
+}
 
 export function commandError(command: string, code: number | null, stderr: string): Error {
   return Object.assign(new Error(`${command} exited ${String(code)}. ${stderr.trim()}`), {

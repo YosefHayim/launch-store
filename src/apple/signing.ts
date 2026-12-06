@@ -7,8 +7,17 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { readRawItem, systemSecretRunner, writeRawItem, type SecretRunner } from '../keychain.ts';
-import type { CommandRunner, SigningAssets } from '../types.ts';
+import type { CommandRunner } from '../command-runner.ts';
 import type { CreateProfileInput } from './client.ts';
+
+export interface SigningAssets {
+  bundleIdId: string;
+  certificateId: string;
+  certificateName: string;
+  profileName: string;
+  teamId: string;
+  identityAccount: string;
+}
 
 export interface SigningClient {
   /**

@@ -3,11 +3,12 @@
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { readAppleCredentials, readGoogleCredentials } from '../keychain.ts';
-import { systemRunner } from '../process.ts';
-import type { CommandRunner, LaunchConfig } from '../types.ts';
-import { readJson, readObject, readText } from '../values.ts';
-import { AppleClient } from './client.ts';
+import { readAppleCredentials, readGoogleCredentials } from './keychain.ts';
+import { systemRunner } from './command-runner.ts';
+import type { CommandRunner } from './command-runner.ts';
+import type { LaunchConfig } from './launch-settings.ts';
+import { readJson, readObject, readText } from './unknown-fields.ts';
+import { AppleClient } from './apple/client.ts';
 
 export type CheckStatus = 'ok' | 'warn' | 'fail';
 

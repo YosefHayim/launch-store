@@ -8,9 +8,9 @@ import type {
   AppleReleaseClient,
   AppleResource,
 } from './apple/client.ts';
-import type { PlayEditClient } from './google/play.ts';
+import type { PlayEditClient } from './google-play.ts';
 import { changeRollout } from './rollout.ts';
-import type { LaunchConfig } from './types.ts';
+import type { LaunchConfig } from './launch-settings.ts';
 
 const config: LaunchConfig = {
   name: 'Demo',

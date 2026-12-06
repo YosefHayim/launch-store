@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { compileAndroid, compileIos } from './build.ts';
-import type { CommandRunner } from './types.ts';
+import type { CommandRunner } from './command-runner.ts';
 
 const signing = {
   bundleIdId: 'bundle-1',

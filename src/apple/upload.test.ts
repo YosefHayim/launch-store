@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { readObject, readText } from '../values.ts';
+import { readObject, readText } from '../unknown-fields.ts';
 import type { AppleDocument } from './client.ts';
 import { uploadIpa, waitForBuild, type AppleUploadClient } from './upload.ts';
 

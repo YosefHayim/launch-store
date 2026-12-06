@@ -1,8 +1,8 @@
-import { loadConfig } from '../config.ts';
-import { runDoctor, type DoctorCheck } from '../apple/doctor.ts';
-import { manualBlockersFor } from '../readiness.ts';
-import type { LaunchConfig } from '../types.ts';
-import { writeJsonEnvelope } from '../values.ts';
+import { loadConfig } from '../launch-settings.ts';
+import { runDoctor, type DoctorCheck } from '../doctor.ts';
+import { manualBlockersFor } from '../manual-blockers.ts';
+import type { LaunchConfig } from '../launch-settings.ts';
+import { writeJsonEnvelope } from '../unknown-fields.ts';
 import type { CliUi } from './ui.ts';
 
 export interface DoctorCommandOptions {

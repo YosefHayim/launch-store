@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { DoctorCheck } from '../apple/doctor.ts';
-import type { LaunchConfig } from '../types.ts';
-import { readJson, readObject } from '../values.ts';
+import type { DoctorCheck } from '../doctor.ts';
+import type { LaunchConfig } from '../launch-settings.ts';
+import { readJson, readObject } from '../unknown-fields.ts';
 import { runDoctorCommand } from './doctor.ts';
 import type { CliUi } from './ui.ts';
 

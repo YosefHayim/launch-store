@@ -1,6 +1,6 @@
-import { loadConfig } from '../config.ts';
+import { loadConfig } from '../launch-settings.ts';
 import { planShip, ship } from '../ship.ts';
-import type { Platform } from '../types.ts';
+import type { Platform } from '../launch-settings.ts';
 import type { CliUi } from './ui.ts';
 
 export interface ShipCommandOptions {

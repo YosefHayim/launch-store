@@ -5,8 +5,8 @@ import type { ReadStream } from 'node:fs';
 
 import { androidpublisher, auth } from '@googleapis/androidpublisher';
 
-import type { AndroidConfig } from '../types.ts';
-import { readJson, readObject, readText } from '../values.ts';
+import type { AndroidConfig } from './launch-settings.ts';
+import { readJson, readObject, readText } from './unknown-fields.ts';
 
 export interface PlayReleaseInput {
   app: AndroidConfig;

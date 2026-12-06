@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { defineConfig, loadConfig, printConfig } from './config.ts';
+import { defineConfig, loadConfig, printConfig } from './launch-settings.ts';
 
 test('defineConfig validates both platforms', function validateBothPlatforms(): void {
   const config = defineConfig({

@@ -3,8 +3,39 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import type { AndroidConfig, AppReleaseType, IosConfig, LaunchConfig } from './types.ts';
-import { readObject, readText } from './values.ts';
+import { readObject, readText } from './unknown-fields.ts';
+
+export type Platform = 'ios' | 'android';
+
+export type AppReleaseType = 'manual' | 'afterApproval';
+
+export interface IosConfig {
+  name: string;
+  bundleId: string;
+  version: string;
+  buildNumber: number;
+  scheme: string;
+  projectPath: string;
+  releaseType?: AppReleaseType;
+}
+
+export interface AndroidConfig {
+  name: string;
+  packageName: string;
+  version: string;
+  versionCode: number;
+  track: string;
+  projectPath: string;
+  releaseNotes?: Record<string, string>;
+  rolloutFraction?: number;
+}
+
+export interface LaunchConfig {
+  name: string;
+  projectPath: string;
+  ios?: IosConfig;
+  android?: AndroidConfig;
+}
 
 export function defineConfig(config: LaunchConfig): LaunchConfig {
   return readConfig(config);

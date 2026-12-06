@@ -1,9 +1,9 @@
-import { loadConfig } from '../config.ts';
-import { readLiveStatus, type LiveStatus } from '../live.ts';
-import { manualBlockersFor } from '../readiness.ts';
-import { readState, type LaunchState } from '../state.ts';
-import type { LaunchConfig } from '../types.ts';
-import { writeJsonEnvelope } from '../values.ts';
+import { loadConfig } from '../launch-settings.ts';
+import { readLiveStatus, type LiveStatus } from '../live-status.ts';
+import { manualBlockersFor } from '../manual-blockers.ts';
+import { readState, type LaunchState } from '../launch-history.ts';
+import type { LaunchConfig } from '../launch-settings.ts';
+import { writeJsonEnvelope } from '../unknown-fields.ts';
 import type { CliUi } from './ui.ts';
 
 export interface StatusCommandOptions {

@@ -3,8 +3,9 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-import type { ShipResult, SigningAssets } from './types.ts';
-import { readJson, readObject, readText } from './values.ts';
+import type { ShipResult } from './ship.ts';
+import type { SigningAssets } from './apple/signing.ts';
+import { readJson, readObject, readText } from './unknown-fields.ts';
 
 export interface StoredShip {
   at: string;

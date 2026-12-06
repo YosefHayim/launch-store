@@ -1,13 +1,13 @@
-import { loadConfig } from '../config.ts';
-import { readLiveStatus, type LiveStatus } from '../live.ts';
+import { loadConfig } from '../launch-settings.ts';
+import { readLiveStatus, type LiveStatus } from '../live-status.ts';
 import {
   changeRollout,
   type RolloutChange,
   type RolloutChangeAction,
   type RolloutDependencies,
 } from '../rollout.ts';
-import type { LaunchConfig, Platform } from '../types.ts';
-import { writeJsonEnvelope } from '../values.ts';
+import type { LaunchConfig, Platform } from '../launch-settings.ts';
+import { writeJsonEnvelope } from '../unknown-fields.ts';
 import type { CliUi } from './ui.ts';
 
 export type RolloutAction = 'status' | RolloutChangeAction;

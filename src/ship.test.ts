@@ -7,7 +7,8 @@ import test from 'node:test';
 import type { AppleDocument, AppleReleaseClient } from './apple/client.ts';
 import type { SecretRunner } from './keychain.ts';
 import { ship } from './ship.ts';
-import type { CommandRunner, LaunchConfig } from './types.ts';
+import type { CommandRunner } from './command-runner.ts';
+import type { LaunchConfig } from './launch-settings.ts';
 
 test('ship builds, uploads, attaches the build, and submits iOS', async function shipIos(): Promise<void> {
   const projectPath = await mkdtemp(join(tmpdir(), 'launch-ship-'));

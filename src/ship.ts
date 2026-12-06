@@ -1,29 +1,33 @@
 // The one release flow. Every step is visible here.
 
 import { AppleClient, type AppleReleaseClient } from './apple/client.ts';
-import { runDoctor, type DoctorCheck } from './apple/doctor.ts';
+import { runDoctor, type DoctorCheck } from './doctor.ts';
 import { ensureSigning, hasStoredIdentity } from './apple/signing.ts';
 import { uploadIpa, waitForBuild, type UploadDependencies } from './apple/upload.ts';
 import { compileAndroid, compileIos } from './build.ts';
-import { createPlayClient, releaseToPlay, type PlayEditClient } from './google/play.ts';
+import { createPlayClient, releaseToPlay, type PlayEditClient } from './google-play.ts';
 import {
   readAppleCredentials,
   readGoogleCredentials,
   systemSecretRunner,
   type SecretRunner,
 } from './keychain.ts';
-import { readLiveStatus, type LiveStatus } from './live.ts';
-import { systemRunner } from './process.ts';
-import { manualBlockersFor, type ManualBlocker } from './readiness.ts';
-import { readState, recordShip } from './state.ts';
-import type {
-  AppleCredentials,
-  CommandRunner,
-  LaunchConfig,
-  Platform,
-  ShipResult,
-  SigningAssets,
-} from './types.ts';
+import { readLiveStatus, type LiveStatus } from './live-status.ts';
+import { systemRunner } from './command-runner.ts';
+import { manualBlockersFor, type ManualBlocker } from './manual-blockers.ts';
+import { readState, recordShip } from './launch-history.ts';
+import type { AppleCredentials } from './apple/client.ts';
+import type { CommandRunner } from './command-runner.ts';
+import type { LaunchConfig, Platform } from './launch-settings.ts';
+import type { SigningAssets } from './apple/signing.ts';
+
+export interface ShipResult {
+  platform: Platform;
+  artifact: string;
+  uploaded: boolean;
+  submitted: boolean;
+  details: string[];
+}
 
 export interface ShipConfirmation {
   confirm(message: string): Promise<boolean>;

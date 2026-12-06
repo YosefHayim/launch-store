@@ -2,8 +2,14 @@
 
 import { createSign } from 'node:crypto';
 
-import type { AppReleaseType, AppleCredentials } from '../types.ts';
-import { readJson, readObject, readText } from '../values.ts';
+import type { AppReleaseType } from '../launch-settings.ts';
+import { readJson, readObject, readText } from '../unknown-fields.ts';
+
+export interface AppleCredentials {
+  keyId: string;
+  issuerId: string;
+  privateKey: string;
+}
 
 const APPLE_API = 'https://api.appstoreconnect.apple.com/v1';
 const APPLE_AUDIENCE = 'appstoreconnect-v1';

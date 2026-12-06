@@ -3,9 +3,9 @@
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 
-import { printConfig } from '../config.ts';
+import { printConfig } from '../launch-settings.ts';
 import { saveAppleCredentials, saveGoogleCredentials, systemSecretRunner } from '../keychain.ts';
-import type { AndroidConfig, AppReleaseType, IosConfig, LaunchConfig } from '../types.ts';
+import type { AndroidConfig, AppReleaseType, IosConfig, LaunchConfig } from '../launch-settings.ts';
 import type { CliUi } from './ui.ts';
 
 export interface InitOptions {

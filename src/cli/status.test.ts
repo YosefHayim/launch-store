@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { LiveStatus } from '../live.ts';
-import type { LaunchState } from '../state.ts';
-import type { LaunchConfig } from '../types.ts';
-import { readJson, readObject } from '../values.ts';
+import type { LiveStatus } from '../live-status.ts';
+import type { LaunchState } from '../launch-history.ts';
+import type { LaunchConfig } from '../launch-settings.ts';
+import { readJson, readObject } from '../unknown-fields.ts';
 import { runStatusCommand } from './status.ts';
 import type { CliUi } from './ui.ts';
 

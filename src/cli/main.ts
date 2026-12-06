@@ -5,8 +5,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import type { Platform } from '../types.ts';
-import { readJson, readObject, readText } from '../values.ts';
+import type { Platform } from '../launch-settings.ts';
+import { readJson, readObject, readText } from '../unknown-fields.ts';
 import { runDoctorCommand } from './doctor.ts';
 import { runInit } from './init.ts';
 import { type RolloutAction, runRolloutCommand } from './rollout.ts';
