@@ -45,7 +45,7 @@ test('runCli rejects --yes on a read-only command', async function badYes(): Pro
     },
     {
       message:
-        '--yes is only available for ship, share, release, reviews, rollout, sync, and snapshot.',
+        '--yes is only available for ship, share, release, reviews, rollout, sync, snapshot, and testflight.',
     },
   );
 });
@@ -65,6 +65,24 @@ test('runCli asks restore for a snapshot ID', async function missingSnapshotId()
       return runCli(['snapshot', 'restore', '--yes']);
     },
     { message: 'snapshot restore needs a snapshot ID from launch snapshot list.' },
+  );
+});
+
+test('runCli asks for a testflight action', async function badTestFlightAction(): Promise<void> {
+  await assert.rejects(
+    function runUnknownTestFlightAction() {
+      return runCli(['testflight', 'undo']);
+    },
+    { message: 'testflight needs status, submit, feedback, or crash-log.' },
+  );
+});
+
+test('runCli asks crash-log for a feedback ID', async function missingFeedbackId(): Promise<void> {
+  await assert.rejects(
+    function runCrashLogWithoutId() {
+      return runCli(['testflight', 'crash-log', '--yes']);
+    },
+    { message: 'testflight crash-log needs a feedback ID from launch testflight feedback.' },
   );
 });
 

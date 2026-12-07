@@ -102,8 +102,8 @@ async function planAppleBetaTesters(
 }
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-betagroups */
-async function listBetaGroupIds(
-  client: AppleReleaseClient,
+export async function listBetaGroupIds(
+  client: Pick<AppleReleaseClient, 'request'>,
   appId: string,
 ): Promise<Map<string, string>> {
   const groupsDocument = await client.request(

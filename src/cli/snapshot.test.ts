@@ -15,34 +15,11 @@ import {
 import { planLaunch } from '#src/store-sync/store-sync';
 import { parseDocument, requireFields } from '#src/unknown-fields';
 import { runSnapshotCommand } from '#src/cli/snapshot';
-import type { CliUi } from '#src/cli/ui';
+import { createQuietUi } from '#src/cli/ui.fake';
 
 const SNAPSHOT_TIME = new Date('2026-12-07T10:55:31.751Z');
 
 const SNAPSHOT_ID = '2026-12-07T10-55-31-751Z';
-
-function createQuietUi(confirmAnswer: boolean): CliUi {
-  return {
-    intro() {},
-    outro() {},
-    step() {},
-    warn() {},
-    error() {},
-    note() {},
-    async askQuestion() {
-      throw new Error('This command must not ask questions.');
-    },
-    async password() {
-      throw new Error('This command must not ask for a password.');
-    },
-    async select() {
-      throw new Error('This command must not ask the user to pick.');
-    },
-    async confirm() {
-      return confirmAnswer;
-    },
-  };
-}
 
 describe('runSnapshotCommand', function describeSnapshotCommand() {
   let projectPath: string;

@@ -9,32 +9,9 @@ import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import type { StoreSurface, SurfacePlan } from '#src/store-sync/store-surface';
 import { parseDocument, requireFields } from '#src/unknown-fields';
 import { runSyncCommand } from '#src/cli/sync';
-import type { CliUi } from '#src/cli/ui';
+import { createQuietUi } from '#src/cli/ui.fake';
 
 const storeAccess = createFakeStoreAccess();
-
-function createQuietUi(confirmAnswer: boolean): CliUi {
-  return {
-    intro() {},
-    outro() {},
-    step() {},
-    warn() {},
-    error() {},
-    note() {},
-    async askQuestion() {
-      throw new Error('This command must not ask questions.');
-    },
-    async password() {
-      throw new Error('This command must not ask for a password.');
-    },
-    async select() {
-      throw new Error('This command must not ask the user to pick.');
-    },
-    async confirm() {
-      return confirmAnswer;
-    },
-  };
-}
 
 describe('runSyncCommand', function describeSyncCommand() {
   let settings: LaunchSettings;

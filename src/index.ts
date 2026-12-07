@@ -195,6 +195,19 @@ export type {
 export type { LaunchPlanDependencies } from '#src/store-sync/store-sync';
 export { getAppleReview, listAppleReviews, replyToAppleReview } from '#src/apple/customer-reviews';
 export {
+  getBetaCrashLog,
+  getTestFlightStatus,
+  listBetaFeedback,
+  parseTestFlightSettings,
+  submitToTestFlight,
+} from '#src/apple/testflight';
+export type {
+  BetaFeedback,
+  TestFlightSettings,
+  TestFlightStatus,
+  TestFlightSubmission,
+} from '#src/apple/testflight';
+export {
   createPlayReviewsClient,
   getPlayReview,
   listPlayReviews,

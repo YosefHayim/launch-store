@@ -19,6 +19,7 @@ import { type BasePrice, runPricesCommand } from '#src/cli/prices';
 import { runReleaseCommand } from '#src/cli/release';
 import { type ReviewsTask, runReviewsCommand } from '#src/cli/reviews';
 import { runSnapshotCommand, type SnapshotTask } from '#src/cli/snapshot';
+import { runTestFlightCommand, type TestFlightTask } from '#src/cli/testflight';
 import { type RolloutAction, runRolloutCommand } from '#src/cli/rollout';
 import { runShareCommand } from '#src/cli/share';
 import { runShipCommand } from '#src/cli/ship';
@@ -64,7 +65,8 @@ type Command =
   | 'rollout'
   | 'plan'
   | 'sync'
-  | 'snapshot';
+  | 'snapshot'
+  | 'testflight';
 
 export async function runCli(
   argv: readonly string[],
@@ -202,6 +204,27 @@ export async function runCli(
     return;
   }
 
+  const isTestFlightCommand = command == 'testflight';
+
+  if (isTestFlightCommand) {
+    // testflight takes an action word, then the feedback ID crash-log needs, before its flags.
+    const testflightTask = parseTestFlightTask(argv.slice(1));
+    const flags = parseFlags(argv.slice(1 + countTestFlightTaskTokens(testflightTask)));
+
+    validateFlags(command, null, flags);
+
+    await runTestFlightCommand({
+      ui,
+      out,
+      testflightTask,
+      yes: flags.yes,
+      isAgentReportRequested: flags.isAgentReportRequested,
+      settingsPath: flags.settingsPath,
+    });
+
+    return;
+  }
+
   const flags = parseFlags(argv.slice(1));
 
   validateFlags(command, null, flags);
@@ -303,6 +326,7 @@ function isCommand(token: string): token is Command {
     case 'plan':
     case 'sync':
     case 'snapshot':
+    case 'testflight':
       return true;
     default:
       return false;
@@ -376,6 +400,40 @@ function countSnapshotTaskTokens(snapshotTask: SnapshotTask): number {
       return 1;
     case 'diff':
     case 'restore':
+      return 2;
+  }
+}
+
+function parseTestFlightTask(taskTokens: readonly string[]): TestFlightTask {
+  const [action, feedbackId] = taskTokens;
+  const isFeedbackIdMissing = feedbackId == null || feedbackId.startsWith('--');
+
+  switch (action) {
+    case 'status':
+    case 'submit':
+    case 'feedback':
+      return { action };
+    case 'crash-log':
+      if (isFeedbackIdMissing) {
+        throw usageError(
+          'testflight crash-log needs a feedback ID from launch testflight feedback.',
+        );
+      }
+
+      return { action, feedbackId };
+    default:
+      throw usageError('testflight needs status, submit, feedback, or crash-log.');
+  }
+}
+
+/** The action word plus the feedback ID crash-log takes. */
+function countTestFlightTaskTokens(testflightTask: TestFlightTask): number {
+  switch (testflightTask.action) {
+    case 'status':
+    case 'submit':
+    case 'feedback':
+      return 1;
+    case 'crash-log':
       return 2;
   }
 }
@@ -521,6 +579,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
   const isPlanCommand = command == 'plan';
   const isSyncCommand = command == 'sync';
   const isSnapshotCommand = command == 'snapshot';
+  const isTestFlightCommand = command == 'testflight';
   const canPrintAgentReport =
     command == 'doctor' ||
     isShareCommand ||
@@ -531,7 +590,8 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     isRolloutCommand ||
     isPlanCommand ||
     isSyncCommand ||
-    isSnapshotCommand;
+    isSnapshotCommand ||
+    isTestFlightCommand;
   const canPreviewDryRun = isShipCommand || isSyncCommand;
   const canSkipConfirmation =
     isShipCommand ||
@@ -540,7 +600,8 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     isReviewsCommand ||
     isRolloutCommand ||
     isSyncCommand ||
-    isSnapshotCommand;
+    isSnapshotCommand ||
+    isTestFlightCommand;
   const canPickPlatform =
     isShipCommand || isPricesCommand || isReleaseCommand || isReviewsCommand || isRolloutCommand;
   const canPickVersionCode = isReleaseCommand || isRolloutCommand;
@@ -608,7 +669,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
 
   if (isYesUnavailable) {
     throw usageError(
-      '--yes is only available for ship, share, release, reviews, rollout, sync, and snapshot.',
+      '--yes is only available for ship, share, release, reviews, rollout, sync, snapshot, and testflight.',
     );
   }
 
@@ -648,6 +709,10 @@ Commands:
   snapshot list   List the store states sync saved before it wrote (.launch/snapshots)
   snapshot diff <id>    Show what restoring a snapshot would change (read-only)
   snapshot restore <id> Put a snapshot back after one confirmation
+  testflight status   Show beta review and what to test for the build in launch.config.ts
+  testflight submit   Set what to test, add the build to groups, and send it to beta review
+  testflight feedback List the newest tester screenshots and crash reports
+  testflight crash-log <id> Show the crash log of one feedback
   rollout status  Read live phased-release or Play track state
   rollout hold    Pause an Apple phased release or halt a Play rollout
   rollout resume  Resume a paused or halted rollout
@@ -657,8 +722,8 @@ Commands:
 Flags:
   --config <path>       Use another launch.config.ts
   --platform ios|android Ship, price, release, review, or roll out one platform
-  -y, --yes             Skip confirmation prompts (ship, share, release, reviews, rollout, sync, snapshot)
-  --json                Machine-readable output (doctor, share, prices, release, reviews, status, rollout, plan, sync, snapshot)
+  -y, --yes             Skip confirmation prompts (ship, share, release, reviews, rollout, sync, snapshot, testflight)
+  --json                Machine-readable output (doctor, share, prices, release, reviews, status, rollout, plan, sync, snapshot, testflight)
   --live                Read live store state (status only)
   --readiness           List remaining manual blockers (status only)
   --dry-run             Preview without store changes (ship, sync)

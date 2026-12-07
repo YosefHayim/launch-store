@@ -9,6 +9,7 @@ import {
 } from '#src/apple/submission-details';
 import { parseAppleScreenshots, type AppleScreenshots } from '#src/apple/app-screenshots';
 import { parseAppleBetaTesters, type AppleBetaTesters } from '#src/apple/beta-testers';
+import { parseTestFlightSettings, type TestFlightSettings } from '#src/apple/testflight';
 import { parseAppleInAppPurchases, type AppleInAppPurchases } from '#src/apple/in-app-purchases';
 import { parseAppleAppPrice, type ApplePrice } from '#src/apple/prices';
 import { parseAppleCountries } from '#src/apple/app-availability';
@@ -48,6 +49,8 @@ export interface IosAppSettings {
   screenshots?: AppleScreenshots;
   /** Tester emails per external TestFlight group name. */
   testers?: AppleBetaTesters;
+  /** What to test and the groups that get the build on launch testflight submit. */
+  testflight?: TestFlightSettings;
   /** In-app purchases per product ID, with localizations per locale and one base price. */
   inAppPurchases?: AppleInAppPurchases;
   subscriptionGroups?: AppleSubscriptionGroups;
@@ -183,6 +186,13 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
 
   if (hasBetaTesters) {
     iosApp.testers = betaTesters;
+  }
+
+  const testflightSettings = parseTestFlightSettings(fields['testflight']);
+  const hasTestFlightSettings = testflightSettings != null;
+
+  if (hasTestFlightSettings) {
+    iosApp.testflight = testflightSettings;
   }
 
   const inAppPurchases = parseAppleInAppPurchases(fields['inAppPurchases']);
