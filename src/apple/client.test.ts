@@ -85,6 +85,24 @@ test('findBuild asks for the app version and the exact build number', async func
   assert.equal(buildsUrl.searchParams.get('filter[processingState]'), 'VALID');
 });
 
+test('findBuild without a build number asks for the newest processed build', async function findNewestBuild(): Promise<void> {
+  const appleFetch = mock.fn<typeof fetch>(async function replyWithBuild() {
+    return createAppleReply({
+      data: [
+        { type: 'builds', id: 'build-9', attributes: { version: '9', processingState: 'VALID' } },
+      ],
+    });
+  });
+  const client = new AppleClient(credentials, { fetchImpl: appleFetch, maxRetries: 0 });
+  const build = await client.findBuild('app-1', '1.2.0', null);
+  const buildsUrl = new URL(String(appleFetch.mock.calls[0]?.arguments[0]));
+
+  assert.equal(build?.id, 'build-9');
+  assert.equal(buildsUrl.searchParams.get('filter[version]'), null);
+  assert.equal(buildsUrl.searchParams.get('sort'), '-uploadedDate');
+  assert.equal(buildsUrl.searchParams.get('filter[processingState]'), 'VALID');
+});
+
 test('getStoreStatus returns live version, build, review, and phased-release state', async function liveStoreStatus(): Promise<void> {
   const client = new AppleClient(credentials, {
     async fetchImpl(requestTarget: Parameters<typeof fetch>[0]): Promise<Response> {

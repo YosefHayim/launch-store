@@ -16,6 +16,8 @@ export interface PlayReleaseRequest {
   aabPath: string;
   /** The R8 mapping file of the same build, or null when the build was not minified. */
   mappingPath: string | null;
+  /** The version code upload stamped into the bundle; Play must report the same one. */
+  versionCode: number;
 }
 
 export interface PlayPromotionRequest {
@@ -59,6 +61,9 @@ export interface PlayEditClient {
     validate(editToValidate: { packageName: string; editId: string }): Promise<unknown>;
 
     bundles: {
+      /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.bundles/list */
+      list(editLookup: { packageName: string; editId: string }): Promise<{ data: unknown }>;
+
       /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.bundles/upload */
       upload(bundleUpload: {
         packageName: string;
@@ -136,6 +141,9 @@ export function createPlayClient(serviceAccountKey: string): PlayEditClient {
         await client.edits.validate(editToValidate);
       },
       bundles: {
+        async list(editLookup) {
+          return client.edits.bundles.list(editLookup);
+        },
         async upload(bundleUpload) {
           return client.edits.bundles.upload(bundleUpload);
         },
@@ -298,6 +306,76 @@ function pickNextPlayStatus(
   return 'completed';
 }
 
+/**
+ * The highest version code Play has for the app: every uploaded bundle, and every
+ * version code on any track (which also covers older APK releases).
+ * Returns null for an app with nothing uploaded yet.
+ *
+ * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/insert
+ * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.bundles/list
+ * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/list
+ */
+export async function findHighestPlayVersionCode(
+  client: PlayEditClient,
+  packageName: string,
+): Promise<number | null> {
+  // A read opens an edit but never validates, commits, or publishes it.
+  const edit = await client.edits.insert({ packageName });
+  const editId = requireEditId(edit);
+  const bundlesReply = await client.edits.bundles.list({ packageName, editId });
+  const tracksReply = await client.edits.tracks.list({ packageName, editId });
+  const versionCodes = [
+    ...listBundleVersionCodes(bundlesReply.data),
+    ...listTrackVersionCodes(tracksReply.data),
+  ];
+  const hasNoVersionCodes = versionCodes.length == 0;
+
+  if (hasNoVersionCodes) {
+    return null;
+  }
+
+  return Math.max(...versionCodes);
+}
+
+function listBundleVersionCodes(bundlesDocument: unknown): number[] {
+  const bundles = requireFields(bundlesDocument, 'Play bundle list')['bundles'];
+  const hasBundleList = Array.isArray(bundles);
+
+  if (!hasBundleList) {
+    return [];
+  }
+
+  const versionCodes: number[] = [];
+
+  for (const bundle of bundles) {
+    const versionCode = requireFields(bundle, 'Play bundle')['versionCode'];
+    const isVersionCode = Number.isInteger(versionCode);
+
+    if (isVersionCode) {
+      versionCodes.push(Number(versionCode));
+    }
+  }
+
+  return versionCodes;
+}
+
+function listTrackVersionCodes(tracksDocument: unknown): number[] {
+  const tracks = requireFields(tracksDocument, 'Play track list')['tracks'];
+  const hasTrackList = Array.isArray(tracks);
+
+  if (!hasTrackList) {
+    return [];
+  }
+
+  return tracks.flatMap(function listReleasedVersionCodes(listedTrack: unknown) {
+    const releases = parsePlayReleases(requireFields(listedTrack, 'Play track')['releases']);
+
+    return releases.flatMap(function listWholeVersionCodes(release) {
+      return release.versionCodes.map(Number).filter(Number.isInteger);
+    });
+  });
+}
+
 export function requireEditId(edit: { data: { id?: string | null } }): string {
   const editId = edit.data.id;
   const hasNoEditId = editId == null;
@@ -367,8 +445,17 @@ export async function releaseToPlay(
     editId,
     media: { mimeType: 'application/octet-stream', body: createReadStream(releaseRequest.aabPath) },
   });
-  // Play assigns the version code from the bundle; config is the fallback.
-  const versionCode = uploaded.data.versionCode ?? releaseRequest.app.versionCode;
+  // Play reads the version code from the bundle itself.
+  const versionCode = uploaded.data.versionCode;
+  const isExpectedVersionCode = versionCode == releaseRequest.versionCode;
+
+  // Stop before validate and commit, so a wrong bundle never reaches a track.
+  if (!isExpectedVersionCode) {
+    throw new Error(
+      `Play read version code ${String(versionCode)} from the bundle, not ${String(releaseRequest.versionCode)}. Check versionCode in android/app/build.gradle.`,
+    );
+  }
+
   const mappingPath = releaseRequest.mappingPath;
   const hasMappingFile = mappingPath != null;
 

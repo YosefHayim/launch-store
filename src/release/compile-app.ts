@@ -1,6 +1,7 @@
 // The two build paths. No provider layer: xcodebuild or Gradle, then the artifact path.
+// Each build first stamps the version and the build number into the native project.
 
-import { access, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -14,8 +15,16 @@ interface NativeProject {
   name: string;
 }
 
+/**
+ * Archives and exports the IPA with this build number. MARKETING_VERSION and
+ * CURRENT_PROJECT_VERSION fill an Info.plist that refers to them; an Info.plist with written
+ * values, as Expo prebuild makes, is stamped first.
+ * @see https://developer.apple.com/documentation/xcode/build-settings-reference#Marketing-Version
+ * @see https://developer.apple.com/documentation/xcode/build-settings-reference#Current-Project-Version
+ */
 export async function compileIos(
   app: IosAppSettings,
+  buildNumber: number,
   signing: SigningAssets,
   runner: CommandRunner,
 ): Promise<string> {
@@ -25,6 +34,12 @@ export async function compileIos(
   const archivePath = join(app.projectPath, 'build', `${app.scheme}.xcarchive`);
 
   await mkdir(ipaFolder, { recursive: true });
+  await stampIosInfoPlist(
+    join(iosDirectory, app.scheme, 'Info.plist'),
+    app.version,
+    buildNumber,
+    runner,
+  );
 
   const signingArguments = [
     'CODE_SIGN_STYLE=Manual',
@@ -47,10 +62,13 @@ export async function compileIos(
       '-archivePath',
       archivePath,
       ...signingArguments,
+      `MARKETING_VERSION=${app.version}`,
+      `CURRENT_PROJECT_VERSION=${String(buildNumber)}`,
       'archive',
     ],
     { cwd: iosDirectory },
   );
+  await requireArchivedBuildNumber(archivePath, buildNumber, runner);
 
   const exportPlistPath = join(ipaFolder, 'ExportOptions.plist');
 
@@ -88,16 +106,22 @@ export async function compileIos(
 }
 
 /**
- * Runs Gradle's release bundle. With an upload keystore, Gradle signs with it through the
- * injected signing properties instead of the project's own signing setup.
+ * Stamps versionCode and versionName into the app's Gradle file, then runs Gradle's release
+ * bundle. With an upload keystore, Gradle signs with it through the injected signing
+ * properties instead of the project's own signing setup.
+ * @see https://developer.android.com/studio/publish/versioning
  * @see https://docs.fastlane.tools/actions/gradle/
  */
 export async function compileAndroid(
   app: AndroidAppSettings,
+  versionCode: number,
   runner: CommandRunner,
   uploadKeystore: UploadKeystore | null = null,
 ): Promise<string> {
   const androidDirectory = join(app.projectPath, 'android');
+
+  await stampGradleVersion(join(androidDirectory, 'app'), app.version, versionCode);
+
   const hasUploadKeystore = uploadKeystore != null;
 
   if (hasUploadKeystore) {
@@ -174,20 +198,158 @@ export async function findAndroidMappingFile(app: AndroidAppSettings): Promise<s
     'mapping.txt',
   );
 
-  try {
-    await access(mappingPath);
-  } catch (error) {
-    const isMissingMappingFile =
-      error instanceof Error && 'code' in error && error.code == 'ENOENT';
+  const hasMappingFile = await isPresent(mappingPath);
 
-    if (isMissingMappingFile) {
-      return null;
+  if (!hasMappingFile) {
+    return null;
+  }
+
+  return mappingPath;
+}
+
+/** Writes the version and the build number unless the key refers to a build setting. */
+async function stampIosInfoPlist(
+  plistPath: string,
+  version: string,
+  buildNumber: number,
+  runner: CommandRunner,
+): Promise<void> {
+  const hasInfoPlist = await isPresent(plistPath);
+
+  if (!hasInfoPlist) {
+    return;
+  }
+
+  const stampedKeys = [
+    { key: 'CFBundleShortVersionString', stamp: version },
+    { key: 'CFBundleVersion', stamp: String(buildNumber) },
+  ];
+
+  for (const stampedKey of stampedKeys) {
+    // biome-ignore lint/performance/noAwaitInLoops: plutil edits one file, one key at a time.
+    const written = await runner.run('plutil', [
+      '-extract',
+      stampedKey.key,
+      'raw',
+      '-o',
+      '-',
+      plistPath,
+    ]);
+    const isBuildSettingReference = written.stdout.trim().startsWith('$(');
+
+    if (isBuildSettingReference) {
+      continue;
+    }
+
+    await runner.run('plutil', [
+      '-replace',
+      stampedKey.key,
+      '-string',
+      stampedKey.stamp,
+      plistPath,
+    ]);
+  }
+}
+
+/** Fails before the upload when the archived app has another build number than the one asked. */
+async function requireArchivedBuildNumber(
+  archivePath: string,
+  buildNumber: number,
+  runner: CommandRunner,
+): Promise<void> {
+  const applicationsFolder = join(archivePath, 'Products', 'Applications');
+  const archivedNames = await readdir(applicationsFolder);
+  const appName = archivedNames.find(function nameEndsWithApp(name) {
+    return name.endsWith('.app');
+  });
+  const hasNoApp = appName == null;
+
+  if (hasNoApp) {
+    throw new Error(`xcodebuild finished but no .app was found in ${applicationsFolder}.`);
+  }
+
+  const plistPath = join(applicationsFolder, appName, 'Info.plist');
+  const archived = await runner.run('plutil', [
+    '-extract',
+    'CFBundleVersion',
+    'raw',
+    '-o',
+    '-',
+    plistPath,
+  ]);
+  const archivedBuildNumber = archived.stdout.trim();
+  const isExpectedBuildNumber = archivedBuildNumber == String(buildNumber);
+
+  if (!isExpectedBuildNumber) {
+    throw new Error(
+      `The archive has build number ${archivedBuildNumber}, not ${String(buildNumber)}. Set CFBundleVersion to $(CURRENT_PROJECT_VERSION) in the app's Info.plist.`,
+    );
+  }
+}
+
+/** Replaces versionCode and versionName in build.gradle or build.gradle.kts. */
+async function stampGradleVersion(
+  appDirectory: string,
+  version: string,
+  versionCode: number,
+): Promise<void> {
+  const gradlePath = await findGradleFile(appDirectory);
+  const gradleScript = await readFile(gradlePath, 'utf8');
+  // versionCode 12 (Groovy) or versionCode = 12 (Kotlin), at the start of a line.
+  const versionCodeLine = /^(\s*versionCode\s*=?\s*)\d+/m;
+  // versionName "1.0.0" (Groovy) or versionName = "1.0.0" (Kotlin), at the start of a line.
+  const versionNameLine = /^(\s*versionName\s*=?\s*)["'][^"'\n]*["']/m;
+  const hasVersionLines = versionCodeLine.test(gradleScript) && versionNameLine.test(gradleScript);
+
+  if (!hasVersionLines) {
+    throw new Error(
+      `${gradlePath} needs written versionCode and versionName lines for launch to stamp.`,
+    );
+  }
+
+  const stampedScript = gradleScript
+    .replace(versionCodeLine, function stampVersionCode(_line, prefix: string) {
+      return `${prefix}${String(versionCode)}`;
+    })
+    .replace(versionNameLine, function stampVersionName(_line, prefix: string) {
+      return `${prefix}${JSON.stringify(version)}`;
+    });
+
+  await writeFile(gradlePath, stampedScript);
+}
+
+async function findGradleFile(appDirectory: string): Promise<string> {
+  const groovyPath = join(appDirectory, 'build.gradle');
+  const hasGroovyFile = await isPresent(groovyPath);
+
+  if (hasGroovyFile) {
+    return groovyPath;
+  }
+
+  const kotlinPath = join(appDirectory, 'build.gradle.kts');
+  const hasKotlinFile = await isPresent(kotlinPath);
+
+  if (hasKotlinFile) {
+    return kotlinPath;
+  }
+
+  throw new Error(`No build.gradle or build.gradle.kts was found in ${appDirectory}.`);
+}
+
+async function isPresent(path: string): Promise<boolean> {
+  try {
+    await access(path);
+  } catch (error) {
+    const isMissingFile = error instanceof Error && 'code' in error && error.code == 'ENOENT';
+
+    if (isMissingFile) {
+      return false;
     }
 
     throw error;
   }
 
-  return mappingPath;
+  return true;
 }
 
 async function findIosProject(directory: string): Promise<NativeProject> {

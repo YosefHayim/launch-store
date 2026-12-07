@@ -27,7 +27,11 @@ export interface AppleUploadClient {
   request(method: string, path: string, document?: unknown): Promise<AppleDocument>;
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds */
-  findBuild(appId: string, version: string, buildNumber: number): Promise<AppleResource | null>;
+  findBuild(
+    appId: string,
+    version: string,
+    buildNumber: number | null,
+  ): Promise<AppleResource | null>;
 }
 
 export interface IpaUploadRequest {

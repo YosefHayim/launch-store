@@ -40,6 +40,9 @@ test('getLiveStatus reads both stores without publishing', async function live()
         playCalls.push('validate');
       },
       bundles: {
+        async list() {
+          return { data: {} };
+        },
         async upload() {
           playCalls.push('upload');
 

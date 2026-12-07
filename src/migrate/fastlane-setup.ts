@@ -127,10 +127,16 @@ const LANE_ACTION_GROUPS: LaneActionGroup[] = [
       'Launch uploads the screenshots listed in ios.screenshots but does not take them; keep this lane to make the images',
   },
   {
-    actionNames: ['increment_build_number', 'increment_version_number', 'increment_version_code'],
+    actionNames: ['increment_build_number', 'increment_version_code'],
+    level: 'mapped',
+    launchStep:
+      'launch upload takes the next build number and version code from App Store Connect and Play',
+  },
+  {
+    actionNames: ['increment_version_number'],
     level: 'manual',
     launchStep:
-      'Launch does not raise numbers; raise ios.buildNumber and android.versionCode in launch.config.ts before each upload',
+      'Launch does not raise the version; write ios.version and android.version in launch.config.ts',
   },
 ];
 
@@ -230,7 +236,7 @@ export async function loadFastlaneSetup(projectFolder: string): Promise<Migrated
   notes.push({
     level: 'manual',
     message:
-      'fastlane reads version and build numbers from the Xcode and Gradle projects. Check ios.version, ios.buildNumber, android.version, and android.versionCode in launch.config.ts.',
+      'fastlane reads version and build numbers from the Xcode and Gradle projects. Check ios.version and android.version in launch.config.ts; launch upload takes the next build number and version code from the stores.',
   });
 
   return { settings, notes };

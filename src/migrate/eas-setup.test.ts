@@ -47,6 +47,50 @@ describe('loadEasSetup', function describeEasSetup() {
     assert.equal(easSetup.settings.android?.version, '2.1.0');
   });
 
+  it('keeps a local EAS version source and raises numbers by hand', async function mapLocalVersionSource() {
+    await saveProjectFile('app.json', {
+      expo: { name: 'Demo', ios: { bundleIdentifier: 'com.acme.demo', buildNumber: '3' } },
+    });
+    await saveProjectFile('eas.json', {
+      cli: { appVersionSource: 'local' },
+      build: { production: { autoIncrement: true } },
+    });
+
+    const easSetup = await loadEasSetup(projectFolder);
+    const noteLevels = easSetup.notes.map(function pickLevel(note) {
+      return `${note.level}: ${note.message}`;
+    });
+
+    assert.equal(easSetup.settings.appVersionSource, 'local');
+    assert.ok(
+      noteLevels.includes(
+        'manual: Build profile production uses autoIncrement. With appVersionSource local, Launch does not raise numbers; raise ios.buildNumber and android.versionCode before each upload.',
+      ),
+    );
+  });
+
+  it('leaves the version source unset for remote EAS numbers, so Launch reads the stores', async function mapRemoteVersionSource() {
+    await saveProjectFile('app.json', {
+      expo: { name: 'Demo', android: { package: 'com.acme.demo', versionCode: 4 } },
+    });
+    await saveProjectFile('eas.json', {
+      cli: { appVersionSource: 'remote' },
+      build: { production: { autoIncrement: true } },
+    });
+
+    const easSetup = await loadEasSetup(projectFolder);
+    const noteLevels = easSetup.notes.map(function pickLevel(note) {
+      return `${note.level}: ${note.message}`;
+    });
+
+    assert.equal(easSetup.settings.appVersionSource, undefined);
+    assert.ok(
+      noteLevels.includes(
+        'mapped: Build profile production uses autoIncrement: launch upload takes the next build number and version code from App Store Connect and Play.',
+      ),
+    );
+  });
+
   it('keeps key names, paths, and the key alias but never passwords or env values', async function keepSecretsOut() {
     await saveProjectFile('app.json', {
       expo: { name: 'Demo', android: { package: 'com.acme.demo' } },

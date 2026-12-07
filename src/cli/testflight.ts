@@ -1,7 +1,6 @@
 // launch testflight shows the beta review state of the build launch.config.ts names,
 // submits it to TestFlight after one confirmation, and reads what testers sent back.
 
-import type { AppleReleaseClient } from '#src/apple/client';
 import {
   getBetaCrashLog,
   getTestFlightStatus,
@@ -12,6 +11,7 @@ import {
   type TestFlightSubmission,
 } from '#src/apple/testflight';
 import { confirmChange } from '#src/confirm-change';
+import { requireUploadedBuild } from '#src/release/build-numbers';
 import {
   loadLaunchSettings,
   requireIosApp,
@@ -68,8 +68,8 @@ export async function runTestFlightCommand(request: TestFlightCommandRequest): P
   switch (testflightTask.action) {
     case 'status': {
       const appleApp = await client.findApp(iosApp.bundleId);
-      const buildId = await requireBuildId(client, appleApp.id, iosApp);
-      const testflightStatus = await getTestFlightStatus(client, buildId);
+      const build = await requireUploadedBuild(client, appleApp.id, iosApp, settings);
+      const testflightStatus = await getTestFlightStatus(client, build.id);
 
       if (isAgentReportRequested) {
         printAgentReport(out, 'testflight', { testflightStatus });
@@ -77,24 +77,24 @@ export async function runTestFlightCommand(request: TestFlightCommandRequest): P
         return;
       }
 
-      request.ui.note(describeTestFlightStatus(testflightStatus), describeBuild(iosApp));
+      request.ui.note(describeTestFlightStatus(testflightStatus), build.label);
       request.ui.outro('Read only.');
 
       return;
     }
     case 'submit': {
       const appleApp = await client.findApp(iosApp.bundleId);
-      const buildId = await requireBuildId(client, appleApp.id, iosApp);
+      const build = await requireUploadedBuild(client, appleApp.id, iosApp, settings);
 
       await confirmChange(
         { yes: request.yes, confirmation: request.ui },
-        describeSubmitQuestion(iosApp),
+        describeSubmitQuestion(iosApp, build.label),
       );
 
       const testflightSubmission = await submitToTestFlight(
         client,
         appleApp.id,
-        buildId,
+        build.id,
         iosApp.testflight,
       );
 
@@ -104,7 +104,7 @@ export async function runTestFlightCommand(request: TestFlightCommandRequest): P
         return;
       }
 
-      request.ui.note(describeTestFlightSubmission(testflightSubmission), describeBuild(iosApp));
+      request.ui.note(describeTestFlightSubmission(testflightSubmission), build.label);
       request.ui.outro('Check beta review with launch testflight status.');
 
       return;
@@ -152,29 +152,8 @@ export async function runTestFlightCommand(request: TestFlightCommandRequest): P
   }
 }
 
-async function requireBuildId(
-  client: AppleReleaseClient,
-  appId: string,
-  iosApp: IosAppSettings,
-): Promise<string> {
-  const build = await client.findBuild(appId, iosApp.version, iosApp.buildNumber);
-  const hasNoBuild = build == null;
-
-  if (hasNoBuild) {
-    throw new Error(
-      `No processed build ${describeBuild(iosApp)} in App Store Connect. Run launch upload --platform ios first.`,
-    );
-  }
-
-  return build.id;
-}
-
-function describeBuild(iosApp: IosAppSettings): string {
-  return `${iosApp.version} (build ${iosApp.buildNumber})`;
-}
-
-function describeSubmitQuestion(iosApp: IosAppSettings): string {
-  const questionLines = [`Submit ${describeBuild(iosApp)} to TestFlight beta review?`];
+function describeSubmitQuestion(iosApp: IosAppSettings, buildLabel: string): string {
+  const questionLines = [`Submit ${buildLabel} to TestFlight beta review?`];
   const testflightSettings = iosApp.testflight;
   const whatToTest = testflightSettings?.whatToTest;
   const hasWhatToTest = whatToTest != null;

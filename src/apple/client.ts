@@ -111,7 +111,11 @@ export interface AppleReleaseClient {
   ): Promise<string>;
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds */
-  findBuild(appId: string, version: string, buildNumber: number): Promise<AppleResource | null>;
+  findBuild(
+    appId: string,
+    version: string,
+    buildNumber: number | null,
+  ): Promise<AppleResource | null>;
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversions-_id_-appstoreversionphasedrelease */
   getPhasedRelease(versionId: string): Promise<ApplePhasedRelease | null>;
@@ -371,16 +375,24 @@ export class AppleClient implements AppleReleaseClient, AppleReportsClient {
   }
 
   /**
-   * The processed build with this app version and this exact build number. A build's own
-   * version attribute is its build number; the app version lives on its preReleaseVersion.
+   * The processed build with this app version and this exact build number, or the newest
+   * processed build of the version when buildNumber is null. A build's own version attribute
+   * is its build number; the app version lives on its preReleaseVersion.
    * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds
    */
   async findBuild(
     appId: string,
     version: string,
-    buildNumber: number,
+    buildNumber: number | null,
   ): Promise<AppleResource | null> {
-    const path = `/builds?filter[app]=${appId}&filter[preReleaseVersion.version]=${encodeURIComponent(version)}&filter[version]=${String(buildNumber)}&filter[processingState]=VALID&limit=1&fields[builds]=version,processingState`;
+    const versionPath = `/builds?filter[app]=${appId}&filter[preReleaseVersion.version]=${encodeURIComponent(version)}&filter[processingState]=VALID&limit=1&fields[builds]=version,processingState`;
+    let path = `${versionPath}&sort=-uploadedDate`;
+    const hasBuildNumber = buildNumber != null;
+
+    if (hasBuildNumber) {
+      path = `${versionPath}&filter[version]=${String(buildNumber)}`;
+    }
+
     const builds = pickResources(await this.request('GET', path));
 
     return builds[0] ?? null;

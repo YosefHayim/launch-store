@@ -34,7 +34,7 @@ function createAppleClientFake(
       appleCalls.push('findBuild');
 
       if (hasProcessedBuild) {
-        return { id: 'build-4', attributes: { processingState: 'VALID' } };
+        return { id: 'build-4', attributes: { processingState: 'VALID', version: '4' } };
       }
 
       return null;
@@ -120,10 +120,30 @@ test('submit ios stops when App Store Connect has no processed build', async fun
     },
     {
       message:
-        'No processed build 1.0.0 (build 4) in App Store Connect. Run launch upload --platform ios first.',
+        'No processed build for version 1.0.0 in App Store Connect. Run launch upload --platform ios first.',
     },
   );
   assert.deepEqual(appleCalls, ['findBuild']);
+});
+
+test('submit ios in local mode asks for the exact settings build number', async function exactBuild(): Promise<void> {
+  const appleCalls: string[] = [];
+  const localSettings: LaunchSettings = { ...iosSettings, appVersionSource: 'local' };
+
+  await assert.rejects(
+    function submitWithoutExactBuild() {
+      return submitApp(
+        localSettings,
+        'ios',
+        { yes: true },
+        { appleClient: createAppleClientFake(false, appleCalls) },
+      );
+    },
+    {
+      message:
+        'No processed build 1.0.0 (build 4) in App Store Connect. Run launch upload --platform ios first.',
+    },
+  );
 });
 
 test('submit ios makes no store change when the confirmation is declined', async function declined(): Promise<void> {
@@ -202,7 +222,7 @@ test('submit android on the internal track changes nothing', async function inte
   assert.deepEqual(appSubmission, {
     platform: 'android',
     submitted: false,
-    details: ['Track internal already has version code 7.'],
+    details: ['Track internal is already the configured track.'],
   });
 });
 
@@ -216,6 +236,9 @@ test('submit android promotes the chosen version code to the configured track', 
       },
       async validate() {},
       bundles: {
+        async list() {
+          return { data: {} };
+        },
         async upload() {
           return { data: {} };
         },
@@ -277,6 +300,9 @@ test('submit android promotes from the track given with --from-track', async fun
       },
       async validate() {},
       bundles: {
+        async list() {
+          return { data: {} };
+        },
         async upload() {
           return { data: {} };
         },
@@ -317,6 +343,7 @@ test('submit android promotes from the track given with --from-track', async fun
     },
   );
 
-  assert.deepEqual(readTracks, ['beta']);
-  assert.equal(appSubmission.submitted, true);
+  // The first read finds the newest version code, the second promotes it.
+  assert.deepEqual(readTracks, ['beta', 'beta']);
+  assert.deepEqual(appSubmission.details, ['Version code 7', 'Track production at 20%']);
 });

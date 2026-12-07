@@ -115,9 +115,19 @@ export interface AndroidAppSettings {
   countries?: string[];
 }
 
+/**
+ * Where upload takes the build number and version code, as in Expo's cli.appVersionSource.
+ * remote: one above the highest number the store already has, and never below the settings.
+ * local: exactly ios.buildNumber and android.versionCode.
+ * @see https://docs.expo.dev/build-reference/app-versions/
+ */
+export type AppVersionSource = 'remote' | 'local';
+
 export interface LaunchSettings {
   name: string;
   projectPath: string;
+  /** remote when absent. */
+  appVersionSource?: AppVersionSource;
   ios?: IosAppSettings;
   android?: AndroidAppSettings;
 }
@@ -154,6 +164,13 @@ export function parseLaunchSettings(candidate: unknown): LaunchSettings {
   }
 
   const settings: LaunchSettings = { name, projectPath };
+  const appVersionSource = parseAppVersionSource(fields['appVersionSource']);
+  const hasAppVersionSource = appVersionSource != null;
+
+  if (hasAppVersionSource) {
+    settings.appVersionSource = appVersionSource;
+  }
+
   const hasIosApp = iosApp != null;
 
   if (hasIosApp) {
@@ -414,6 +431,24 @@ function parseReleaseType(candidate: unknown): AppReleaseType | null {
   }
 }
 
+function parseAppVersionSource(candidate: unknown): AppVersionSource | null {
+  switch (candidate) {
+    case undefined:
+    case null:
+      return null;
+    case 'remote':
+    case 'local':
+      return candidate;
+    default:
+      throw new Error('appVersionSource must be remote or local.');
+  }
+}
+
+/** True when upload takes the numbers exactly from the settings. */
+export function isLocalAppVersionSource(settings: LaunchSettings): boolean {
+  return settings.appVersionSource == 'local';
+}
+
 export function requireIosApp(settings: LaunchSettings): IosAppSettings {
   const iosApp = settings.ios;
   const hasNoIosApp = iosApp == null;
@@ -495,6 +530,12 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
     `  name: ${JSON.stringify(settings.name)},`,
     `  projectPath: ${JSON.stringify(settings.projectPath)},`,
   ];
+  const appVersionSource = settings.appVersionSource;
+  const hasAppVersionSource = appVersionSource != null;
+
+  if (hasAppVersionSource) {
+    lines.push(`  appVersionSource: ${JSON.stringify(appVersionSource)},`);
+  }
 
   const iosApp = settings.ios;
   const hasIosApp = iosApp != null;

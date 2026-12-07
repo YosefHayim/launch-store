@@ -421,7 +421,10 @@ describe('runDoctor Play readiness', function playReadiness() {
           return { data: { id: 'edit-1' } };
         }),
         validate: mock.fn<PlayEditClient['edits']['validate']>(),
-        bundles: { upload: mock.fn<PlayEditClient['edits']['bundles']['upload']>() },
+        bundles: {
+          list: mock.fn<PlayEditClient['edits']['bundles']['list']>(),
+          upload: mock.fn<PlayEditClient['edits']['bundles']['upload']>(),
+        },
         deobfuscationfiles: {
           upload: mock.fn<PlayEditClient['edits']['deobfuscationfiles']['upload']>(),
         },

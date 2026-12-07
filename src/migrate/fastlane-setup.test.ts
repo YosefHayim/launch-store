@@ -16,6 +16,7 @@ const FASTFILE = `default_platform(:ios)
 
 platform :ios do
   lane :beta do
+    increment_build_number
     build_app(scheme: "Demo")
     upload_to_testflight
   end
@@ -69,6 +70,11 @@ describe('loadFastlaneSetup', function describeFastlaneSetup() {
       noteMessages.some(function isDeployLaneNote(message) {
         return message.startsWith('Lane android deploy runs gradle');
       }),
+    );
+    assert.ok(
+      noteMessages.includes(
+        'Lane ios beta runs increment_build_number: launch upload takes the next build number and version code from App Store Connect and Play.',
+      ),
     );
   });
 

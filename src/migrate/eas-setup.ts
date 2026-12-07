@@ -3,6 +3,7 @@
 // @see https://docs.expo.dev/eas/json/
 // @see https://docs.expo.dev/app-signing/local-credentials/
 // @see https://docs.expo.dev/versions/latest/config/app/
+// @see https://docs.expo.dev/build-reference/app-versions/
 
 import { basename, join } from 'node:path';
 
@@ -33,14 +34,20 @@ export async function loadEasSetup(projectFolder: string): Promise<MigratedSetup
 
   const easFields = requireFields(parseDocument(easFile, 'eas.json'), 'eas.json');
   const playTrack = pickProductionPlayTrack(easFields);
+  const easVersionSource = pickString(pickFields(easFields['cli']) ?? {}, 'appVersionSource');
+  const isLocalVersionSource = easVersionSource == 'local';
   const notes: MigrationNote[] = [
-    ...listCliNotes(easFields),
-    ...listBuildProfileNotes(easFields),
+    ...listVersionSourceNotes(easVersionSource),
+    ...listBuildProfileNotes(easFields, isLocalVersionSource),
     ...listSubmitProfileNotes(easFields),
     ...(await listCredentialsNotes(projectFolder)),
   ];
   const expoFields = await loadExpoFields(projectFolder, notes);
   const settings = createEasLaunchSettings(projectFolder, expoFields, playTrack);
+
+  if (isLocalVersionSource) {
+    settings.appVersionSource = 'local';
+  }
 
   notes.push({
     level: 'info',
@@ -50,30 +57,33 @@ export async function loadEasSetup(projectFolder: string): Promise<MigratedSetup
   return { settings, notes };
 }
 
-function listCliNotes(easFields: Record<string, unknown>): MigrationNote[] {
-  const cliFields = pickFields(easFields['cli']);
-  const hasCliFields = cliFields != null;
-
-  if (!hasCliFields) {
-    return [];
+function listVersionSourceNotes(easVersionSource: string | null): MigrationNote[] {
+  switch (easVersionSource) {
+    case 'remote':
+      return [
+        {
+          level: 'mapped',
+          message:
+            'cli.appVersionSource is remote: launch upload takes the next build number and version code from App Store Connect and Play, never below the numbers in launch.config.ts.',
+        },
+      ];
+    case 'local':
+      return [
+        {
+          level: 'mapped',
+          message:
+            'cli.appVersionSource is local: appVersionSource is local in launch.config.ts, so launch upload uses ios.buildNumber and android.versionCode as written.',
+        },
+      ];
+    default:
+      return [];
   }
-
-  const isVersionManagedByEas = pickString(cliFields, 'appVersionSource') == 'remote';
-
-  if (!isVersionManagedByEas) {
-    return [];
-  }
-
-  return [
-    {
-      level: 'manual',
-      message:
-        'cli.appVersionSource is remote: Launch uses ios.buildNumber and android.versionCode from launch.config.ts, so copy the latest numbers from EAS and raise them before each upload.',
-    },
-  ];
 }
 
-function listBuildProfileNotes(easFields: Record<string, unknown>): MigrationNote[] {
+function listBuildProfileNotes(
+  easFields: Record<string, unknown>,
+  isLocalVersionSource: boolean,
+): MigrationNote[] {
   const buildProfiles = pickFields(easFields['build']);
   const hasBuildProfiles = buildProfiles != null;
 
@@ -137,11 +147,21 @@ function listBuildProfileNotes(easFields: Record<string, unknown>): MigrationNot
     }
 
     const hasAutoIncrement = profileFields['autoIncrement'] != null;
+    const isRaisedByHand = hasAutoIncrement && isLocalVersionSource;
 
-    if (hasAutoIncrement) {
+    if (isRaisedByHand) {
       notes.push({
         level: 'manual',
-        message: `Build profile ${profileName} uses autoIncrement. Launch does not raise build numbers; raise ios.buildNumber and android.versionCode before each upload.`,
+        message: `Build profile ${profileName} uses autoIncrement. With appVersionSource local, Launch does not raise numbers; raise ios.buildNumber and android.versionCode before each upload.`,
+      });
+    }
+
+    const isRaisedByLaunch = hasAutoIncrement && !isLocalVersionSource;
+
+    if (isRaisedByLaunch) {
+      notes.push({
+        level: 'mapped',
+        message: `Build profile ${profileName} uses autoIncrement: launch upload takes the next build number and version code from App Store Connect and Play.`,
       });
     }
   }

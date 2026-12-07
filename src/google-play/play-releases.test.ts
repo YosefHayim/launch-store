@@ -33,6 +33,9 @@ test('releaseToPlay uploads to the internal track, validates, and commits', asyn
         calls.push('validate');
       },
       bundles: {
+        async list() {
+          return { data: {} };
+        },
         async upload(bundleUpload) {
           calls.push('upload');
           assert.equal(bundleUpload.editId, 'edit-1');
@@ -76,6 +79,7 @@ test('releaseToPlay uploads to the internal track, validates, and commits', asyn
     },
     aabPath,
     mappingPath: null,
+    versionCode: 12,
   });
 
   assert.equal(versionCode, '12');
@@ -97,6 +101,9 @@ test('releaseToPlay sends release notes and ignores the rollout fraction on inte
       },
       async validate() {},
       bundles: {
+        async list() {
+          return { data: {} };
+        },
         async upload() {
           return { data: { versionCode: 13 } };
         },
@@ -134,6 +141,7 @@ test('releaseToPlay sends release notes and ignores the rollout fraction on inte
     },
     aabPath,
     mappingPath: null,
+    versionCode: 13,
   });
 
   assert.equal(versionCode, '13');
@@ -158,6 +166,9 @@ test('releaseToPlay uploads the R8 mapping file for the new version code', async
       },
       async validate() {},
       bundles: {
+        async list() {
+          return { data: {} };
+        },
         async upload() {
           calls.push('upload bundle');
 
@@ -201,6 +212,7 @@ test('releaseToPlay uploads the R8 mapping file for the new version code', async
     },
     aabPath,
     mappingPath,
+    versionCode: 14,
   });
 
   assert.deepEqual(calls, [
@@ -224,6 +236,9 @@ test('getPlayTrack opens an edit without committing and returns releases', async
         calls.push('validate');
       },
       bundles: {
+        async list() {
+          return { data: {} };
+        },
         async upload() {
           calls.push('upload');
 
@@ -305,6 +320,9 @@ function rolloutClient(releases: PlayRelease[]): {
           calls.push('validate');
         },
         bundles: {
+          async list() {
+            return { data: {} };
+          },
           async upload() {
             return { data: {} };
           },
@@ -335,6 +353,34 @@ function rolloutClient(releases: PlayRelease[]): {
     },
   };
 }
+
+test('releaseToPlay stops before any track change when the bundle has another version code', async function wrongVersionCode(): Promise<void> {
+  const directory = await mkdtemp(join(tmpdir(), 'launch-play-code-'));
+  const aabPath = join(directory, 'app.aab');
+  await writeFile(aabPath, 'aab');
+  const fixture = rolloutClient([]);
+  fixture.client.edits.bundles.upload = async function uploadOlderBundle() {
+    fixture.calls.push('upload');
+
+    return { data: { versionCode: 11 } };
+  };
+
+  await assert.rejects(
+    function releaseWrongBundle() {
+      return releaseToPlay(fixture.client, {
+        app: promotedApp,
+        aabPath,
+        mappingPath: null,
+        versionCode: 12,
+      });
+    },
+    {
+      message:
+        'Play read version code 11 from the bundle, not 12. Check versionCode in android/app/build.gradle.',
+    },
+  );
+  assert.deepEqual(fixture.calls, ['insert', 'upload']);
+});
 
 test('setPlayRollout halts the active staged release and commits', async function halt(): Promise<void> {
   const fixture = rolloutClient([
@@ -390,6 +436,9 @@ function promotionClient(internalReleases: PlayRelease[]): {
           calls.push('validate');
         },
         bundles: {
+          async list() {
+            return { data: {} };
+          },
           async upload() {
             return { data: {} };
           },

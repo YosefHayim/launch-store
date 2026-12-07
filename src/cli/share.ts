@@ -69,5 +69,12 @@ async function getAabToShare(
 
   const foundKeystore = await loadUploadKeystore(androidApp.packageName);
 
-  return compileAndroid(androidApp, childProcessRunner, foundKeystore?.uploadKeystore ?? null);
+  // Internal app sharing accepts a version code Play already has, so the settings number is enough.
+  // @see https://support.google.com/googleplay/android-developer/answer/9844679
+  return compileAndroid(
+    androidApp,
+    androidApp.versionCode,
+    childProcessRunner,
+    foundKeystore?.uploadKeystore ?? null,
+  );
 }

@@ -11,18 +11,19 @@ import {
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
 import {
   createPlayClient,
+  getPlayTrack,
   PLAY_INTERNAL_TRACK,
   promotePlayRelease,
   type PlayEditClient,
 } from '#src/google-play/play-releases';
 import { loadGoogleCredentials } from '#src/keychain';
-import { requireAndroidApp, requireIosApp } from '#src/settings/launch-settings';
-import type {
-  AndroidAppSettings,
-  IosAppSettings,
-  LaunchSettings,
-  Platform,
+import { requireUploadedBuild } from '#src/release/build-numbers';
+import {
+  isLocalAppVersionSource,
+  requireAndroidApp,
+  requireIosApp,
 } from '#src/settings/launch-settings';
+import type { LaunchSettings, Platform } from '#src/settings/launch-settings';
 
 export interface AppSubmission {
   platform: Platform;
@@ -35,7 +36,10 @@ export interface SubmitDependencies {
   appleClient?: AppleReleaseClient;
   loadServiceAccountKey?: (packageName: string) => Promise<string>;
   createPlayEditClient?: (serviceAccountKey: string) => PlayEditClient;
-  /** Play version code to promote; the settings file's versionCode when absent. */
+  /**
+   * Play version code to promote. When absent: the settings versionCode in local mode, and
+   * the highest version code on the from track in remote mode.
+   */
   playVersionCode?: string;
   /** Play track the version code is promoted from; internal when absent. */
   playFromTrack?: string;
@@ -49,9 +53,9 @@ export async function submitApp(
 ): Promise<AppSubmission> {
   switch (platform) {
     case 'ios':
-      return submitIos(requireIosApp(settings), approval, dependencies);
+      return submitIos(settings, approval, dependencies);
     case 'android':
-      return submitAndroid(requireAndroidApp(settings), approval, dependencies);
+      return submitAndroid(settings, approval, dependencies);
   }
 }
 
@@ -60,10 +64,11 @@ export async function submitApp(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-reviewsubmissions
  */
 async function submitIos(
-  app: IosAppSettings,
+  settings: LaunchSettings,
   approval: ChangeApproval,
   dependencies: SubmitDependencies,
 ): Promise<AppSubmission> {
+  const app = requireIosApp(settings);
   const client =
     dependencies.appleClient ?? (await createAppleClient(dependencies.appleCredentials));
   const appleApp = await client.findApp(app.bundleId);
@@ -81,22 +86,12 @@ async function submitIos(
     };
   }
 
-  // findBuild returns only builds App Store Connect finished processing.
-  const build = await client.findBuild(appleApp.id, app.version, app.buildNumber);
-  const hasNoProcessedBuild = build == null;
-  const buildLabel = `${app.version} (build ${String(app.buildNumber)})`;
-
-  if (hasNoProcessedBuild) {
-    throw new Error(
-      `No processed build ${buildLabel} in App Store Connect. Run launch upload --platform ios first.`,
-    );
-  }
-
+  const build = await requireUploadedBuild(client, appleApp.id, app, settings);
   const releaseType = app.releaseType ?? 'afterApproval';
 
   await confirmChange(
     approval,
-    `Submit ${app.name} ${buildLabel} for App Store review (release ${releaseType})?`,
+    `Submit ${app.name} ${build.label} for App Store review (release ${releaseType})?`,
   );
 
   const versionId = await client.ensureVersion(appleApp.id, app.version, build.id, releaseType);
@@ -106,7 +101,7 @@ async function submitIos(
     platform: 'ios',
     submitted: true,
     details: [
-      `Version ${buildLabel}`,
+      `Version ${build.label}`,
       `Release ${releaseType}`,
       `Review submission ${reviewSubmissionId}`,
     ],
@@ -114,11 +109,11 @@ async function submitIos(
 }
 
 async function submitAndroid(
-  app: AndroidAppSettings,
+  settings: LaunchSettings,
   approval: ChangeApproval,
   dependencies: SubmitDependencies,
 ): Promise<AppSubmission> {
-  const versionCode = dependencies.playVersionCode ?? String(app.versionCode);
+  const app = requireAndroidApp(settings);
   const fromTrack = dependencies.playFromTrack ?? PLAY_INTERNAL_TRACK;
   const isAlreadyOnTargetTrack = app.track == fromTrack;
 
@@ -126,8 +121,20 @@ async function submitAndroid(
     return {
       platform: 'android',
       submitted: false,
-      details: [`Track ${fromTrack} already has version code ${versionCode}.`],
+      details: [`Track ${fromTrack} is already the configured track.`],
     };
+  }
+
+  const loadServiceAccountKey = dependencies.loadServiceAccountKey ?? loadGoogleCredentials;
+  const serviceAccountKey = await loadServiceAccountKey(app.packageName);
+  const createPlayEditClient = dependencies.createPlayEditClient ?? createPlayClient;
+  const play = createPlayEditClient(serviceAccountKey);
+  let versionCode = dependencies.playVersionCode ?? String(app.versionCode);
+  const isNewestOnTrackWanted =
+    dependencies.playVersionCode == null && !isLocalAppVersionSource(settings);
+
+  if (isNewestOnTrackWanted) {
+    versionCode = await findNewestVersionCodeOnTrack(play, app.packageName, fromTrack);
   }
 
   const rolloutPercent = describeRolloutPercent(app.rolloutFraction);
@@ -137,11 +144,7 @@ async function submitAndroid(
     `Promote ${app.packageName} version code ${versionCode} from ${fromTrack} to ${app.track} at ${rolloutPercent}?`,
   );
 
-  const loadServiceAccountKey = dependencies.loadServiceAccountKey ?? loadGoogleCredentials;
-  const serviceAccountKey = await loadServiceAccountKey(app.packageName);
-  const createPlayEditClient = dependencies.createPlayEditClient ?? createPlayClient;
-
-  await promotePlayRelease(createPlayEditClient(serviceAccountKey), {
+  await promotePlayRelease(play, {
     app,
     versionCode,
     fromTrack,
@@ -152,6 +155,27 @@ async function submitAndroid(
     submitted: true,
     details: [`Version code ${versionCode}`, `Track ${app.track} at ${rolloutPercent}`],
   };
+}
+
+/** The highest version code in any release on the track, which upload put there last. */
+async function findNewestVersionCodeOnTrack(
+  play: PlayEditClient,
+  packageName: string,
+  track: string,
+): Promise<string> {
+  const playTrack = await getPlayTrack(play, packageName, track);
+  const versionCodes = playTrack.releases.flatMap(function listWholeVersionCodes(release) {
+    return release.versionCodes.map(Number).filter(Number.isInteger);
+  });
+  const hasNoVersionCodes = versionCodes.length == 0;
+
+  if (hasNoVersionCodes) {
+    throw new Error(
+      `The ${track} track has no version code. Run launch upload --platform android first.`,
+    );
+  }
+
+  return String(Math.max(...versionCodes));
 }
 
 function describeRolloutPercent(fraction: number | undefined): string {

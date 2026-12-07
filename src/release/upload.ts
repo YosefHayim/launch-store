@@ -35,6 +35,12 @@ import type {
   Platform,
 } from '#src/settings/launch-settings';
 import { getLiveStatus, type LiveStatus } from '#src/release/live-status';
+import {
+  findNextIosBuildNumber,
+  findNextPlayVersionCode,
+  listNextBuildNumbers,
+  type NextBuildNumbers,
+} from '#src/release/build-numbers';
 import { listManualBlockers, type ManualBlocker } from '#src/preflight/manual-blockers';
 
 export interface UploadReport {
@@ -81,11 +87,12 @@ export interface UploadPlan {
 export interface UploadPlanDependencies {
   doctor?: (settings: LaunchSettings) => Promise<DoctorCheck[]>;
   liveReader?: (settings: LaunchSettings) => Promise<LiveStatus>;
+  buildNumberReader?: (settings: LaunchSettings) => Promise<NextBuildNumbers>;
 }
 
-/** Where .launch keeps the saved signing, and the signing this run already made. */
+/** The settings, which say where .launch keeps the saved signing, and the signing this run already made. */
 interface SigningHistory {
-  projectPath: string;
+  settings: LaunchSettings;
   existingSigning: SigningAssets | undefined;
 }
 
@@ -104,14 +111,16 @@ export async function planUpload(
   const checks = await runChecks(settings);
   const loadLiveStatus = dependencies.liveReader ?? getLiveStatus;
   const live = await loadLiveStatus(settings);
+  const findNextBuildNumbers = dependencies.buildNumberReader ?? listNextBuildNumbers;
+  const nextBuildNumbers = await findNextBuildNumbers(settings);
   const steps = platforms.flatMap(function listPlatformSteps(platform) {
     const isIosPlatform = platform == 'ios';
 
     if (isIosPlatform) {
-      return listIosUploadSteps(settings.ios);
+      return listIosUploadSteps(settings.ios, nextBuildNumbers.ios);
     }
 
-    return listAndroidUploadSteps(settings.android);
+    return listAndroidUploadSteps(settings.android, nextBuildNumbers.android);
   });
 
   return {
@@ -123,8 +132,11 @@ export async function planUpload(
   };
 }
 
-function listIosUploadSteps(iosApp: IosAppSettings | undefined): UploadPlanStep[] {
-  const hasNoIosApp = iosApp == null;
+function listIosUploadSteps(
+  iosApp: IosAppSettings | undefined,
+  buildNumber: number | null,
+): UploadPlanStep[] {
+  const hasNoIosApp = iosApp == null || buildNumber == null;
 
   if (hasNoIosApp) {
     return [];
@@ -134,12 +146,12 @@ function listIosUploadSteps(iosApp: IosAppSettings | undefined): UploadPlanStep[
     {
       platform: 'ios',
       step: 'Build IPA',
-      detail: `Archive scheme ${iosApp.scheme} and export a distribution IPA.`,
+      detail: `Stamp version ${iosApp.version} and build ${String(buildNumber)}, archive scheme ${iosApp.scheme}, and export a distribution IPA.`,
     },
     {
       platform: 'ios',
       step: 'Upload build',
-      detail: `Upload build ${String(iosApp.buildNumber)} for version ${iosApp.version}.`,
+      detail: `Upload build ${String(buildNumber)} for version ${iosApp.version}.`,
     },
     {
       platform: 'ios',
@@ -149,19 +161,26 @@ function listIosUploadSteps(iosApp: IosAppSettings | undefined): UploadPlanStep[
   ];
 }
 
-function listAndroidUploadSteps(androidApp: AndroidAppSettings | undefined): UploadPlanStep[] {
-  const hasNoAndroidApp = androidApp == null;
+function listAndroidUploadSteps(
+  androidApp: AndroidAppSettings | undefined,
+  versionCode: number | null,
+): UploadPlanStep[] {
+  const hasNoAndroidApp = androidApp == null || versionCode == null;
 
   if (hasNoAndroidApp) {
     return [];
   }
 
   return [
-    { platform: 'android', step: 'Build AAB', detail: 'Run the Gradle release bundle task.' },
+    {
+      platform: 'android',
+      step: 'Build AAB',
+      detail: `Stamp version ${androidApp.version} and version code ${String(versionCode)} in build.gradle, then run the Gradle release bundle task.`,
+    },
     {
       platform: 'android',
       step: 'Upload bundle',
-      detail: `Upload version code ${String(androidApp.versionCode)} to the ${PLAY_INTERNAL_TRACK} track.`,
+      detail: `Upload version code ${String(versionCode)} to the ${PLAY_INTERNAL_TRACK} track.`,
     },
     { platform: 'android', step: 'Commit release', detail: 'Validate and commit the Play edit.' },
   ];
@@ -186,7 +205,7 @@ export async function uploadApp(uploadRequest: UploadRequest): Promise<UploadRep
         const iosApp = requireIosApp(uploadRequest.settings);
         // biome-ignore lint/performance/noAwaitInLoops: releases are intentionally sequential.
         const uploadedIos = await uploadIos(iosApp, dependencies, runner, {
-          projectPath: uploadRequest.settings.projectPath,
+          settings: uploadRequest.settings,
           existingSigning: signing,
         });
 
@@ -196,7 +215,12 @@ export async function uploadApp(uploadRequest: UploadRequest): Promise<UploadRep
       }
       case 'android': {
         const androidApp = requireAndroidApp(uploadRequest.settings);
-        const uploadedAndroid = await uploadAndroid(androidApp, dependencies, runner);
+        const uploadedAndroid = await uploadAndroid(
+          androidApp,
+          uploadRequest.settings,
+          dependencies,
+          runner,
+        );
 
         uploadReports.push(uploadedAndroid);
         break;
@@ -250,7 +274,13 @@ async function uploadIos(
     { runner, secrets },
     signingToReuse,
   );
-  const ipaPath = await compileIos(app, signing, runner);
+  const buildNumber = await findNextIosBuildNumber(
+    client,
+    appleApp.id,
+    app,
+    signingHistory.settings,
+  );
+  const ipaPath = await compileIos(app, buildNumber, signing, runner);
 
   await uploadIpa(
     client,
@@ -258,7 +288,7 @@ async function uploadIos(
       appId: appleApp.id,
       bundleId: app.bundleId,
       version: app.version,
-      buildNumber: app.buildNumber,
+      buildNumber,
       ipaPath,
     },
     dependencies.upload,
@@ -268,9 +298,10 @@ async function uploadIos(
     client,
     appleApp.id,
     app.version,
-    app.buildNumber,
+    buildNumber,
     dependencies.upload,
   );
+
   return {
     signing,
     uploadReport: {
@@ -282,7 +313,7 @@ async function uploadIos(
         `Bundle ID ${app.bundleId} ready`,
         `Certificate ${signing.certificateName}`,
         `Profile ${signing.profileName}`,
-        `Build ${String(app.buildNumber)} processed (${build.id}), in TestFlight`,
+        `Build ${String(buildNumber)} processed (${build.id}), in TestFlight`,
       ],
     },
   };
@@ -294,7 +325,7 @@ async function pickSigningToReuse(
   secrets: KeychainRunner,
 ): Promise<SigningAssets | undefined> {
   const existingSigning = signingHistory.existingSigning;
-  const launchHistory = await loadLaunchHistory(signingHistory.projectPath);
+  const launchHistory = await loadLaunchHistory(signingHistory.settings.projectPath);
   const savedSigning = launchHistory.signing?.ios;
   const hasNoSavedSigning = savedSigning == null;
 
@@ -313,22 +344,31 @@ async function pickSigningToReuse(
 
 async function uploadAndroid(
   app: AndroidAppSettings,
+  settings: LaunchSettings,
   dependencies: UploadDependencies,
   runner: CommandRunner,
 ): Promise<UploadReport> {
   const loadServiceAccountKey = dependencies.loadServiceAccountKey ?? loadGoogleCredentials;
   const serviceAccountKey = await loadServiceAccountKey(app.packageName);
+  const createPlayEditClient = dependencies.createPlayEditClient ?? createPlayClient;
+  const play = createPlayEditClient(serviceAccountKey);
+  const nextVersionCode = await findNextPlayVersionCode(play, app, settings);
   const foundKeystore = await loadUploadKeystore(
     app.packageName,
     dependencies.secrets ?? macosKeychainRunner,
   );
-  const aabPath = await compileAndroid(app, runner, foundKeystore?.uploadKeystore ?? null);
+  const aabPath = await compileAndroid(
+    app,
+    nextVersionCode,
+    runner,
+    foundKeystore?.uploadKeystore ?? null,
+  );
   const mappingPath = await findAndroidMappingFile(app);
-  const createPlayEditClient = dependencies.createPlayEditClient ?? createPlayClient;
-  const versionCode = await releaseToPlay(createPlayEditClient(serviceAccountKey), {
+  const versionCode = await releaseToPlay(play, {
     app,
     aabPath,
     mappingPath,
+    versionCode: nextVersionCode,
   });
   const details = [
     `Package ${app.packageName} ready`,
