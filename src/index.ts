@@ -223,4 +223,10 @@ export {
   replyToPlayReview,
 } from '#src/google-play/play-reviews';
 export type { PlayReviewsClient } from '#src/google-play/play-reviews';
+export {
+  createPlayVitalsClient,
+  getPlayVitals,
+  PLAY_VITALS_DAYS,
+} from '#src/google-play/play-vitals';
+export type { PlayDailyRate, PlayVitals, PlayVitalsClient } from '#src/google-play/play-vitals';
 export type { ReviewReply, StoreReview } from '#src/store-review';

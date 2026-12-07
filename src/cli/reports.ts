@@ -1,5 +1,6 @@
 // launch reports downloads an App Store Connect sales or finance report for the
-// vendor number in launch.config.ts. Read only.
+// vendor number in launch.config.ts, or the daily Play crash and ANR rates of the
+// Android app. Read only.
 
 import {
   getFinanceReport,
@@ -7,19 +8,27 @@ import {
   type AppStoreReport,
 } from '#src/apple/app-store-reports';
 import type { AppleReportsClient } from '#src/apple/client';
+import { getPlayVitals, type PlayDailyRate } from '#src/google-play/play-vitals';
 import {
   loadLaunchSettings,
+  requireAndroidApp,
   requireIosApp,
   type LaunchSettings,
 } from '#src/settings/launch-settings';
 import { createStoreAccess, type StoreAccess } from '#src/store-sync/store-surface';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 
-export interface ReportsTask {
+export interface AppStoreReportTask {
   action: 'sales' | 'finance';
   /** A day, month, or year for sales; an Apple fiscal month for finance. */
   reportDate: string;
 }
+
+export interface PlayVitalsTask {
+  action: 'vitals';
+}
+
+export type ReportsTask = AppStoreReportTask | PlayVitalsTask;
 
 export interface ReportsCommandRequest {
   ui: CliUi;
@@ -33,6 +42,15 @@ export interface ReportsCommandRequest {
 
 export async function runReportsCommand(request: ReportsCommandRequest): Promise<void> {
   const settings = request.settings ?? (await loadLaunchSettings(request.settingsPath));
+  const reportsTask = request.reportsTask;
+  const isPlayVitalsTask = reportsTask.action == 'vitals';
+
+  if (isPlayVitalsTask) {
+    await reportPlayVitals(request, requireAndroidApp(settings).packageName);
+
+    return;
+  }
+
   const vendorNumber = requireIosApp(settings).vendorNumber;
   const hasNoVendorNumber = vendorNumber == null;
 
@@ -51,7 +69,7 @@ export async function runReportsCommand(request: ReportsCommandRequest): Promise
   }
 
   const client = await storeAccess.getAppleReportsClient();
-  const report = await getReport(client, vendorNumber, request.reportsTask);
+  const report = await getReport(client, vendorNumber, reportsTask);
 
   if (isAgentReportRequested) {
     printAgentReport(out, 'reports', { report });
@@ -72,10 +90,55 @@ export async function runReportsCommand(request: ReportsCommandRequest): Promise
   request.ui.outro('Read only.');
 }
 
+async function reportPlayVitals(
+  request: ReportsCommandRequest,
+  packageName: string,
+): Promise<void> {
+  const out = request.out ?? console.log;
+  const isAgentReportRequested = request.isAgentReportRequested == true;
+  const storeAccess = request.storeAccess ?? createStoreAccess();
+
+  if (!isAgentReportRequested) {
+    request.ui.intro('launch reports vitals');
+  }
+
+  const client = await storeAccess.getPlayVitalsClient(packageName);
+  const vitals = await getPlayVitals(client, packageName);
+
+  if (isAgentReportRequested) {
+    printAgentReport(out, 'reports', { vitals });
+
+    return;
+  }
+
+  out('Crashes: date, crash rate, user-perceived crash rate, distinct users');
+  vitals.crashes.forEach(function printDailyCrashRate(dailyRate) {
+    out(joinDailyRate(dailyRate));
+  });
+  out('ANRs: date, ANR rate, user-perceived ANR rate, distinct users');
+  vitals.anrs.forEach(function printDailyAnrRate(dailyRate) {
+    out(joinDailyRate(dailyRate));
+  });
+  request.ui.outro('Read only. Dates are in the Play time zone, America/Los_Angeles.');
+}
+
+function joinDailyRate(dailyRate: PlayDailyRate): string {
+  const cells = [
+    dailyRate.date,
+    dailyRate.rate,
+    dailyRate.userPerceivedRate,
+    dailyRate.distinctUsers,
+  ].map(function pickCell(cell) {
+    return String(cell ?? '-');
+  });
+
+  return cells.join('\t');
+}
+
 function getReport(
   client: AppleReportsClient,
   vendorNumber: string,
-  reportsTask: ReportsTask,
+  reportsTask: AppStoreReportTask,
 ): Promise<AppStoreReport> {
   switch (reportsTask.action) {
     case 'sales':

@@ -251,9 +251,9 @@ export async function runCli(
   const isReportsCommand = command == 'reports';
 
   if (isReportsCommand) {
-    // reports takes an action word, then the report date, before its flags.
+    // reports takes an action word, then the report date for sales and finance, before its flags.
     const reportsTask = parseReportsTask(argv.slice(1));
-    const flags = parseFlags(argv.slice(3));
+    const flags = parseFlags(argv.slice(1 + countReportsTaskTokens(reportsTask)));
 
     validateFlags(command, null, flags);
 
@@ -500,8 +500,21 @@ function parseReportsTask(taskTokens: readonly string[]): ReportsTask {
       }
 
       return { action, reportDate };
+    case 'vitals':
+      return { action };
     default:
-      throw usageError('reports needs sales or finance.');
+      throw usageError('reports needs sales, finance, or vitals.');
+  }
+}
+
+/** The action word plus the report date sales and finance take. */
+function countReportsTaskTokens(reportsTask: ReportsTask): number {
+  switch (reportsTask.action) {
+    case 'vitals':
+      return 1;
+    case 'sales':
+    case 'finance':
+      return 2;
   }
 }
 
@@ -800,6 +813,7 @@ Commands:
   team sandbox-testers  List sandbox Apple Accounts for in-app purchase tests
   reports sales <YYYY-MM-DD|YYYY-MM|YYYY>  Download a sales summary (needs ios.vendorNumber)
   reports finance <YYYY-MM>  Download the finance report for an Apple fiscal month
+  reports vitals        Daily Play crash and ANR rates for the last 28 days
   rollout status  Read live phased-release or Play track state
   rollout hold    Pause an Apple phased release or halt a Play rollout
   rollout resume  Resume a paused or halted rollout

@@ -33,6 +33,7 @@ import {
   type PlaySubscriptionsClient,
 } from '#src/google-play/play-subscriptions';
 import { createPlayReviewsClient, type PlayReviewsClient } from '#src/google-play/play-reviews';
+import { createPlayVitalsClient, type PlayVitalsClient } from '#src/google-play/play-vitals';
 import {
   createPlayStoreListingClient,
   type PlayStoreListingClient,
@@ -80,6 +81,7 @@ export interface StoreAccess {
   getPlaySubscriptionsClient(packageName: string): Promise<PlaySubscriptionsClient>;
   getPlayReviewsClient(packageName: string): Promise<PlayReviewsClient>;
   getPlayCountriesClient(packageName: string): Promise<PlayCountriesClient>;
+  getPlayVitalsClient(packageName: string): Promise<PlayVitalsClient>;
   appleUploads: AppleUploadAccess;
 }
 
@@ -182,6 +184,11 @@ export function createStoreAccess(dependencies: StoreAccessDependencies = {}): S
       const serviceAccountKey = await loadGoogleCredentials(packageName, secrets);
 
       return createPlayCountriesClient(serviceAccountKey);
+    },
+    async getPlayVitalsClient(packageName) {
+      const serviceAccountKey = await loadGoogleCredentials(packageName, secrets);
+
+      return createPlayVitalsClient(serviceAccountKey);
     },
     appleUploads: {
       uploadFetch: dependencies.uploadFetch ?? fetch,

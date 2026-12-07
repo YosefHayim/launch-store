@@ -9,6 +9,7 @@ import type { PlayOneTimeProductsClient } from '#src/google-play/play-one-time-p
 import type { PlaySubscriptionsClient } from '#src/google-play/play-subscriptions';
 import type { PlayReviewsClient } from '#src/google-play/play-reviews';
 import type { PlayCountriesClient } from '#src/google-play/play-countries';
+import type { PlayVitalsClient } from '#src/google-play/play-vitals';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 
 export interface FakeStoreClients {
@@ -23,6 +24,7 @@ export interface FakeStoreClients {
   playSubscriptionsClient?: PlaySubscriptionsClient;
   playReviewsClient?: PlayReviewsClient;
   playCountriesClient?: PlayCountriesClient;
+  playVitalsClient?: PlayVitalsClient;
   uploadFetch?: typeof fetch;
 }
 
@@ -130,6 +132,16 @@ export function createFakeStoreAccess(storeClients: FakeStoreClients = {}): Stor
       }
 
       return playCountriesClient;
+    },
+    async getPlayVitalsClient() {
+      const playVitalsClient = storeClients.playVitalsClient;
+      const hasNoPlayVitalsClient = playVitalsClient == null;
+
+      if (hasNoPlayVitalsClient) {
+        throw new Error('Play vitals are not used in this test.');
+      }
+
+      return playVitalsClient;
     },
     appleUploads: {
       uploadFetch: pickUploadFetch(storeClients),

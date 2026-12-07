@@ -551,7 +551,7 @@ function parsePlayReleaseNotes(candidates: readonly unknown[]): PlayReleaseNotes
   return notes;
 }
 
-function parseServiceAccountKey(serviceAccountKey: string): {
+export function parseServiceAccountKey(serviceAccountKey: string): {
   client_email: string;
   private_key: string;
 } {
