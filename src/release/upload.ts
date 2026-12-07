@@ -14,6 +14,7 @@ import { childProcessRunner } from '#src/command-runner';
 import { confirmChange, type ChangeConfirmation } from '#src/confirm-change';
 import type { CommandRunner } from '#src/command-runner';
 import { runDoctor, type DoctorCheck } from '#src/preflight/doctor';
+import { createMissingNativeFolders, listFoldersToCreate } from '#src/release/expo-prebuild';
 import {
   createPlayClient,
   PLAY_INTERNAL_TRACK,
@@ -113,7 +114,15 @@ export async function planUpload(
   const live = await loadLiveStatus(settings);
   const findNextBuildNumbers = dependencies.buildNumberReader ?? listNextBuildNumbers;
   const nextBuildNumbers = await findNextBuildNumbers(settings);
-  const steps = platforms.flatMap(function listPlatformSteps(platform) {
+  const foldersToCreate = await listFoldersToCreate(settings, platforms);
+  const prebuildSteps = foldersToCreate.map(function describePrebuildStep(nativeFolder) {
+    return {
+      platform: nativeFolder.platform,
+      step: 'Create native project',
+      detail: `Ask, then run Expo prebuild --platform ${nativeFolder.platform} in ${nativeFolder.appProjectPath} to create ${nativeFolder.folderPath}.`,
+    };
+  });
+  const buildSteps = platforms.flatMap(function listPlatformSteps(platform) {
     const isIosPlatform = platform == 'ios';
 
     if (isIosPlatform) {
@@ -125,7 +134,7 @@ export async function planUpload(
 
   return {
     platforms: [...platforms],
-    steps,
+    steps: [...prebuildSteps, ...buildSteps],
     checks,
     live,
     manualBlockers: listManualBlockers(settings, checks),
@@ -193,6 +202,11 @@ export async function uploadApp(uploadRequest: UploadRequest): Promise<UploadRep
   let signing: SigningAssets | undefined;
 
   await requirePassingChecks(uploadRequest.settings, dependencies);
+  await createMissingNativeFolders(uploadRequest.settings, uploadRequest.platforms, {
+    runner,
+    yes: dependencies.yes == true,
+    confirmation: dependencies.confirmation,
+  });
   await confirmChange(
     { yes: dependencies.yes == true, confirmation: dependencies.confirmation },
     'Build and upload this release?',

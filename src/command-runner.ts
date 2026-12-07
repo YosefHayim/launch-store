@@ -7,6 +7,8 @@ export interface CommandRunSettings {
   environment?: Record<string, string>;
   /** Written to the command's stdin, which is then closed. Use it for secrets, never arguments. */
   stdin?: string;
+  /** Stops the command with SIGTERM once it runs longer than this. */
+  timeLimitMs?: number;
 }
 
 export interface CommandStreams {
@@ -50,7 +52,8 @@ export const childProcessRunner: CommandRunner = {
     return new Promise<CommandStreams>(function settle(resolve, reject) {
       const child = spawn(command, [...commandArguments], {
         cwd: runSettings?.cwd,
-        env: { ...process.env, ...runSettings?.environment },
+        env: { ...listInheritedEnvironment(), ...runSettings?.environment },
+        timeout: runSettings?.timeLimitMs,
       });
       let stdout = '';
       let stderr = '';
@@ -78,7 +81,33 @@ export const childProcessRunner: CommandRunner = {
 
       child.once('error', reject);
 
+      // Waits for exit, not close: close also waits for processes the command started that
+      // still hold its pipes, such as a package install, so it could come long after the limit.
+      child.once('exit', function stopAtTimeLimit(): void {
+        // spawn stops a command that runs past its timeout with child.kill, which sets killed.
+        const isStoppedByTimeLimit = child.killed;
+
+        if (!isStoppedByTimeLimit) {
+          return;
+        }
+
+        child.stdout.destroy();
+        child.stderr.destroy();
+        reject(
+          new Error(
+            `${command} ran longer than ${String(runSettings?.timeLimitMs)} ms and was stopped. ${stderr.trim()}`,
+          ),
+        );
+      });
+
       child.once('close', function finish(code: number | null): void {
+        // The exit listener above already rejected a command stopped by the time limit.
+        const isStoppedByTimeLimit = child.killed;
+
+        if (isStoppedByTimeLimit) {
+          return;
+        }
+
         const isSuccessfulExit = code == 0;
 
         if (!isSuccessfulExit) {
@@ -92,3 +121,21 @@ export const childProcessRunner: CommandRunner = {
     });
   },
 };
+
+/**
+ * The parent environment without LAUNCH_* variables, which hold launch's own secrets. A command
+ * that needs one gets it through runSettings.environment.
+ */
+function listInheritedEnvironment(): Record<string, string> {
+  const filteringInheritedVariables = Object.entries(process.env).filter(
+    function isInheritedVariable(
+      environmentVariable: [string, string | undefined],
+    ): environmentVariable is [string, string] {
+      const [variableName, variableSetting] = environmentVariable;
+
+      return !variableName.startsWith('LAUNCH_') && variableSetting != null;
+    },
+  );
+
+  return Object.fromEntries(filteringInheritedVariables);
+}

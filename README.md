@@ -51,6 +51,8 @@ launch migrate eas|fastlane  # write launch.config.ts from an EAS or fastlane se
 
 You or an agent write `ios.version` and `android.version` in `launch.config.ts`; Launch picks the build number and version code. With `appVersionSource: 'remote'` (the default, like the [EAS remote version source](https://docs.expo.dev/build-reference/app-versions/)), `launch upload` takes the highest build number of that version in App Store Connect and the highest version code in Play, adds 1, and never goes below `ios.buildNumber` and `android.versionCode`. `submit` and `testflight` then use the newest processed build of `ios.version`, and the newest version code on the track it promotes from. With `appVersionSource: 'local'`, every command uses the numbers in `launch.config.ts` as written, so raise them before each upload. `launch upload --dry-run` shows the next numbers. `upload` writes them into the native Xcode and Gradle projects before it builds, so commit or discard that change after the upload. There is no `launch version` command.
 
+When `ios/` or `android/` is missing in an Expo app, `launch upload` asks to run the app's own [Expo prebuild](https://docs.expo.dev/workflow/prebuild/) (`node_modules/.bin/expo prebuild --platform <platform>`) to create it, and `--yes` approves it. Prebuild may change `package.json`, installs packages, and needs network, so commit or stash your changes first. Launch never passes `--clean`, never downloads Expo, and adds no dependency of its own. `launch doctor` warns about a folder that prebuild can create, and fails when Expo is not installed or the app is not an Expo app.
+
 Flags:
 
 ```bash
@@ -233,7 +235,7 @@ LAUNCH_ANDROID_UPLOAD_KEY_PASSWORD=...   # optional; defaults to the keystore pa
 
 `launch credentials` manages signing. `certificates create` makes a distribution certificate and an App Store profile and saves their IDs in `.launch`; `profiles create` makes a new profile for the saved certificate. `devices disable` is the only way to retire a device, since Apple cannot delete one. `keystore create` makes an Android upload key with `keytool` and `keystore import <file>` reads an existing one with `LAUNCH_ANDROID_UPLOAD_*` passwords; both refuse to replace a saved keystore, because a new upload key needs a reset in Play Console. `upload` and `share` sign the AAB with the saved keystore; Gradle gets its passwords through `ORG_GRADLE_PROJECT_` environment variables, never the command line. Passwords are never printed: `keystore status` shows only where the keystore is stored, its alias, and its SHA-256 fingerprint.
 
-Secrets are never written to `~/.launch`. Local state in `~/.launch/state.json` relative to `projectPath` contains only signing IDs and the last upload result.
+Secrets are never written to `~/.launch`. `LAUNCH_*` variables are not passed to the tools launch starts, such as Xcode, Gradle, and Expo. Local state in `~/.launch/state.json` relative to `projectPath` contains only signing IDs and the last upload result.
 
 ## Dependencies
 

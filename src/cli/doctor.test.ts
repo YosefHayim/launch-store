@@ -63,7 +63,7 @@ test('doctor groups passed checks and lists each problem on its own', async func
       code: 'ios.project',
       label: 'iOS project',
       status: 'fail',
-      detail: 'ios does not exist. Run npx expo prebuild to create it.',
+      detail: 'ios does not exist. Create the native project first.',
     },
     {
       code: 'apple.manual',
@@ -106,7 +106,7 @@ test('doctor groups passed checks and lists each problem on its own', async func
   assert.deepEqual(printedSteps, ['✓ Xcode: Xcode 26.6\n✓ Apple API key: Key K is available.']);
   assert.deepEqual(printedWarnings, ['One-time Apple UI: Accept agreements.']);
   assert.deepEqual(printedErrors, [
-    'iOS project: ios does not exist. Run npx expo prebuild to create it.',
+    'iOS project: ios does not exist. Create the native project first.',
   ]);
   assert.deepEqual(printedOutros, ['1 check(s) need attention.']);
 });

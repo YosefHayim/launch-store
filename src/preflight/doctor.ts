@@ -1,15 +1,13 @@
 // Preflight checks. Everything automatable is checked; unavoidable UI steps are named.
 
-import { stat } from 'node:fs/promises';
-import { join } from 'node:path';
-
 import { createAppleClient, type AppleClient, type AppleCredentials } from '#src/apple/client';
 import { childProcessRunner } from '#src/command-runner';
 import type { CommandRunner } from '#src/command-runner';
 import { createPlayClient, type PlayEditClient } from '#src/google-play/play-releases';
 import { loadAppleCredentials, loadGoogleCredentials } from '#src/keychain';
 import { checkAppleReadiness, checkPlayReadiness } from '#src/preflight/store-readiness';
-import type { LaunchSettings } from '#src/settings/launch-settings';
+import { findNativeFolder, getExpoBinaryPath, type NativeFolder } from '#src/release/expo-prebuild';
+import type { LaunchSettings, Platform } from '#src/settings/launch-settings';
 import { pickErrorMessage, parseDocument, requireFields, pickString } from '#src/unknown-fields';
 
 export type DoctorCheckStatus = 'ok' | 'warn' | 'fail';
@@ -48,7 +46,7 @@ export async function runDoctor(
 
   if (hasIosApp) {
     checks.push(await checkCommand('xcode', 'Xcode', 'xcodebuild', ['-version'], runner));
-    checks.push(await checkFolder('ios.project', 'iOS project', join(iosApp.projectPath, 'ios')));
+    checks.push(await checkNativeFolder('ios.project', 'iOS project', iosApp.projectPath, 'ios'));
     checks.push(
       ...(await checkAppleStoreAccess(
         iosApp.bundleId,
@@ -74,10 +72,11 @@ export async function runDoctor(
   if (hasAndroidApp) {
     checks.push(await checkCommand('java', 'Java', 'java', ['-version'], runner));
     checks.push(
-      await checkFolder(
+      await checkNativeFolder(
         'android.project',
         'Android project',
-        join(androidApp.projectPath, 'android'),
+        androidApp.projectPath,
+        'android',
       ),
     );
     checks.push(
@@ -118,23 +117,58 @@ async function checkCommand(
   }
 }
 
-async function checkFolder(code: string, label: string, path: string): Promise<DoctorCheck> {
+/** Uses the same folder and Expo rules as launch upload, so both give one verdict. */
+async function checkNativeFolder(
+  code: string,
+  label: string,
+  appProjectPath: string,
+  platform: Platform,
+): Promise<DoctorCheck> {
+  let nativeFolder: NativeFolder;
+
   try {
-    const pathStats = await stat(path);
-    const isFolder = pathStats.isDirectory();
+    nativeFolder = await findNativeFolder(appProjectPath, platform);
+  } catch (error) {
+    return { code, label, status: 'fail', detail: pickErrorMessage(error) };
+  }
 
-    if (isFolder) {
-      return { code, label, status: 'ok', detail: path };
-    }
+  const folderPath = nativeFolder.folderPath;
 
-    return { code, label, status: 'fail', detail: path };
-  } catch {
-    return {
-      code,
-      label,
-      status: 'fail',
-      detail: `${path} does not exist. Run npx expo prebuild to create it.`,
-    };
+  switch (nativeFolder.folderStatus) {
+    case 'present':
+      return { code, label, status: 'ok', detail: folderPath };
+    case 'not-a-folder':
+      return { code, label, status: 'fail', detail: `${folderPath} is not a folder.` };
+    case 'missing':
+      break;
+    default:
+      throw new Error('Unknown native folder status.');
+  }
+
+  switch (nativeFolder.prebuildSupport) {
+    case 'ready':
+      return {
+        code,
+        label,
+        status: 'warn',
+        detail: `${folderPath} does not exist. launch upload offers to run Expo prebuild to create it.`,
+      };
+    case 'expo-not-installed':
+      return {
+        code,
+        label,
+        status: 'fail',
+        detail: `${folderPath} does not exist, and Expo is not installed: ${getExpoBinaryPath(nativeFolder.appProjectPath)} not found. Install the project dependencies first. If your dependencies are hoisted, run npx expo prebuild --platform ${platform} in ${nativeFolder.appProjectPath} yourself.`,
+      };
+    case 'not-expo':
+      return {
+        code,
+        label,
+        status: 'fail',
+        detail: `${folderPath} does not exist. Create the native project first.`,
+      };
+    default:
+      throw new Error('Unknown Expo prebuild support.');
   }
 }
 
