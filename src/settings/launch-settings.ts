@@ -14,6 +14,10 @@ import { parseAppleInAppPurchases, type AppleInAppPurchases } from '#src/apple/i
 import { parseAppleAppPrice, type ApplePrice } from '#src/apple/prices';
 import { parseAppleCountries } from '#src/apple/app-availability';
 import {
+  parseAppleAccessibility,
+  type AppleAccessibility,
+} from '#src/apple/accessibility-declarations';
+import {
   parseAppleSubscriptionGroups,
   type AppleSubscriptionGroups,
 } from '#src/apple/subscriptions';
@@ -60,6 +64,8 @@ export interface IosAppSettings {
   countries?: string[];
   /** Vendor number for sales and finance reports, from App Store Connect Payments and Financial Reports. */
   vendorNumber?: string;
+  /** Accessibility features the app supports per device family, such as IPHONE. */
+  accessibility?: AppleAccessibility;
 }
 
 export interface AndroidAppSettings {
@@ -229,6 +235,13 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
 
   if (hasVendorNumber) {
     iosApp.vendorNumber = requireString(fields, 'vendorNumber', 'ios.vendorNumber');
+  }
+
+  const appleAccessibility = parseAppleAccessibility(fields['accessibility']);
+  const hasAppleAccessibility = appleAccessibility != null;
+
+  if (hasAppleAccessibility) {
+    iosApp.accessibility = appleAccessibility;
   }
 
   return iosApp;
@@ -485,6 +498,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
 
     if (hasIosCountries) {
       lines.push(`    countries: ${JSON.stringify(iosCountries)},`);
+    }
+
+    const iosAccessibility = iosApp.accessibility;
+    const hasIosAccessibility = iosAccessibility != null;
+
+    if (hasIosAccessibility) {
+      lines.push(`    accessibility: ${JSON.stringify(iosAccessibility)},`);
     }
 
     lines.push('  },');

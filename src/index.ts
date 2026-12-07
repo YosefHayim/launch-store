@@ -120,6 +120,15 @@ export {
 export type { ApplePrice, EqualizedApplePrice } from '#src/apple/prices';
 export { appleCountriesSurface, parseAppleCountries } from '#src/apple/app-availability';
 export {
+  appleAccessibilitySurface,
+  parseAppleAccessibility,
+} from '#src/apple/accessibility-declarations';
+export type {
+  AccessibilityFeature,
+  AppleAccessibility,
+  AppleDeviceFamily,
+} from '#src/apple/accessibility-declarations';
+export {
   createPlayCountriesClient,
   parsePlayCountries,
   playCountriesSurface,

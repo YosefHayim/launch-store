@@ -7,6 +7,7 @@ import { appleInAppPurchasesSurface } from '#src/apple/in-app-purchases';
 import { appleSubscriptionsSurface } from '#src/apple/subscriptions';
 import { appleAppPriceSurface } from '#src/apple/prices';
 import { appleCountriesSurface } from '#src/apple/app-availability';
+import { appleAccessibilitySurface } from '#src/apple/accessibility-declarations';
 import { appleStoreListingSurface } from '#src/apple/store-listing';
 import { submissionDetailsSurface } from '#src/apple/submission-details';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
@@ -34,6 +35,7 @@ export const storeSurfaces: StoreSurface[] = [
   appleSubscriptionsSurface,
   appleAppPriceSurface,
   appleCountriesSurface,
+  appleAccessibilitySurface,
   playStoreListingSurface,
   playStoreImagesSurface,
   playDataSafetySurface,

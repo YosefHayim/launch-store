@@ -427,6 +427,28 @@ test('createLaunchSettingsFileCode keeps the store countries', function createCo
   assert.ok(settingsFileCode.includes('countries: ["US"],'));
 });
 
+test('createLaunchSettingsFileCode keeps the accessibility labels', function createAccessibilitySettingsFileCode(): void {
+  const settingsFileCode = createLaunchSettingsFileCode(
+    defineConfig({
+      name: 'Demo',
+      projectPath: '.',
+      ios: {
+        name: 'Demo',
+        bundleId: 'com.demo.app',
+        version: '1.0.0',
+        buildNumber: 1,
+        scheme: 'Demo',
+        projectPath: '.',
+        accessibility: { IPHONE: ['supportsVoiceover'], IPAD: [] },
+      },
+    }),
+  );
+
+  assert.ok(
+    settingsFileCode.includes('accessibility: {"IPHONE":["supportsVoiceover"],"IPAD":[]},'),
+  );
+});
+
 test('defineConfig rejects Play testers that are not lists', function rejectPlayTestersSettings(): void {
   assert.throws(
     function defineBadPlayTesters() {
