@@ -4,27 +4,31 @@ import {
   createAppleClient,
   type AppleCredentials,
   type AppleReleaseClient,
-} from './apple/client.ts';
-import { ensureSigning, hasStoredIdentity } from './apple/signing.ts';
-import type { SigningAssets } from './apple/signing.ts';
-import { uploadIpa, waitForBuild, type IpaUploadDependencies } from './apple/upload.ts';
-import { compileAndroid, compileIos } from './build.ts';
-import { childProcessRunner } from './command-runner.ts';
-import { confirmChange, type ChangeConfirmation } from './confirm-change.ts';
-import type { CommandRunner } from './command-runner.ts';
-import { runDoctor, type DoctorCheck } from './doctor.ts';
-import { createPlayClient, releaseToPlay, type PlayEditClient } from './google-play.ts';
-import { loadGoogleCredentials, macosKeychainRunner, type KeychainRunner } from './keychain.ts';
+} from '../apple/client.ts';
+import { ensureSigning, hasStoredIdentity } from '../apple/signing.ts';
+import type { SigningAssets } from '../apple/signing.ts';
+import { uploadIpa, waitForBuild, type IpaUploadDependencies } from '../apple/upload.ts';
+import { compileAndroid, compileIos } from './compile-app.ts';
+import { childProcessRunner } from '../command-runner.ts';
+import { confirmChange, type ChangeConfirmation } from '../confirm-change.ts';
+import type { CommandRunner } from '../command-runner.ts';
+import { runDoctor, type DoctorCheck } from '../preflight/doctor.ts';
+import {
+  createPlayClient,
+  releaseToPlay,
+  type PlayEditClient,
+} from '../google-play/play-releases.ts';
+import { loadGoogleCredentials, macosKeychainRunner, type KeychainRunner } from '../keychain.ts';
 import { loadLaunchHistory, saveLastShip } from './launch-history.ts';
-import { requireAndroidApp, requireIosApp } from './launch-settings.ts';
+import { requireAndroidApp, requireIosApp } from '../settings/launch-settings.ts';
 import type {
   AndroidAppSettings,
   IosAppSettings,
   LaunchSettings,
   Platform,
-} from './launch-settings.ts';
+} from '../settings/launch-settings.ts';
 import { getLiveStatus, type LiveStatus } from './live-status.ts';
-import { listManualBlockers, type ManualBlocker } from './manual-blockers.ts';
+import { listManualBlockers, type ManualBlocker } from '../preflight/manual-blockers.ts';
 
 export interface ShipReport {
   platform: Platform;

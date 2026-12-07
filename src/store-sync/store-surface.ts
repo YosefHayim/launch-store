@@ -6,10 +6,10 @@ import {
   createAppleClient,
   type AppleCredentials,
   type AppleReleaseClient,
-} from './apple/client.ts';
-import { loadDemoAccountPassword, macosKeychainRunner, type KeychainRunner } from './keychain.ts';
-import type { LaunchSettings } from './launch-settings.ts';
-import type { ManualBlocker } from './manual-blockers.ts';
+} from '../apple/client.ts';
+import { loadDemoAccountPassword, macosKeychainRunner, type KeychainRunner } from '../keychain.ts';
+import type { LaunchSettings } from '../settings/launch-settings.ts';
+import type { ManualBlocker } from '../preflight/manual-blockers.ts';
 
 export type StoreName = ManualBlocker['store'];
 

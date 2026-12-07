@@ -1,6 +1,6 @@
-import { loadLaunchSettings } from '../launch-settings.ts';
-import { planShip, ship } from '../ship.ts';
-import type { LaunchSettings, Platform } from '../launch-settings.ts';
+import { loadLaunchSettings } from '../settings/launch-settings.ts';
+import { planShip, ship } from '../release/ship.ts';
+import type { LaunchSettings, Platform } from '../settings/launch-settings.ts';
 import type { CliUi } from './ui.ts';
 
 export interface ShipCommandRequest {

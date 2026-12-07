@@ -3,14 +3,14 @@
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 
-import { createLaunchSettingsFileCode } from '../launch-settings.ts';
+import { createLaunchSettingsFileCode } from '../settings/launch-settings.ts';
 import { saveAppleCredentials, saveGoogleCredentials, macosKeychainRunner } from '../keychain.ts';
 import type {
   AndroidAppSettings,
   AppReleaseType,
   IosAppSettings,
   LaunchSettings,
-} from '../launch-settings.ts';
+} from '../settings/launch-settings.ts';
 import type { CliUi } from './ui.ts';
 
 export interface InitCommandRequest {

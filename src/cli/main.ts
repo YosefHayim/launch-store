@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import type { Platform } from '../launch-settings.ts';
+import type { Platform } from '../settings/launch-settings.ts';
 import { pickErrorMessage, parseDocument, requireFields, pickString } from '../unknown-fields.ts';
 import { runDoctorCommand } from './doctor.ts';
 import { runInitCommand } from './init.ts';

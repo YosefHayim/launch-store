@@ -4,11 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import type { AppleDocument, AppleReleaseClient } from './apple/client.ts';
-import type { KeychainRunner } from './keychain.ts';
+import type { AppleDocument, AppleReleaseClient } from '../apple/client.ts';
+import type { KeychainRunner } from '../keychain.ts';
 import { ship } from './ship.ts';
-import type { CommandRunner } from './command-runner.ts';
-import type { LaunchSettings } from './launch-settings.ts';
+import type { CommandRunner } from '../command-runner.ts';
+import type { LaunchSettings } from '../settings/launch-settings.ts';
 
 test('ship builds, uploads, attaches the build, and submits iOS', async function shipIos(): Promise<void> {
   const projectPath = await mkdtemp(join(tmpdir(), 'launch-ship-'));

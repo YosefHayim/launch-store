@@ -3,12 +3,12 @@
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { createAppleClient, type AppleClient, type AppleCredentials } from './apple/client.ts';
-import { childProcessRunner } from './command-runner.ts';
-import type { CommandRunner } from './command-runner.ts';
-import { loadAppleCredentials, loadGoogleCredentials } from './keychain.ts';
-import type { LaunchSettings } from './launch-settings.ts';
-import { pickErrorMessage, parseDocument, requireFields, pickString } from './unknown-fields.ts';
+import { createAppleClient, type AppleClient, type AppleCredentials } from '../apple/client.ts';
+import { childProcessRunner } from '../command-runner.ts';
+import type { CommandRunner } from '../command-runner.ts';
+import { loadAppleCredentials, loadGoogleCredentials } from '../keychain.ts';
+import type { LaunchSettings } from '../settings/launch-settings.ts';
+import { pickErrorMessage, parseDocument, requireFields, pickString } from '../unknown-fields.ts';
 
 export type DoctorCheckStatus = 'ok' | 'warn' | 'fail';
 

@@ -1,9 +1,9 @@
-import { loadLaunchSettings } from '../launch-settings.ts';
-import { getLiveStatus, type LiveStatus } from '../live-status.ts';
-import { listManualBlockers } from '../manual-blockers.ts';
-import { loadLaunchHistory, type LaunchHistory } from '../launch-history.ts';
-import type { LaunchSettings } from '../launch-settings.ts';
-import type { PlayTrackStatus } from '../google-play.ts';
+import { loadLaunchSettings } from '../settings/launch-settings.ts';
+import { getLiveStatus, type LiveStatus } from '../release/live-status.ts';
+import { listManualBlockers } from '../preflight/manual-blockers.ts';
+import { loadLaunchHistory, type LaunchHistory } from '../release/launch-history.ts';
+import type { LaunchSettings } from '../settings/launch-settings.ts';
+import type { PlayTrackStatus } from '../google-play/play-releases.ts';
 import { type CliUi, printAgentReport } from './ui.ts';
 
 export interface StatusCommandRequest {

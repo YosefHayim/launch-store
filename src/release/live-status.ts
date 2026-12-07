@@ -1,14 +1,14 @@
 // Read-only store state for agents. No release side effects.
 
-import { createAppleClient, type AppleCredentials, type AppleLiveStatus } from './apple/client.ts';
+import { createAppleClient, type AppleCredentials, type AppleLiveStatus } from '../apple/client.ts';
 import {
   createPlayClient,
   type PlayEditClient,
   type PlayTrackStatus,
   getPlayTrack,
-} from './google-play.ts';
-import { loadGoogleCredentials } from './keychain.ts';
-import type { LaunchSettings } from './launch-settings.ts';
+} from '../google-play/play-releases.ts';
+import { loadGoogleCredentials } from '../keychain.ts';
+import type { LaunchSettings } from '../settings/launch-settings.ts';
 
 export interface LiveStatus {
   ios: AppleLiveStatus | null;

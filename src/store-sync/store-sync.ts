@@ -1,9 +1,9 @@
 // launch plan and launch sync: compare every store surface with launch.config.ts,
 // then apply the differences after one confirmation.
 
-import { submissionDetailsSurface } from './apple/submission-details.ts';
-import { confirmChange, type ChangeApproval } from './confirm-change.ts';
-import type { LaunchSettings } from './launch-settings.ts';
+import { submissionDetailsSurface } from '../apple/submission-details.ts';
+import { confirmChange, type ChangeApproval } from '../confirm-change.ts';
+import type { LaunchSettings } from '../settings/launch-settings.ts';
 import {
   createStoreAccess,
   type StoreAccess,

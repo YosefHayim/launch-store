@@ -1,13 +1,13 @@
 import { confirmChange } from '../confirm-change.ts';
-import { loadLaunchSettings } from '../launch-settings.ts';
-import { getLiveStatus, type LiveStatus } from '../live-status.ts';
+import { loadLaunchSettings } from '../settings/launch-settings.ts';
+import { getLiveStatus, type LiveStatus } from '../release/live-status.ts';
 import {
   changeRollout,
   type RolloutChange,
   type RolloutChangeAction,
   type RolloutDependencies,
-} from '../rollout.ts';
-import type { LaunchSettings, Platform } from '../launch-settings.ts';
+} from '../release/rollout.ts';
+import type { LaunchSettings, Platform } from '../settings/launch-settings.ts';
 import { describePlayReleases } from './status.ts';
 import { type CliUi, printAgentReport } from './ui.ts';
 

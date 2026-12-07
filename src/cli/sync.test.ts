@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { LaunchSettings } from '../launch-settings.ts';
-import type { StoreAccess, StoreSurface } from '../store-surface.ts';
+import type { LaunchSettings } from '../settings/launch-settings.ts';
+import type { StoreAccess, StoreSurface } from '../store-sync/store-surface.ts';
 import { parseDocument, requireFields } from '../unknown-fields.ts';
 import { runSyncCommand } from './sync.ts';
 import type { CliUi } from './ui.ts';

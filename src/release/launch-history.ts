@@ -4,8 +4,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 import type { ShipReport } from './ship.ts';
-import type { SigningAssets } from './apple/signing.ts';
-import { pickFields, parseDocument, pickString } from './unknown-fields.ts';
+import type { SigningAssets } from '../apple/signing.ts';
+import { pickFields, parseDocument, pickString } from '../unknown-fields.ts';
 
 export interface SavedShip {
   at: string;

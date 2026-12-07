@@ -5,8 +5,8 @@ import type { ReadStream } from 'node:fs';
 
 import { androidpublisher, auth } from '@googleapis/androidpublisher';
 
-import type { AndroidAppSettings } from './launch-settings.ts';
-import { parseDocument, requireFields, pickString } from './unknown-fields.ts';
+import type { AndroidAppSettings } from '../settings/launch-settings.ts';
+import { parseDocument, requireFields, pickString } from '../unknown-fields.ts';
 
 export interface PlayReleaseRequest {
   app: AndroidAppSettings;

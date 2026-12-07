@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { LiveStatus } from '../live-status.ts';
-import type { LaunchHistory } from '../launch-history.ts';
-import type { LaunchSettings } from '../launch-settings.ts';
+import type { LiveStatus } from '../release/live-status.ts';
+import type { LaunchHistory } from '../release/launch-history.ts';
+import type { LaunchSettings } from '../settings/launch-settings.ts';
 import { parseDocument, requireFields } from '../unknown-fields.ts';
 import { runStatusCommand } from './status.ts';
 import type { CliUi } from './ui.ts';

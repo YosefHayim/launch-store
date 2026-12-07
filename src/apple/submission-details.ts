@@ -2,9 +2,14 @@
 // the age rating, the app categories, the App Review contact, the demo account,
 // and the notes for App Review.
 
-import type { LaunchSettings } from '../launch-settings.ts';
-import type { ManualBlocker } from '../manual-blockers.ts';
-import type { StoreAccess, StoreChange, StoreSurface, SurfacePlan } from '../store-surface.ts';
+import type { LaunchSettings } from '../settings/launch-settings.ts';
+import type { ManualBlocker } from '../preflight/manual-blockers.ts';
+import type {
+  StoreAccess,
+  StoreChange,
+  StoreSurface,
+  SurfacePlan,
+} from '../store-sync/store-surface.ts';
 import { pickFields, pickString, requireFields, requireString } from '../unknown-fields.ts';
 import {
   isMissingResource,

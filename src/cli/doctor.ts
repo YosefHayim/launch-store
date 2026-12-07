@@ -1,7 +1,7 @@
-import { loadLaunchSettings } from '../launch-settings.ts';
-import { runDoctor, type DoctorCheck } from '../doctor.ts';
-import { listManualBlockers } from '../manual-blockers.ts';
-import type { LaunchSettings } from '../launch-settings.ts';
+import { loadLaunchSettings } from '../settings/launch-settings.ts';
+import { runDoctor, type DoctorCheck } from '../preflight/doctor.ts';
+import { listManualBlockers } from '../preflight/manual-blockers.ts';
+import type { LaunchSettings } from '../settings/launch-settings.ts';
 import { type CliUi, printAgentReport } from './ui.ts';
 
 export interface DoctorCommandRequest {
