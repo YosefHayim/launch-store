@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
-import { generateKeyPairSync } from 'node:crypto';
 import test from 'node:test';
 
-import type { AppleCredentials } from '#src/apple/client';
+import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
 import { parseDocument, requireFields } from '#src/unknown-fields';
 import { AppleClient, signAppleToken } from '#src/apple/client';
 
-const credentials = createCredentials();
+const credentials = createTestAppleCredentials();
 
 test('signAppleToken creates an ES256 JWT with the Apple audience', function signToken(): void {
   const token = signAppleToken(credentials);
@@ -36,10 +35,10 @@ test('request retries a transient App Store Connect failure', async function ret
       const isFirstAttempt = attempt == 1;
 
       if (isFirstAttempt) {
-        return createDocumentReply({ errors: [{ detail: 'try again' }] }, 503);
+        return createAppleReply({ errors: [{ detail: 'try again' }] }, 503);
       }
 
-      return createDocumentReply({ data: [{ id: 'app-1', attributes: { name: 'Demo' } }] });
+      return createAppleReply({ data: [{ id: 'app-1', attributes: { name: 'Demo' } }] });
     },
     sleep: async function noSleep(): Promise<void> {},
     maxRetries: 1,
@@ -53,7 +52,7 @@ test('request retries a transient App Store Connect failure', async function ret
 test('request throws a plain error with the store status and detail', async function requestFailure(): Promise<void> {
   const client = new AppleClient(credentials, {
     async fetchImpl(): Promise<Response> {
-      return createDocumentReply({ errors: [{ detail: 'Forbidden resource' }] }, 403);
+      return createAppleReply({ errors: [{ detail: 'Forbidden resource' }] }, 403);
     },
   });
 
@@ -76,7 +75,7 @@ test('getStoreStatus returns live version, build, review, and phased-release sta
       const isVersionList = url.includes('/appStoreVersions?');
 
       if (isVersionList) {
-        return createDocumentReply({
+        return createAppleReply({
           data: [
             {
               id: 'version-1',
@@ -93,7 +92,7 @@ test('getStoreStatus returns live version, build, review, and phased-release sta
       const isBuildLookup = url.includes('/appStoreVersions/version-1/build?');
 
       if (isBuildLookup) {
-        return createDocumentReply({
+        return createAppleReply({
           data: { id: 'build-7', attributes: { version: '7', processingState: 'VALID' } },
         });
       }
@@ -101,12 +100,12 @@ test('getStoreStatus returns live version, build, review, and phased-release sta
       const isReviewSubmissionList = url.includes('/reviewSubmissions?');
 
       if (isReviewSubmissionList) {
-        return createDocumentReply({
+        return createAppleReply({
           data: [{ id: 'submission-1', attributes: { state: 'InReview' } }],
         });
       }
 
-      return createDocumentReply({
+      return createAppleReply({
         data: {
           id: 'phased-1',
           attributes: { phasedReleaseState: 'INACTIVE' },
@@ -144,13 +143,13 @@ test('ensureVersion creates a version and attaches the processed build', async f
       const isVersionList = url.includes('/appStoreVersions?');
 
       if (isVersionList) {
-        return createDocumentReply({ data: [] });
+        return createAppleReply({ data: [] });
       }
 
       const isVersionCreation = method == 'POST' && url.endsWith('/appStoreVersions');
 
       if (isVersionCreation) {
-        return createDocumentReply({ data: { id: 'version-1', attributes: {} } });
+        return createAppleReply({ data: { id: 'version-1', attributes: {} } });
       }
 
       return new Response(null, { status: 204 });
@@ -187,7 +186,7 @@ test('ensureVersion honors a manual release type', async function manualRelease(
       const isVersionList = url.includes('/appStoreVersions?');
 
       if (isVersionList) {
-        return createDocumentReply({
+        return createAppleReply({
           data: [{ id: 'version-9', attributes: { versionString: '1.0.0' } }],
         });
       }
@@ -220,7 +219,7 @@ test('submitForReview creates a submission and submits it', async function submi
       const isReviewSubmissionCreation = url.endsWith('/reviewSubmissions');
 
       if (isReviewSubmissionCreation) {
-        return createDocumentReply({ data: { id: 'submission-1', attributes: {} } });
+        return createAppleReply({ data: { id: 'submission-1', attributes: {} } });
       }
 
       return new Response(null, { status: 204 });
@@ -253,12 +252,12 @@ test('phased release endpoints post, patch, and read documented shapes', async f
       const isPhasedReleaseCreation = method == 'POST';
 
       if (isPhasedReleaseCreation) {
-        return createDocumentReply({
+        return createAppleReply({
           data: { id: 'phased-1', attributes: { phasedReleaseState: 'INACTIVE' } },
         });
       }
 
-      return createDocumentReply({
+      return createAppleReply({
         data: { id: 'phased-1', attributes: { phasedReleaseState: 'PAUSED' } },
       });
     },
@@ -285,23 +284,6 @@ test('phased release endpoints post, patch, and read documented shapes', async f
     phasedReleaseState: 'PAUSED',
   });
 });
-
-function createCredentials(): AppleCredentials {
-  const pair = generateKeyPairSync('ec', {
-    namedCurve: 'prime256v1',
-    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-    publicKeyEncoding: { type: 'spki', format: 'pem' },
-  });
-
-  return { keyId: 'KEY', issuerId: 'ISSUER', privateKey: pair.privateKey };
-}
-
-function createDocumentReply(document: unknown, status = 200): Response {
-  return new Response(JSON.stringify(document), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-}
 
 function pickSentDocument(init: RequestInit | undefined): string | null {
   const sentDocument = init?.body;

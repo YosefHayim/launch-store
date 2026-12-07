@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
-import { generateKeyPairSync } from 'node:crypto';
 import test from 'node:test';
 
-import type { AppleCredentials } from '#src/apple/client';
+import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { getLiveStatus } from '#src/release/live-status';
 import type { PlayEditClient } from '#src/google-play/play-releases';
@@ -79,20 +78,20 @@ test('getLiveStatus reads both stores without publishing', async function live()
     },
   };
   const status = await getLiveStatus(settings, {
-    appleCredentials: createCredentials(),
+    appleCredentials: createTestAppleCredentials(),
     appleFetch: async function appleFetch(requestTarget): Promise<Response> {
       const url = String(requestTarget);
 
       const isAppLookup = url.includes('/apps?');
 
       if (isAppLookup) {
-        return createDocumentReply({ data: [{ id: 'app-1', attributes: { name: 'Demo' } }] });
+        return createAppleReply({ data: [{ id: 'app-1', attributes: { name: 'Demo' } }] });
       }
 
       const isVersionList = url.includes('/appStoreVersions?');
 
       if (isVersionList) {
-        return createDocumentReply({
+        return createAppleReply({
           data: [{ id: 'version-1', attributes: { versionString: '1.0.0' } }],
         });
       }
@@ -100,7 +99,7 @@ test('getLiveStatus reads both stores without publishing', async function live()
       const isBuildLookup = url.includes('/build?');
 
       if (isBuildLookup) {
-        return createDocumentReply({
+        return createAppleReply({
           data: { id: 'build-2', attributes: { version: '2', processingState: 'VALID' } },
         });
       }
@@ -108,10 +107,10 @@ test('getLiveStatus reads both stores without publishing', async function live()
       const isReviewSubmissionList = url.includes('/reviewSubmissions?');
 
       if (isReviewSubmissionList) {
-        return createDocumentReply({ data: [] });
+        return createAppleReply({ data: [] });
       }
 
-      return createDocumentReply({ data: [] }, 404);
+      return createAppleReply({ data: [] }, 404);
     },
     async loadServiceAccountKey() {
       return '{}';
@@ -129,20 +128,3 @@ test('getLiveStatus reads both stores without publishing', async function live()
   ]);
   assert.deepEqual(playCalls, ['insert', 'list']);
 });
-
-function createCredentials(): AppleCredentials {
-  const pair = generateKeyPairSync('ec', {
-    namedCurve: 'prime256v1',
-    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-    publicKeyEncoding: { type: 'spki', format: 'pem' },
-  });
-
-  return { keyId: 'KEY', issuerId: 'ISSUER', privateKey: pair.privateKey };
-}
-
-function createDocumentReply(document: unknown, status = 200): Response {
-  return new Response(JSON.stringify(document), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
-}
