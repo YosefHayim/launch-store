@@ -169,3 +169,13 @@ export type {
 } from '#src/store-sync/store-surface';
 export { applyLaunchPlan, planLaunch, storeSurfaces } from '#src/store-sync/store-sync';
 export type { LaunchPlanDependencies } from '#src/store-sync/store-sync';
+export { getAppleReview, listAppleReviews, replyToAppleReview } from '#src/apple/customer-reviews';
+export {
+  createPlayReviewsClient,
+  getPlayReview,
+  listPlayReviews,
+  PLAY_REPLY_LIMIT,
+  replyToPlayReview,
+} from '#src/google-play/play-reviews';
+export type { PlayReviewsClient } from '#src/google-play/play-reviews';
+export type { ReviewReply, StoreReview } from '#src/store-review';

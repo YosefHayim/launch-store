@@ -17,6 +17,7 @@ import { runDoctorCommand } from '#src/cli/doctor';
 import { runInitCommand } from '#src/cli/init';
 import { type BasePrice, runPricesCommand } from '#src/cli/prices';
 import { runReleaseCommand } from '#src/cli/release';
+import { type ReviewsTask, runReviewsCommand } from '#src/cli/reviews';
 import { type RolloutAction, runRolloutCommand } from '#src/cli/rollout';
 import { runShareCommand } from '#src/cli/share';
 import { runShipCommand } from '#src/cli/ship';
@@ -57,6 +58,7 @@ type Command =
   | 'share'
   | 'prices'
   | 'release'
+  | 'reviews'
   | 'status'
   | 'rollout'
   | 'plan'
@@ -141,6 +143,35 @@ export async function runCli(
       out,
       platform,
       basePrice,
+      isAgentReportRequested: flags.isAgentReportRequested,
+      settingsPath: flags.settingsPath,
+    });
+
+    return;
+  }
+
+  const isReviewsCommand = command == 'reviews';
+
+  if (isReviewsCommand) {
+    // reviews takes an action word, then the review ID and the reply, before its flags.
+    const reviewsTask = parseReviewsTask(argv.slice(1));
+    const flags = parseFlags(argv.slice(1 + countReviewsTaskTokens(reviewsTask)));
+
+    validateFlags(command, null, flags);
+
+    const platform = flags.platform;
+    const hasNoPlatform = platform == null;
+
+    if (hasNoPlatform) {
+      throw usageError('reviews needs --platform ios or android.');
+    }
+
+    await runReviewsCommand({
+      ui,
+      out,
+      platform,
+      reviewsTask,
+      yes: flags.yes,
       isAgentReportRequested: flags.isAgentReportRequested,
       settingsPath: flags.settingsPath,
     });
@@ -243,6 +274,7 @@ function isCommand(token: string): token is Command {
     case 'share':
     case 'prices':
     case 'release':
+    case 'reviews':
     case 'status':
     case 'rollout':
     case 'plan':
@@ -263,6 +295,46 @@ function parseRolloutAction(actionToken: string | undefined): RolloutAction {
       return actionToken;
     default:
       throw usageError('rollout needs status, hold, resume, complete, or schedule.');
+  }
+}
+
+function parseReviewsTask(taskTokens: readonly string[]): ReviewsTask {
+  const [action, reviewId, replyComment] = taskTokens;
+  const isReviewIdMissing = reviewId == null || reviewId.startsWith('--');
+
+  switch (action) {
+    case 'list':
+      return { action };
+    case 'get':
+      if (isReviewIdMissing) {
+        throw usageError('reviews get needs a review ID.');
+      }
+
+      return { action, reviewId };
+    case 'reply': {
+      const isReplyMissing =
+        replyComment == null || replyComment.startsWith('--') || replyComment.trim() == '';
+
+      if (isReviewIdMissing || isReplyMissing) {
+        throw usageError('reviews reply needs a review ID and the reply in quotes.');
+      }
+
+      return { action, reviewId, replyComment };
+    }
+    default:
+      throw usageError('reviews needs list, get, or reply.');
+  }
+}
+
+/** The action word plus the review ID and the reply the action takes. */
+function countReviewsTaskTokens(reviewsTask: ReviewsTask): number {
+  switch (reviewsTask.action) {
+    case 'list':
+      return 1;
+    case 'get':
+      return 2;
+    case 'reply':
+      return 3;
   }
 }
 
@@ -390,6 +462,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
   const isShareCommand = command == 'share';
   const isPricesCommand = command == 'prices';
   const isReleaseCommand = command == 'release';
+  const isReviewsCommand = command == 'reviews';
   const isRolloutCommand = command == 'rollout';
   const isPlanCommand = command == 'plan';
   const isSyncCommand = command == 'sync';
@@ -398,14 +471,21 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     isShareCommand ||
     isPricesCommand ||
     isReleaseCommand ||
+    isReviewsCommand ||
     isStatusCommand ||
     isRolloutCommand ||
     isPlanCommand ||
     isSyncCommand;
   const canPreviewDryRun = isShipCommand || isSyncCommand;
   const canSkipConfirmation =
-    isShipCommand || isShareCommand || isReleaseCommand || isRolloutCommand || isSyncCommand;
-  const canPickPlatform = isShipCommand || isPricesCommand || isReleaseCommand || isRolloutCommand;
+    isShipCommand ||
+    isShareCommand ||
+    isReleaseCommand ||
+    isReviewsCommand ||
+    isRolloutCommand ||
+    isSyncCommand;
+  const canPickPlatform =
+    isShipCommand || isPricesCommand || isReleaseCommand || isReviewsCommand || isRolloutCommand;
   const canPickVersionCode = isReleaseCommand || isRolloutCommand;
   const hasPlatform = flags.platform != null;
   const hasVersionCode = flags.versionCode != null;
@@ -438,7 +518,9 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
   const isPlatformUnavailable = hasPlatform && !canPickPlatform;
 
   if (isPlatformUnavailable) {
-    throw usageError('--platform is only available for ship, prices, release, and rollout.');
+    throw usageError(
+      '--platform is only available for ship, prices, release, reviews, and rollout.',
+    );
   }
 
   const isDryRunUnavailable = flags.dryRun && !canPreviewDryRun;
@@ -468,7 +550,9 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
   const isYesUnavailable = flags.yes && !canSkipConfirmation;
 
   if (isYesUnavailable) {
-    throw usageError('--yes is only available for ship, share, release, rollout, and sync.');
+    throw usageError(
+      '--yes is only available for ship, share, release, reviews, rollout, and sync.',
+    );
   }
 
   const isPlatformMissingForChange = isRolloutChange && !hasPlatform;
@@ -498,6 +582,9 @@ Commands:
   share           Upload an AAB to Play internal app sharing and print its install link
   prices <amount> <code>  List the price in every region (iOS: territory USA; Android: currency USD)
   release         Submit the iOS build for review; promote the Play build to its track
+  reviews list    List the newest customer reviews (Play: only the last week)
+  reviews get <id> Show one review and its reply
+  reviews reply <id> "<reply>"  Publish or replace the reply to a review
   status          Show the last ship
   plan            Show what sync would change in the stores (read-only)
   sync            Apply launch.config.ts store settings after one confirmation
@@ -509,9 +596,9 @@ Commands:
 
 Flags:
   --config <path>       Use another launch.config.ts
-  --platform ios|android Ship, price, release, or roll out one platform
-  -y, --yes             Skip confirmation prompts (ship, share, release, rollout, sync)
-  --json                Machine-readable output (doctor, share, prices, release, status, rollout, plan, sync)
+  --platform ios|android Ship, price, release, review, or roll out one platform
+  -y, --yes             Skip confirmation prompts (ship, share, release, reviews, rollout, sync)
+  --json                Machine-readable output (doctor, share, prices, release, reviews, status, rollout, plan, sync)
   --live                Read live store state (status only)
   --readiness           List remaining manual blockers (status only)
   --dry-run             Preview without store changes (ship, sync)

@@ -21,6 +21,9 @@ launch rollout complete # release to every user now (Apple phased release or Pla
 launch plan     # read-only diff of store details against launch.config.ts
 launch sync     # apply that diff (listing text, screenshots, review details, testers, products, app price)
 launch prices   # read-only list of what one price becomes in every region
+launch reviews list     # newest customer reviews with their replies
+launch reviews get <id> # one review
+launch reviews reply <id> "<reply>"  # publish or replace the reply to one review
 ```
 
 `ship` takes a release from source to testers: TestFlight on iOS, the internal track on Android. `release` publishes that same build: it submits the processed iOS build for App Review and promotes the Play version code from internal to the configured track.
@@ -47,7 +50,11 @@ launch rollout resume --platform android --version-code 12 --yes --json
 launch rollout schedule --platform ios --yes
 launch prices 0.99 USA --platform ios        # Apple's equal price in every territory
 launch prices 0.99 USD --platform android    # Play's converted price in every region
+launch reviews list --platform ios --json
+launch reviews reply 4f2c --platform android "Fixed in 1.2, thanks!" --yes
 ```
+
+Play returns only production reviews with words written or changed in the last week, and a Play reply can have at most 350 characters.
 
 `--json` emits `{ "schemaVersion": 1, ... }`. Exit codes are `0` for success, `1` for runtime or preflight failure, and `2` for usage errors. `--live` opens a transient Play edit for the read but never validates or commits it, and lists every Play track with its releases (`androidTracks`).
 

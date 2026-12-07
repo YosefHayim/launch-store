@@ -26,6 +26,7 @@ import {
   createPlaySubscriptionsClient,
   type PlaySubscriptionsClient,
 } from '#src/google-play/play-subscriptions';
+import { createPlayReviewsClient, type PlayReviewsClient } from '#src/google-play/play-reviews';
 import {
   createPlayStoreListingClient,
   type PlayStoreListingClient,
@@ -66,6 +67,7 @@ export interface StoreAccess {
   getPlayTestersClient(packageName: string): Promise<PlayTestersClient>;
   getPlayOneTimeProductsClient(packageName: string): Promise<PlayOneTimeProductsClient>;
   getPlaySubscriptionsClient(packageName: string): Promise<PlaySubscriptionsClient>;
+  getPlayReviewsClient(packageName: string): Promise<PlayReviewsClient>;
   appleUploads: AppleUploadAccess;
 }
 
@@ -142,6 +144,11 @@ export function createStoreAccess(dependencies: StoreAccessDependencies = {}): S
       const serviceAccountKey = await loadGoogleCredentials(packageName, secrets);
 
       return createPlaySubscriptionsClient(serviceAccountKey);
+    },
+    async getPlayReviewsClient(packageName) {
+      const serviceAccountKey = await loadGoogleCredentials(packageName, secrets);
+
+      return createPlayReviewsClient(serviceAccountKey);
     },
     appleUploads: {
       uploadFetch: dependencies.uploadFetch ?? fetch,

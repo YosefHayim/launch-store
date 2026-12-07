@@ -7,6 +7,7 @@ import type { PlayStoreListingClient } from '#src/google-play/play-store-listing
 import type { PlayTestersClient } from '#src/google-play/play-testers';
 import type { PlayOneTimeProductsClient } from '#src/google-play/play-one-time-products';
 import type { PlaySubscriptionsClient } from '#src/google-play/play-subscriptions';
+import type { PlayReviewsClient } from '#src/google-play/play-reviews';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 
 export interface FakeStoreClients {
@@ -18,6 +19,7 @@ export interface FakeStoreClients {
   playTestersClient?: PlayTestersClient;
   playOneTimeProductsClient?: PlayOneTimeProductsClient;
   playSubscriptionsClient?: PlaySubscriptionsClient;
+  playReviewsClient?: PlayReviewsClient;
   uploadFetch?: typeof fetch;
 }
 
@@ -95,6 +97,16 @@ export function createFakeStoreAccess(storeClients: FakeStoreClients = {}): Stor
       }
 
       return playSubscriptionsClient;
+    },
+    async getPlayReviewsClient() {
+      const playReviewsClient = storeClients.playReviewsClient;
+      const hasNoPlayReviewsClient = playReviewsClient == null;
+
+      if (hasNoPlayReviewsClient) {
+        throw new Error('Play reviews are not used in this test.');
+      }
+
+      return playReviewsClient;
     },
     appleUploads: {
       uploadFetch: pickUploadFetch(storeClients),

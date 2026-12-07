@@ -26,6 +26,7 @@ test('runCli prints the command help', async function help(): Promise<void> {
   assert.ok(helpText.includes('plan'));
   assert.ok(helpText.includes('sync'));
   assert.ok(helpText.includes('prices'));
+  assert.ok(helpText.includes('reviews reply'));
 });
 
 test('runCli rejects --dry-run outside ship and sync', async function badDryRun(): Promise<void> {
@@ -42,7 +43,7 @@ test('runCli rejects --yes on a read-only command', async function badYes(): Pro
     function parseBadYes() {
       return runCli(['plan', '--yes']);
     },
-    { message: '--yes is only available for ship, share, release, rollout, and sync.' },
+    { message: '--yes is only available for ship, share, release, reviews, rollout, and sync.' },
   );
 });
 
@@ -142,5 +143,32 @@ test('runCli rejects prices without a platform', async function missingPricesPla
       return runCli(['prices', '0.99', 'USA']);
     },
     { message: 'prices needs --platform ios or android.' },
+  );
+});
+
+test('runCli rejects an unknown reviews action', async function badReviewsAction(): Promise<void> {
+  await assert.rejects(
+    function parseBadReviewsAction() {
+      return runCli(['reviews', 'delete', '--platform', 'ios']);
+    },
+    { message: 'reviews needs list, get, or reply.' },
+  );
+});
+
+test('runCli rejects a reviews reply without the reply', async function missingReviewReply(): Promise<void> {
+  await assert.rejects(
+    function parseMissingReviewReply() {
+      return runCli(['reviews', 'reply', 'review-1', '--platform', 'android']);
+    },
+    { message: 'reviews reply needs a review ID and the reply in quotes.' },
+  );
+});
+
+test('runCli rejects reviews without a platform', async function missingReviewsPlatform(): Promise<void> {
+  await assert.rejects(
+    function parseMissingReviewsPlatform() {
+      return runCli(['reviews', 'list']);
+    },
+    { message: 'reviews needs --platform ios or android.' },
   );
 });
