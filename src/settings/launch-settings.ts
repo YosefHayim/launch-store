@@ -10,6 +10,7 @@ import {
 import { parseAppleScreenshots, type AppleScreenshots } from '#src/apple/app-screenshots';
 import { parseAppleBetaTesters, type AppleBetaTesters } from '#src/apple/beta-testers';
 import { parseAppleInAppPurchases, type AppleInAppPurchases } from '#src/apple/in-app-purchases';
+import { parseAppleAppPrice, type ApplePrice } from '#src/apple/prices';
 import {
   parseAppleSubscriptionGroups,
   type AppleSubscriptionGroups,
@@ -48,6 +49,8 @@ export interface IosAppSettings {
   /** In-app purchases per product ID, with localizations per locale and one base price. */
   inAppPurchases?: AppleInAppPurchases;
   subscriptionGroups?: AppleSubscriptionGroups;
+  /** The app's base price; Apple sets equal prices in the other territories. */
+  price?: ApplePrice;
 }
 
 export interface AndroidAppSettings {
@@ -188,6 +191,13 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
 
   if (hasSubscriptionGroups) {
     iosApp.subscriptionGroups = subscriptionGroups;
+  }
+
+  const appPrice = parseAppleAppPrice(fields['price']);
+  const hasAppPrice = appPrice != null;
+
+  if (hasAppPrice) {
+    iosApp.price = appPrice;
   }
 
   return iosApp;
@@ -423,6 +433,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
 
     if (hasIosSubscriptionGroups) {
       lines.push(`    subscriptionGroups: ${JSON.stringify(iosSubscriptionGroups)},`);
+    }
+
+    const iosAppPrice = iosApp.price;
+    const hasIosAppPrice = iosAppPrice != null;
+
+    if (hasIosAppPrice) {
+      lines.push(`    price: ${JSON.stringify(iosAppPrice)},`);
     }
 
     lines.push('  },');

@@ -25,6 +25,7 @@ test('runCli prints the command help', async function help(): Promise<void> {
   assert.ok(helpText.includes('--readiness'));
   assert.ok(helpText.includes('plan'));
   assert.ok(helpText.includes('sync'));
+  assert.ok(helpText.includes('prices'));
 });
 
 test('runCli rejects --dry-run outside ship and sync', async function badDryRun(): Promise<void> {
@@ -123,5 +124,23 @@ test('runCli rejects --aab without a path', async function missingAab(): Promise
       return runCli(['share', '--aab']);
     },
     { message: '--aab needs a path.' },
+  );
+});
+
+test('runCli rejects prices without an amount and a code', async function missingBasePrice(): Promise<void> {
+  await assert.rejects(
+    function parseMissingBasePrice() {
+      return runCli(['prices', '0.99', '--platform', 'ios']);
+    },
+    { message: 'prices needs an amount and a territory or currency, such as 0.99 USA.' },
+  );
+});
+
+test('runCli rejects prices without a platform', async function missingPricesPlatform(): Promise<void> {
+  await assert.rejects(
+    function parseMissingPricesPlatform() {
+      return runCli(['prices', '0.99', 'USA']);
+    },
+    { message: 'prices needs --platform ios or android.' },
   );
 });

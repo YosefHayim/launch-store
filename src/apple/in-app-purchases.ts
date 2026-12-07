@@ -14,6 +14,7 @@ import {
   pickSingleResource,
   type AppleReleaseClient,
 } from '#src/apple/client';
+import { parseApplePrice, type ApplePrice } from '#src/apple/prices';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   StoreAccess,
@@ -22,7 +23,6 @@ import type {
   SurfacePlan,
 } from '#src/store-sync/store-surface';
 import {
-  isPriceAmount,
   requireChoice,
   requireFields,
   requireKnownFields,
@@ -33,7 +33,6 @@ import {
 const IN_APP_PURCHASES_LABEL = 'ios.inAppPurchases';
 const PRODUCT_FIELDS = ['type', 'referenceName', 'localizations', 'price'] as const;
 const LOCALIZATION_FIELDS = ['name', 'description'] as const;
-const PRICE_FIELDS = ['territory', 'amount'] as const;
 const IN_APP_PURCHASE_TYPES = [
   'CONSUMABLE',
   'NON_CONSUMABLE',
@@ -61,17 +60,12 @@ export interface InAppPurchaseLocalization {
   description: string;
 }
 
-/** A base price such as { territory: 'USA', amount: '0.99' }; Apple sets equal prices elsewhere. */
-export interface InAppPurchasePrice {
-  territory: string;
-  amount: string;
-}
-
+/** One in-app purchase as launch.config.ts declares it. */
 export interface AppleInAppPurchase {
   type: InAppPurchaseType;
   referenceName: string;
   localizations: Record<string, InAppPurchaseLocalization>;
-  price: InAppPurchasePrice;
+  price: ApplePrice;
 }
 
 /** In-app purchases per product ID. */
@@ -146,17 +140,7 @@ function parseInAppPurchase(candidate: unknown, label: string): AppleInAppPurcha
     };
   }
 
-  const priceLabel = `${label}.price`;
-  const priceFields = requireStringFields(productFields['price'], PRICE_FIELDS, priceLabel);
-  const price = {
-    territory: requireString(priceFields, 'territory', `${priceLabel}.territory`),
-    amount: requireString(priceFields, 'amount', `${priceLabel}.amount`),
-  };
-  const isAmountValid = isPriceAmount(price.amount);
-
-  if (!isAmountValid) {
-    throw new Error(`${priceLabel}.amount must be a number such as 0.99, not ${price.amount}.`);
-  }
+  const price = parseApplePrice(productFields['price'], `${label}.price`);
 
   return { type, referenceName, localizations, price };
 }
@@ -576,7 +560,7 @@ async function findPricePointId(
   client: AppleReleaseClient,
   inAppPurchaseId: string,
   productId: string,
-  plannedPrice: InAppPurchasePrice,
+  plannedPrice: ApplePrice,
 ): Promise<string> {
   const pricePointsDocument = await client.request(
     'GET',

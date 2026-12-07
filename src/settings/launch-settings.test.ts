@@ -377,6 +377,26 @@ test('createLaunchSettingsFileCode keeps the App Store subscription groups', fun
   );
 });
 
+test('createLaunchSettingsFileCode keeps the App Store app price', function createAppPriceSettingsFileCode(): void {
+  const settingsFileCode = createLaunchSettingsFileCode(
+    defineConfig({
+      name: 'Demo',
+      projectPath: '.',
+      ios: {
+        name: 'Demo',
+        bundleId: 'com.demo.app',
+        version: '1.0.0',
+        buildNumber: 1,
+        scheme: 'Demo',
+        projectPath: '.',
+        price: { territory: 'USA', amount: '1.99' },
+      },
+    }),
+  );
+
+  assert.ok(settingsFileCode.includes('price: {"territory":"USA","amount":"1.99"},'));
+});
+
 test('defineConfig rejects Play testers that are not lists', function rejectPlayTestersSettings(): void {
   assert.throws(
     function defineBadPlayTesters() {

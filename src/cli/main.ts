@@ -6,9 +6,16 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import type { Platform } from '#src/settings/launch-settings';
-import { pickErrorMessage, parseDocument, requireFields, pickString } from '#src/unknown-fields';
+import {
+  isPriceAmount,
+  pickErrorMessage,
+  parseDocument,
+  requireFields,
+  pickString,
+} from '#src/unknown-fields';
 import { runDoctorCommand } from '#src/cli/doctor';
 import { runInitCommand } from '#src/cli/init';
+import { type BasePrice, runPricesCommand } from '#src/cli/prices';
 import { runReleaseCommand } from '#src/cli/release';
 import { type RolloutAction, runRolloutCommand } from '#src/cli/rollout';
 import { runShareCommand } from '#src/cli/share';
@@ -48,6 +55,7 @@ type Command =
   | 'doctor'
   | 'ship'
   | 'share'
+  | 'prices'
   | 'release'
   | 'status'
   | 'rollout'
@@ -107,6 +115,34 @@ export async function runCli(
       settingsPath: flags.settingsPath,
       platform: flags.platform,
       versionCode: flags.versionCode,
+    });
+
+    return;
+  }
+
+  const isPricesCommand = command == 'prices';
+
+  if (isPricesCommand) {
+    // prices takes the amount and its territory or currency before its flags.
+    const basePrice = parseBasePrice(argv[1], argv[2]);
+    const flags = parseFlags(argv.slice(3));
+
+    validateFlags(command, null, flags);
+
+    const platform = flags.platform;
+    const hasNoPlatform = platform == null;
+
+    if (hasNoPlatform) {
+      throw usageError('prices needs --platform ios or android.');
+    }
+
+    await runPricesCommand({
+      ui,
+      out,
+      platform,
+      basePrice,
+      isAgentReportRequested: flags.isAgentReportRequested,
+      settingsPath: flags.settingsPath,
     });
 
     return;
@@ -205,6 +241,7 @@ function isCommand(token: string): token is Command {
     case 'doctor':
     case 'ship':
     case 'share':
+    case 'prices':
     case 'release':
     case 'status':
     case 'rollout':
@@ -227,6 +264,20 @@ function parseRolloutAction(actionToken: string | undefined): RolloutAction {
     default:
       throw usageError('rollout needs status, hold, resume, complete, or schedule.');
   }
+}
+
+function parseBasePrice(
+  amountToken: string | undefined,
+  priceCodeToken: string | undefined,
+): BasePrice {
+  const isAmount = amountToken != null && isPriceAmount(amountToken);
+  const isPriceCodeMissing = priceCodeToken == null || priceCodeToken.startsWith('--');
+
+  if (!isAmount || isPriceCodeMissing) {
+    throw usageError('prices needs an amount and a territory or currency, such as 0.99 USA.');
+  }
+
+  return { amount: amountToken, priceCode: priceCodeToken };
 }
 
 function parseFlags(flagTokens: readonly string[]): Flags {
@@ -337,6 +388,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
   const isStatusCommand = command == 'status';
   const isShipCommand = command == 'ship';
   const isShareCommand = command == 'share';
+  const isPricesCommand = command == 'prices';
   const isReleaseCommand = command == 'release';
   const isRolloutCommand = command == 'rollout';
   const isPlanCommand = command == 'plan';
@@ -344,6 +396,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
   const canPrintAgentReport =
     command == 'doctor' ||
     isShareCommand ||
+    isPricesCommand ||
     isReleaseCommand ||
     isStatusCommand ||
     isRolloutCommand ||
@@ -352,7 +405,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
   const canPreviewDryRun = isShipCommand || isSyncCommand;
   const canSkipConfirmation =
     isShipCommand || isShareCommand || isReleaseCommand || isRolloutCommand || isSyncCommand;
-  const canPickPlatform = isShipCommand || isReleaseCommand || isRolloutCommand;
+  const canPickPlatform = isShipCommand || isPricesCommand || isReleaseCommand || isRolloutCommand;
   const canPickVersionCode = isReleaseCommand || isRolloutCommand;
   const hasPlatform = flags.platform != null;
   const hasVersionCode = flags.versionCode != null;
@@ -385,7 +438,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
   const isPlatformUnavailable = hasPlatform && !canPickPlatform;
 
   if (isPlatformUnavailable) {
-    throw usageError('--platform is only available for ship, release, and rollout.');
+    throw usageError('--platform is only available for ship, prices, release, and rollout.');
   }
 
   const isDryRunUnavailable = flags.dryRun && !canPreviewDryRun;
@@ -443,6 +496,7 @@ Commands:
   doctor          Check tools, credentials, and App Store prerequisites
   ship            Build, sign, and upload to TestFlight and the Play internal track
   share           Upload an AAB to Play internal app sharing and print its install link
+  prices <amount> <code>  List the price in every region (iOS: territory USA; Android: currency USD)
   release         Submit the iOS build for review; promote the Play build to its track
   status          Show the last ship
   plan            Show what sync would change in the stores (read-only)
@@ -455,9 +509,9 @@ Commands:
 
 Flags:
   --config <path>       Use another launch.config.ts
-  --platform ios|android Ship, release, or roll out one platform
+  --platform ios|android Ship, price, release, or roll out one platform
   -y, --yes             Skip confirmation prompts (ship, share, release, rollout, sync)
-  --json                Machine-readable output (doctor, share, release, status, rollout, plan, sync)
+  --json                Machine-readable output (doctor, share, prices, release, status, rollout, plan, sync)
   --live                Read live store state (status only)
   --readiness           List remaining manual blockers (status only)
   --dry-run             Preview without store changes (ship, sync)

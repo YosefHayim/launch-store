@@ -24,6 +24,7 @@ export interface AppleDocument {
   data?: unknown;
   included?: unknown;
   errors?: unknown;
+  links?: unknown;
 }
 
 export interface AppleResource {
@@ -760,6 +761,21 @@ export function findIncludedCustomerPrice(
   return pickString(pricePointAttributes, 'customerPrice');
 }
 
+/**
+ * The full URL of the next page of a list, or null on the last page.
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/pagedocumentlinks
+ */
+export function pickNextPageUrl(document: AppleDocument): string | null {
+  const pageLinks = pickFields(document.links);
+  const hasNoPageLinks = pageLinks == null;
+
+  if (hasNoPageLinks) {
+    return null;
+  }
+
+  return pickString(pageLinks, 'next');
+}
+
 export function isMissingResource(error: unknown): boolean {
   return error instanceof Error && error.message.includes('(404)');
 }
@@ -808,6 +824,7 @@ function parseAppleDocument(serializedDocument: string): AppleDocument {
     data: documentFields['data'],
     included: documentFields['included'],
     errors: documentFields['errors'],
+    links: documentFields['links'],
   };
 }
 

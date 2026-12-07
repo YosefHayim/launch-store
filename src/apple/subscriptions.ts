@@ -15,6 +15,7 @@ import {
   type AppleDocument,
   type AppleReleaseClient,
 } from '#src/apple/client';
+import { parseApplePrice, type ApplePrice } from '#src/apple/prices';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   StoreAccess,
@@ -43,7 +44,6 @@ const SUBSCRIPTION_FIELDS = [
   'introductoryOffer',
 ] as const;
 const LOCALIZATION_FIELDS = ['name', 'description'] as const;
-const PRICE_FIELDS = ['territory', 'amount'] as const;
 const OFFER_FIELDS = ['mode', 'duration', 'periods', 'amount'] as const;
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/subscription/attributes-data.dictionary */
@@ -92,12 +92,6 @@ export interface SubscriptionLocalization {
   description: string;
 }
 
-/** A base price such as { territory: 'USA', amount: '4.99' }; launch sets equal prices elsewhere. */
-export interface SubscriptionPrice {
-  territory: string;
-  amount: string;
-}
-
 /** A first-time offer; amount is the price per period, and a free trial has none. */
 export interface IntroductoryOffer {
   mode: IntroductoryOfferMode;
@@ -110,7 +104,7 @@ export interface AppleSubscription {
   referenceName: string;
   period: SubscriptionPeriod;
   localizations: Record<string, SubscriptionLocalization>;
-  price: SubscriptionPrice;
+  price: ApplePrice;
   introductoryOffer: IntroductoryOffer | null;
 }
 
@@ -271,12 +265,7 @@ function parseSubscription(candidate: unknown, label: string): AppleSubscription
     };
   }
 
-  const priceLabel = `${label}.price`;
-  const priceFields = requireStringFields(subscriptionFields['price'], PRICE_FIELDS, priceLabel);
-  const price = {
-    territory: requireString(priceFields, 'territory', `${priceLabel}.territory`),
-    amount: requirePriceAmount(priceFields, `${priceLabel}.amount`),
-  };
+  const price = parseApplePrice(subscriptionFields['price'], `${label}.price`);
   const introductoryOffer = parseIntroductoryOffer(
     subscriptionFields['introductoryOffer'],
     `${label}.introductoryOffer`,

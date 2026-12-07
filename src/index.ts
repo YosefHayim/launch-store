@@ -97,7 +97,6 @@ export type {
   AppleInAppPurchase,
   AppleInAppPurchases,
   InAppPurchaseLocalization,
-  InAppPurchasePrice,
   InAppPurchaseType,
 } from '#src/apple/in-app-purchases';
 export { appleSubscriptionsSurface, parseAppleSubscriptionGroups } from '#src/apple/subscriptions';
@@ -111,8 +110,14 @@ export type {
   SubscriptionGroupLocalization,
   SubscriptionLocalization,
   SubscriptionPeriod,
-  SubscriptionPrice,
 } from '#src/apple/subscriptions';
+export {
+  appleAppPriceSurface,
+  findAppPricePointId,
+  listEqualizedAppPrices,
+  parseAppleAppPrice,
+} from '#src/apple/prices';
+export type { ApplePrice, EqualizedApplePrice } from '#src/apple/prices';
 export {
   createPlayTestersClient,
   parsePlayTesters,
