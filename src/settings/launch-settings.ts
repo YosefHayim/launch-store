@@ -145,7 +145,7 @@ export async function loadLaunchSettings(settingsPath?: string): Promise<LaunchS
   const hasDefaultExport = candidate != null;
 
   if (!hasDefaultExport) {
-    throw new Error(`${fullPath} needs a default export from defineConfig(...).`);
+    throw new Error(`${fullPath} needs a default export with the launch settings.`);
   }
 
   return parseLaunchSettings(candidate);
@@ -524,9 +524,9 @@ function requireWholeNumber(candidate: unknown, fieldName: string): number {
 
 export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
   const lines: string[] = [
-    "import { defineConfig } from 'launch-store';",
+    "import type { LaunchSettings } from 'launch-store';",
     '',
-    'export default defineConfig({',
+    'export default {',
     `  name: ${JSON.stringify(settings.name)},`,
     `  projectPath: ${JSON.stringify(settings.projectPath)},`,
   ];
@@ -670,6 +670,20 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
       lines.push(`    experiments: ${JSON.stringify(iosExperiments)},`);
     }
 
+    const iosTestFlight = iosApp.testflight;
+    const hasIosTestFlight = iosTestFlight != null;
+
+    if (hasIosTestFlight) {
+      lines.push(`    testflight: ${JSON.stringify(iosTestFlight)},`);
+    }
+
+    const iosVendorNumber = iosApp.vendorNumber;
+    const hasIosVendorNumber = iosVendorNumber != null;
+
+    if (hasIosVendorNumber) {
+      lines.push(`    vendorNumber: ${JSON.stringify(iosVendorNumber)},`);
+    }
+
     lines.push('  },');
   }
 
@@ -753,7 +767,7 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
     lines.push('  },');
   }
 
-  lines.push('});', '');
+  lines.push('} satisfies LaunchSettings;', '');
 
   return lines.join('\n');
 }

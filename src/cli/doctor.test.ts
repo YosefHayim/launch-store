@@ -73,10 +73,16 @@ function rejectUi(): CliUi {
     async askQuestion() {
       throw new Error('doctor --json must not use the interactive UI.');
     },
-    async password() {
+    async askOptionalQuestion() {
+      throw new Error('doctor --json must not use the interactive UI.');
+    },
+    async askFilePath() {
       throw new Error('doctor --json must not use the interactive UI.');
     },
     async select() {
+      throw new Error('doctor --json must not use the interactive UI.');
+    },
+    async chooseMany() {
       throw new Error('doctor --json must not use the interactive UI.');
     },
     async confirm() {

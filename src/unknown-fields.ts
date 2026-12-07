@@ -56,6 +56,20 @@ export function pickString(fields: Record<string, unknown>, name: string): strin
   return candidate;
 }
 
+/** A string field of an object that may itself be missing. */
+export function pickOptionalString(
+  fields: Record<string, unknown> | null | undefined,
+  name: string,
+): string | null {
+  const hasNoFields = fields == null;
+
+  if (hasNoFields) {
+    return null;
+  }
+
+  return pickString(fields, name);
+}
+
 export function requireString(
   fields: Record<string, unknown>,
   name: string,

@@ -126,7 +126,32 @@ test('createLaunchSettingsFileCode includes the Android version code', function 
   );
 
   assert.ok(settingsFileCode.includes('versionCode: 7'));
-  assert.ok(settingsFileCode.includes('defineConfig'));
+  assert.ok(settingsFileCode.includes("import type { LaunchSettings } from 'launch-store';"));
+  assert.ok(settingsFileCode.includes('} satisfies LaunchSettings;'));
+});
+
+test('a written settings file loads back with its TestFlight details and vendor number', async function loadWrittenSettingsFile(): Promise<void> {
+  const directory = await mkdtemp(join(tmpdir(), 'launch-config-'));
+  const settingsPath = join(directory, 'launch.config.ts');
+  const settings = defineConfig({
+    name: 'Demo',
+    projectPath: '.',
+    ios: {
+      name: 'Demo',
+      bundleId: 'com.demo.app',
+      version: '1.0.0',
+      buildNumber: 3,
+      scheme: 'Demo',
+      projectPath: '.',
+      testflight: { whatToTest: { 'en-US': 'Try the new menu.' }, groups: ['Friends'] },
+      vendorNumber: '12345678',
+    },
+  });
+
+  await writeFile(settingsPath, createLaunchSettingsFileCode(settings), 'utf8');
+  const loadedSettings = await loadLaunchSettings(settingsPath);
+
+  assert.deepEqual(loadedSettings, settings);
 });
 
 test('createLaunchSettingsFileCode keeps the store listing of both apps', function createListingSettingsFileCode(): void {

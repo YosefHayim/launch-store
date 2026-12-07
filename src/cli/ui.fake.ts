@@ -13,10 +13,16 @@ export function createQuietUi(confirmAnswer: boolean): CliUi {
     async askQuestion() {
       throw new Error('This command must not ask questions.');
     },
-    async password() {
-      throw new Error('This command must not ask for a password.');
+    async askOptionalQuestion() {
+      throw new Error('This command must not ask questions.');
+    },
+    async askFilePath() {
+      throw new Error('This command must not ask for a file.');
     },
     async select() {
+      throw new Error('This command must not ask the user to pick.');
+    },
+    async chooseMany() {
       throw new Error('This command must not ask the user to pick.');
     },
     async confirm() {

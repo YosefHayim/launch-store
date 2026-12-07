@@ -8,7 +8,8 @@ import { pickCommandExitCode, childProcessRunner } from '#src/command-runner';
 import type { AppleCredentials } from '#src/apple/client';
 import { parseDocument, requireFields, pickString } from '#src/unknown-fields';
 
-const SERVICE = 'launch';
+/** The keychain service name every Launch secret is saved under. */
+export const KEYCHAIN_SERVICE = 'launch';
 const KEYCHAIN_SECRET_MISSING_EXIT_CODE = 44;
 
 export interface KeychainRunner {
@@ -107,7 +108,7 @@ function pickEnvironmentAppleCredentials(environment: NodeJS.ProcessEnv): AppleC
   return { keyId, issuerId, privateKey };
 }
 
-function parseAppleCredentials(savedCredentials: string): AppleCredentials {
+export function parseAppleCredentials(savedCredentials: string): AppleCredentials {
   const fields = requireFields(parseDocument(savedCredentials, 'Apple key'), 'Apple key');
   const keyId = pickString(fields, 'keyId');
   const issuerId = pickString(fields, 'issuerId');
@@ -302,7 +303,7 @@ export async function getKeychainSecret(
     const securityCommand = await runner.run('security', [
       'find-generic-password',
       '-s',
-      SERVICE,
+      KEYCHAIN_SERVICE,
       '-a',
       account,
       '-w',
@@ -331,7 +332,7 @@ export async function saveKeychainSecret(
     await runner.run('security', [
       'add-generic-password',
       '-s',
-      SERVICE,
+      KEYCHAIN_SERVICE,
       '-a',
       account,
       '-w',

@@ -1,14 +1,17 @@
 // @clack/prompts is the only interactive dependency. No raw terminal handling.
 
+import { homedir } from 'node:os';
+
 import {
   confirm,
   intro,
   isCancel,
   isTTY,
   log,
+  multiselect,
   note,
   outro,
-  password,
+  path,
   select,
   type TextOptions,
   text,
@@ -27,11 +30,37 @@ export interface CliUi {
   warn(message: string): void;
   error(message: string): void;
   note(message: string, title?: string): void;
-  askQuestion(message: string, suggestedAnswer?: string): Promise<string>;
-  password(message: string): Promise<string>;
-  select(message: string, choices: readonly PromptOption[]): Promise<string>;
+  /** A required answer. findAnswerProblem returns why an answer is wrong, or null when it is fine. */
+  askQuestion(
+    message: string,
+    suggestedAnswer?: string | null,
+    findAnswerProblem?: FindAnswerProblem,
+  ): Promise<string>;
+  /** An answer the user may skip with Enter, which gives null. */
+  askOptionalQuestion(
+    message: string,
+    suggestedAnswer?: string | null,
+    findAnswerProblem?: FindAnswerProblem,
+  ): Promise<string | null>;
+  /** A file path, typed in the open with Tab completion; the check may read the file. */
+  askFilePath(message: string, findFileProblem: FindFileProblem): Promise<string>;
+  select(
+    message: string,
+    choices: readonly PromptOption[],
+    chosenValue?: string | null,
+  ): Promise<string>;
+  /** Any number of choices, none required. */
+  chooseMany(
+    message: string,
+    choices: readonly PromptOption[],
+    chosenValues?: readonly string[],
+  ): Promise<string[]>;
   confirm(message: string): Promise<boolean>;
 }
+
+export type FindAnswerProblem = (answer: string) => string | null;
+
+export type FindFileProblem = (filePath: string) => Promise<string | null>;
 
 export function createCliUi(): CliUi {
   return {
@@ -48,8 +77,10 @@ export function createCliUi(): CliUi {
     },
     note: showNote,
     askQuestion,
-    password: askPassword,
+    askOptionalQuestion,
+    askFilePath,
     select: askSelect,
+    chooseMany,
     confirm: askConfirm,
   };
 }
@@ -66,9 +97,24 @@ function showNote(message: string, title?: string): void {
   note(message, title);
 }
 
-async function askQuestion(message: string, suggestedAnswer?: string): Promise<string> {
+async function askQuestion(
+  message: string,
+  suggestedAnswer?: string | null,
+  findAnswerProblem?: FindAnswerProblem,
+): Promise<string> {
   assertInteractive('text prompt');
-  const questionPrompt: TextOptions = { message };
+  const questionPrompt: TextOptions = {
+    message,
+    validate: function findRequiredAnswerProblem(answer) {
+      const isEmptyAnswer = answer == null || answer.trim().length == 0;
+
+      if (isEmptyAnswer) {
+        return 'Type an answer.';
+      }
+
+      return findAnswerProblem?.(answer.trim()) ?? undefined;
+    },
+  };
   const hasSuggestedAnswer = suggestedAnswer != null;
 
   if (hasSuggestedAnswer) {
@@ -77,32 +123,120 @@ async function askQuestion(message: string, suggestedAnswer?: string): Promise<s
 
   const answer = await text(questionPrompt);
 
-  return requireTypedAnswer(answer, message);
+  return requireTypedAnswer(answer, message).trim();
 }
 
-async function askPassword(message: string): Promise<string> {
-  assertInteractive('password prompt');
-  const answer = await password({ message });
-
-  return requireTypedAnswer(answer, message);
-}
-
-async function askSelect(message: string, choices: readonly PromptOption[]): Promise<string> {
-  assertInteractive('select prompt');
-  const answer = await select({
+async function askOptionalQuestion(
+  message: string,
+  suggestedAnswer?: string | null,
+  findAnswerProblem?: FindAnswerProblem,
+): Promise<string | null> {
+  assertInteractive('text prompt');
+  const questionPrompt: TextOptions = {
     message,
-    options: choices.map(function createClackOption(option) {
-      const hasHint = option.hint != null;
+    validate: function findOptionalAnswerProblem(answer) {
+      const isEmptyAnswer = answer == null || answer.trim().length == 0;
 
-      if (hasHint) {
-        return { value: option.value, label: `${option.label} — ${option.hint}` };
+      if (isEmptyAnswer) {
+        return undefined;
       }
 
-      return { value: option.value, label: option.label };
-    }),
+      return findAnswerProblem?.(answer.trim()) ?? undefined;
+    },
+  };
+  const hasSuggestedAnswer = suggestedAnswer != null;
+
+  if (hasSuggestedAnswer) {
+    questionPrompt.initialValue = suggestedAnswer;
+  }
+
+  const answer = await text(questionPrompt);
+
+  rejectCancellation(answer, message);
+
+  const isSkipped = typeof answer != 'string' || answer.trim().length == 0;
+
+  if (isSkipped) {
+    return null;
+  }
+
+  return answer.trim();
+}
+
+// @see https://bomb.sh/docs/clack/packages/prompts/#path-selection
+async function askFilePath(message: string, findFileProblem: FindFileProblem): Promise<string> {
+  assertInteractive('path prompt');
+  const answer = await path({
+    message,
+    // The prompt does not expand ~, so it starts in the home folder instead.
+    initialValue: `${homedir()}/`,
+    validate: async function findPickedFileProblem(filePath) {
+      const isEmptyPath = filePath == null || filePath.length == 0;
+
+      if (isEmptyPath) {
+        return 'Type the path to the file.';
+      }
+
+      return (await findFileProblem(filePath)) ?? undefined;
+    },
   });
 
   return requireTypedAnswer(answer, message);
+}
+
+async function askSelect(
+  message: string,
+  choices: readonly PromptOption[],
+  chosenValue?: string | null,
+): Promise<string> {
+  assertInteractive('select prompt');
+  const selectPrompt: Parameters<typeof select<string>>[0] = {
+    message,
+    options: choices.map(createClackOption),
+  };
+  const hasChosenValue = chosenValue != null;
+
+  if (hasChosenValue) {
+    selectPrompt.initialValue = chosenValue;
+  }
+
+  const answer = await select(selectPrompt);
+
+  return requireTypedAnswer(answer, message);
+}
+
+async function chooseMany(
+  message: string,
+  choices: readonly PromptOption[],
+  chosenValues: readonly string[] = [],
+): Promise<string[]> {
+  assertInteractive('multiple choice prompt');
+  const answer = await multiselect({
+    message,
+    options: choices.map(createClackOption),
+    initialValues: [...chosenValues],
+    required: false,
+  });
+
+  rejectCancellation(answer, message);
+
+  const isChoiceList = Array.isArray(answer);
+
+  if (!isChoiceList) {
+    throw new Error(`Expected a list of choices at ${message}.`);
+  }
+
+  return answer;
+}
+
+function createClackOption(option: PromptOption): { value: string; label: string } {
+  const hasHint = option.hint != null;
+
+  if (hasHint) {
+    return { value: option.value, label: `${option.label} — ${option.hint}` };
+  }
+
+  return { value: option.value, label: option.label };
 }
 
 async function askConfirm(message: string): Promise<boolean> {

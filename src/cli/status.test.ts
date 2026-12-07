@@ -131,10 +131,16 @@ function rejectUi(): CliUi {
     async askQuestion() {
       throw new Error('status --json must not use the interactive UI.');
     },
-    async password() {
+    async askOptionalQuestion() {
+      throw new Error('status --json must not use the interactive UI.');
+    },
+    async askFilePath() {
       throw new Error('status --json must not use the interactive UI.');
     },
     async select() {
+      throw new Error('status --json must not use the interactive UI.');
+    },
+    async chooseMany() {
       throw new Error('status --json must not use the interactive UI.');
     },
     async confirm() {

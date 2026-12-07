@@ -2,8 +2,10 @@
 // plus notes on what moved, what needs a person, and what stayed behind.
 
 import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
 import type { LaunchSettings } from '#src/settings/launch-settings';
+import { parseDocument, pickFields, requireFields } from '#src/unknown-fields';
 
 export type MigrationNoteLevel = 'manual' | 'mapped' | 'skipped' | 'info';
 
@@ -45,4 +47,21 @@ export async function listFolderNames(folderPath: string): Promise<string[]> {
 
     throw error;
   }
+}
+
+// @see https://docs.expo.dev/versions/latest/config/app/
+/** The expo fields of the project's app.json, or null when the project has no app.json. */
+export async function loadExpoAppFields(
+  projectFolder: string,
+): Promise<Record<string, unknown> | null> {
+  const appFile = await loadOptionalFile(join(projectFolder, 'app.json'));
+  const hasNoAppFile = appFile == null;
+
+  if (hasNoAppFile) {
+    return null;
+  }
+
+  const appFields = requireFields(parseDocument(appFile, 'app.json'), 'app.json');
+
+  return pickFields(appFields['expo']) ?? appFields;
 }

@@ -9,6 +9,7 @@ import { basename, join } from 'node:path';
 
 import { safeName } from '#src/cli/init';
 import {
+  loadExpoAppFields,
   loadOptionalFile,
   type MigratedSetup,
   type MigrationNote,
@@ -18,7 +19,13 @@ import type {
   IosAppSettings,
   LaunchSettings,
 } from '#src/settings/launch-settings';
-import { parseDocument, pickFields, pickString, requireFields } from '#src/unknown-fields';
+import {
+  parseDocument,
+  pickFields,
+  pickOptionalString,
+  pickString,
+  requireFields,
+} from '#src/unknown-fields';
 
 const PLAY_TRACKS = ['production', 'beta', 'alpha', 'internal'];
 
@@ -299,8 +306,8 @@ async function loadExpoFields(
   projectFolder: string,
   notes: MigrationNote[],
 ): Promise<Record<string, unknown> | null> {
-  const appFile = await loadOptionalFile(join(projectFolder, 'app.json'));
-  const hasNoAppFile = appFile == null;
+  const expoFields = await loadExpoAppFields(projectFolder);
+  const hasNoAppFile = expoFields == null;
 
   if (hasNoAppFile) {
     notes.push({
@@ -312,8 +319,6 @@ async function loadExpoFields(
     return null;
   }
 
-  const appFields = requireFields(parseDocument(appFile, 'app.json'), 'app.json');
-  const expoFields = pickFields(appFields['expo']) ?? appFields;
   const owner = pickString(expoFields, 'owner');
   const hasOwner = owner != null;
 
@@ -409,18 +414,4 @@ function pickWholeNumber(candidate: unknown): number {
   }
 
   return buildNumber;
-}
-
-/** A string field of an object that may itself be missing. */
-function pickOptionalString(
-  fields: Record<string, unknown> | null | undefined,
-  name: string,
-): string | null {
-  const hasNoFields = fields == null;
-
-  if (hasNoFields) {
-    return null;
-  }
-
-  return pickString(fields, name);
 }
