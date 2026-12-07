@@ -2,7 +2,7 @@
 
 // A small command tree. No Commander; errors map to exit codes 1 and 2.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import type { Platform } from '#src/settings/launch-settings';
@@ -1141,10 +1141,12 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   }
 }
 
-// Node puts the launched script at argv[1]; compare it to this module URL.
+// Node puts the launched script at argv[1]; compare it to this module URL. A global install
+// starts through a symlink, and import.meta.url is the real path, so compare real paths.
 const launchedScriptPath = process.argv[1];
 const isLaunchedDirectly =
-  launchedScriptPath != null && import.meta.url == pathToFileURL(launchedScriptPath).href;
+  launchedScriptPath != null &&
+  import.meta.url == pathToFileURL(realpathSync(launchedScriptPath)).href;
 
 if (isLaunchedDirectly) {
   await main();
