@@ -190,6 +190,9 @@ function createScriptedUi(answers: ScriptedAnswers): ScriptedUi {
 
       return answer;
     },
+    async waitFor(_message, load) {
+      return load();
+    },
   };
 
   return { ui, printedSteps, printedWarnings, askedQuestions };

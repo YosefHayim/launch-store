@@ -28,5 +28,8 @@ export function createQuietUi(confirmAnswer: boolean): CliUi {
     async confirm() {
       return confirmAnswer;
     },
+    async waitFor(_message, load) {
+      return load();
+    },
   };
 }

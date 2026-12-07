@@ -112,10 +112,7 @@ export async function runInitCommand(request: InitCommandRequest): Promise<Launc
 
     await writeFile(settingsPath, createLaunchSettingsFileCode(settings), 'utf8');
 
-    ui.note(
-      'One-time Apple UI: create the API key in Users and Access → Integrations, create the App Store app record, and accept agreements/tax/banking. launch doctor checks the rest.',
-      'Before you upload',
-    );
+    ui.note('Run launch doctor to check your tools, keys, and store setup.', 'Next');
     ui.outro(`Wrote ${settingsPath}`);
 
     return settings;
@@ -539,7 +536,7 @@ async function askAppleKey(session: InitSession, keyChoice: KeyChoice): Promise<
   await saveAppleCredentials(credentials, session.keychainRunner);
 
   ui.step(
-    `Saved the Apple key in the macOS keychain (service ${KEYCHAIN_SERVICE}, account apple). To check it: security find-generic-password -s ${KEYCHAIN_SERVICE} -a apple`,
+    `Saved the Apple key in the macOS keychain.\nCheck it: security find-generic-password -s ${KEYCHAIN_SERVICE} -a apple`,
   );
 
   return credentials;
@@ -706,7 +703,9 @@ async function findAppStoreApps(
   }
 
   try {
-    return await session.listAppleApps(appleCredentials);
+    return await session.ui.waitFor('Loading your App Store Connect apps', function listApps() {
+      return session.listAppleApps(appleCredentials);
+    });
   } catch (error) {
     session.ui.warn(
       `Could not list your App Store Connect apps: ${pickErrorMessage(error)} Type the bundle ID instead.`,
@@ -1035,7 +1034,7 @@ async function askPlayKey(
   await saveGoogleCredentials(packageName, serviceAccountKey, session.keychainRunner);
 
   ui.step(
-    `Saved the Play service account ${pickServiceAccountEmail(serviceAccountKey)} in the macOS keychain (service ${KEYCHAIN_SERVICE}, account ${keychainAccount}). To check it: security find-generic-password -s ${KEYCHAIN_SERVICE} -a ${keychainAccount}`,
+    `Saved the Play service account ${pickServiceAccountEmail(serviceAccountKey)} in the macOS keychain.\nCheck it: security find-generic-password -s ${KEYCHAIN_SERVICE} -a ${keychainAccount}`,
   );
 }
 

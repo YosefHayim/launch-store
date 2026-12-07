@@ -129,7 +129,12 @@ async function checkFolder(code: string, label: string, path: string): Promise<D
 
     return { code, label, status: 'fail', detail: path };
   } catch {
-    return { code, label, status: 'fail', detail: `${path} does not exist.` };
+    return {
+      code,
+      label,
+      status: 'fail',
+      detail: `${path} does not exist. Run npx expo prebuild to create it.`,
+    };
   }
 }
 

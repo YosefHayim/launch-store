@@ -13,6 +13,7 @@ import {
   outro,
   path,
   select,
+  spinner,
   type TextOptions,
   text,
 } from '@clack/prompts';
@@ -56,6 +57,8 @@ export interface CliUi {
     chosenValues?: readonly string[],
   ): Promise<string[]>;
   confirm(message: string): Promise<boolean>;
+  /** Shows a spinner with the message while load runs, then clears it. */
+  waitFor<Loaded>(message: string, load: () => Promise<Loaded>): Promise<Loaded>;
 }
 
 export type FindAnswerProblem = (answer: string) => string | null;
@@ -82,6 +85,7 @@ export function createCliUi(): CliUi {
     select: askSelect,
     chooseMany,
     confirm: askConfirm,
+    waitFor,
   };
 }
 
@@ -246,8 +250,33 @@ async function askConfirm(message: string): Promise<boolean> {
   return requireYesNoAnswer(answer, message);
 }
 
+// The braille "dots" frames Expo shows through ora.
+// @see https://github.com/sindresorhus/cli-spinners/blob/main/spinners.json
+const brailleDotFrames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+
+// @see https://bomb.sh/docs/clack/packages/prompts/#spinner
+async function waitFor<Loaded>(message: string, load: () => Promise<Loaded>): Promise<Loaded> {
+  const isTerminal = isTTY(process.stdout);
+
+  if (!isTerminal) {
+    return load();
+  }
+
+  const loadingSpinner = spinner({ frames: brailleDotFrames, delay: 80 });
+
+  loadingSpinner.start(message);
+
+  try {
+    return await load();
+  } finally {
+    loadingSpinner.clear();
+  }
+}
+
 function assertInteractive(kind: string): void {
-  if (!isTTY) {
+  const isTerminal = isTTY(process.stdin);
+
+  if (!isTerminal) {
     throw new Error(
       `${kind} needs a terminal. Pass flags or set the LAUNCH_* environment variables.`,
     );

@@ -146,5 +146,8 @@ function rejectUi(): CliUi {
     async confirm() {
       throw new Error('status --json must not use the interactive UI.');
     },
+    async waitFor() {
+      throw new Error('status --json must not use the interactive UI.');
+    },
   };
 }

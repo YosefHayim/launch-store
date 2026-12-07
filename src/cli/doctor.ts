@@ -16,18 +16,14 @@ export interface DoctorCommandRequest {
 export async function runDoctorCommand(request: DoctorCommandRequest): Promise<void> {
   const settings = request.settings ?? (await loadLaunchSettings(request.settingsPath));
   const runChecks = request.checks ?? runDoctor;
-  const checks = await runChecks(settings);
-  const failures = checks.filter(function isFailure(check) {
-    return check.status == 'fail';
-  });
-  const hasNoFailures = failures.length == 0;
   const isAgentReportRequested = request.isAgentReportRequested == true;
 
   if (isAgentReportRequested) {
+    const checks = await runChecks(settings);
     const out = request.out ?? console.log;
 
     printAgentReport(out, 'doctor', {
-      ok: hasNoFailures,
+      ok: countFailedChecks(checks) == 0,
       checks,
       manualBlockers: listManualBlockers(settings, checks),
     });
@@ -35,27 +31,55 @@ export async function runDoctorCommand(request: DoctorCommandRequest): Promise<v
     return;
   }
 
-  request.ui.intro('launch doctor');
+  const ui = request.ui;
 
-  checks.forEach(function printCheck(check) {
+  ui.intro('launch doctor');
+
+  const checks = await ui.waitFor('Checking tools, keys, and stores', function checkSetup() {
+    return runChecks(settings);
+  });
+  const filteringPassedChecks = checks.filter(function isPassed(check) {
+    return check.status == 'ok';
+  });
+  const hasPassedChecks = filteringPassedChecks.length > 0;
+
+  if (hasPassedChecks) {
+    const passedLines = filteringPassedChecks.map(function describePassedCheck(check) {
+      return `✓ ${check.label}: ${check.detail}`;
+    });
+
+    ui.step(passedLines.join('\n'));
+  }
+
+  checks.forEach(function printProblem(check) {
     switch (check.status) {
       case 'ok':
-        request.ui.step(`✓ ${check.label}: ${check.detail}`);
         return;
       case 'warn':
-        request.ui.warn(`! ${check.label}: ${check.detail}`);
+        ui.warn(`${check.label}: ${check.detail}`);
         return;
       case 'fail':
-        request.ui.error(`✗ ${check.label}: ${check.detail}`);
+        ui.error(`${check.label}: ${check.detail}`);
         return;
     }
   });
 
+  const failedCount = countFailedChecks(checks);
+  const hasNoFailures = failedCount == 0;
+
   if (hasNoFailures) {
-    request.ui.outro('Ready to upload.');
+    ui.outro('Ready to upload.');
 
     return;
   }
 
-  request.ui.outro(`${String(failures.length)} check(s) need attention.`);
+  ui.outro(`${String(failedCount)} check(s) need attention.`);
+}
+
+function countFailedChecks(checks: readonly DoctorCheck[]): number {
+  const filteringFailedChecks = checks.filter(function isFailed(check) {
+    return check.status == 'fail';
+  });
+
+  return filteringFailedChecks.length;
 }
