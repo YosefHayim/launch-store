@@ -206,8 +206,8 @@ function parseOptionalFraction(fractionAnswer: string): number | null {
   return fraction;
 }
 
-/** Keeps only the lowercase letters a-z and the digits 0-9 of the app name. */
-function safeName(appName: string): string {
+/** The app name in lower-case letters and digits, as Xcode schemes and IDs use it. */
+export function safeName(appName: string): string {
   const keptCharacters: string[] = [];
 
   for (const character of appName.toLowerCase()) {

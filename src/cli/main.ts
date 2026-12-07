@@ -24,6 +24,7 @@ import { runTestFlightCommand, type TestFlightTask } from '#src/cli/testflight';
 import { runTeamCommand, type TeamTask } from '#src/cli/team';
 import { runReportsCommand, type ReportsTask } from '#src/cli/reports';
 import { runCredentialsCommand, type CredentialsTask } from '#src/cli/credentials';
+import { type MigratedToolName, runMigrateCommand } from '#src/cli/migrate';
 import { type RolloutAction, runRolloutCommand } from '#src/cli/rollout';
 import { runShareCommand } from '#src/cli/share';
 import { runShipCommand } from '#src/cli/ship';
@@ -50,6 +51,8 @@ interface Flags {
   versionCode?: string;
   fromTrack?: string;
   aabPath?: string;
+  outFolder?: string;
+  force: boolean;
   yes: boolean;
   isAgentReportRequested: boolean;
   live: boolean;
@@ -74,7 +77,8 @@ type Command =
   | 'testflight'
   | 'team'
   | 'reports'
-  | 'credentials';
+  | 'credentials'
+  | 'migrate';
 
 export async function runCli(
   argv: readonly string[],
@@ -311,6 +315,30 @@ export async function runCli(
     return;
   }
 
+  const isMigrateCommand = command == 'migrate';
+
+  if (isMigrateCommand) {
+    // migrate takes the tool it reads (eas or fastlane) before its flags.
+    const migratedTool = parseMigratedToolName(argv[1]);
+    const flags = parseFlags(argv.slice(2));
+
+    validateFlags(command, null, flags);
+
+    await runMigrateCommand({
+      ui,
+      out,
+      migratedTool,
+      migrationTarget: {
+        outFolder: flags.outFolder ?? null,
+        dryRun: flags.dryRun,
+        force: flags.force,
+      },
+      isAgentReportRequested: flags.isAgentReportRequested,
+    });
+
+    return;
+  }
+
   const flags = parseFlags(argv.slice(1));
 
   validateFlags(command, null, flags);
@@ -417,9 +445,20 @@ function isCommand(token: string): token is Command {
     case 'team':
     case 'reports':
     case 'credentials':
+    case 'migrate':
       return true;
     default:
       return false;
+  }
+}
+
+function parseMigratedToolName(toolToken: string | undefined): MigratedToolName {
+  switch (toolToken) {
+    case 'eas':
+    case 'fastlane':
+      return toolToken;
+    default:
+      throw usageError('migrate needs eas or fastlane.');
   }
 }
 
@@ -719,6 +758,7 @@ function parseBasePrice(
 
 function parseFlags(flagTokens: readonly string[]): Flags {
   const flags: Flags = {
+    force: false,
     yes: false,
     isAgentReportRequested: false,
     live: false,
@@ -757,6 +797,21 @@ function parseFlags(flagTokens: readonly string[]): Flags {
         flags.dryRun = true;
         index += 1;
         break;
+      case '--force':
+        flags.force = true;
+        index += 1;
+        break;
+      case '--out': {
+        const isOutFolderMissing = nextToken == null || nextToken.startsWith('--');
+
+        if (isOutFolderMissing) {
+          throw usageError('--out needs a folder path.');
+        }
+
+        flags.outFolder = nextToken;
+        index += 2;
+        break;
+      }
       case '--config': {
         const isSettingsPathMissing = nextToken == null || nextToken.startsWith('--');
 
@@ -837,6 +892,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
   const isTeamCommand = command == 'team';
   const isReportsCommand = command == 'reports';
   const isCredentialsCommand = command == 'credentials';
+  const isMigrateCommand = command == 'migrate';
   const canPrintAgentReport =
     command == 'doctor' ||
     isShareCommand ||
@@ -852,8 +908,9 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     isTestFlightCommand ||
     isTeamCommand ||
     isReportsCommand ||
-    isCredentialsCommand;
-  const canPreviewDryRun = isShipCommand || isSyncCommand;
+    isCredentialsCommand ||
+    isMigrateCommand;
+  const canPreviewDryRun = isShipCommand || isSyncCommand || isMigrateCommand;
   const canSkipConfirmation =
     isShipCommand ||
     isShareCommand ||
@@ -907,7 +964,19 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
   const isDryRunUnavailable = flags.dryRun && !canPreviewDryRun;
 
   if (isDryRunUnavailable) {
-    throw usageError('--dry-run is only available for ship and sync.');
+    throw usageError('--dry-run is only available for ship, sync, and migrate.');
+  }
+
+  const isForceUnavailable = flags.force && !isMigrateCommand;
+
+  if (isForceUnavailable) {
+    throw usageError('--force is only available for migrate.');
+  }
+
+  const isOutFolderUnavailable = flags.outFolder != null && !isMigrateCommand;
+
+  if (isOutFolderUnavailable) {
+    throw usageError('--out is only available for migrate.');
   }
 
   const isVersionCodeUnavailable = hasVersionCode && !canPickVersionCode;
@@ -996,18 +1065,21 @@ Commands:
   rollout resume  Resume a paused or halted rollout
   rollout complete Release to all users now
   rollout schedule Start Apple's seven-day phased release (Play: manual blocker)
+  migrate eas|fastlane  Write launch.config.ts from an EAS or fastlane setup (no secrets copied)
 
 Flags:
   --config <path>       Use another launch.config.ts
   --platform ios|android Ship, price, release, review, or roll out one platform
   -y, --yes             Skip confirmation prompts (ship, share, release, reviews, rollout, sync, snapshot, adopt, testflight, credentials)
-  --json                Machine-readable output (doctor, share, prices, release, reviews, status, rollout, plan, sync, snapshot, adopt, testflight, team, reports, credentials)
+  --json                Machine-readable output (doctor, share, prices, release, reviews, status, rollout, plan, sync, snapshot, adopt, testflight, team, reports, credentials, migrate)
   --live                Read live store state (status only)
   --readiness           List remaining manual blockers (status only)
-  --dry-run             Preview without store changes (ship, sync)
+  --dry-run             Preview without writing (ship, sync, migrate)
   --version-code <n>    Target one Play release (release, rollout)
   --from-track <name>   Promote from this Play track, not internal (release)
   --aab <path>          Share this AAB instead of building one (share)
+  --out <dir>           Write the migrated files to this folder (migrate)
+  --force               Replace an existing launch.config.ts (migrate)
 
 One-time UI: create an ASC API key, create the App Store app record, accept agreements/tax/banking.
 `;

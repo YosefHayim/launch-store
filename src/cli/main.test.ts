@@ -28,14 +28,42 @@ test('runCli prints the command help', async function help(): Promise<void> {
   assert.ok(helpText.includes('prices'));
   assert.ok(helpText.includes('reviews reply'));
   assert.ok(helpText.includes('credentials keystore'));
+  assert.ok(helpText.includes('migrate eas|fastlane'));
 });
 
-test('runCli rejects --dry-run outside ship and sync', async function badDryRun(): Promise<void> {
+test('runCli rejects --dry-run outside ship, sync, and migrate', async function badDryRun(): Promise<void> {
   await assert.rejects(
     function parseBadDryRun() {
       return runCli(['plan', '--dry-run']);
     },
-    { message: '--dry-run is only available for ship and sync.' },
+    { message: '--dry-run is only available for ship, sync, and migrate.' },
+  );
+});
+
+test('runCli asks migrate for eas or fastlane', async function badMigratedTool(): Promise<void> {
+  await assert.rejects(
+    function parseBadMigratedTool() {
+      return runCli(['migrate', 'gradle']);
+    },
+    { message: 'migrate needs eas or fastlane.' },
+  );
+});
+
+test('runCli rejects --force outside migrate', async function badForce(): Promise<void> {
+  await assert.rejects(
+    function parseBadForce() {
+      return runCli(['plan', '--force']);
+    },
+    { message: '--force is only available for migrate.' },
+  );
+});
+
+test('runCli rejects --out outside migrate', async function badOut(): Promise<void> {
+  await assert.rejects(
+    function parseBadOut() {
+      return runCli(['plan', '--out', 'launch']);
+    },
+    { message: '--out is only available for migrate.' },
   );
 });
 

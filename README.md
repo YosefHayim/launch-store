@@ -41,6 +41,7 @@ launch credentials certificates list|create|revoke <id>  # Apple distribution ce
 launch credentials profiles list|create|delete <id>      # App Store provisioning profiles
 launch credentials devices list|register <name> <udid>|disable <id>  # Apple test devices
 launch credentials keystore status|create|import <file>  # Android upload keystore
+launch migrate eas|fastlane  # write launch.config.ts from an EAS or fastlane setup
 ```
 
 `ship` takes a release from source to testers: TestFlight on iOS, the internal track on Android. `release` publishes that same build: it submits the processed iOS build for App Review and promotes the Play version code from internal to the configured track.
@@ -74,7 +75,11 @@ launch testflight feedback --json
 launch team users --json
 launch reports sales 2026-11 --json
 launch credentials devices register "QA iPhone" 00008110-0012345678 --yes --json
+launch migrate eas --dry-run           # show what would be written
+launch migrate fastlane --out ./launch --force --json
 ```
+
+`launch migrate` reads `eas.json`, `app.json`, and `credentials.json`, or the fastlane `Appfile`, `Fastfile`, `Matchfile`, `Supplyfile`, `Deliverfile`, and `metadata/` folder. It writes `launch.config.ts` and `migration-report.md`, which lists what was mapped, what was skipped, and what needs your attention. It keeps an existing `launch.config.ts` unless you pass `--force`. It never copies passwords, tokens, `.env` values, the match `git_url`, or fastlane `review_information`: only key names, file paths, and the key alias move over.
 
 Play returns only production reviews with words written or changed in the last week, and a Play reply can have at most 350 characters.
 
