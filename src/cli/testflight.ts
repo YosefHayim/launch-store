@@ -162,7 +162,7 @@ async function requireBuildId(
 
   if (hasNoBuild) {
     throw new Error(
-      `No processed build ${describeBuild(iosApp)} in App Store Connect. Run launch ship --platform ios first.`,
+      `No processed build ${describeBuild(iosApp)} in App Store Connect. Run launch upload --platform ios first.`,
     );
   }
 

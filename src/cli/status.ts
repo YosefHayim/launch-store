@@ -34,7 +34,7 @@ export async function runStatusCommand(request: StatusCommandRequest): Promise<v
 
     printAgentReport(out, 'status', {
       mode: pickStatusMode(request),
-      local: history.lastShip ?? null,
+      local: history.lastUpload ?? null,
       live,
       manualBlockers: blockers,
     });
@@ -64,7 +64,7 @@ export async function runStatusCommand(request: StatusCommandRequest): Promise<v
     return;
   }
 
-  printLastShip(request.ui, history);
+  printLastUpload(request.ui, history);
 
   const hasLiveStatus = live != null;
 
@@ -106,27 +106,27 @@ function pickStatusMode(request: StatusCommandRequest): StatusMode {
   return 'local';
 }
 
-function printLastShip(ui: CliUi, history: LaunchHistory): void {
-  const lastShip = history.lastShip;
-  const hasLastShip = lastShip != null;
+function printLastUpload(ui: CliUi, history: LaunchHistory): void {
+  const lastUpload = history.lastUpload;
+  const hasLastUpload = lastUpload != null;
 
-  if (!hasLastShip) {
-    ui.warn('No ships recorded yet.');
+  if (!hasLastUpload) {
+    ui.warn('No uploads recorded yet.');
 
     return;
   }
 
-  ui.step(`Last ship: ${lastShip.at}`);
-  lastShip.results.forEach(function printShipReport(shipReport) {
-    let shipStage = 'uploaded';
-    const isSubmitted = shipReport.submitted;
+  ui.step(`Last upload: ${lastUpload.at}`);
+  lastUpload.results.forEach(function printUploadReport(uploadReport) {
+    let uploadStage = 'uploaded';
+    const isSubmitted = uploadReport.submitted;
 
     if (isSubmitted) {
-      shipStage = 'submitted';
+      uploadStage = 'submitted';
     }
 
-    ui.step(`${shipReport.platform}: ${shipReport.artifact} — ${shipStage}`);
-    shipReport.details.forEach(function printDetail(detail) {
+    ui.step(`${uploadReport.platform}: ${uploadReport.artifact} — ${uploadStage}`);
+    uploadReport.details.forEach(function printDetail(detail) {
       ui.step(`  - ${detail}`);
     });
   });

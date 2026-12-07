@@ -1,7 +1,7 @@
 import { loadLaunchSettings } from '#src/settings/launch-settings';
 import type { Platform } from '#src/settings/launch-settings';
-import { releaseApp, type AppRelease, type ReleaseDependencies } from '#src/release/release';
-import { pickPlatforms } from '#src/cli/ship';
+import { releaseApp, type AppRelease } from '#src/release/release';
+import { pickPlatforms } from '#src/cli/upload';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 
 export interface ReleaseCommandRequest {
@@ -9,8 +9,6 @@ export interface ReleaseCommandRequest {
   out?: (message: string) => void;
   settingsPath?: string | undefined;
   platform?: Platform | undefined;
-  versionCode?: string | undefined;
-  fromTrack?: string | undefined;
   yes: boolean;
   isAgentReportRequested?: boolean;
 }
@@ -20,20 +18,6 @@ export async function runReleaseCommand(request: ReleaseCommandRequest): Promise
   const out = request.out ?? console.log;
   const platforms = pickPlatforms(settings, request.platform);
   const isAgentReportRequested = request.isAgentReportRequested == true;
-  const releaseDependencies: ReleaseDependencies = {};
-  const versionCode = request.versionCode;
-  const hasVersionCode = versionCode != null;
-
-  if (hasVersionCode) {
-    releaseDependencies.playVersionCode = versionCode;
-  }
-
-  const fromTrack = request.fromTrack;
-  const hasFromTrack = fromTrack != null;
-
-  if (hasFromTrack) {
-    releaseDependencies.playFromTrack = fromTrack;
-  }
 
   if (!isAgentReportRequested) {
     request.ui.intro('launch release');
@@ -44,12 +28,10 @@ export async function runReleaseCommand(request: ReleaseCommandRequest): Promise
   // Each store write finishes before the next platform starts.
   for (const platform of platforms) {
     // biome-ignore lint/performance/noAwaitInLoops: store writes are intentionally sequential.
-    const appRelease = await releaseApp(
-      settings,
-      platform,
-      { yes: request.yes, confirmation: request.ui },
-      releaseDependencies,
-    );
+    const appRelease = await releaseApp(settings, platform, {
+      yes: request.yes,
+      confirmation: request.ui,
+    });
 
     appReleases.push(appRelease);
   }
@@ -66,5 +48,16 @@ export async function runReleaseCommand(request: ReleaseCommandRequest): Promise
       request.ui.step(`  - ${detail}`);
     });
   });
-  request.ui.outro('Released. Run launch status --live to follow review and rollout.');
+
+  const hasReleasedApp = appReleases.some(function wasReleased(appRelease) {
+    return appRelease.released;
+  });
+
+  if (!hasReleasedApp) {
+    request.ui.outro('Nothing was released.');
+
+    return;
+  }
+
+  request.ui.outro('Released. Run launch status --live to follow the rollout.');
 }

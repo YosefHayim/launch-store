@@ -25,7 +25,7 @@ export async function runInitCommand(request: InitCommandRequest): Promise<Launc
 
   ui.intro('launch init');
 
-  const platformChoice = await ui.select('What are you shipping?', [
+  const platformChoice = await ui.select('Which platforms does this app use?', [
     { value: 'ios', label: 'iOS' },
     { value: 'android', label: 'Android' },
     { value: 'both', label: 'iOS and Android', hint: 'recommended' },
@@ -61,7 +61,7 @@ export async function runInitCommand(request: InitCommandRequest): Promise<Launc
 
   ui.note(
     'One-time Apple UI: create the API key in Users and Access → Integrations, create the App Store app record, and accept agreements/tax/banking. launch doctor checks the rest.',
-    'Before you ship',
+    'Before you upload',
   );
   ui.outro(`Wrote ${settingsPath}`);
 

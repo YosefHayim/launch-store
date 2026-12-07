@@ -76,28 +76,28 @@ const LANE_ACTION_GROUPS: LaneActionGroup[] = [
   {
     actionNames: ['build_app', 'build_ios_app', 'gym'],
     level: 'mapped',
-    launchStep: 'launch ship builds and uploads the iOS app',
+    launchStep: 'launch upload builds and uploads the iOS app',
   },
   {
     actionNames: ['gradle', 'build_android_app'],
     level: 'mapped',
-    launchStep: 'launch ship --platform android builds and uploads the Android app',
+    launchStep: 'launch upload --platform android builds and uploads the Android app',
   },
   {
     actionNames: ['upload_to_testflight', 'pilot'],
     level: 'mapped',
     launchStep:
-      'launch ship uploads to TestFlight, and launch testflight submit sends it to beta review',
+      'launch upload uploads to TestFlight, and launch testflight submit sends it to beta review',
   },
   {
     actionNames: ['upload_to_app_store', 'deliver', 'appstore'],
     level: 'mapped',
-    launchStep: 'launch sync updates the listing, and launch release submits the build for review',
+    launchStep: 'launch sync updates the listing, and launch submit sends the build to review',
   },
   {
     actionNames: ['upload_to_play_store', 'supply'],
     level: 'mapped',
-    launchStep: 'launch ship --platform android uploads the build, and launch release promotes it',
+    launchStep: 'launch upload --platform android uploads the build, and launch submit promotes it',
   },
   {
     actionNames: [
@@ -130,7 +130,7 @@ const LANE_ACTION_GROUPS: LaneActionGroup[] = [
     actionNames: ['increment_build_number', 'increment_version_number', 'increment_version_code'],
     level: 'manual',
     launchStep:
-      'Launch does not raise numbers; raise ios.buildNumber and android.versionCode in launch.config.ts before each ship',
+      'Launch does not raise numbers; raise ios.buildNumber and android.versionCode in launch.config.ts before each upload',
   },
 ];
 

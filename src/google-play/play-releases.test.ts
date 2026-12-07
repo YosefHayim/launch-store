@@ -479,7 +479,7 @@ test('promotePlayRelease refuses a version code that is not on internal', async 
     },
     {
       message:
-        'Version code 13 is not on the internal track. Run launch ship --platform android first.',
+        'Version code 13 is not on the internal track. Run launch upload --platform android first.',
     },
   );
   assert.deepEqual(fixture.calls, ['insert', 'get internal']);

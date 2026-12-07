@@ -44,7 +44,7 @@ export async function loadEasSetup(projectFolder: string): Promise<MigratedSetup
 
   notes.push({
     level: 'info',
-    message: 'EAS builds in the cloud; launch ship builds on this Mac with Xcode and Gradle.',
+    message: 'EAS builds in the cloud; launch upload builds on this Mac with Xcode and Gradle.',
   });
 
   return { settings, notes };
@@ -68,7 +68,7 @@ function listCliNotes(easFields: Record<string, unknown>): MigrationNote[] {
     {
       level: 'manual',
       message:
-        'cli.appVersionSource is remote: Launch uses ios.buildNumber and android.versionCode from launch.config.ts, so copy the latest numbers from EAS and raise them before each ship.',
+        'cli.appVersionSource is remote: Launch uses ios.buildNumber and android.versionCode from launch.config.ts, so copy the latest numbers from EAS and raise them before each upload.',
     },
   ];
 }
@@ -93,7 +93,7 @@ function listBuildProfileNotes(easFields: Record<string, unknown>): MigrationNot
 
     notes.push({
       level: 'mapped',
-      message: `Build profile ${profileName}: launch ship builds it locally.`,
+      message: `Build profile ${profileName}: launch upload builds it locally.`,
     });
 
     const environmentFields = pickFields(profileFields['env']);
@@ -141,7 +141,7 @@ function listBuildProfileNotes(easFields: Record<string, unknown>): MigrationNot
     if (hasAutoIncrement) {
       notes.push({
         level: 'manual',
-        message: `Build profile ${profileName} uses autoIncrement. Launch does not raise build numbers; raise ios.buildNumber and android.versionCode before each ship.`,
+        message: `Build profile ${profileName} uses autoIncrement. Launch does not raise build numbers; raise ios.buildNumber and android.versionCode before each upload.`,
       });
     }
   }

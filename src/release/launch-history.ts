@@ -3,20 +3,20 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-import type { ShipReport } from '#src/release/ship';
+import type { UploadReport } from '#src/release/upload';
 import type { SigningAssets } from '#src/apple/signing';
 import { pickFields, parseDocument, pickString } from '#src/unknown-fields';
 
-export interface SavedShip {
+export interface SavedUpload {
   at: string;
-  results: ShipReport[];
+  results: UploadReport[];
 }
 
 export interface LaunchHistory {
   signing?: {
     ios?: SigningAssets;
   };
-  lastShip?: SavedShip;
+  lastUpload?: SavedUpload;
 }
 
 export async function loadLaunchHistory(projectPath: string): Promise<LaunchHistory> {
@@ -48,15 +48,15 @@ export async function saveLaunchHistory(
   await writeFile(path, `${JSON.stringify(history, null, 2)}\n`, 'utf8');
 }
 
-export async function saveLastShip(
+export async function saveLastUpload(
   projectPath: string,
-  shipReports: ShipReport[],
+  uploadReports: UploadReport[],
   signing?: SigningAssets,
 ): Promise<void> {
   const history = await loadLaunchHistory(projectPath);
   const nextHistory: LaunchHistory = {
     ...history,
-    lastShip: { at: new Date().toISOString(), results: shipReports },
+    lastUpload: { at: new Date().toISOString(), results: uploadReports },
   };
 
   const hasSigning = signing != null;
@@ -88,11 +88,11 @@ function parseLaunchHistory(candidate: unknown): LaunchHistory {
     history.signing = { ios: signing };
   }
 
-  const lastShip = parseSavedShip(fields['lastShip']);
-  const hasLastShip = lastShip != null;
+  const lastUpload = parseSavedUpload(fields['lastUpload']);
+  const hasLastUpload = lastUpload != null;
 
-  if (hasLastShip) {
-    history.lastShip = lastShip;
+  if (hasLastUpload) {
+    history.lastUpload = lastUpload;
   }
 
   return history;
@@ -141,7 +141,7 @@ function parseIosSigning(candidate: unknown): SigningAssets | null {
   };
 }
 
-function parseSavedShip(candidate: unknown): SavedShip | null {
+function parseSavedUpload(candidate: unknown): SavedUpload | null {
   const fields = pickFields(candidate);
   const hasFields = fields != null;
 
@@ -157,23 +157,23 @@ function parseSavedShip(candidate: unknown): SavedShip | null {
     return null;
   }
 
-  const shipReports: ShipReport[] = [];
+  const uploadReports: UploadReport[] = [];
 
   for (const savedReport of savedReports) {
-    const shipReport = parseShipReport(savedReport);
-    const hasShipReport = shipReport != null;
+    const uploadReport = parseUploadReport(savedReport);
+    const hasUploadReport = uploadReport != null;
 
-    if (!hasShipReport) {
+    if (!hasUploadReport) {
       return null;
     }
 
-    shipReports.push(shipReport);
+    uploadReports.push(uploadReport);
   }
 
-  return { at, results: shipReports };
+  return { at, results: uploadReports };
 }
 
-function parseShipReport(candidate: unknown): ShipReport | null {
+function parseUploadReport(candidate: unknown): UploadReport | null {
   const fields = pickFields(candidate);
   const hasFields = fields != null;
 

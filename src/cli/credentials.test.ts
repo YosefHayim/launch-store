@@ -274,7 +274,7 @@ describe('runCredentialsCommand', function describeCredentialsCommand() {
       },
       {
         message:
-          'No saved signing in .launch. Run launch credentials certificates create or launch ship first.',
+          'No saved signing in .launch. Run launch credentials certificates create or launch upload first.',
       },
     );
   });

@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { AppleReleaseClient } from '#src/apple/client';
-import type { PlayEditClient, PlayRelease } from '#src/google-play/play-releases';
+import type { AppleDocument, AppleReleaseClient } from '#src/apple/client';
 import { releaseApp } from '#src/release/release';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 
@@ -20,23 +19,19 @@ const iosSettings: LaunchSettings = {
 };
 
 function createAppleClientFake(
-  hasProcessedBuild: boolean,
-  appleCalls: string[],
+  appStoreState: string | null,
+  appleRequests: string[],
 ): AppleReleaseClient {
   return {
     async findApp() {
       return { id: 'app-1', attributes: {} };
     },
-    async request() {
-      return { data: [] };
+    async request(method: string, path: string): Promise<AppleDocument> {
+      appleRequests.push(`${method} ${path}`);
+
+      return { data: { id: 'release-request-1', type: 'appStoreVersionReleaseRequests' } };
     },
     async findBuild() {
-      appleCalls.push('findBuild');
-
-      if (hasProcessedBuild) {
-        return { id: 'build-4', attributes: { processingState: 'VALID' } };
-      }
-
       return null;
     },
     async getPhasedRelease() {
@@ -60,14 +55,10 @@ function createAppleClientFake(
         phasedReleaseState: null,
       };
     },
-    async ensureVersion(_appId, versionString, buildId, releaseType) {
-      appleCalls.push(`ensureVersion ${versionString} ${buildId} ${String(releaseType)}`);
-
+    async ensureVersion() {
       return 'version-1';
     },
-    async submitForReview(_appId, versionId) {
-      appleCalls.push(`submitForReview ${versionId}`);
-
+    async submitForReview() {
       return 'submission-1';
     },
     async findOrCreateBundleId() {
@@ -80,92 +71,20 @@ function createAppleClientFake(
       return { id: 'profile-1', content: '' };
     },
     async findEditableVersion() {
-      return null;
+      const hasNoVersion = appStoreState == null;
+
+      if (hasNoVersion) {
+        return null;
+      }
+
+      return { id: 'version-1', attributes: { versionString: '1.0.0', appStoreState } };
     },
   };
 }
 
-test('release ios attaches the processed build and submits it for review', async function releaseIos(): Promise<void> {
-  const appleCalls: string[] = [];
-  const appRelease = await releaseApp(
-    iosSettings,
-    'ios',
-    { yes: true },
-    { appleClient: createAppleClientFake(true, appleCalls) },
-  );
-
-  assert.deepEqual(appleCalls, [
-    'findBuild',
-    'ensureVersion 1.0.0 build-4 afterApproval',
-    'submitForReview version-1',
-  ]);
-  assert.deepEqual(appRelease, {
-    platform: 'ios',
-    released: true,
-    details: ['Version 1.0.0 (build 4)', 'Release afterApproval', 'Review submission submission-1'],
-  });
-});
-
-test('release ios stops when App Store Connect has no processed build', async function missingBuild(): Promise<void> {
-  const appleCalls: string[] = [];
-
-  await assert.rejects(
-    function releaseWithoutBuild() {
-      return releaseApp(
-        iosSettings,
-        'ios',
-        { yes: true },
-        { appleClient: createAppleClientFake(false, appleCalls) },
-      );
-    },
-    {
-      message:
-        'No processed build 1.0.0 (build 4) in App Store Connect. Run launch ship --platform ios first.',
-    },
-  );
-  assert.deepEqual(appleCalls, ['findBuild']);
-});
-
-test('release ios makes no store change when the confirmation is declined', async function declined(): Promise<void> {
-  const appleCalls: string[] = [];
-
-  await assert.rejects(
-    function declinedRelease() {
-      return releaseApp(
-        iosSettings,
-        'ios',
-        {
-          yes: false,
-          confirmation: {
-            async confirm() {
-              return false;
-            },
-          },
-        },
-        { appleClient: createAppleClientFake(true, appleCalls) },
-      );
-    },
-    { message: 'Cancelled.' },
-  );
-  assert.deepEqual(appleCalls, ['findBuild']);
-});
-
 test('release ios releases a version that waits for the developer after approval', async function releaseApproved(): Promise<void> {
   const appleRequests: string[] = [];
-  const appleClient: AppleReleaseClient = {
-    ...createAppleClientFake(true, []),
-    async findEditableVersion() {
-      return {
-        id: 'version-1',
-        attributes: { versionString: '1.0.0', appStoreState: 'PENDING_DEVELOPER_RELEASE' },
-      };
-    },
-    async request(method, path) {
-      appleRequests.push(`${method} ${path}`);
-
-      return { data: { id: 'release-request-1', type: 'appStoreVersionReleaseRequests' } };
-    },
-  };
+  const appleClient = createAppleClientFake('PENDING_DEVELOPER_RELEASE', appleRequests);
   const appRelease = await releaseApp(iosSettings, 'ios', { yes: true }, { appleClient });
 
   assert.deepEqual(appleRequests, ['POST /appStoreVersionReleaseRequests']);
@@ -176,152 +95,40 @@ test('release ios releases a version that waits for the developer after approval
   });
 });
 
-function createAndroidSettings(track: string): LaunchSettings {
-  return {
-    name: 'Demo',
-    projectPath: '.',
-    android: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
-      version: '1.0.0',
-      versionCode: 7,
-      track,
-      projectPath: '.',
-      rolloutFraction: 0.2,
-    },
-  };
-}
+test('release ios refuses a version that is still in review', async function stillInReview(): Promise<void> {
+  const appleRequests: string[] = [];
+  const appleClient = createAppleClientFake('WAITING_FOR_REVIEW', appleRequests);
 
-test('release android on the internal track changes nothing', async function internalTrack(): Promise<void> {
-  const appRelease = await releaseApp(
-    createAndroidSettings('internal'),
-    'android',
-    { yes: true },
+  await assert.rejects(
+    function releaseInReview() {
+      return releaseApp(iosSettings, 'ios', { yes: true }, { appleClient });
+    },
     {
-      async loadServiceAccountKey() {
-        throw new Error('The internal track must not load Play credentials.');
-      },
+      message:
+        'Version 1.0.0 is WAITING_FOR_REVIEW, not waiting for release. launch release only publishes a version that App Review approved with releaseType manual.',
     },
   );
-
-  assert.deepEqual(appRelease, {
-    platform: 'android',
-    released: false,
-    details: ['Track internal already has version code 7.'],
-  });
+  assert.deepEqual(appleRequests, []);
 });
 
-test('release android promotes the chosen version code to the configured track', async function promote(): Promise<void> {
-  const updatedTracks: string[] = [];
-  const updatedReleases: PlayRelease[] = [];
-  const playClient: PlayEditClient = {
-    edits: {
-      async insert() {
-        return { data: { id: 'edit-1' } };
-      },
-      async validate() {},
-      bundles: {
-        async upload() {
-          return { data: {} };
-        },
-      },
-      deobfuscationfiles: {
-        async upload() {
-          return { data: {} };
-        },
-      },
-      tracks: {
-        async list() {
-          return { data: { tracks: [] } };
-        },
-        async get() {
-          return {
-            data: { track: 'internal', releases: [{ versionCodes: ['9'], status: 'completed' }] },
-          };
-        },
-        async update(trackUpdate) {
-          updatedTracks.push(trackUpdate.track);
-          updatedReleases.push(...trackUpdate.requestBody.releases);
-        },
-      },
-      async commit() {},
+test('release ios points to launch submit when no version exists', async function noVersion(): Promise<void> {
+  const appleClient = createAppleClientFake(null, []);
+
+  await assert.rejects(
+    function releaseMissingVersion() {
+      return releaseApp(iosSettings, 'ios', { yes: true }, { appleClient });
     },
-  };
-  const appRelease = await releaseApp(
-    createAndroidSettings('production'),
-    'android',
-    { yes: true },
     {
-      playVersionCode: '9',
-      async loadServiceAccountKey() {
-        return 'service-account-key';
-      },
-      createPlayEditClient() {
-        return playClient;
-      },
+      message:
+        'App Store Connect has no version 1.0.0 waiting for release. Run launch submit first.',
     },
   );
-
-  assert.deepEqual(updatedTracks, ['production']);
-  assert.deepEqual(updatedReleases, [
-    { versionCodes: ['9'], status: 'inProgress', userFraction: 0.2 },
-  ]);
-  assert.deepEqual(appRelease, {
-    platform: 'android',
-    released: true,
-    details: ['Version code 9', 'Track production at 20%'],
-  });
 });
 
-test('release android promotes from the track given with --from-track', async function promoteFromBeta(): Promise<void> {
-  const readTracks: string[] = [];
-  const playClient: PlayEditClient = {
-    edits: {
-      async insert() {
-        return { data: { id: 'edit-1' } };
-      },
-      async validate() {},
-      bundles: {
-        async upload() {
-          return { data: {} };
-        },
-      },
-      deobfuscationfiles: {
-        async upload() {
-          return { data: {} };
-        },
-      },
-      tracks: {
-        async list() {
-          return { data: { tracks: [] } };
-        },
-        async get(trackLookup) {
-          readTracks.push(trackLookup.track);
+test('release android explains that Play Console publishes held changes', async function androidRelease(): Promise<void> {
+  const appRelease = await releaseApp({ name: 'Demo', projectPath: '.' }, 'android', { yes: true });
 
-          return {
-            data: { track: 'beta', releases: [{ versionCodes: ['7'], status: 'completed' }] },
-          };
-        },
-        async update() {},
-      },
-      async commit() {},
-    },
-  };
-  const appRelease = await releaseApp(
-    createAndroidSettings('production'),
-    'android',
-    { yes: true },
-    {
-      playFromTrack: 'beta',
-      async loadServiceAccountKey() {
-        return 'service-account-key';
-      },
-      createPlayEditClient() {
-        return playClient;
-      },
-    },
-  );
-
-  assert.deepEqual(readTracks, ['beta']);
-  assert.equal(appRelease.released, true);
+  assert.equal(appRelease.released, false);
+  // Matches the Play Console page that publishes held changes.
+  assert.match(appRelease.details[0] ?? '', /Play Console > Publishing overview/);
 });

@@ -17,6 +17,7 @@ import { runDoctorCommand } from '#src/cli/doctor';
 import { runInitCommand } from '#src/cli/init';
 import { type BasePrice, runPricesCommand } from '#src/cli/prices';
 import { runReleaseCommand } from '#src/cli/release';
+import { runSubmitCommand } from '#src/cli/submit';
 import { type ReviewsTask, runReviewsCommand } from '#src/cli/reviews';
 import { runSnapshotCommand, type SnapshotTask } from '#src/cli/snapshot';
 import { runAdoptCommand } from '#src/cli/adopt';
@@ -27,7 +28,7 @@ import { runCredentialsCommand, type CredentialsTask } from '#src/cli/credential
 import { type MigratedToolName, runMigrateCommand } from '#src/cli/migrate';
 import { type RolloutAction, runRolloutCommand } from '#src/cli/rollout';
 import { runShareCommand } from '#src/cli/share';
-import { runShipCommand } from '#src/cli/ship';
+import { runUploadCommand } from '#src/cli/upload';
 import { runStatusCommand } from '#src/cli/status';
 import { runSyncCommand } from '#src/cli/sync';
 import { createCliUi, type CliUi } from '#src/cli/ui';
@@ -63,9 +64,10 @@ interface Flags {
 type Command =
   | 'init'
   | 'doctor'
-  | 'ship'
+  | 'upload'
   | 'share'
   | 'prices'
+  | 'submit'
   | 'release'
   | 'reviews'
   | 'status'
@@ -357,8 +359,8 @@ export async function runCli(
       });
 
       return;
-    case 'ship':
-      await runShipCommand({
+    case 'upload':
+      await runUploadCommand({
         ui,
         yes: flags.yes,
         dryRun: flags.dryRun,
@@ -378,8 +380,8 @@ export async function runCli(
       });
 
       return;
-    case 'release':
-      await runReleaseCommand({
+    case 'submit':
+      await runSubmitCommand({
         ui,
         out,
         yes: flags.yes,
@@ -388,6 +390,17 @@ export async function runCli(
         platform: flags.platform,
         versionCode: flags.versionCode,
         fromTrack: flags.fromTrack,
+      });
+
+      return;
+    case 'release':
+      await runReleaseCommand({
+        ui,
+        out,
+        yes: flags.yes,
+        isAgentReportRequested: flags.isAgentReportRequested,
+        settingsPath: flags.settingsPath,
+        platform: flags.platform,
       });
 
       return;
@@ -430,9 +443,10 @@ function isCommand(token: string): token is Command {
   switch (token) {
     case 'init':
     case 'doctor':
-    case 'ship':
+    case 'upload':
     case 'share':
     case 'prices':
+    case 'submit':
     case 'release':
     case 'reviews':
     case 'status':
@@ -878,9 +892,10 @@ function parseFlags(flagTokens: readonly string[]): Flags {
 
 function validateFlags(command: Command, rolloutAction: RolloutAction | null, flags: Flags): void {
   const isStatusCommand = command == 'status';
-  const isShipCommand = command == 'ship';
+  const isUploadCommand = command == 'upload';
   const isShareCommand = command == 'share';
   const isPricesCommand = command == 'prices';
+  const isSubmitCommand = command == 'submit';
   const isReleaseCommand = command == 'release';
   const isReviewsCommand = command == 'reviews';
   const isRolloutCommand = command == 'rollout';
@@ -897,6 +912,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     command == 'doctor' ||
     isShareCommand ||
     isPricesCommand ||
+    isSubmitCommand ||
     isReleaseCommand ||
     isReviewsCommand ||
     isStatusCommand ||
@@ -910,10 +926,11 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     isReportsCommand ||
     isCredentialsCommand ||
     isMigrateCommand;
-  const canPreviewDryRun = isShipCommand || isSyncCommand || isMigrateCommand;
+  const canPreviewDryRun = isUploadCommand || isSyncCommand || isMigrateCommand;
   const canSkipConfirmation =
-    isShipCommand ||
+    isUploadCommand ||
     isShareCommand ||
+    isSubmitCommand ||
     isReleaseCommand ||
     isReviewsCommand ||
     isRolloutCommand ||
@@ -923,8 +940,13 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     isTestFlightCommand ||
     isCredentialsCommand;
   const canPickPlatform =
-    isShipCommand || isPricesCommand || isReleaseCommand || isReviewsCommand || isRolloutCommand;
-  const canPickVersionCode = isReleaseCommand || isRolloutCommand;
+    isUploadCommand ||
+    isPricesCommand ||
+    isSubmitCommand ||
+    isReleaseCommand ||
+    isReviewsCommand ||
+    isRolloutCommand;
+  const canPickVersionCode = isSubmitCommand || isRolloutCommand;
   const hasPlatform = flags.platform != null;
   const hasVersionCode = flags.versionCode != null;
   const isRolloutChange = rolloutAction != null && rolloutAction != 'status';
@@ -957,14 +979,14 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
 
   if (isPlatformUnavailable) {
     throw usageError(
-      '--platform is only available for ship, prices, release, reviews, and rollout.',
+      '--platform is only available for upload, prices, submit, release, reviews, and rollout.',
     );
   }
 
   const isDryRunUnavailable = flags.dryRun && !canPreviewDryRun;
 
   if (isDryRunUnavailable) {
-    throw usageError('--dry-run is only available for ship, sync, and migrate.');
+    throw usageError('--dry-run is only available for upload, sync, and migrate.');
   }
 
   const isForceUnavailable = flags.force && !isMigrateCommand;
@@ -982,13 +1004,13 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
   const isVersionCodeUnavailable = hasVersionCode && !canPickVersionCode;
 
   if (isVersionCodeUnavailable) {
-    throw usageError('--version-code is only available for release and rollout.');
+    throw usageError('--version-code is only available for submit and rollout.');
   }
 
-  const isFromTrackUnavailable = flags.fromTrack != null && !isReleaseCommand;
+  const isFromTrackUnavailable = flags.fromTrack != null && !isSubmitCommand;
 
   if (isFromTrackUnavailable) {
-    throw usageError('--from-track is only available for release.');
+    throw usageError('--from-track is only available for submit.');
   }
 
   const isAabUnavailable = flags.aabPath != null && !isShareCommand;
@@ -1001,7 +1023,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
 
   if (isYesUnavailable) {
     throw usageError(
-      '--yes is only available for ship, share, release, reviews, rollout, sync, snapshot, adopt, testflight, and credentials.',
+      '--yes is only available for upload, share, submit, release, reviews, rollout, sync, snapshot, adopt, testflight, and credentials.',
     );
   }
 
@@ -1023,19 +1045,20 @@ function parsePlatform(platformToken: string | undefined): Platform | null {
 }
 
 function describeUsage(): string {
-  return `launch — ship mobile apps with as little store UI as possible
+  return `launch — publish mobile apps with as little store UI as possible
 
 Commands:
   init            Write launch.config.ts and save store credentials
   doctor          Check tools, credentials, and App Store prerequisites
-  ship            Build, sign, and upload to TestFlight and the Play internal track
+  upload          Build, sign, and upload to TestFlight and the Play internal track
   share           Upload an AAB to Play internal app sharing and print its install link
   prices <amount> <code>  List the price in every region (iOS: territory USA; Android: currency USD)
-  release         Submit the iOS build for review; promote the Play build to its track
+  submit          Send the iOS build to App Review; promote the Play build to its track
+  release         Publish an approved iOS version that waits for you (manual release)
   reviews list    List the newest customer reviews (Play: only the last week)
   reviews get <id> Show one review and its reply
   reviews reply <id> "<reply>"  Publish or replace the reply to a review
-  status          Show the last ship
+  status          Show the last upload
   plan            Show what sync would change in the stores (read-only)
   sync            Apply launch.config.ts store settings after one confirmation
   snapshot list   List the store states sync saved before it wrote (.launch/snapshots)
@@ -1069,14 +1092,14 @@ Commands:
 
 Flags:
   --config <path>       Use another launch.config.ts
-  --platform ios|android Ship, price, release, review, or roll out one platform
-  -y, --yes             Skip confirmation prompts (ship, share, release, reviews, rollout, sync, snapshot, adopt, testflight, credentials)
-  --json                Machine-readable output (doctor, share, prices, release, reviews, status, rollout, plan, sync, snapshot, adopt, testflight, team, reports, credentials, migrate)
+  --platform ios|android Upload, price, submit, release, review, or roll out one platform
+  -y, --yes             Skip confirmation prompts (upload, share, submit, release, reviews, rollout, sync, snapshot, adopt, testflight, credentials)
+  --json                Machine-readable output (doctor, share, prices, submit, release, reviews, status, rollout, plan, sync, snapshot, adopt, testflight, team, reports, credentials, migrate)
   --live                Read live store state (status only)
   --readiness           List remaining manual blockers (status only)
-  --dry-run             Preview without writing (ship, sync, migrate)
-  --version-code <n>    Target one Play release (release, rollout)
-  --from-track <name>   Promote from this Play track, not internal (release)
+  --dry-run             Preview without writing (upload, sync, migrate)
+  --version-code <n>    Target one Play release (submit, rollout)
+  --from-track <name>   Promote from this Play track, not internal (submit)
   --aab <path>          Share this AAB instead of building one (share)
   --out <dir>           Write the migrated files to this folder (migrate)
   --force               Replace an existing launch.config.ts (migrate)

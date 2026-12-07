@@ -163,7 +163,7 @@ describe('runTestFlightCommand', function describeTestFlightCommand() {
       },
       {
         message:
-          'No processed build 1.2.0 (build 7) in App Store Connect. Run launch ship --platform ios first.',
+          'No processed build 1.2.0 (build 7) in App Store Connect. Run launch upload --platform ios first.',
       },
     );
     assert.deepEqual(listSentMethods(), ['GET', 'GET']);

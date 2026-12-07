@@ -52,7 +52,7 @@ export async function runDoctorCommand(request: DoctorCommandRequest): Promise<v
   });
 
   if (hasNoFailures) {
-    request.ui.outro('Ready to ship.');
+    request.ui.outro('Ready to upload.');
 
     return;
   }

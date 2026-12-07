@@ -163,7 +163,7 @@ async function planAppleAppClip(
 
   if (hasNoEditableVersion) {
     throw new Error(
-      `App Store Connect has no version ${iosApp.version} to attach the App Clip card to. Create the version in App Store Connect or run launch ship, then run sync again.`,
+      `App Store Connect has no version ${iosApp.version} to attach the App Clip card to. Create the version in App Store Connect or run launch submit, then run sync again.`,
     );
   }
 

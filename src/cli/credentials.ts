@@ -1,4 +1,4 @@
-// launch credentials manages the signing pieces outside a ship: Apple distribution
+// launch credentials manages the signing pieces outside an upload: Apple distribution
 // certificates, App Store profiles, test devices, and the Play upload keystore.
 // Every change asks first; passwords and private keys never reach the output.
 
@@ -173,7 +173,7 @@ async function runCertificatesTask(
         agentFields: { signing },
         noteTitle: 'Signing',
         noteLines: describeSigning(signing),
-        closingLine: 'Saved in .launch. The next launch ship signs with it.',
+        closingLine: 'Saved in .launch. The next launch upload signs with it.',
       };
     }
     case 'revoke': {
@@ -224,7 +224,7 @@ async function runProfilesTask(
 
       if (hasNoSavedSigning) {
         throw new Error(
-          'No saved signing in .launch. Run launch credentials certificates create or launch ship first.',
+          'No saved signing in .launch. Run launch credentials certificates create or launch upload first.',
         );
       }
 
@@ -255,7 +255,7 @@ async function runProfilesTask(
         agentFields: { signing },
         noteTitle: 'Signing',
         noteLines: describeSigning(signing),
-        closingLine: 'Saved in .launch. The next launch ship signs with it.',
+        closingLine: 'Saved in .launch. The next launch upload signs with it.',
       };
     }
     case 'delete': {
@@ -404,7 +404,7 @@ async function runKeystoreTask(
 
       return reportSavedUploadKeystore(
         { storedIn: 'keychain', keyAlias: importedKeystore.keyAlias, sha256Fingerprint },
-        'Saved in the keychain. launch ship and launch share sign with it.',
+        'Saved in the keychain. launch upload and launch share sign with it.',
       );
     }
   }
@@ -469,7 +469,7 @@ function createSigningDependencies(request: CredentialsCommandRequest): SigningD
   return signingDependencies;
 }
 
-/** Saves the signing in .launch, where launch ship looks for it. */
+/** Saves the signing in .launch, where launch upload looks for it. */
 async function saveIosSigning(settings: LaunchSettings, signing: SigningAssets): Promise<void> {
   const launchHistory = await loadLaunchHistory(settings.projectPath);
 
@@ -479,7 +479,7 @@ async function saveIosSigning(settings: LaunchSettings, signing: SigningAssets):
   });
 }
 
-/** Drops the saved signing when it used the revoked certificate, so launch ship makes a new one. */
+/** Drops the saved signing when it used the revoked certificate, so launch upload makes a new one. */
 async function forgetRevokedCertificate(
   settings: LaunchSettings,
   certificateId: string,

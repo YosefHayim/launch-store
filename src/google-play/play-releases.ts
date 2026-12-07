@@ -8,7 +8,7 @@ import { androidpublisher, auth, type androidpublisher_v3 } from '@googleapis/an
 import type { AndroidAppSettings } from '#src/settings/launch-settings';
 import { parseDocument, requireFields, pickString } from '#src/unknown-fields';
 
-/** ship always lands a new bundle here first; release promotes it to the configured track. */
+/** upload always lands a new bundle here first; submit promotes it to the configured track. */
 export const PLAY_INTERNAL_TRACK = 'internal';
 
 export interface PlayReleaseRequest {
@@ -406,7 +406,7 @@ export async function releaseToPlay(
 }
 
 /**
- * Moves a version code that ship put on the internal track to the configured track,
+ * Moves a version code that upload put on the internal track to the configured track,
  * at the configured rollout fraction.
  *
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/get
@@ -453,7 +453,7 @@ function describeMissingPromotion(versionCode: string, fromTrack: string): strin
   const isFromInternalTrack = fromTrack == PLAY_INTERNAL_TRACK;
 
   if (isFromInternalTrack) {
-    return `Version code ${versionCode} is not on the internal track. Run launch ship --platform android first.`;
+    return `Version code ${versionCode} is not on the internal track. Run launch upload --platform android first.`;
   }
 
   return `Version code ${versionCode} is not on the ${fromTrack} track.`;

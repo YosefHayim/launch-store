@@ -6,12 +6,12 @@ import test from 'node:test';
 
 import type { AppleDocument, AppleReleaseClient } from '#src/apple/client';
 import type { KeychainRunner } from '#src/keychain';
-import { ship } from '#src/release/ship';
+import { uploadApp } from '#src/release/upload';
 import type { CommandRunner } from '#src/command-runner';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 
-test('ship builds and uploads iOS to TestFlight without submitting for review', async function shipIos(): Promise<void> {
-  const projectPath = await mkdtemp(join(tmpdir(), 'launch-ship-'));
+test('upload builds and uploads iOS to TestFlight without submitting for review', async function uploadIos(): Promise<void> {
+  const projectPath = await mkdtemp(join(tmpdir(), 'launch-upload-'));
   await mkdir(join(projectPath, 'ios', 'Demo.xcodeproj'), { recursive: true });
   await mkdir(join(projectPath, '.launch'), { recursive: true });
   await writeFile(
@@ -139,7 +139,7 @@ test('ship builds and uploads iOS to TestFlight without submitting for review', 
       projectPath,
     },
   };
-  const shipReports = await ship({
+  const uploadReports = await uploadApp({
     settings,
     platforms: ['ios'],
     dependencies: {
@@ -160,19 +160,19 @@ test('ship builds and uploads iOS to TestFlight without submitting for review', 
     },
   });
 
-  assert.equal(shipReports.length, 1);
-  // Only iOS shipped, so the first result is the iOS result.
-  assert.equal(shipReports[0]?.submitted, false);
+  assert.equal(uploadReports.length, 1);
+  // Only iOS was uploaded, so the first result is the iOS result.
+  assert.equal(uploadReports[0]?.submitted, false);
   assert.equal(reviewed, false);
 });
 
-test('ship asks once and stops before side effects when approval is declined', async function decline(): Promise<void> {
+test('upload asks once and stops before side effects when approval is declined', async function decline(): Promise<void> {
   const projectPath = await mkdtemp(join(tmpdir(), 'launch-decline-'));
   let prompts = 0;
   let commands = 0;
   await assert.rejects(
-    function declinedShip() {
-      return ship({
+    function declinedUpload() {
+      return uploadApp({
         settings: { name: 'Demo', projectPath },
         platforms: [],
         dependencies: {
@@ -203,9 +203,9 @@ test('ship asks once and stops before side effects when approval is declined', a
   assert.equal(commands, 0);
 });
 
-test('ship --yes bypasses an injected confirmation handler', async function skipApproval(): Promise<void> {
+test('upload --yes bypasses an injected confirmation handler', async function skipApproval(): Promise<void> {
   const projectPath = await mkdtemp(join(tmpdir(), 'launch-yes-'));
-  const shipReports = await ship({
+  const uploadReports = await uploadApp({
     settings: { name: 'Demo', projectPath },
     platforms: [],
     dependencies: {
@@ -221,5 +221,5 @@ test('ship --yes bypasses an injected confirmation handler', async function skip
     },
   });
 
-  assert.deepEqual(shipReports, []);
+  assert.deepEqual(uploadReports, []);
 });

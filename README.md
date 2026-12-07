@@ -1,6 +1,6 @@
 # launch-store
 
-A minimal interactive CLI for shipping React Native / Expo apps. It builds, signs, and uploads iOS and Android releases for testing, then publishes them when you say so. The goal is simple: the builder does the minimum possible time in Apple Developer and Google Play.
+A minimal interactive CLI for publishing React Native / Expo apps. It builds, signs, and uploads iOS and Android releases for testing, then publishes them when you say so. The goal is simple: the builder does the minimum possible time in Apple Developer and Google Play.
 
 This is a full rebuild on `rebuild/minimal-apple-cli`. It is not merged yet.
 
@@ -9,10 +9,11 @@ This is a full rebuild on `rebuild/minimal-apple-cli`. It is not merged yet.
 ```bash
 launch init     # write launch.config.ts, save credentials in the macOS keychain
 launch doctor   # check tools, credentials, and store prerequisites
-launch ship     # build, sign, and upload to TestFlight and the Play internal track
+launch upload   # build, sign, and upload to TestFlight and the Play internal track
 launch share    # upload an AAB to Play internal app sharing and print its install link
-launch release  # submit the iOS build for review; promote the Play build to its track
-launch status   # show the last ship
+launch submit   # send the iOS build to App Review; promote the Play build to its track
+launch release  # publish an approved iOS version that waits for you (manual release)
+launch status   # show the last upload
 launch rollout status   # read live phased-release or Play track state
 launch rollout hold     # pause an Apple phased release or halt a Play rollout
 launch rollout resume   # resume a paused or halted rollout
@@ -44,19 +45,20 @@ launch credentials keystore status|create|import <file>  # Android upload keysto
 launch migrate eas|fastlane  # write launch.config.ts from an EAS or fastlane setup
 ```
 
-`ship` takes a release from source to testers: TestFlight on iOS, the internal track on Android. `release` publishes that same build: it submits the processed iOS build for App Review and promotes the Play version code from internal to the configured track.
+`upload` takes a release from source to testers: TestFlight on iOS, the internal track on Android. `submit` sends that same build onward: it submits the processed iOS build for App Review and promotes the Play version code from internal to the configured track. `release` publishes an iOS version that App Review approved with `ios.releaseType: 'manual'`. Google Play has no API to publish changes that managed publishing holds, so `launch release --platform android` only explains where to publish them in Play Console.
 
 Flags:
 
 ```bash
-launch ship --platform ios
-launch ship --platform android
-launch ship --dry-run          # read-only plan; no builds, uploads, or store changes
-launch ship --yes              # non-interactive / CI
+launch upload --platform ios
+launch upload --platform android
+launch upload --dry-run        # read-only plan; no builds, uploads, or store changes
+launch upload --yes            # non-interactive / CI
 launch share --aab app/build/outputs/bundle/release/app-release.aab --yes --json
+launch submit --platform ios --yes
+launch submit --platform android --version-code 12 --json
+launch submit --platform android --version-code 12 --from-track beta --yes
 launch release --platform ios --yes
-launch release --platform android --version-code 12 --json
-launch release --platform android --version-code 12 --from-track beta --yes
 launch doctor --config ./apps/demo/launch.config.ts
 launch doctor --json
 launch status --json
@@ -95,9 +97,9 @@ Three one-time Apple steps cannot be automated away with an App Store Connect AP
 2. Create the App Store app record and connect its bundle ID. There is no `POST /v1/apps`.
 3. Accept agreements, tax, and banking.
 
-After that, `launch ship` automates bundle ID creation, signing certificate creation, App Store provisioning profile creation, Xcode build/export, IPA upload, and the build-processing wait. `launch release` then handles version creation/attachment, release timing, and App Review submission. By default iOS versions are set to release automatically after approval; set `ios.releaseType` to `'manual'` to hold the approved version, then run `launch release --platform ios` again to release it (`appStoreVersionReleaseRequests`).
+After that, `launch upload` automates bundle ID creation, signing certificate creation, App Store provisioning profile creation, Xcode build/export, IPA upload, and the build-processing wait. `launch submit` then handles version creation/attachment, release timing, and App Review submission. By default iOS versions are set to release automatically after approval; set `ios.releaseType` to `'manual'` to hold the approved version, then run `launch release --platform ios` to release it (`appStoreVersionReleaseRequests`).
 
-Android needs a Play service account with Android Publisher access. `init` stores it in the macOS keychain. `launch ship` opens a Play edit, uploads the AAB to the internal track, uploads the R8 `mapping.txt` from `android/app/build/outputs/mapping/release/` when the build made one (so Play crash reports are readable), validates the edit, and commits it. `launch release` promotes that version code to the configured track, from `internal` or the track named by `--from-track`; when the configured track is `internal`, it changes nothing. Play release notes, staged rollouts, and a safe “error if changes are already in review” commit policy are config-driven.
+Android needs a Play service account with Android Publisher access. `init` stores it in the macOS keychain. `launch upload` opens a Play edit, uploads the AAB to the internal track, uploads the R8 `mapping.txt` from `android/app/build/outputs/mapping/release/` when the build made one (so Play crash reports are readable), validates the edit, and commits it. `launch submit` promotes that version code to the configured track, from `internal` or the track named by `--from-track`; when the configured track is `internal`, it changes nothing. Play release notes, staged rollouts, and a safe “error if changes are already in review” commit policy are config-driven.
 
 `launch share` builds the release AAB (or takes `--aab`) and uploads it with `internalappsharingartifacts.uploadbundle`. It needs no edit, track, or review, and prints the install link, SHA-256, and signing certificate fingerprint. Apple has no API for an instant install link; TestFlight is the way there.
 
@@ -220,9 +222,9 @@ LAUNCH_ANDROID_UPLOAD_KEY_ALIAS=upload
 LAUNCH_ANDROID_UPLOAD_KEY_PASSWORD=...   # optional; defaults to the keystore password
 ```
 
-`launch credentials` manages signing. `certificates create` makes a distribution certificate and an App Store profile and saves their IDs in `.launch`; `profiles create` makes a new profile for the saved certificate. `devices disable` is the only way to retire a device, since Apple cannot delete one. `keystore create` makes an Android upload key with `keytool` and `keystore import <file>` reads an existing one with `LAUNCH_ANDROID_UPLOAD_*` passwords; both refuse to replace a saved keystore, because a new upload key needs a reset in Play Console. `ship` and `share` sign the AAB with the saved keystore; Gradle gets its passwords through `ORG_GRADLE_PROJECT_` environment variables, never the command line. Passwords are never printed: `keystore status` shows only where the keystore is stored, its alias, and its SHA-256 fingerprint.
+`launch credentials` manages signing. `certificates create` makes a distribution certificate and an App Store profile and saves their IDs in `.launch`; `profiles create` makes a new profile for the saved certificate. `devices disable` is the only way to retire a device, since Apple cannot delete one. `keystore create` makes an Android upload key with `keytool` and `keystore import <file>` reads an existing one with `LAUNCH_ANDROID_UPLOAD_*` passwords; both refuse to replace a saved keystore, because a new upload key needs a reset in Play Console. `upload` and `share` sign the AAB with the saved keystore; Gradle gets its passwords through `ORG_GRADLE_PROJECT_` environment variables, never the command line. Passwords are never printed: `keystore status` shows only where the keystore is stored, its alias, and its SHA-256 fingerprint.
 
-Secrets are never written to `~/.launch`. Local state in `~/.launch/state.json` relative to `projectPath` contains only signing IDs and the last ship result.
+Secrets are never written to `~/.launch`. Local state in `~/.launch/state.json` relative to `projectPath` contains only signing IDs and the last upload result.
 
 ## Dependencies
 
@@ -249,8 +251,8 @@ pnpm launch --help
 
 Included:
 
-- Stable roots: `init`, `doctor`, `ship`, `status`, and `rollout`
-- `--json` output, live read-only status, read-only ship dry-run, and exact manual-blocker reporting with official source URLs
+- Stable roots: `init`, `doctor`, `upload`, `submit`, `release`, `status`, and `rollout`
+- `--json` output, live read-only status, read-only upload dry-run, and exact manual-blocker reporting with official source URLs
 - iOS signing through the App Store Connect API
 - iOS build upload, automatic release timing, and App Review submission
 - Android AAB upload, release notes, staged rollout, and track release through the official Google SDK

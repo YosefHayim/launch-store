@@ -17,7 +17,7 @@ test('runCli prints the command help', async function help(): Promise<void> {
   assert.ok(printedHelp.includes('launch'));
   assert.ok(printedHelp.includes('init'));
   assert.ok(printedHelp.includes('doctor'));
-  assert.ok(printedHelp.includes('ship'));
+  assert.ok(printedHelp.includes('upload'));
   assert.ok(printedHelp.includes('release'));
   assert.ok(printedHelp.includes('status'));
   assert.ok(printedHelp.includes('--json'));
@@ -31,12 +31,12 @@ test('runCli prints the command help', async function help(): Promise<void> {
   assert.ok(printedHelp.includes('migrate eas|fastlane'));
 });
 
-test('runCli rejects --dry-run outside ship, sync, and migrate', async function badDryRun(): Promise<void> {
+test('runCli rejects --dry-run outside upload, sync, and migrate', async function badDryRun(): Promise<void> {
   await assert.rejects(
     function parseBadDryRun() {
       return runCli(['plan', '--dry-run']);
     },
-    { message: '--dry-run is only available for ship, sync, and migrate.' },
+    { message: '--dry-run is only available for upload, sync, and migrate.' },
   );
 });
 
@@ -74,7 +74,7 @@ test('runCli rejects --yes on a read-only command', async function badYes(): Pro
     },
     {
       message:
-        '--yes is only available for ship, share, release, reviews, rollout, sync, snapshot, adopt, testflight, and credentials.',
+        '--yes is only available for upload, share, submit, release, reviews, rollout, sync, snapshot, adopt, testflight, and credentials.',
     },
   );
 });
@@ -140,7 +140,7 @@ test('runCli keeps team read only', async function teamRejectsYes(): Promise<voi
     },
     {
       message:
-        '--yes is only available for ship, share, release, reviews, rollout, sync, snapshot, adopt, testflight, and credentials.',
+        '--yes is only available for upload, share, submit, release, reviews, rollout, sync, snapshot, adopt, testflight, and credentials.',
     },
   );
 });
@@ -148,7 +148,7 @@ test('runCli keeps team read only', async function teamRejectsYes(): Promise<voi
 test('runCli rejects an invalid platform with a usage error', async function invalidPlatform(): Promise<void> {
   await assert.rejects(
     function parseBadPlatform() {
-      return runCli(['ship', '--platform', 'windows']);
+      return runCli(['upload', '--platform', 'windows']);
     },
     { message: '--platform needs ios or android.' },
   );
@@ -181,19 +181,19 @@ test('runCli rejects conflicting status modes', async function badStatusModes():
   );
 });
 
-test('runCli rejects --from-track outside release', async function badFromTrack(): Promise<void> {
+test('runCli rejects --from-track outside submit', async function badFromTrack(): Promise<void> {
   await assert.rejects(
     function parseBadFromTrack() {
       return runCli(['plan', '--from-track', 'beta']);
     },
-    { message: '--from-track is only available for release.' },
+    { message: '--from-track is only available for submit.' },
   );
 });
 
 test('runCli rejects --from-track without a track name', async function missingFromTrack(): Promise<void> {
   await assert.rejects(
     function parseMissingFromTrack() {
-      return runCli(['release', '--from-track']);
+      return runCli(['submit', '--from-track']);
     },
     { message: '--from-track needs a Play track name.' },
   );
@@ -211,7 +211,7 @@ test('runCli lists complete among the rollout actions', async function badRollou
 test('runCli rejects --aab outside share', async function badAab(): Promise<void> {
   await assert.rejects(
     function parseBadAab() {
-      return runCli(['ship', '--aab', 'app.aab']);
+      return runCli(['upload', '--aab', 'app.aab']);
     },
     { message: '--aab is only available for share.' },
   );

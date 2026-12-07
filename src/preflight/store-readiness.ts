@@ -1,5 +1,5 @@
 // Store review readiness: what App Store and Play review need that the build alone does not prove.
-// Every gap is a warning, so `launch ship` still runs; the store itself rejects an incomplete submission.
+// Every gap is a warning, so `launch upload` still runs; the store itself rejects an incomplete submission.
 
 import {
   isMissingResource,
@@ -190,7 +190,7 @@ async function checkVersionReadiness(
         code: 'apple.version',
         label: 'App Store version',
         status: 'warn',
-        detail: `Version ${plannedVersion} does not exist yet; launch ship creates it. Run launch doctor again after that to check its copyright, demo account, and screenshots.`,
+        detail: `Version ${plannedVersion} does not exist yet; launch submit creates it. Run launch doctor again after that to check its copyright, demo account, and screenshots.`,
       },
     ];
   }
@@ -395,7 +395,7 @@ async function findExportComplianceReadiness(
     return {
       isReady: false,
       detail:
-        'No build is uploaded yet. Set ITSAppUsesNonExemptEncryption in Info.plist before launch ship.',
+        'No build is uploaded yet. Set ITSAppUsesNonExemptEncryption in Info.plist before launch upload.',
     };
   }
 
@@ -436,7 +436,7 @@ async function findDistributionCertificateReadiness(
 
   return {
     isReady: false,
-    detail: 'No unexpired distribution certificate. launch ship creates one.',
+    detail: 'No unexpired distribution certificate. launch upload creates one.',
   };
 }
 

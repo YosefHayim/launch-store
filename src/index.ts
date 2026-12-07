@@ -41,10 +41,12 @@ export { changeRollout } from '#src/release/rollout';
 export type { RolloutChange, RolloutChangeAction, RolloutDependencies } from '#src/release/rollout';
 export {
   loadLaunchHistory,
-  saveLastShip,
+  saveLastUpload,
   saveLaunchHistory,
 } from '#src/release/launch-history';
-export { planShip, ship } from '#src/release/ship';
+export { planUpload, uploadApp } from '#src/release/upload';
+export { submitApp } from '#src/release/submit';
+export type { AppSubmission, SubmitDependencies } from '#src/release/submit';
 export { releaseApp } from '#src/release/release';
 export type { AppRelease, ReleaseDependencies } from '#src/release/release';
 export type {
@@ -55,16 +57,16 @@ export type {
 } from '#src/settings/launch-settings';
 export type { AppleCredentials } from '#src/apple/client';
 export type { CommandRunner } from '#src/command-runner';
-export type { ShipReport } from '#src/release/ship';
+export type { UploadReport } from '#src/release/upload';
 export type { SigningAssets } from '#src/apple/signing';
 export type { DoctorCheck, DoctorDependencies } from '#src/preflight/doctor';
 export type {
-  ShipPlanDependencies,
-  ShipDependencies,
-  ShipRequest,
-  ShipPlan,
-  ShipPlanStep,
-} from '#src/release/ship';
+  UploadPlanDependencies,
+  UploadDependencies,
+  UploadRequest,
+  UploadPlan,
+  UploadPlanStep,
+} from '#src/release/upload';
 export { submissionDetailsSurface, parseSubmissionDetails } from '#src/apple/submission-details';
 export type {
   AgeRatingAnswers,

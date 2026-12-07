@@ -1,5 +1,5 @@
-// launch ship: build, sign, and upload. iOS stops once the build is processed and in
-// TestFlight; Android stops on the Play internal track. launch release publishes.
+// launch upload: build, sign, and upload. iOS stops once the build is processed and in
+// TestFlight; Android stops on the Play internal track. launch submit sends it on.
 
 import {
   createAppleClient,
@@ -26,7 +26,7 @@ import {
   macosKeychainRunner,
   type KeychainRunner,
 } from '#src/keychain';
-import { loadLaunchHistory, saveLastShip } from '#src/release/launch-history';
+import { loadLaunchHistory, saveLastUpload } from '#src/release/launch-history';
 import { requireAndroidApp, requireIosApp } from '#src/settings/launch-settings';
 import type {
   AndroidAppSettings,
@@ -37,7 +37,7 @@ import type {
 import { getLiveStatus, type LiveStatus } from '#src/release/live-status';
 import { listManualBlockers, type ManualBlocker } from '#src/preflight/manual-blockers';
 
-export interface ShipReport {
+export interface UploadReport {
   platform: Platform;
   artifact: string;
   uploaded: boolean;
@@ -45,7 +45,7 @@ export interface ShipReport {
   details: string[];
 }
 
-export interface ShipDependencies {
+export interface UploadDependencies {
   runner?: CommandRunner;
   secrets?: KeychainRunner;
   yes?: boolean;
@@ -58,27 +58,27 @@ export interface ShipDependencies {
   doctor?: (settings: LaunchSettings) => Promise<DoctorCheck[]>;
 }
 
-export interface ShipRequest {
+export interface UploadRequest {
   settings: LaunchSettings;
   platforms: readonly Platform[];
-  dependencies?: ShipDependencies;
+  dependencies?: UploadDependencies;
 }
 
-export interface ShipPlanStep {
+export interface UploadPlanStep {
   platform: Platform;
   step: string;
   detail: string;
 }
 
-export interface ShipPlan {
+export interface UploadPlan {
   platforms: Platform[];
-  steps: ShipPlanStep[];
+  steps: UploadPlanStep[];
   checks: DoctorCheck[];
   live: LiveStatus;
   manualBlockers: ManualBlocker[];
 }
 
-export interface ShipPlanDependencies {
+export interface UploadPlanDependencies {
   doctor?: (settings: LaunchSettings) => Promise<DoctorCheck[]>;
   liveReader?: (settings: LaunchSettings) => Promise<LiveStatus>;
 }
@@ -89,17 +89,17 @@ interface SigningHistory {
   existingSigning: SigningAssets | undefined;
 }
 
-interface ShippedIosRelease {
-  shipReport: ShipReport;
+interface UploadedIosBuild {
+  uploadReport: UploadReport;
   signing: SigningAssets;
 }
 
 /** A read-only preview: no builds, uploads, commits, submissions, or state writes. */
-export async function planShip(
+export async function planUpload(
   settings: LaunchSettings,
   platforms: readonly Platform[],
-  dependencies: ShipPlanDependencies = {},
-): Promise<ShipPlan> {
+  dependencies: UploadPlanDependencies = {},
+): Promise<UploadPlan> {
   const runChecks = dependencies.doctor ?? runDoctor;
   const checks = await runChecks(settings);
   const loadLiveStatus = dependencies.liveReader ?? getLiveStatus;
@@ -108,10 +108,10 @@ export async function planShip(
     const isIosPlatform = platform == 'ios';
 
     if (isIosPlatform) {
-      return listIosShipSteps(settings.ios);
+      return listIosUploadSteps(settings.ios);
     }
 
-    return listAndroidShipSteps(settings.android);
+    return listAndroidUploadSteps(settings.android);
   });
 
   return {
@@ -123,7 +123,7 @@ export async function planShip(
   };
 }
 
-function listIosShipSteps(iosApp: IosAppSettings | undefined): ShipPlanStep[] {
+function listIosUploadSteps(iosApp: IosAppSettings | undefined): UploadPlanStep[] {
   const hasNoIosApp = iosApp == null;
 
   if (hasNoIosApp) {
@@ -149,7 +149,7 @@ function listIosShipSteps(iosApp: IosAppSettings | undefined): ShipPlanStep[] {
   ];
 }
 
-function listAndroidShipSteps(androidApp: AndroidAppSettings | undefined): ShipPlanStep[] {
+function listAndroidUploadSteps(androidApp: AndroidAppSettings | undefined): UploadPlanStep[] {
   const hasNoAndroidApp = androidApp == null;
 
   if (hasNoAndroidApp) {
@@ -167,38 +167,38 @@ function listAndroidShipSteps(androidApp: AndroidAppSettings | undefined): ShipP
   ];
 }
 
-export async function ship(shipRequest: ShipRequest): Promise<ShipReport[]> {
-  const dependencies = shipRequest.dependencies ?? {};
+export async function uploadApp(uploadRequest: UploadRequest): Promise<UploadReport[]> {
+  const dependencies = uploadRequest.dependencies ?? {};
   const runner = dependencies.runner ?? childProcessRunner;
-  const shipReports: ShipReport[] = [];
+  const uploadReports: UploadReport[] = [];
   let signing: SigningAssets | undefined;
 
-  await requirePassingChecks(shipRequest.settings, dependencies);
+  await requirePassingChecks(uploadRequest.settings, dependencies);
   await confirmChange(
     { yes: dependencies.yes == true, confirmation: dependencies.confirmation },
     'Build and upload this release?',
   );
 
   // Each release must finish before the next one starts.
-  for (const platform of shipRequest.platforms) {
+  for (const platform of uploadRequest.platforms) {
     switch (platform) {
       case 'ios': {
-        const iosApp = requireIosApp(shipRequest.settings);
+        const iosApp = requireIosApp(uploadRequest.settings);
         // biome-ignore lint/performance/noAwaitInLoops: releases are intentionally sequential.
-        const shippedIos = await shipIos(iosApp, dependencies, runner, {
-          projectPath: shipRequest.settings.projectPath,
+        const uploadedIos = await uploadIos(iosApp, dependencies, runner, {
+          projectPath: uploadRequest.settings.projectPath,
           existingSigning: signing,
         });
 
-        shipReports.push(shippedIos.shipReport);
-        signing = shippedIos.signing;
+        uploadReports.push(uploadedIos.uploadReport);
+        signing = uploadedIos.signing;
         break;
       }
       case 'android': {
-        const androidApp = requireAndroidApp(shipRequest.settings);
-        const shippedAndroid = await shipAndroid(androidApp, dependencies, runner);
+        const androidApp = requireAndroidApp(uploadRequest.settings);
+        const uploadedAndroid = await uploadAndroid(androidApp, dependencies, runner);
 
-        shipReports.push(shippedAndroid);
+        uploadReports.push(uploadedAndroid);
         break;
       }
       default:
@@ -206,14 +206,14 @@ export async function ship(shipRequest: ShipRequest): Promise<ShipReport[]> {
     }
   }
 
-  await saveLastShip(shipRequest.settings.projectPath, shipReports, signing);
+  await saveLastUpload(uploadRequest.settings.projectPath, uploadReports, signing);
 
-  return shipReports;
+  return uploadReports;
 }
 
 async function requirePassingChecks(
   settings: LaunchSettings,
-  dependencies: ShipDependencies,
+  dependencies: UploadDependencies,
 ): Promise<void> {
   const runChecks = dependencies.doctor ?? runDoctor;
   const checks = await runChecks(settings);
@@ -233,12 +233,12 @@ async function requirePassingChecks(
   }
 }
 
-async function shipIos(
+async function uploadIos(
   app: IosAppSettings,
-  dependencies: ShipDependencies,
+  dependencies: UploadDependencies,
   runner: CommandRunner,
   signingHistory: SigningHistory,
-): Promise<ShippedIosRelease> {
+): Promise<UploadedIosBuild> {
   const client =
     dependencies.appleClient ?? (await createAppleClient(dependencies.appleCredentials));
   const appleApp = await client.findApp(app.bundleId);
@@ -273,7 +273,7 @@ async function shipIos(
   );
   return {
     signing,
-    shipReport: {
+    uploadReport: {
       platform: 'ios',
       artifact: ipaPath,
       uploaded: true,
@@ -311,11 +311,11 @@ async function pickSigningToReuse(
   return existingSigning;
 }
 
-async function shipAndroid(
+async function uploadAndroid(
   app: AndroidAppSettings,
-  dependencies: ShipDependencies,
+  dependencies: UploadDependencies,
   runner: CommandRunner,
-): Promise<ShipReport> {
+): Promise<UploadReport> {
   const loadServiceAccountKey = dependencies.loadServiceAccountKey ?? loadGoogleCredentials;
   const serviceAccountKey = await loadServiceAccountKey(app.packageName);
   const foundKeystore = await loadUploadKeystore(

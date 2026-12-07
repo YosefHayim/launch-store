@@ -1,9 +1,9 @@
 import { loadLaunchSettings } from '#src/settings/launch-settings';
-import { planShip, ship } from '#src/release/ship';
+import { planUpload, uploadApp } from '#src/release/upload';
 import type { LaunchSettings, Platform } from '#src/settings/launch-settings';
 import type { CliUi } from '#src/cli/ui';
 
-export interface ShipCommandRequest {
+export interface UploadCommandRequest {
   ui: CliUi;
   settingsPath?: string | undefined;
   platform?: Platform | undefined;
@@ -11,15 +11,15 @@ export interface ShipCommandRequest {
   dryRun?: boolean;
 }
 
-export async function runShipCommand(request: ShipCommandRequest): Promise<void> {
+export async function runUploadCommand(request: UploadCommandRequest): Promise<void> {
   const settings = await loadLaunchSettings(request.settingsPath);
   const platforms = pickPlatforms(settings, request.platform);
   const isDryRun = request.dryRun == true;
 
   if (isDryRun) {
-    request.ui.intro('launch ship --dry-run');
+    request.ui.intro('launch upload --dry-run');
 
-    const plan = await planShip(settings, platforms);
+    const plan = await planUpload(settings, platforms);
 
     plan.steps.forEach(function printStep(step) {
       request.ui.step(`${step.platform}: ${step.step} — ${step.detail}`);
@@ -32,9 +32,9 @@ export async function runShipCommand(request: ShipCommandRequest): Promise<void>
     return;
   }
 
-  request.ui.intro('launch ship');
+  request.ui.intro('launch upload');
 
-  const shipReports = await ship({
+  const uploadReports = await uploadApp({
     settings,
     platforms,
     dependencies: {
@@ -47,14 +47,14 @@ export async function runShipCommand(request: ShipCommandRequest): Promise<void>
     },
   });
 
-  shipReports.forEach(function printShipReport(shipReport) {
-    request.ui.step(`${shipReport.platform}: ${shipReport.artifact}`);
-    shipReport.details.forEach(function printDetail(detail) {
+  uploadReports.forEach(function printUploadReport(uploadReport) {
+    request.ui.step(`${uploadReport.platform}: ${uploadReport.artifact}`);
+    uploadReport.details.forEach(function printDetail(detail) {
       request.ui.step(`  - ${detail}`);
     });
   });
 
-  request.ui.outro('Uploaded for testing. Run launch release when you are ready to publish.');
+  request.ui.outro('Uploaded for testing. Run launch submit when you are ready for review.');
 }
 
 export function pickPlatforms(

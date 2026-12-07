@@ -386,7 +386,7 @@ describe('runDoctor App Store readiness', function appStoreReadiness() {
     assert.match(pickCheck(checks, 'apple.products').detail, /pro\.monthly/);
   });
 
-  it('keeps readiness gaps as warnings so launch ship still runs', async function gapsDoNotBlockShip() {
+  it('keeps readiness gaps as warnings so launch upload still runs', async function gapsDoNotBlockUpload() {
     appleDocumentsByPath.delete('/certificates');
     appleDocumentsByPath.delete('/apps/app-1/appInfos');
     appleDocumentsByPath.delete('/appStoreVersions/version-2/appStoreReviewDetail');
