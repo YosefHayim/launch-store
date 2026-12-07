@@ -14,6 +14,8 @@ export const PLAY_INTERNAL_TRACK = 'internal';
 export interface PlayReleaseRequest {
   app: AndroidAppSettings;
   aabPath: string;
+  /** The R8 mapping file of the same build, or null when the build was not minified. */
+  mappingPath: string | null;
 }
 
 export interface PlayPromotionRequest {
@@ -63,6 +65,17 @@ export interface PlayEditClient {
         editId: string;
         media: { mimeType: string; body: ReadStream };
       }): Promise<{ data: { versionCode?: number | null } }>;
+    };
+
+    deobfuscationfiles: {
+      /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.deobfuscationfiles/upload */
+      upload(mappingUpload: {
+        packageName: string;
+        editId: string;
+        apkVersionCode: number;
+        deobfuscationFileType: 'proguard';
+        media: { mimeType: string; body: ReadStream };
+      }): Promise<unknown>;
     };
 
     tracks: {
@@ -125,6 +138,11 @@ export function createPlayClient(serviceAccountKey: string): PlayEditClient {
       bundles: {
         async upload(bundleUpload) {
           return client.edits.bundles.upload(bundleUpload);
+        },
+      },
+      deobfuscationfiles: {
+        async upload(mappingUpload) {
+          await client.edits.deobfuscationfiles.upload(mappingUpload);
         },
       },
       tracks: {
@@ -327,10 +345,12 @@ function parsePlayReleases(candidate: unknown): PlayRelease[] {
 }
 
 /**
- * Uploads the bundle and releases it to the internal track at 100%.
+ * Uploads the bundle and its R8 mapping file, then releases it to the internal track at 100%.
+ * The mapping file lets Play show readable Java and Kotlin names in crash reports.
  *
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/insert
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.bundles/upload
+ * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.deobfuscationfiles/upload
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/update
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/validate
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/commit
@@ -349,6 +369,18 @@ export async function releaseToPlay(
   });
   // Play assigns the version code from the bundle; config is the fallback.
   const versionCode = uploaded.data.versionCode ?? releaseRequest.app.versionCode;
+  const mappingPath = releaseRequest.mappingPath;
+  const hasMappingFile = mappingPath != null;
+
+  if (hasMappingFile) {
+    await client.edits.deobfuscationfiles.upload({
+      packageName: releaseRequest.app.packageName,
+      editId,
+      apkVersionCode: versionCode,
+      deobfuscationFileType: 'proguard',
+      media: { mimeType: 'application/octet-stream', body: createReadStream(mappingPath) },
+    });
+  }
 
   await client.edits.tracks.update({
     packageName: releaseRequest.app.packageName,

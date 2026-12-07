@@ -3,7 +3,7 @@ export type { AppleLiveStatus, ApplePhasedRelease } from '#src/apple/client';
 export { runDoctor } from '#src/preflight/doctor';
 export { ensureSigning } from '#src/apple/signing';
 export { uploadIpa, waitForBuild } from '#src/apple/upload';
-export { compileAndroid, compileIos } from '#src/release/compile-app';
+export { compileAndroid, compileIos, findAndroidMappingFile } from '#src/release/compile-app';
 export {
   defineConfig,
   loadLaunchSettings,

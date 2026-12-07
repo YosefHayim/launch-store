@@ -93,6 +93,11 @@ test('changeRollout completes the staged Play release without a user fraction', 
           return { data: {} };
         },
       },
+      deobfuscationfiles: {
+        async upload() {
+          return { data: {} };
+        },
+      },
       tracks: {
         async list() {
           return { data: { tracks: [] } };
@@ -147,6 +152,11 @@ test('changeRollout halts the active Play release', async function holdAndroid()
       },
       async validate() {},
       bundles: {
+        async upload() {
+          return { data: {} };
+        },
+      },
+      deobfuscationfiles: {
         async upload() {
           return { data: {} };
         },

@@ -1,6 +1,6 @@
 // The two build paths. No provider layer: xcodebuild or Gradle, then the artifact path.
 
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { AndroidAppSettings, IosAppSettings } from '#src/settings/launch-settings';
@@ -105,6 +105,40 @@ export async function compileAndroid(
   }
 
   return join(bundleFolder, aab);
+}
+
+/**
+ * The R8 mapping file Gradle writes beside the bundle when the release build is minified,
+ * or null when it is not (React Native leaves minifying off by default).
+ *
+ * @see https://developer.android.com/build/shrink-code#decode-stack-trace
+ */
+export async function findAndroidMappingFile(app: AndroidAppSettings): Promise<string | null> {
+  const mappingPath = join(
+    app.projectPath,
+    'android',
+    'app',
+    'build',
+    'outputs',
+    'mapping',
+    'release',
+    'mapping.txt',
+  );
+
+  try {
+    await access(mappingPath);
+  } catch (error) {
+    const isMissingMappingFile =
+      error instanceof Error && 'code' in error && error.code == 'ENOENT';
+
+    if (isMissingMappingFile) {
+      return null;
+    }
+
+    throw error;
+  }
+
+  return mappingPath;
 }
 
 async function findIosProject(directory: string): Promise<NativeProject> {

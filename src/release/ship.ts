@@ -9,7 +9,7 @@ import {
 import { ensureSigning, hasStoredIdentity } from '#src/apple/signing';
 import type { SigningAssets } from '#src/apple/signing';
 import { uploadIpa, waitForBuild, type IpaUploadDependencies } from '#src/apple/upload';
-import { compileAndroid, compileIos } from '#src/release/compile-app';
+import { compileAndroid, compileIos, findAndroidMappingFile } from '#src/release/compile-app';
 import { childProcessRunner } from '#src/command-runner';
 import { confirmChange, type ChangeConfirmation } from '#src/confirm-change';
 import type { CommandRunner } from '#src/command-runner';
@@ -305,21 +305,29 @@ async function shipAndroid(
   const loadServiceAccountKey = dependencies.loadServiceAccountKey ?? loadGoogleCredentials;
   const serviceAccountKey = await loadServiceAccountKey(app.packageName);
   const aabPath = await compileAndroid(app, runner);
+  const mappingPath = await findAndroidMappingFile(app);
   const createPlayEditClient = dependencies.createPlayEditClient ?? createPlayClient;
   const versionCode = await releaseToPlay(createPlayEditClient(serviceAccountKey), {
     app,
     aabPath,
+    mappingPath,
   });
+  const details = [
+    `Package ${app.packageName} ready`,
+    `Version code ${versionCode}`,
+    `Track ${PLAY_INTERNAL_TRACK}`,
+  ];
+  const hasMappingFile = mappingPath != null;
+
+  if (hasMappingFile) {
+    details.push(`R8 mapping file ${mappingPath} uploaded for crash reports`);
+  }
 
   return {
     platform: 'android',
     artifact: aabPath,
     uploaded: true,
     submitted: false,
-    details: [
-      `Package ${app.packageName} ready`,
-      `Version code ${versionCode}`,
-      `Track ${PLAY_INTERNAL_TRACK}`,
-    ],
+    details,
   };
 }

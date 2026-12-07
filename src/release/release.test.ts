@@ -225,6 +225,11 @@ test('release android promotes the chosen version code to the configured track',
           return { data: {} };
         },
       },
+      deobfuscationfiles: {
+        async upload() {
+          return { data: {} };
+        },
+      },
       tracks: {
         async list() {
           return { data: { tracks: [] } };
@@ -277,6 +282,11 @@ test('release android promotes from the track given with --from-track', async fu
       },
       async validate() {},
       bundles: {
+        async upload() {
+          return { data: {} };
+        },
+      },
+      deobfuscationfiles: {
         async upload() {
           return { data: {} };
         },

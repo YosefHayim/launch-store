@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { compileAndroid, compileIos } from '#src/release/compile-app';
+import { compileAndroid, compileIos, findAndroidMappingFile } from '#src/release/compile-app';
 import type { CommandRunner } from '#src/command-runner';
 
 const signing = {
@@ -85,4 +85,43 @@ test('compileAndroid runs Gradle and returns the AAB', async function buildAndro
   );
 
   assert.ok(aabPath.endsWith('app-release.aab'));
+});
+
+test('findAndroidMappingFile returns the R8 mapping file when the build made one', async function findMapping(): Promise<void> {
+  const projectPath = await mkdtemp(join(tmpdir(), 'launch-mapping-'));
+  const mappingFolder = join(
+    projectPath,
+    'android',
+    'app',
+    'build',
+    'outputs',
+    'mapping',
+    'release',
+  );
+  await mkdir(mappingFolder, { recursive: true });
+  await writeFile(join(mappingFolder, 'mapping.txt'), 'com.demo.Main -> a:');
+  const app = {
+    name: 'Demo',
+    packageName: 'com.demo.app',
+    version: '1.0.0',
+    versionCode: 1,
+    track: 'internal',
+    projectPath,
+  };
+
+  assert.equal(await findAndroidMappingFile(app), join(mappingFolder, 'mapping.txt'));
+});
+
+test('findAndroidMappingFile returns null when minifying is off', async function missingMapping(): Promise<void> {
+  const projectPath = await mkdtemp(join(tmpdir(), 'launch-no-mapping-'));
+  const app = {
+    name: 'Demo',
+    packageName: 'com.demo.app',
+    version: '1.0.0',
+    versionCode: 1,
+    track: 'internal',
+    projectPath,
+  };
+
+  assert.equal(await findAndroidMappingFile(app), null);
 });

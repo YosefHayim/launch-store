@@ -47,6 +47,11 @@ test('getLiveStatus reads both stores without publishing', async function live()
           return { data: { versionCode: 1 } };
         },
       },
+      deobfuscationfiles: {
+        async upload() {
+          return { data: {} };
+        },
+      },
       tracks: {
         async list() {
           playCalls.push('list');

@@ -40,6 +40,11 @@ test('releaseToPlay uploads to the internal track, validates, and commits', asyn
           return { data: { versionCode: 12 } };
         },
       },
+      deobfuscationfiles: {
+        async upload() {
+          return { data: {} };
+        },
+      },
       tracks: {
         async list() {
           return { data: { tracks: [] } };
@@ -70,6 +75,7 @@ test('releaseToPlay uploads to the internal track, validates, and commits', asyn
       projectPath: '.',
     },
     aabPath,
+    mappingPath: null,
   });
 
   assert.equal(versionCode, '12');
@@ -93,6 +99,11 @@ test('releaseToPlay sends release notes and ignores the rollout fraction on inte
       bundles: {
         async upload() {
           return { data: { versionCode: 13 } };
+        },
+      },
+      deobfuscationfiles: {
+        async upload() {
+          return { data: {} };
         },
       },
       tracks: {
@@ -122,6 +133,7 @@ test('releaseToPlay sends release notes and ignores the rollout fraction on inte
       rolloutFraction: 0.1,
     },
     aabPath,
+    mappingPath: null,
   });
 
   assert.equal(versionCode, '13');
@@ -130,6 +142,73 @@ test('releaseToPlay sends release notes and ignores the rollout fraction on inte
     status: 'completed',
     releaseNotes: [{ language: 'en-US', text: 'Faster startup.' }],
   });
+});
+
+test('releaseToPlay uploads the R8 mapping file for the new version code', async function releaseWithMapping(): Promise<void> {
+  const directory = await mkdtemp(join(tmpdir(), 'launch-play-mapping-'));
+  const aabPath = join(directory, 'app.aab');
+  const mappingPath = join(directory, 'mapping.txt');
+  await writeFile(aabPath, 'aab');
+  await writeFile(mappingPath, 'com.demo.Main -> a:');
+  const calls: string[] = [];
+  const client: PlayEditClient = {
+    edits: {
+      async insert() {
+        return { data: { id: 'edit-3' } };
+      },
+      async validate() {},
+      bundles: {
+        async upload() {
+          calls.push('upload bundle');
+
+          return { data: { versionCode: 14 } };
+        },
+      },
+      deobfuscationfiles: {
+        async upload(mappingUpload) {
+          calls.push(
+            `upload ${mappingUpload.deobfuscationFileType} for ${mappingUpload.apkVersionCode} in ${mappingUpload.editId}`,
+          );
+
+          return { data: {} };
+        },
+      },
+      tracks: {
+        async list() {
+          return { data: { tracks: [] } };
+        },
+        async get() {
+          return { data: { track: 'internal', releases: [] } };
+        },
+        async update() {
+          calls.push('update track');
+        },
+      },
+      async commit() {
+        calls.push('commit');
+      },
+    },
+  };
+
+  await releaseToPlay(client, {
+    app: {
+      name: 'Demo',
+      packageName: 'com.demo.app',
+      version: '1.2.0',
+      versionCode: 1,
+      track: 'production',
+      projectPath: '.',
+    },
+    aabPath,
+    mappingPath,
+  });
+
+  assert.deepEqual(calls, [
+    'upload bundle',
+    'upload proguard for 14 in edit-3',
+    'update track',
+    'commit',
+  ]);
 });
 
 test('getPlayTrack opens an edit without committing and returns releases', async function track(): Promise<void> {
@@ -149,6 +228,11 @@ test('getPlayTrack opens an edit without committing and returns releases', async
           calls.push('upload');
 
           return { data: { versionCode: 1 } };
+        },
+      },
+      deobfuscationfiles: {
+        async upload() {
+          return { data: {} };
         },
       },
       tracks: {
@@ -221,6 +305,11 @@ function rolloutClient(releases: PlayRelease[]): {
           calls.push('validate');
         },
         bundles: {
+          async upload() {
+            return { data: {} };
+          },
+        },
+        deobfuscationfiles: {
           async upload() {
             return { data: {} };
           },
@@ -301,6 +390,11 @@ function promotionClient(internalReleases: PlayRelease[]): {
           calls.push('validate');
         },
         bundles: {
+          async upload() {
+            return { data: {} };
+          },
+        },
+        deobfuscationfiles: {
           async upload() {
             return { data: {} };
           },
