@@ -1,40 +1,40 @@
-import { loadConfig } from '../launch-settings.ts';
-import { readLiveStatus, type LiveStatus } from '../live-status.ts';
-import { manualBlockersFor } from '../manual-blockers.ts';
-import { readState, type LaunchState } from '../launch-history.ts';
-import type { LaunchConfig } from '../launch-settings.ts';
+import { loadLaunchSettings } from '../launch-settings.ts';
+import { getLiveStatus, type LiveStatus } from '../live-status.ts';
+import { listManualBlockers } from '../manual-blockers.ts';
+import { loadLaunchHistory, type LaunchHistory } from '../launch-history.ts';
+import type { LaunchSettings } from '../launch-settings.ts';
 import type { PlayTrackStatus } from '../google-play.ts';
 import { type CliUi, printAgentReport } from './ui.ts';
 
-export interface StatusCommandOptions {
+export interface StatusCommandRequest {
   ui: CliUi;
   out?: (message: string) => void;
-  json?: boolean;
+  isAgentReportRequested?: boolean;
   live?: boolean;
   readiness?: boolean;
-  config?: LaunchConfig;
-  configPath?: string | undefined;
-  stateReader?: (projectPath: string) => Promise<LaunchState>;
-  liveReader?: (config: LaunchConfig) => Promise<LiveStatus>;
+  settings?: LaunchSettings;
+  settingsPath?: string | undefined;
+  historyReader?: (projectPath: string) => Promise<LaunchHistory>;
+  liveReader?: (settings: LaunchSettings) => Promise<LiveStatus>;
 }
 
 type StatusMode = 'readiness' | 'live' | 'local';
 
-export async function runStatusCommand(options: StatusCommandOptions): Promise<void> {
-  const config = options.config ?? (await loadConfig(options.configPath));
-  const stateReader = options.stateReader ?? readState;
-  const state = await stateReader(config.projectPath);
-  const blockers = manualBlockersFor(config);
-  const live = await loadRequestedLiveStatus(options, config);
+export async function runStatusCommand(request: StatusCommandRequest): Promise<void> {
+  const settings = request.settings ?? (await loadLaunchSettings(request.settingsPath));
+  const historyReader = request.historyReader ?? loadLaunchHistory;
+  const history = await historyReader(settings.projectPath);
+  const blockers = listManualBlockers(settings);
+  const live = await loadRequestedLiveStatus(request, settings);
 
-  const isAgentReportRequested = options.json == true;
+  const isAgentReportRequested = request.isAgentReportRequested == true;
 
   if (isAgentReportRequested) {
-    const out = options.out ?? console.log;
+    const out = request.out ?? console.log;
 
     printAgentReport(out, 'status', {
-      mode: pickStatusMode(options),
-      local: state.lastShip ?? null,
+      mode: pickStatusMode(request),
+      local: history.lastShip ?? null,
       live,
       manualBlockers: blockers,
     });
@@ -42,62 +42,62 @@ export async function runStatusCommand(options: StatusCommandOptions): Promise<v
     return;
   }
 
-  options.ui.intro('launch status');
+  request.ui.intro('launch status');
 
-  const isReadinessRequested = options.readiness == true;
+  const isReadinessRequested = request.readiness == true;
 
   if (isReadinessRequested) {
     blockers.forEach(function printBlocker(blocker) {
-      options.ui.warn(`${blocker.code}: ${blocker.label} — ${blocker.detail}`);
+      request.ui.warn(`${blocker.code}: ${blocker.label} — ${blocker.detail}`);
     });
 
     const hasNoBlockers = blockers.length == 0;
 
     if (hasNoBlockers) {
-      options.ui.outro('No manual blockers found.');
+      request.ui.outro('No manual blockers found.');
 
       return;
     }
 
-    options.ui.outro(`${String(blockers.length)} manual step(s) remain.`);
+    request.ui.outro(`${String(blockers.length)} manual step(s) remain.`);
 
     return;
   }
 
-  printLocalState(options.ui, state);
+  printLastShip(request.ui, history);
 
   const hasLiveStatus = live != null;
 
   if (hasLiveStatus) {
-    printLiveState(options.ui, live);
+    printLiveStatus(request.ui, live);
   }
 
-  options.ui.outro('Done.');
+  request.ui.outro('Done.');
 }
 
 async function loadRequestedLiveStatus(
-  options: StatusCommandOptions,
-  config: LaunchConfig,
+  request: StatusCommandRequest,
+  settings: LaunchSettings,
 ): Promise<LiveStatus | null> {
-  const isLiveRequested = options.live == true;
+  const isLiveRequested = request.live == true;
 
   if (!isLiveRequested) {
     return null;
   }
 
-  const liveReader = options.liveReader ?? readLiveStatus;
+  const liveReader = request.liveReader ?? getLiveStatus;
 
-  return liveReader(config);
+  return liveReader(settings);
 }
 
-function pickStatusMode(options: StatusCommandOptions): StatusMode {
-  const isReadinessRequested = options.readiness == true;
+function pickStatusMode(request: StatusCommandRequest): StatusMode {
+  const isReadinessRequested = request.readiness == true;
 
   if (isReadinessRequested) {
     return 'readiness';
   }
 
-  const isLiveRequested = options.live == true;
+  const isLiveRequested = request.live == true;
 
   if (isLiveRequested) {
     return 'live';
@@ -106,8 +106,8 @@ function pickStatusMode(options: StatusCommandOptions): StatusMode {
   return 'local';
 }
 
-function printLocalState(ui: CliUi, state: LaunchState): void {
-  const lastShip = state.lastShip;
+function printLastShip(ui: CliUi, history: LaunchHistory): void {
+  const lastShip = history.lastShip;
   const hasLastShip = lastShip != null;
 
   if (!hasLastShip) {
@@ -116,28 +116,28 @@ function printLocalState(ui: CliUi, state: LaunchState): void {
     return;
   }
 
-  ui.info(`Last ship: ${lastShip.at}`);
-  lastShip.results.forEach(function printShipReport(result) {
+  ui.step(`Last ship: ${lastShip.at}`);
+  lastShip.results.forEach(function printShipReport(shipReport) {
     let shipStage = 'uploaded';
-    const isSubmitted = result.submitted;
+    const isSubmitted = shipReport.submitted;
 
     if (isSubmitted) {
       shipStage = 'submitted';
     }
 
-    ui.info(`${result.platform}: ${result.artifact} — ${shipStage}`);
-    result.details.forEach(function printDetail(detail) {
-      ui.info(`  - ${detail}`);
+    ui.step(`${shipReport.platform}: ${shipReport.artifact} — ${shipStage}`);
+    shipReport.details.forEach(function printDetail(detail) {
+      ui.step(`  - ${detail}`);
     });
   });
 }
 
-function printLiveState(ui: CliUi, live: LiveStatus): void {
+function printLiveStatus(ui: CliUi, live: LiveStatus): void {
   const iosStatus = live.ios;
   const hasIosStatus = iosStatus != null;
 
   if (hasIosStatus) {
-    ui.info(
+    ui.step(
       `iOS ${iosStatus.version ?? 'unknown'}: ${iosStatus.appStoreState ?? 'unknown'}` +
         ` · build ${iosStatus.buildNumber ?? 'none'} (${iosStatus.buildProcessingState ?? 'unknown'})`,
     );
@@ -147,7 +147,7 @@ function printLiveState(ui: CliUi, live: LiveStatus): void {
   const hasAndroidStatus = androidStatus != null;
 
   if (hasAndroidStatus) {
-    ui.info(`Android ${androidStatus.track}: ${describePlayReleases(androidStatus)}`);
+    ui.step(`Android ${androidStatus.track}: ${describePlayReleases(androidStatus)}`);
   }
 }
 

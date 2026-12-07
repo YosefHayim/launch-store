@@ -3,9 +3,9 @@
 import { createSign } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 
-import { readAppleCredentials } from '../keychain.ts';
+import { loadAppleCredentials } from '../keychain.ts';
 import type { AppReleaseType } from '../launch-settings.ts';
-import { pickFields, readJson, readObject, readText } from '../unknown-fields.ts';
+import { pickFields, parseDocument, requireFields, pickString } from '../unknown-fields.ts';
 
 export interface AppleCredentials {
   keyId: string;
@@ -15,7 +15,7 @@ export interface AppleCredentials {
 
 const APPLE_API = 'https://api.appstoreconnect.apple.com/v1';
 const APPLE_AUDIENCE = 'appstoreconnect-v1';
-const APPLE_JSON = 'application/vnd.api+json';
+const APPLE_API_MEDIA_TYPE = 'application/vnd.api+json';
 const TOKEN_LIFETIME_SECONDS = 20 * 60;
 const RETRY_WAIT_LIMIT_MILLISECONDS = 10_000;
 const RETRY_WAIT_STEP_MILLISECONDS = 1000;
@@ -31,7 +31,7 @@ export interface AppleResource {
   attributes: Record<string, unknown> | null;
 }
 
-export interface AppleLiveState {
+export interface AppleLiveStatus {
   appId: string | null;
   version: string | null;
   appStoreState: string | null;
@@ -49,13 +49,13 @@ export interface ApplePhasedRelease {
 
 export type PhasedReleaseChange = 'PAUSED' | 'ACTIVE';
 
-export interface AppleClientOptions {
+export interface AppleClientDependencies {
   fetchImpl?: typeof fetch;
   sleep?: (milliseconds: number) => Promise<void>;
   maxRetries?: number;
 }
 
-export interface CreateProfileInput {
+export interface ProvisioningProfileRequest {
   name: string;
   bundleIdId: string;
   certificateId: string;
@@ -79,10 +79,12 @@ export interface AppleReleaseClient {
   findOrCreateBundleId(identifier: string, name: string): Promise<string>;
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-certificates */
-  createCertificate(csrContent: string): Promise<{ id: string; content: string }>;
+  createCertificate(certificateSigningRequest: string): Promise<{ id: string; content: string }>;
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-profiles */
-  createProfile(input: CreateProfileInput): Promise<{ id: string; content: string }>;
+  createProfile(
+    profileRequest: ProvisioningProfileRequest,
+  ): Promise<{ id: string; content: string }>;
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-appstoreversions */
   findEditableVersion(appId: string, versionString: string): Promise<AppleResource | null>;
@@ -102,13 +104,16 @@ export interface AppleReleaseClient {
   findBuild(appId: string, version: string, buildNumber: number): Promise<AppleResource | null>;
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversions-_id_-appstoreversionphasedrelease */
-  readPhasedRelease(versionId: string): Promise<ApplePhasedRelease | null>;
+  getPhasedRelease(versionId: string): Promise<ApplePhasedRelease | null>;
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appstoreversionphasedreleases */
-  startPhasedRelease(versionId: string): Promise<ApplePhasedRelease>;
+  createPhasedRelease(versionId: string): Promise<ApplePhasedRelease>;
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appstoreversionphasedreleases-_id_ */
-  setPhasedReleaseState(releaseId: string, state: PhasedReleaseChange): Promise<ApplePhasedRelease>;
+  updatePhasedRelease(
+    releaseId: string,
+    targetStatus: PhasedReleaseChange,
+  ): Promise<ApplePhasedRelease>;
 
   /**
    * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-appstoreversions
@@ -116,7 +121,7 @@ export interface AppleReleaseClient {
    * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-reviewsubmissions
    * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversions-_id_-appstoreversionphasedrelease
    */
-  readStoreState(appId: string, version: string): Promise<AppleLiveState>;
+  getStoreStatus(appId: string, version: string): Promise<AppleLiveStatus>;
 
   /**
    * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-reviewsubmissions
@@ -127,7 +132,7 @@ export interface AppleReleaseClient {
 }
 
 interface StoredToken {
-  value: string;
+  bearerToken: string;
   expiresAtMilliseconds: number;
 }
 
@@ -138,20 +143,20 @@ export class AppleClient implements AppleReleaseClient {
   private readonly maxRetries: number;
   private tokenCache: StoredToken | null = null;
 
-  constructor(credentials: AppleCredentials, options: AppleClientOptions = {}) {
+  constructor(credentials: AppleCredentials, clientDependencies: AppleClientDependencies = {}) {
     this.credentials = credentials;
-    this.fetchImpl = options.fetchImpl ?? fetch;
-    this.sleep = options.sleep ?? setTimeout;
-    this.maxRetries = options.maxRetries ?? 2;
+    this.fetchImpl = clientDependencies.fetchImpl ?? fetch;
+    this.sleep = clientDependencies.sleep ?? setTimeout;
+    this.maxRetries = clientDependencies.maxRetries ?? 2;
   }
 
   async request(
     method: string,
     path: string,
     document?: unknown,
-    accept = APPLE_JSON,
+    accept = APPLE_API_MEDIA_TYPE,
   ): Promise<AppleDocument> {
-    const token = await this.readToken();
+    const token = await this.getBearerToken();
     const headers: Record<string, string> = {
       Authorization: `Bearer ${token}`,
       Accept: `${accept}, application/json`,
@@ -161,7 +166,7 @@ export class AppleClient implements AppleReleaseClient {
     const hasDocument = document != null;
 
     if (hasDocument) {
-      headers['Content-Type'] = APPLE_JSON;
+      headers['Content-Type'] = APPLE_API_MEDIA_TYPE;
       init.body = JSON.stringify(document);
     }
 
@@ -173,7 +178,7 @@ export class AppleClient implements AppleReleaseClient {
     const path = `/apps?filter[bundleId]=${encodeURIComponent(bundleId)}&limit=1&fields[apps]=name,bundleId`;
     const document = await this.request('GET', path);
     // The query asks for one app, so the first resource is the bundle ID match.
-    const app = readResourceList(document)[0];
+    const app = pickResources(document)[0];
     const hasApp = app != null;
 
     if (!hasApp) {
@@ -192,7 +197,7 @@ export class AppleClient implements AppleReleaseClient {
   async findOrCreateBundleId(identifier: string, name: string): Promise<string> {
     const path = `/bundleIds?filter[identifier]=${encodeURIComponent(identifier)}&limit=1`;
     // The query asks for one bundle ID, so the first resource is the existing match.
-    const existing = readResourceList(await this.request('GET', path))[0];
+    const existing = pickResources(await this.request('GET', path))[0];
 
     const hasExistingBundleId = existing != null;
 
@@ -207,60 +212,64 @@ export class AppleClient implements AppleReleaseClient {
       },
     });
 
-    return readCreatedResource(created).id;
+    return pickCreatedResource(created).id;
   }
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-certificates */
-  async createCertificate(csrContent: string): Promise<{ id: string; content: string }> {
+  async createCertificate(
+    certificateSigningRequest: string,
+  ): Promise<{ id: string; content: string }> {
     const created = await this.request('POST', '/certificates', {
       data: {
         type: 'certificates',
-        attributes: { certificateType: 'IOS_DISTRIBUTION', csrContent },
+        attributes: { certificateType: 'IOS_DISTRIBUTION', csrContent: certificateSigningRequest },
       },
     });
-    const certificate = readCreatedResource(created);
-    const certificateContent = readAttribute(certificate, 'certificateContent');
-    const hasCertificateContent = certificateContent != null;
+    const certificate = pickCreatedResource(created);
+    const encodedCertificate = pickAttribute(certificate, 'certificateContent');
+    const hasEncodedCertificate = encodedCertificate != null;
 
-    if (!hasCertificateContent) {
+    if (!hasEncodedCertificate) {
       throw new Error('App Store Connect created a certificate without certificateContent.');
     }
 
-    return { id: certificate.id, content: certificateContent };
+    return { id: certificate.id, content: encodedCertificate };
   }
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-profiles */
-  async createProfile(input: CreateProfileInput): Promise<{ id: string; content: string }> {
+  async createProfile(
+    profileRequest: ProvisioningProfileRequest,
+  ): Promise<{ id: string; content: string }> {
     const created = await this.request('POST', '/profiles', {
       data: {
         type: 'profiles',
-        attributes: { name: input.name, profileType: 'IOS_APP_STORE' },
+        attributes: { name: profileRequest.name, profileType: 'IOS_APP_STORE' },
         relationships: {
-          bundleId: { data: { type: 'bundleIds', id: input.bundleIdId } },
+          bundleId: { data: { type: 'bundleIds', id: profileRequest.bundleIdId } },
           certificates: {
-            data: [{ type: 'certificates', id: input.certificateId }],
+            data: [{ type: 'certificates', id: profileRequest.certificateId }],
           },
         },
       },
     });
-    const profile = readCreatedResource(created);
-    const profileContent = readAttribute(profile, 'profileContent');
-    const hasProfileContent = profileContent != null;
+    const profile = pickCreatedResource(created);
+    const encodedProfile = pickAttribute(profile, 'profileContent');
+    const hasEncodedProfile = encodedProfile != null;
 
-    if (!hasProfileContent) {
+    if (!hasEncodedProfile) {
       throw new Error('App Store Connect created a profile without profileContent.');
     }
 
-    return { id: profile.id, content: profileContent };
+    return { id: profile.id, content: encodedProfile };
   }
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-appstoreversions */
   async findEditableVersion(appId: string, versionString: string): Promise<AppleResource | null> {
     // The app-scoped route is the documented way to list versions for one app.
     const path = `/apps/${appId}/appStoreVersions?limit=50&fields[appStoreVersions]=versionString,appStoreState`;
-    const versions = readResourceList(await this.request('GET', path));
+    const versions = pickResources(await this.request('GET', path));
     const matchingVersion = versions.find(function versionMatches(resource) {
-      return readAttribute(resource, 'versionString') == versionString;
+      return pickAttribute(resource, 'versionString') == versionString;
     });
 
     const hasMatchingVersion = matchingVersion != null;
@@ -271,7 +280,7 @@ export class AppleClient implements AppleReleaseClient {
 
     return (
       versions.find(function versionIsEditable(resource) {
-        return readAttribute(resource, 'appStoreState') == 'PREPARE_FOR_SUBMISSION';
+        return pickAttribute(resource, 'appStoreState') == 'PREPARE_FOR_SUBMISSION';
       }) ?? null
     );
   }
@@ -287,7 +296,7 @@ export class AppleClient implements AppleReleaseClient {
     releaseType: AppReleaseType = 'afterApproval',
   ): Promise<string> {
     const existing = await this.findEditableVersion(appId, versionString);
-    const appleReleaseType = toAppleReleaseType(releaseType);
+    const appleReleaseType = pickAppleReleaseType(releaseType);
     const hasEditableVersion = existing != null;
     let versionId: string;
 
@@ -302,7 +311,7 @@ export class AppleClient implements AppleReleaseClient {
         },
       });
 
-      versionId = readCreatedResource(created).id;
+      versionId = pickCreatedResource(created).id;
     }
 
     const versionRelationships: { build?: { data: { type: 'builds'; id: string } } } = {};
@@ -331,12 +340,12 @@ export class AppleClient implements AppleReleaseClient {
     buildNumber: number,
   ): Promise<AppleResource | null> {
     const path = `/builds?filter[app]=${appId}&filter[version]=${encodeURIComponent(version)}&filter[processingState]=VALID&limit=50&sort=-createdDate&fields[builds]=version,processingState`;
-    const builds = readResourceList(await this.request('GET', path));
+    const builds = pickResources(await this.request('GET', path));
 
     // Prefer the exact build number; ASC sorts newest first, so index 0 is the newest fallback.
     return (
       builds.find(function buildNumberMatches(resource) {
-        return readAttribute(resource, 'version') == String(buildNumber);
+        return pickAttribute(resource, 'version') == String(buildNumber);
       }) ??
       builds[0] ??
       null
@@ -349,8 +358,8 @@ export class AppleClient implements AppleReleaseClient {
    * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-reviewsubmissions
    * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversions-_id_-appstoreversionphasedrelease
    */
-  async readStoreState(appId: string, version: string): Promise<AppleLiveState> {
-    const versions = readResourceList(
+  async getStoreStatus(appId: string, version: string): Promise<AppleLiveStatus> {
+    const versions = pickResources(
       await this.request(
         'GET',
         `/apps/${appId}/appStoreVersions?limit=50&fields[appStoreVersions]=versionString,appStoreState,releaseType`,
@@ -358,37 +367,37 @@ export class AppleClient implements AppleReleaseClient {
     );
     const current =
       versions.find(function versionMatches(resource) {
-        return readAttribute(resource, 'versionString') == version;
+        return pickAttribute(resource, 'versionString') == version;
       }) ?? versions[0];
 
     const hasCurrentVersion = current != null;
 
     if (!hasCurrentVersion) {
-      return emptyAppleLiveState(appId);
+      return createEmptyAppleLiveStatus(appId);
     }
 
-    const build = readSingleResource(
+    const build = pickSingleResource(
       await this.request(
         'GET',
         `/appStoreVersions/${current.id}/build?fields[builds]=version,processingState`,
       ),
     );
-    const reviews = readResourceList(
+    const reviews = pickResources(
       await this.request(
         'GET',
         `/apps/${appId}/reviewSubmissions?limit=1&sort=-createdDate&fields[reviewSubmissions]=state`,
       ),
     );
-    const phased = await this.readPhasedRelease(current.id);
+    const phased = await this.getPhasedRelease(current.id);
 
     return {
       appId,
-      version: readAttribute(current, 'versionString'),
-      appStoreState: readAttribute(current, 'appStoreState'),
-      releaseType: readAttribute(current, 'releaseType'),
-      buildNumber: readAttribute(build, 'version'),
-      buildProcessingState: readAttribute(build, 'processingState'),
-      reviewState: readAttribute(reviews[0], 'state'),
+      version: pickAttribute(current, 'versionString'),
+      appStoreState: pickAttribute(current, 'appStoreState'),
+      releaseType: pickAttribute(current, 'releaseType'),
+      buildNumber: pickAttribute(build, 'version'),
+      buildProcessingState: pickAttribute(build, 'processingState'),
+      reviewState: pickAttribute(reviews[0], 'state'),
       phasedReleaseState: phased?.state ?? null,
     };
   }
@@ -406,7 +415,7 @@ export class AppleClient implements AppleReleaseClient {
         relationships: { app: { data: { type: 'apps', id: appId } } },
       },
     });
-    const submission = readCreatedResource(created);
+    const submission = pickCreatedResource(created);
 
     await this.request('POST', '/reviewSubmissionItems', {
       data: {
@@ -430,9 +439,9 @@ export class AppleClient implements AppleReleaseClient {
   }
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversions-_id_-appstoreversionphasedrelease */
-  async readPhasedRelease(versionId: string): Promise<ApplePhasedRelease | null> {
+  async getPhasedRelease(versionId: string): Promise<ApplePhasedRelease | null> {
     try {
-      const phased = readSingleResource(
+      const phased = pickSingleResource(
         await this.request(
           'GET',
           `/appStoreVersions/${versionId}/appStoreVersionPhasedRelease?fields[appStoreVersionPhasedReleases]=phasedReleaseState`,
@@ -445,7 +454,7 @@ export class AppleClient implements AppleReleaseClient {
         return null;
       }
 
-      return readPhasedReleaseResource(phased);
+      return parsePhasedRelease(phased);
     } catch (error) {
       if (isMissingResource(error)) {
         return null;
@@ -456,7 +465,7 @@ export class AppleClient implements AppleReleaseClient {
   }
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appstoreversionphasedreleases */
-  async startPhasedRelease(versionId: string): Promise<ApplePhasedRelease> {
+  async createPhasedRelease(versionId: string): Promise<ApplePhasedRelease> {
     const created = await this.request('POST', '/appStoreVersionPhasedReleases', {
       data: {
         type: 'appStoreVersionPhasedReleases',
@@ -467,20 +476,20 @@ export class AppleClient implements AppleReleaseClient {
       },
     });
 
-    return readPhasedReleaseResource(readCreatedResource(created));
+    return parsePhasedRelease(pickCreatedResource(created));
   }
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appstoreversionphasedreleases-_id_ */
-  async setPhasedReleaseState(
+  async updatePhasedRelease(
     releaseId: string,
-    state: PhasedReleaseChange,
+    targetStatus: PhasedReleaseChange,
   ): Promise<ApplePhasedRelease> {
-    const updated = readSingleResource(
+    const updated = pickSingleResource(
       await this.request('PATCH', `/appStoreVersionPhasedReleases/${releaseId}`, {
         data: {
           id: releaseId,
           type: 'appStoreVersionPhasedReleases',
-          attributes: { phasedReleaseState: state },
+          attributes: { phasedReleaseState: targetStatus },
         },
       }),
     );
@@ -491,22 +500,22 @@ export class AppleClient implements AppleReleaseClient {
       throw new Error('App Store Connect returned no phased release.');
     }
 
-    return readPhasedReleaseResource(updated);
+    return parsePhasedRelease(updated);
   }
 
-  private async readToken(): Promise<string> {
+  private async getBearerToken(): Promise<string> {
     const cached = this.tokenCache;
 
     const hasFreshToken = cached != null && cached.expiresAtMilliseconds > Date.now();
 
     if (hasFreshToken) {
-      return cached.value;
+      return cached.bearerToken;
     }
 
     const token = signAppleToken(this.credentials);
 
     this.tokenCache = {
-      value: token,
+      bearerToken: token,
       expiresAtMilliseconds: Date.now() + (TOKEN_LIFETIME_SECONDS - 60) * 1000,
     };
 
@@ -526,39 +535,39 @@ export class AppleClient implements AppleReleaseClient {
       url = pathOrUrl;
     }
 
-    let apiResult: Response;
+    let appleReply: Response;
 
     try {
-      apiResult = await this.fetchImpl(url, init);
+      appleReply = await this.fetchImpl(url, init);
     } catch (error) {
       throw new Error(`App Store Connect ${method} ${pathOrUrl} failed.`, { cause: error });
     }
 
-    const isSuccessfulStatus = apiResult.ok;
+    const isSuccessfulStatus = appleReply.ok;
 
     if (!isSuccessfulStatus) {
-      const detail = await apiResult.text();
-      const status = apiResult.status;
+      const detail = await appleReply.text();
+      const status = appleReply.status;
 
       const isRetryableStatus = status == 429 || status >= 500;
       const canRetry = attempt < this.maxRetries && isRetryableStatus;
 
       if (canRetry) {
-        await this.sleep(retryDelay(apiResult.headers, attempt));
+        await this.sleep(pickRetryDelay(appleReply.headers, attempt));
 
         return this.send(attempt + 1, method, pathOrUrl, init);
       }
 
-      throw new Error(appleFailure(method, pathOrUrl, status, detail));
+      throw new Error(describeAppleFailure(method, pathOrUrl, status, detail));
     }
 
-    const hasNoDocument = apiResult.status == 204;
+    const hasNoDocument = appleReply.status == 204;
 
     if (hasNoDocument) {
       return {};
     }
 
-    return parseAppleDocument(await apiResult.text());
+    return parseAppleDocument(await appleReply.text());
   }
 }
 
@@ -567,16 +576,18 @@ export async function createAppleClient(
   suppliedCredentials?: AppleCredentials,
   fetchImpl?: typeof fetch,
 ): Promise<AppleClient> {
-  const credentials = suppliedCredentials ?? (await readAppleCredentials());
+  const credentials = suppliedCredentials ?? (await loadAppleCredentials());
 
   return new AppleClient(credentials, { fetchImpl: fetchImpl ?? fetch });
 }
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/generating-tokens-for-api-requests */
 export function signAppleToken(credentials: AppleCredentials): string {
-  const header = base64Url(JSON.stringify({ alg: 'ES256', kid: credentials.keyId, typ: 'JWT' }));
+  const header = encodeBase64Url(
+    JSON.stringify({ alg: 'ES256', kid: credentials.keyId, typ: 'JWT' }),
+  );
   const issuedAtSeconds = Math.floor(Date.now() / 1000);
-  const claimsSegment = base64Url(
+  const claimsSegment = encodeBase64Url(
     JSON.stringify({
       iss: credentials.issuerId,
       iat: issuedAtSeconds,
@@ -597,10 +608,10 @@ export function signAppleToken(credentials: AppleCredentials): string {
     dsaEncoding: 'ieee-p1363',
   });
 
-  return `${prefix}.${base64Url(signature)}`;
+  return `${prefix}.${encodeBase64Url(signature)}`;
 }
 
-export function readResourceList(document: AppleDocument): AppleResource[] {
+export function pickResources(document: AppleDocument): AppleResource[] {
   const listed = document.data;
   const isResourceList = Array.isArray(listed);
 
@@ -608,12 +619,12 @@ export function readResourceList(document: AppleDocument): AppleResource[] {
     return [];
   }
 
-  return listed.map(readResourceEntry);
+  return listed.map(parseResource);
 }
 
-export function readCreatedResource(document: AppleDocument): AppleResource {
+export function pickCreatedResource(document: AppleDocument): AppleResource {
   // Create responses put the new resource first in the JSON:API data array.
-  const created = readResourceList(document)[0];
+  const created = pickResources(document)[0];
   const hasCreatedResource = created != null;
 
   if (!hasCreatedResource) {
@@ -623,7 +634,7 @@ export function readCreatedResource(document: AppleDocument): AppleResource {
   return created;
 }
 
-function readSingleResource(document: AppleDocument): AppleResource | null {
+function pickSingleResource(document: AppleDocument): AppleResource | null {
   const resourceFields = pickFields(document.data);
   const hasNoResource = resourceFields == null;
 
@@ -631,14 +642,14 @@ function readSingleResource(document: AppleDocument): AppleResource | null {
     return null;
   }
 
-  return readResourceEntry(resourceFields);
+  return parseResource(resourceFields);
 }
 
-function readPhasedReleaseResource(resource: AppleResource): ApplePhasedRelease {
-  return { id: resource.id, state: readAttribute(resource, 'phasedReleaseState') };
+function parsePhasedRelease(resource: AppleResource): ApplePhasedRelease {
+  return { id: resource.id, state: pickAttribute(resource, 'phasedReleaseState') };
 }
 
-function emptyAppleLiveState(appId: string): AppleLiveState {
+function createEmptyAppleLiveStatus(appId: string): AppleLiveStatus {
   return {
     appId,
     version: null,
@@ -655,7 +666,7 @@ function isMissingResource(error: unknown): boolean {
   return error instanceof Error && error.message.includes('(404)');
 }
 
-export function readAttribute(
+export function pickAttribute(
   resource: AppleResource | null | undefined,
   name: string,
 ): string | null {
@@ -666,11 +677,11 @@ export function readAttribute(
     return null;
   }
 
-  return readText(attributes, name);
+  return pickString(attributes, name);
 }
 
-function readResourceEntry(entry: unknown): AppleResource {
-  const fields = readObject(entry, 'App Store Connect resource');
+function parseResource(candidate: unknown): AppleResource {
+  const fields = requireFields(candidate, 'App Store Connect resource');
   const id = fields['id'];
 
   const hasId = typeof id == 'string' && id.length > 0;
@@ -685,8 +696,10 @@ function readResourceEntry(entry: unknown): AppleResource {
   return { id, attributes };
 }
 
-function parseAppleDocument(documentText: string): AppleDocument {
-  const documentFields = pickFields(readJson(documentText, 'App Store Connect document'));
+function parseAppleDocument(serializedDocument: string): AppleDocument {
+  const documentFields = pickFields(
+    parseDocument(serializedDocument, 'App Store Connect document'),
+  );
   const hasNoDocumentFields = documentFields == null;
 
   if (hasNoDocumentFields) {
@@ -700,8 +713,13 @@ function parseAppleDocument(documentText: string): AppleDocument {
   };
 }
 
-function appleFailure(method: string, path: string, status: number, errorText: string): string {
-  const detail = readAppleErrorDetail(errorText);
+function describeAppleFailure(
+  method: string,
+  path: string,
+  status: number,
+  errorReply: string,
+): string {
+  const detail = parseAppleErrorDetail(errorReply);
   const hasDetail = detail != null;
 
   if (!hasDetail) {
@@ -711,8 +729,8 @@ function appleFailure(method: string, path: string, status: number, errorText: s
   return `App Store Connect ${method} ${path} failed (${String(status)}): ${detail}`;
 }
 
-function readAppleErrorDetail(errorText: string): string | null {
-  const errorFields = pickFields(readJson(errorText, 'App Store Connect error'));
+function parseAppleErrorDetail(errorReply: string): string | null {
+  const errorFields = pickFields(parseDocument(errorReply, 'App Store Connect error'));
   const appleErrors = errorFields?.['errors'];
   const hasAppleErrors = Array.isArray(appleErrors);
 
@@ -728,10 +746,10 @@ function readAppleErrorDetail(errorText: string): string | null {
     return null;
   }
 
-  return readText(firstErrorFields, 'detail');
+  return pickString(firstErrorFields, 'detail');
 }
 
-function toAppleReleaseType(releaseType: AppReleaseType): string {
+function pickAppleReleaseType(releaseType: AppReleaseType): string {
   switch (releaseType) {
     case 'manual':
       return 'MANUAL';
@@ -740,7 +758,7 @@ function toAppleReleaseType(releaseType: AppReleaseType): string {
   }
 }
 
-function retryDelay(headers: Headers, attempt: number): number {
+function pickRetryDelay(headers: Headers, attempt: number): number {
   const retryAfterSeconds = Number(headers.get('retry-after'));
   const hasRetryAfter = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0;
 
@@ -751,7 +769,7 @@ function retryDelay(headers: Headers, attempt: number): number {
   return RETRY_WAIT_STEP_MILLISECONDS * (attempt + 1);
 }
 
-function base64Url(contents: string | Buffer): string {
+function encodeBase64Url(contents: string | Buffer): string {
   const isString = typeof contents == 'string';
 
   if (isString) {

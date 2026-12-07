@@ -13,14 +13,19 @@ import { systemRunner } from './command-runner.ts';
 import type { CommandRunner } from './command-runner.ts';
 import { runDoctor, type DoctorCheck } from './doctor.ts';
 import { createPlayClient, releaseToPlay, type PlayEditClient } from './google-play.ts';
-import { readGoogleCredentials, systemSecretRunner, type SecretRunner } from './keychain.ts';
-import { readState, recordShip } from './launch-history.ts';
+import { loadGoogleCredentials, systemSecretRunner, type SecretRunner } from './keychain.ts';
+import { loadLaunchHistory, saveLastShip } from './launch-history.ts';
 import { requireAndroidApp, requireIosApp } from './launch-settings.ts';
-import type { AndroidConfig, IosConfig, LaunchConfig, Platform } from './launch-settings.ts';
-import { readLiveStatus, type LiveStatus } from './live-status.ts';
-import { manualBlockersFor, type ManualBlocker } from './manual-blockers.ts';
+import type {
+  AndroidAppSettings,
+  IosAppSettings,
+  LaunchSettings,
+  Platform,
+} from './launch-settings.ts';
+import { getLiveStatus, type LiveStatus } from './live-status.ts';
+import { listManualBlockers, type ManualBlocker } from './manual-blockers.ts';
 
-export interface ShipResult {
+export interface ShipReport {
   platform: Platform;
   artifact: string;
   uploaded: boolean;
@@ -39,14 +44,14 @@ export interface ShipDependencies {
   confirmation?: ShipConfirmation;
   appleCredentials?: AppleCredentials;
   appleClient?: AppleReleaseClient;
-  playServiceAccount?: (packageName: string) => Promise<string>;
-  playClient?: (serviceAccountJson: string) => PlayEditClient;
+  loadServiceAccountKey?: (packageName: string) => Promise<string>;
+  createPlayEditClient?: (serviceAccountKey: string) => PlayEditClient;
   upload?: UploadDependencies;
-  doctor?: (config: LaunchConfig) => Promise<DoctorCheck[]>;
+  doctor?: (settings: LaunchSettings) => Promise<DoctorCheck[]>;
 }
 
-export interface ShipOptions {
-  config: LaunchConfig;
+export interface ShipRequest {
+  settings: LaunchSettings;
   platforms: readonly Platform[];
   dependencies?: ShipDependencies;
 }
@@ -66,33 +71,33 @@ export interface ShipPlan {
 }
 
 export interface PlanDependencies {
-  doctor?: (config: LaunchConfig) => Promise<DoctorCheck[]>;
-  liveReader?: (config: LaunchConfig) => Promise<LiveStatus>;
+  doctor?: (settings: LaunchSettings) => Promise<DoctorCheck[]>;
+  liveReader?: (settings: LaunchSettings) => Promise<LiveStatus>;
 }
 
 interface ShippedIosRelease {
-  shipReport: ShipResult;
+  shipReport: ShipReport;
   signing: SigningAssets;
 }
 
 /** A read-only preview: no builds, uploads, commits, submissions, or state writes. */
 export async function planShip(
-  config: LaunchConfig,
+  settings: LaunchSettings,
   platforms: readonly Platform[],
   dependencies: PlanDependencies = {},
 ): Promise<ShipPlan> {
   const runChecks = dependencies.doctor ?? runDoctor;
-  const checks = await runChecks(config);
-  const loadLiveStatus = dependencies.liveReader ?? readLiveStatus;
-  const live = await loadLiveStatus(config);
+  const checks = await runChecks(settings);
+  const loadLiveStatus = dependencies.liveReader ?? getLiveStatus;
+  const live = await loadLiveStatus(settings);
   const steps = platforms.flatMap(function listPlatformSteps(platform) {
     const isIosPlatform = platform == 'ios';
 
     if (isIosPlatform) {
-      return listIosShipSteps(config.ios);
+      return listIosShipSteps(settings.ios);
     }
 
-    return listAndroidShipSteps(config.android);
+    return listAndroidShipSteps(settings.android);
   });
 
   return {
@@ -100,11 +105,11 @@ export async function planShip(
     steps,
     checks,
     live,
-    manualBlockers: manualBlockersFor(config, checks),
+    manualBlockers: listManualBlockers(settings, checks),
   };
 }
 
-function listIosShipSteps(iosApp: IosConfig | undefined): ShipPlanStep[] {
+function listIosShipSteps(iosApp: IosAppSettings | undefined): ShipPlanStep[] {
   const hasNoIosApp = iosApp == null;
 
   if (hasNoIosApp) {
@@ -130,7 +135,7 @@ function listIosShipSteps(iosApp: IosConfig | undefined): ShipPlanStep[] {
   ];
 }
 
-function listAndroidShipSteps(androidApp: AndroidConfig | undefined): ShipPlanStep[] {
+function listAndroidShipSteps(androidApp: AndroidAppSettings | undefined): ShipPlanStep[] {
   const hasNoAndroidApp = androidApp == null;
 
   if (hasNoAndroidApp) {
@@ -142,13 +147,13 @@ function listAndroidShipSteps(androidApp: AndroidConfig | undefined): ShipPlanSt
     {
       platform: 'android',
       step: 'Upload bundle',
-      detail: `Release on track ${androidApp.track} at ${describeFraction(androidApp.rolloutFraction)}.`,
+      detail: `Release on track ${androidApp.track} at ${describeRolloutPercent(androidApp.rolloutFraction)}.`,
     },
     { platform: 'android', step: 'Commit release', detail: 'Validate and commit the Play edit.' },
   ];
 }
 
-function describeFraction(fraction: number | undefined): string {
+function describeRolloutPercent(fraction: number | undefined): string {
   const isFullRollout = fraction == null;
 
   if (isFullRollout) {
@@ -158,20 +163,20 @@ function describeFraction(fraction: number | undefined): string {
   return `${String(fraction * 100)}%`;
 }
 
-export async function ship(options: ShipOptions): Promise<ShipResult[]> {
-  const dependencies = options.dependencies ?? {};
+export async function ship(shipRequest: ShipRequest): Promise<ShipReport[]> {
+  const dependencies = shipRequest.dependencies ?? {};
   const runner = dependencies.runner ?? systemRunner;
-  const shipReports: ShipResult[] = [];
+  const shipReports: ShipReport[] = [];
   let signing: SigningAssets | undefined;
 
-  await preflight(options.config, dependencies);
+  await requirePassingChecks(shipRequest.settings, dependencies);
   await confirmShip(dependencies, 'Build and submit this release?');
 
   // Each release must finish before the next one starts.
-  for (const platform of options.platforms) {
+  for (const platform of shipRequest.platforms) {
     switch (platform) {
       case 'ios': {
-        const iosApp = requireIosApp(options.config);
+        const iosApp = requireIosApp(shipRequest.settings);
         // biome-ignore lint/performance/noAwaitInLoops: releases are intentionally sequential.
         const shippedIos = await shipIos(iosApp, dependencies, runner, signing);
 
@@ -180,7 +185,7 @@ export async function ship(options: ShipOptions): Promise<ShipResult[]> {
         break;
       }
       case 'android': {
-        const androidApp = requireAndroidApp(options.config);
+        const androidApp = requireAndroidApp(shipRequest.settings);
         const shippedAndroid = await shipAndroid(androidApp, dependencies, runner);
 
         shipReports.push(shippedAndroid);
@@ -191,14 +196,17 @@ export async function ship(options: ShipOptions): Promise<ShipResult[]> {
     }
   }
 
-  await recordShip(options.config.projectPath, shipReports, signing);
+  await saveLastShip(shipRequest.settings.projectPath, shipReports, signing);
 
   return shipReports;
 }
 
-async function preflight(config: LaunchConfig, dependencies: ShipDependencies): Promise<void> {
+async function requirePassingChecks(
+  settings: LaunchSettings,
+  dependencies: ShipDependencies,
+): Promise<void> {
   const runChecks = dependencies.doctor ?? runDoctor;
-  const checks = await runChecks(config);
+  const checks = await runChecks(settings);
   const filteringFailedChecks = checks.filter(function hasCheckFailed(check) {
     return check.status == 'fail';
   });
@@ -216,7 +224,7 @@ async function preflight(config: LaunchConfig, dependencies: ShipDependencies): 
 }
 
 async function shipIos(
-  app: IosConfig,
+  app: IosAppSettings,
   dependencies: ShipDependencies,
   runner: CommandRunner,
   existingSigning: SigningAssets | undefined,
@@ -286,7 +294,7 @@ async function pickSigningToReuse(
   secrets: SecretRunner,
   existingSigning: SigningAssets | undefined,
 ): Promise<SigningAssets | undefined> {
-  const launchHistory = await readState(projectPath);
+  const launchHistory = await loadLaunchHistory(projectPath);
   const savedSigning = launchHistory.signing?.ios;
   const hasNoSavedSigning = savedSigning == null;
 
@@ -304,14 +312,14 @@ async function pickSigningToReuse(
 }
 
 async function shipAndroid(
-  app: AndroidConfig,
+  app: AndroidAppSettings,
   dependencies: ShipDependencies,
   runner: CommandRunner,
-): Promise<ShipResult> {
-  const loadServiceAccountKey = dependencies.playServiceAccount ?? readGoogleCredentials;
+): Promise<ShipReport> {
+  const loadServiceAccountKey = dependencies.loadServiceAccountKey ?? loadGoogleCredentials;
   const serviceAccountKey = await loadServiceAccountKey(app.packageName);
   const aabPath = await compileAndroid(app, runner);
-  const createPlayEditClient = dependencies.playClient ?? createPlayClient;
+  const createPlayEditClient = dependencies.createPlayEditClient ?? createPlayClient;
   const versionCode = await releaseToPlay(createPlayEditClient(serviceAccountKey), {
     app,
     aabPath,

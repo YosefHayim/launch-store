@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { DoctorCheck } from '../doctor.ts';
-import type { LaunchConfig } from '../launch-settings.ts';
-import { readJson, readObject } from '../unknown-fields.ts';
+import type { LaunchSettings } from '../launch-settings.ts';
+import { parseDocument, requireFields } from '../unknown-fields.ts';
 import { runDoctorCommand } from './doctor.ts';
 import type { CliUi } from './ui.ts';
 
-const config: LaunchConfig = {
+const settings: LaunchSettings = {
   name: 'Demo',
   projectPath: '.',
   ios: {
@@ -20,7 +20,7 @@ const config: LaunchConfig = {
   },
 };
 
-test('doctor --json emits a stable envelope and manual blockers', async function jsonDoctor(): Promise<void> {
+test('doctor --json emits a stable envelope and manual blockers', async function emitDoctorEnvelope(): Promise<void> {
   const messages: string[] = [];
   const checks: DoctorCheck[] = [
     { code: 'apple.key', label: 'Apple API key', status: 'ok', detail: 'Key K is available.' },
@@ -32,19 +32,22 @@ test('doctor --json emits a stable envelope and manual blockers', async function
     out(message) {
       messages.push(message);
     },
-    json: true,
-    config,
+    isAgentReportRequested: true,
+    settings,
     async checks() {
       return checks;
     },
   });
-  const doctorJson = readObject(readJson(messages[0] ?? '', 'doctor json'), 'doctor json');
+  const doctorReport = requireFields(
+    parseDocument(messages[0] ?? '', 'doctor json'),
+    'doctor json',
+  );
 
-  assert.equal(doctorJson['schemaVersion'], 1);
-  assert.equal(doctorJson['command'], 'doctor');
-  assert.equal(doctorJson['ok'], true);
-  assert.deepEqual(doctorJson['checks'], checks);
-  assert.ok(Array.isArray(doctorJson['manualBlockers']));
+  assert.equal(doctorReport['schemaVersion'], 1);
+  assert.equal(doctorReport['command'], 'doctor');
+  assert.equal(doctorReport['ok'], true);
+  assert.deepEqual(doctorReport['checks'], checks);
+  assert.ok(Array.isArray(doctorReport['manualBlockers']));
 });
 
 function rejectUi(): CliUi {
@@ -55,7 +58,7 @@ function rejectUi(): CliUi {
     outro() {
       throw new Error('doctor --json must not use the interactive UI.');
     },
-    info() {
+    step() {
       throw new Error('doctor --json must not use the interactive UI.');
     },
     warn() {
@@ -67,7 +70,7 @@ function rejectUi(): CliUi {
     note() {
       throw new Error('doctor --json must not use the interactive UI.');
     },
-    async text() {
+    async askQuestion() {
       throw new Error('doctor --json must not use the interactive UI.');
     },
     async password() {

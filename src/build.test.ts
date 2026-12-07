@@ -21,14 +21,14 @@ test('compileIos archives, exports, and returns the IPA', async function buildIo
   await mkdir(join(projectPath, 'ios', 'Demo.xcodeproj'), { recursive: true });
   const commands: string[][] = [];
   const runner: CommandRunner = {
-    async run(command, args) {
-      commands.push([command, ...args]);
+    async run(command, commandArguments) {
+      commands.push([command, ...commandArguments]);
 
-      const isIpaExport = args.includes('-exportArchive');
+      const isIpaExport = commandArguments.includes('-exportArchive');
 
       if (isIpaExport) {
         // The output path follows the -exportPath flag name.
-        const exportPath = args[args.indexOf('-exportPath') + 1] ?? '';
+        const exportPath = commandArguments[commandArguments.indexOf('-exportPath') + 1] ?? '';
         await writeFile(join(exportPath, 'Demo.ipa'), 'ipa');
       }
 
@@ -47,11 +47,11 @@ test('compileIos archives, exports, and returns the IPA', async function buildIo
     signing,
     runner,
   );
-  const exportOptions = commands.find(function isExport(command) {
+  const exportCommand = commands.find(function isExport(command) {
     return command.includes('-exportOptionsPlist');
   });
   // The plist path follows the -exportOptionsPlist flag name.
-  const plistPath = exportOptions?.[exportOptions.indexOf('-exportOptionsPlist') + 1] ?? '';
+  const plistPath = exportCommand?.[exportCommand.indexOf('-exportOptionsPlist') + 1] ?? '';
 
   assert.match(ipaPath, /Demo\.ipa$/);
   assert.equal(commands[0]?.[2], 'Demo.xcodeproj');
@@ -60,22 +60,14 @@ test('compileIos archives, exports, and returns the IPA', async function buildIo
 
 test('compileAndroid runs Gradle and returns the AAB', async function buildAndroid(): Promise<void> {
   const projectPath = await mkdtemp(join(tmpdir(), 'launch-android-'));
-  const outputDirectory = join(
-    projectPath,
-    'android',
-    'app',
-    'build',
-    'outputs',
-    'bundle',
-    'release',
-  );
-  await mkdir(outputDirectory, { recursive: true });
+  const ipaFolder = join(projectPath, 'android', 'app', 'build', 'outputs', 'bundle', 'release');
+  await mkdir(ipaFolder, { recursive: true });
   const runner: CommandRunner = {
-    async run(command, args, options) {
+    async run(command, commandArguments, runSettings) {
       assert.equal(command, './gradlew');
-      assert.deepEqual(args, ['bundleRelease']);
-      assert.equal(options?.cwd, join(projectPath, 'android'));
-      await writeFile(join(outputDirectory, 'app-release.aab'), 'aab');
+      assert.deepEqual(commandArguments, ['bundleRelease']);
+      assert.equal(runSettings?.cwd, join(projectPath, 'android'));
+      await writeFile(join(ipaFolder, 'app-release.aab'), 'aab');
 
       return { stdout: '', stderr: '' };
     },

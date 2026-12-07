@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import {
-  readPlayTrack,
+  getPlayTrack,
   releaseToPlay,
   setPlayRollout,
   type PlayEditClient,
@@ -30,9 +30,9 @@ test('releaseToPlay validates, uploads, and commits a completed release', async 
         calls.push('validate');
       },
       bundles: {
-        async upload(params) {
+        async upload(bundleUpload) {
           calls.push('upload');
-          assert.equal(params.editId, 'edit-1');
+          assert.equal(bundleUpload.editId, 'edit-1');
 
           return { data: { versionCode: 12 } };
         },
@@ -41,15 +41,15 @@ test('releaseToPlay validates, uploads, and commits a completed release', async 
         async get() {
           return { data: { track: 'production', releases: [] } };
         },
-        async update(params) {
+        async update(trackUpdate) {
           calls.push('update');
           // This flow sends exactly one release in the track update.
-          capturedRelease = params.requestBody.releases[0] ?? null;
+          capturedRelease = trackUpdate.requestBody.releases[0] ?? null;
         },
       },
-      async commit(params) {
+      async commit(editCommit) {
         calls.push('commit');
-        reviewBehavior = params.changesInReviewBehavior;
+        reviewBehavior = editCommit.changesInReviewBehavior;
       },
     },
   };
@@ -91,9 +91,9 @@ test('releaseToPlay sends release notes and a staged rollout fraction', async fu
         async get() {
           return { data: { track: 'production', releases: [] } };
         },
-        async update(params) {
+        async update(trackUpdate) {
           // This flow sends exactly one release in the track update.
-          capturedRelease = params.requestBody.releases[0] ?? null;
+          capturedRelease = trackUpdate.requestBody.releases[0] ?? null;
         },
       },
       async commit() {},
@@ -122,7 +122,7 @@ test('releaseToPlay sends release notes and a staged rollout fraction', async fu
   });
 });
 
-test('readPlayTrack opens an edit without committing and returns releases', async function track(): Promise<void> {
+test('getPlayTrack opens an edit without committing and returns releases', async function track(): Promise<void> {
   const calls: string[] = [];
   const client: PlayEditClient = {
     edits: {
@@ -142,10 +142,10 @@ test('readPlayTrack opens an edit without committing and returns releases', asyn
         },
       },
       tracks: {
-        async get(params) {
+        async get(trackLookup) {
           calls.push('get');
-          assert.equal(params.editId, 'read-edit');
-          assert.equal(params.track, 'production');
+          assert.equal(trackLookup.editId, 'read-edit');
+          assert.equal(trackLookup.track, 'production');
 
           return {
             data: {
@@ -170,7 +170,7 @@ test('readPlayTrack opens an edit without committing and returns releases', asyn
       },
     },
   };
-  const status = await readPlayTrack(client, 'com.demo.app', 'production');
+  const status = await getPlayTrack(client, 'com.demo.app', 'production');
 
   assert.deepEqual(calls, ['insert', 'get']);
   assert.deepEqual(status, {
@@ -218,9 +218,9 @@ function rolloutClient(releases: PlayRelease[]): {
 
             return { data: { track: 'production', releases } };
           },
-          async update(params) {
+          async update(trackUpdate) {
             calls.push('update');
-            updated.push(...params.requestBody.releases);
+            updated.push(...trackUpdate.requestBody.releases);
           },
         },
         async commit() {

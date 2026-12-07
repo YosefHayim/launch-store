@@ -3,7 +3,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import test from 'node:test';
 
 import type { AppleCredentials } from './client.ts';
-import { readJson, readObject } from '../unknown-fields.ts';
+import { parseDocument, requireFields } from '../unknown-fields.ts';
 import { AppleClient, signAppleToken } from './client.ts';
 
 const credentials = createCredentials();
@@ -12,10 +12,10 @@ test('signAppleToken creates an ES256 JWT with the Apple audience', function sig
   const token = signAppleToken(credentials);
   // A JWT is three base64url parts: header, claims, signature.
   const parts = token.split('.');
-  const headerText = Buffer.from(parts[0] ?? '', 'base64url').toString('utf8');
-  const claimsText = Buffer.from(parts[1] ?? '', 'base64url').toString('utf8');
-  const header = readObject(readJson(headerText, 'JWT header'), 'JWT header');
-  const tokenClaims = readObject(readJson(claimsText, 'JWT claims'), 'JWT claims');
+  const headerSegment = Buffer.from(parts[0] ?? '', 'base64url').toString('utf8');
+  const claimsSegment = Buffer.from(parts[1] ?? '', 'base64url').toString('utf8');
+  const header = requireFields(parseDocument(headerSegment, 'JWT header'), 'JWT header');
+  const tokenClaims = requireFields(parseDocument(claimsSegment, 'JWT claims'), 'JWT claims');
 
   assert.equal(parts.length, 3);
   assert.equal(header['alg'], 'ES256');
@@ -29,17 +29,17 @@ test('request retries a transient App Store Connect failure', async function ret
   const urls: string[] = [];
   let attempt = 0;
   const client = new AppleClient(credentials, {
-    async fetchImpl(input: Parameters<typeof fetch>[0]): Promise<Response> {
-      urls.push(String(input));
+    async fetchImpl(requestTarget: Parameters<typeof fetch>[0]): Promise<Response> {
+      urls.push(String(requestTarget));
       attempt += 1;
 
       const isFirstAttempt = attempt == 1;
 
       if (isFirstAttempt) {
-        return jsonDocument({ errors: [{ detail: 'try again' }] }, 503);
+        return createDocumentReply({ errors: [{ detail: 'try again' }] }, 503);
       }
 
-      return jsonDocument({ data: [{ id: 'app-1', attributes: { name: 'Demo' } }] });
+      return createDocumentReply({ data: [{ id: 'app-1', attributes: { name: 'Demo' } }] });
     },
     sleep: async function noSleep(): Promise<void> {},
     maxRetries: 1,
@@ -53,7 +53,7 @@ test('request retries a transient App Store Connect failure', async function ret
 test('request throws a plain error with the store status and detail', async function requestFailure(): Promise<void> {
   const client = new AppleClient(credentials, {
     async fetchImpl(): Promise<Response> {
-      return jsonDocument({ errors: [{ detail: 'Forbidden resource' }] }, 403);
+      return createDocumentReply({ errors: [{ detail: 'Forbidden resource' }] }, 403);
     },
   });
 
@@ -62,15 +62,15 @@ test('request throws a plain error with the store status and detail', async func
   }, /App Store Connect GET \/apps.*\(403\): Forbidden resource/);
 });
 
-test('readStoreState returns live version, build, review, and phased-release state', async function liveState(): Promise<void> {
+test('getStoreStatus returns live version, build, review, and phased-release state', async function liveStoreStatus(): Promise<void> {
   const client = new AppleClient(credentials, {
-    async fetchImpl(input: Parameters<typeof fetch>[0]): Promise<Response> {
-      const url = String(input);
+    async fetchImpl(requestTarget: Parameters<typeof fetch>[0]): Promise<Response> {
+      const url = String(requestTarget);
 
       const isVersionList = url.includes('/appStoreVersions?');
 
       if (isVersionList) {
-        return jsonDocument({
+        return createDocumentReply({
           data: [
             {
               id: 'version-1',
@@ -87,7 +87,7 @@ test('readStoreState returns live version, build, review, and phased-release sta
       const isBuildLookup = url.includes('/appStoreVersions/version-1/build?');
 
       if (isBuildLookup) {
-        return jsonDocument({
+        return createDocumentReply({
           data: { id: 'build-7', attributes: { version: '7', processingState: 'VALID' } },
         });
       }
@@ -95,12 +95,12 @@ test('readStoreState returns live version, build, review, and phased-release sta
       const isReviewSubmissionList = url.includes('/reviewSubmissions?');
 
       if (isReviewSubmissionList) {
-        return jsonDocument({
+        return createDocumentReply({
           data: [{ id: 'submission-1', attributes: { state: 'InReview' } }],
         });
       }
 
-      return jsonDocument({
+      return createDocumentReply({
         data: {
           id: 'phased-1',
           attributes: { phasedReleaseState: 'INACTIVE' },
@@ -108,9 +108,9 @@ test('readStoreState returns live version, build, review, and phased-release sta
       });
     },
   });
-  const state = await client.readStoreState('app-1', '1.2.0');
+  const storeStatus = await client.getStoreStatus('app-1', '1.2.0');
 
-  assert.deepEqual(state, {
+  assert.deepEqual(storeStatus, {
     appId: 'app-1',
     version: '1.2.0',
     appStoreState: 'WAITING_FOR_REVIEW',
@@ -125,8 +125,11 @@ test('readStoreState returns live version, build, review, and phased-release sta
 test('ensureVersion creates a version and attaches the processed build', async function ensureVersion(): Promise<void> {
   const calls: { method: string; url: string; sentDocument: string | null }[] = [];
   const client = new AppleClient(credentials, {
-    async fetchImpl(input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> {
-      const url = String(input);
+    async fetchImpl(
+      requestTarget: Parameters<typeof fetch>[0],
+      init?: RequestInit,
+    ): Promise<Response> {
+      const url = String(requestTarget);
       const method = init?.method ?? 'GET';
       const sentDocument = pickSentDocument(init);
 
@@ -135,13 +138,13 @@ test('ensureVersion creates a version and attaches the processed build', async f
       const isVersionList = url.includes('/appStoreVersions?');
 
       if (isVersionList) {
-        return jsonDocument({ data: [] });
+        return createDocumentReply({ data: [] });
       }
 
       const isVersionCreation = method == 'POST' && url.endsWith('/appStoreVersions');
 
       if (isVersionCreation) {
-        return jsonDocument({ data: [{ id: 'version-1', attributes: {} }] });
+        return createDocumentReply({ data: [{ id: 'version-1', attributes: {} }] });
       }
 
       return new Response(null, { status: 204 });
@@ -165,8 +168,11 @@ test('ensureVersion creates a version and attaches the processed build', async f
 test('ensureVersion honors a manual release type', async function manualRelease(): Promise<void> {
   const calls: { method: string; sentDocument: string | null }[] = [];
   const client = new AppleClient(credentials, {
-    async fetchImpl(input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> {
-      const url = String(input);
+    async fetchImpl(
+      requestTarget: Parameters<typeof fetch>[0],
+      init?: RequestInit,
+    ): Promise<Response> {
+      const url = String(requestTarget);
       const method = init?.method ?? 'GET';
       const sentDocument = pickSentDocument(init);
 
@@ -175,7 +181,7 @@ test('ensureVersion honors a manual release type', async function manualRelease(
       const isVersionList = url.includes('/appStoreVersions?');
 
       if (isVersionList) {
-        return jsonDocument({
+        return createDocumentReply({
           data: [{ id: 'version-9', attributes: { versionString: '1.0.0' } }],
         });
       }
@@ -198,14 +204,17 @@ test('ensureVersion honors a manual release type', async function manualRelease(
 test('submitForReview creates a submission and submits it', async function submit(): Promise<void> {
   const methods: string[] = [];
   const client = new AppleClient(credentials, {
-    async fetchImpl(input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> {
+    async fetchImpl(
+      requestTarget: Parameters<typeof fetch>[0],
+      init?: RequestInit,
+    ): Promise<Response> {
       methods.push(init?.method ?? 'GET');
-      const url = String(input);
+      const url = String(requestTarget);
 
       const isReviewSubmissionCreation = url.endsWith('/reviewSubmissions');
 
       if (isReviewSubmissionCreation) {
-        return jsonDocument({ data: [{ id: 'submission-1', attributes: {} }] });
+        return createDocumentReply({ data: [{ id: 'submission-1', attributes: {} }] });
       }
 
       return new Response(null, { status: 204 });
@@ -220,14 +229,17 @@ test('submitForReview creates a submission and submits it', async function submi
 test('phased release endpoints post, patch, and read documented shapes', async function phasedRelease(): Promise<void> {
   const calls: { method: string; sentFields: Record<string, unknown> | null }[] = [];
   const client = new AppleClient(credentials, {
-    async fetchImpl(_input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> {
+    async fetchImpl(
+      _requestTarget: Parameters<typeof fetch>[0],
+      init?: RequestInit,
+    ): Promise<Response> {
       const method = init?.method ?? 'GET';
       const sentDocument = pickSentDocument(init);
       let sentFields: Record<string, unknown> | null = null;
       const hasSentDocument = sentDocument != null;
 
       if (hasSentDocument) {
-        sentFields = readObject(readJson(sentDocument, 'phased request'), 'phased request');
+        sentFields = requireFields(parseDocument(sentDocument, 'phased request'), 'phased request');
       }
 
       calls.push({ method, sentFields });
@@ -235,26 +247,26 @@ test('phased release endpoints post, patch, and read documented shapes', async f
       const isPhasedReleaseCreation = method == 'POST';
 
       if (isPhasedReleaseCreation) {
-        return jsonDocument({
+        return createDocumentReply({
           data: [{ id: 'phased-1', attributes: { phasedReleaseState: 'INACTIVE' } }],
         });
       }
 
-      return jsonDocument({
+      return createDocumentReply({
         data: { id: 'phased-1', attributes: { phasedReleaseState: 'PAUSED' } },
       });
     },
   });
-  const started = await client.startPhasedRelease('version-1');
-  const paused = await client.setPhasedReleaseState('phased-1', 'PAUSED');
-  const read = await client.readPhasedRelease('version-1');
-  const posted = readObject(calls[0]?.sentFields?.['data'], 'posted data');
-  const relationships = readObject(posted['relationships'], 'relationships');
-  const relatedVersion = readObject(
-    readObject(relationships['appStoreVersion'], 'appStoreVersion')['data'],
+  const started = await client.createPhasedRelease('version-1');
+  const paused = await client.updatePhasedRelease('phased-1', 'PAUSED');
+  const read = await client.getPhasedRelease('version-1');
+  const posted = requireFields(calls[0]?.sentFields?.['data'], 'posted data');
+  const relationships = requireFields(posted['relationships'], 'relationships');
+  const relatedVersion = requireFields(
+    requireFields(relationships['appStoreVersion'], 'appStoreVersion')['data'],
     'relationship data',
   );
-  const patched = readObject(calls[1]?.sentFields?.['data'], 'patched data');
+  const patched = requireFields(calls[1]?.sentFields?.['data'], 'patched data');
 
   assert.deepEqual(started, { id: 'phased-1', state: 'INACTIVE' });
   assert.deepEqual(paused, { id: 'phased-1', state: 'PAUSED' });
@@ -263,7 +275,7 @@ test('phased release endpoints post, patch, and read documented shapes', async f
   assert.equal(relatedVersion['id'], 'version-1');
   assert.equal(relatedVersion['type'], 'appStoreVersions');
   assert.equal(patched['id'], 'phased-1');
-  assert.deepEqual(readObject(patched['attributes'], 'attributes'), {
+  assert.deepEqual(requireFields(patched['attributes'], 'attributes'), {
     phasedReleaseState: 'PAUSED',
   });
 });
@@ -278,7 +290,7 @@ function createCredentials(): AppleCredentials {
   return { keyId: 'KEY', issuerId: 'ISSUER', privateKey: pair.privateKey };
 }
 
-function jsonDocument(document: unknown, status = 200): Response {
+function createDocumentReply(document: unknown, status = 200): Response {
   return new Response(JSON.stringify(document), {
     status,
     headers: { 'content-type': 'application/json' },

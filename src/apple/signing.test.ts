@@ -11,25 +11,25 @@ import { ensureSigning, type SigningClient } from './signing.ts';
 test('ensureSigning creates a certificate and profile through ASC', async function createSigning(): Promise<void> {
   const commands: string[] = [];
   const runner: CommandRunner = {
-    async run(command, args) {
-      commands.push(`${command} ${args.join(' ')}`);
+    async run(command, commandArguments) {
+      commands.push(`${command} ${commandArguments.join(' ')}`);
 
       // The first arg selects the openssl subcommand.
-      const isCsrRequest = command == 'openssl' && args[0] == 'req';
+      const isCsrRequest = command == 'openssl' && commandArguments[0] == 'req';
 
       if (isCsrRequest) {
         // Output paths follow the -out and -keyout flag names.
-        await writeFile(args[args.indexOf('-out') + 1] ?? '', 'csr');
-        await writeFile(args[args.indexOf('-keyout') + 1] ?? '', 'key');
+        await writeFile(commandArguments[commandArguments.indexOf('-out') + 1] ?? '', 'csr');
+        await writeFile(commandArguments[commandArguments.indexOf('-keyout') + 1] ?? '', 'key');
       }
 
-      const isIdentityExport = command == 'openssl' && args[0] == 'pkcs12';
+      const isIdentityExport = command == 'openssl' && commandArguments[0] == 'pkcs12';
 
       if (isIdentityExport) {
-        await writeFile(args[args.indexOf('-out') + 1] ?? '', 'p12');
+        await writeFile(commandArguments[commandArguments.indexOf('-out') + 1] ?? '', 'p12');
       }
 
-      const isProfileDecode = command == 'security' && args[0] == 'cms';
+      const isProfileDecode = command == 'security' && commandArguments[0] == 'cms';
 
       if (isProfileDecode) {
         return {
@@ -42,22 +42,22 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
       return { stdout: '', stderr: '' };
     },
   };
-  const items = new Map<string, string>();
+  const savedSecrets = new Map<string, string>();
   const secrets: SecretRunner = {
-    async run(command, args) {
+    async run(command, commandArguments) {
       assert.equal(command, 'security');
 
-      const isFindSecretCommand = args[0] == 'find-generic-password';
+      const isFindSecretCommand = commandArguments[0] == 'find-generic-password';
 
       if (isFindSecretCommand) {
         throw Object.assign(new Error('missing'), { exitCode: 44 });
       }
 
-      const accountIndex = args.indexOf('-a');
-      const valueIndex = args.indexOf('-w');
-      const account = args[accountIndex + 1] ?? '';
-      const value = args[valueIndex + 1] ?? '';
-      items.set(account, value);
+      const accountIndex = commandArguments.indexOf('-a');
+      const secretFlagIndex = commandArguments.indexOf('-w');
+      const account = commandArguments[accountIndex + 1] ?? '';
+      const savedSecret = commandArguments[secretFlagIndex + 1] ?? '';
+      savedSecrets.set(account, savedSecret);
 
       return { stdout: '', stderr: '' };
     },
@@ -92,7 +92,7 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
       return command.startsWith('security import');
     }),
   );
-  assert.ok(items.has('ios:com.demo.app:identity'));
+  assert.ok(savedSecrets.has('ios:com.demo.app:identity'));
   const installed = await stat(
     join(
       homeDirectory,

@@ -4,10 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { defineConfig, loadConfig, printConfig } from './launch-settings.ts';
+import {
+  defineConfig,
+  loadLaunchSettings,
+  createLaunchSettingsFileCode,
+} from './launch-settings.ts';
 
 test('defineConfig validates both platforms', function validateBothPlatforms(): void {
-  const config = defineConfig({
+  const settings = defineConfig({
     name: 'Demo',
     projectPath: '.',
     ios: {
@@ -28,12 +32,12 @@ test('defineConfig validates both platforms', function validateBothPlatforms(): 
     },
   });
 
-  assert.equal(config.ios?.bundleId, 'com.demo.app');
-  assert.equal(config.android?.versionCode, 1);
+  assert.equal(settings.ios?.bundleId, 'com.demo.app');
+  assert.equal(settings.android?.versionCode, 1);
 });
 
-test('defineConfig validates release metadata options', function validateReleaseOptions(): void {
-  const config = defineConfig({
+test('defineConfig validates release metadata options', function validateReleaseMetadata(): void {
+  const settings = defineConfig({
     name: 'Demo',
     projectPath: '.',
     ios: {
@@ -57,9 +61,9 @@ test('defineConfig validates release metadata options', function validateRelease
     },
   });
 
-  assert.equal(config.ios?.releaseType, 'manual');
-  assert.deepEqual(config.android?.releaseNotes, { 'en-US': 'Faster startup.' });
-  assert.equal(config.android?.rolloutFraction, 0.1);
+  assert.equal(settings.ios?.releaseType, 'manual');
+  assert.deepEqual(settings.android?.releaseNotes, { 'en-US': 'Faster startup.' });
+  assert.equal(settings.android?.rolloutFraction, 0.1);
   assert.throws(function rejectBadFraction() {
     defineConfig({
       name: 'Demo',
@@ -77,27 +81,27 @@ test('defineConfig validates release metadata options', function validateRelease
   }, /rolloutFraction/);
 });
 
-test('defineConfig rejects a config with no platforms', function rejectEmptyConfig(): void {
+test('defineConfig rejects a config with no platforms', function rejectSettingsWithoutPlatforms(): void {
   assert.throws(function defineEmpty() {
     defineConfig({ name: 'Demo', projectPath: '.' });
   }, /ios or android/);
 });
 
-test('loadConfig imports a plain TypeScript config file', async function loadPlainConfig(): Promise<void> {
+test('loadLaunchSettings imports a plain TypeScript config file', async function loadPlainSettingsFile(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-config-'));
-  const configPath = join(directory, 'launch.config.ts');
+  const settingsPath = join(directory, 'launch.config.ts');
   await writeFile(
-    configPath,
+    settingsPath,
     "export default { name: 'Demo', projectPath: '.', ios: { name: 'Demo', bundleId: 'com.demo.app', version: '1.0.0', buildNumber: 2, scheme: 'Demo', projectPath: '.' } };\n",
     'utf8',
   );
-  const config = await loadConfig(configPath);
+  const settings = await loadLaunchSettings(settingsPath);
 
-  assert.equal(config.ios?.buildNumber, 2);
+  assert.equal(settings.ios?.buildNumber, 2);
 });
 
-test('printConfig includes the Android version code', function printAndroidConfig(): void {
-  const text = printConfig(
+test('createLaunchSettingsFileCode includes the Android version code', function createAndroidSettingsFileCode(): void {
+  const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       name: 'Demo',
       projectPath: '.',
@@ -112,6 +116,6 @@ test('printConfig includes the Android version code', function printAndroidConfi
     }),
   );
 
-  assert.match(text, /versionCode: 7/);
-  assert.match(text, /defineConfig/);
+  assert.match(settingsFileCode, /versionCode: 7/);
+  assert.match(settingsFileCode, /defineConfig/);
 });

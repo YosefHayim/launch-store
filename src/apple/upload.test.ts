@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { readObject, readText } from '../unknown-fields.ts';
+import { requireFields, pickString } from '../unknown-fields.ts';
 import type { AppleDocument } from './client.ts';
 import { uploadIpa, waitForBuild, type AppleUploadClient } from './upload.ts';
 
@@ -54,7 +54,7 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
         };
       }
 
-      commitDocument = readObject(document, 'commit document');
+      commitDocument = requireFields(document, 'commit document');
 
       return { data: [] };
     },
@@ -63,17 +63,17 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
     },
   };
   async function fakeFetch(
-    input: Parameters<typeof fetch>[0],
+    requestTarget: Parameters<typeof fetch>[0],
     init?: RequestInit,
   ): Promise<Response> {
     const isKnownUploadPartUrl = [
       'https://upload.example/one',
       'https://upload.example/two',
-    ].includes(String(input));
+    ].includes(String(requestTarget));
 
     assert.equal(isKnownUploadPartUrl, true);
     const headers = new Headers(init?.headers);
-    const isFirstPart = String(input).endsWith('one');
+    const isFirstPart = String(requestTarget).endsWith('one');
     let expectedHeader = 'two';
 
     if (isFirstPart) {
@@ -106,8 +106,8 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
   });
   assert.equal(
     Buffer.concat(
-      uploaded.map(function readBytes(entry) {
-        return entry.bytes;
+      uploaded.map(function readBytes(uploadedPart) {
+        return uploadedPart.bytes;
       }),
     ).toString('utf8'),
     'hello world',
@@ -180,18 +180,18 @@ function readCommittedAttributes(
     throw new Error('The commit document was not captured.');
   }
 
-  const commitResource = readObject(document['data'], 'commit resource');
+  const commitResource = requireFields(document['data'], 'commit resource');
 
-  return readObject(commitResource['attributes'], 'commit attributes');
+  return requireFields(commitResource['attributes'], 'commit attributes');
 }
 
 function readCommittedChecksum(attributes: Record<string, unknown>): string {
   // The documented commit body nests the hash under sourceFileChecksums.file.
-  const checksums = readObject(attributes['sourceFileChecksums'], 'source file checksums');
-  const file = readObject(checksums['file'], 'file checksum');
+  const checksums = requireFields(attributes['sourceFileChecksums'], 'source file checksums');
+  const file = requireFields(checksums['file'], 'file checksum');
 
-  assert.equal(readText(file, 'algorithm'), 'MD5');
-  const hash = readText(file, 'hash');
+  assert.equal(pickString(file, 'algorithm'), 'MD5');
+  const hash = pickString(file, 'hash');
 
   const hasNoChecksumHash = hash == null;
 

@@ -3,13 +3,13 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { readObject, readText } from './unknown-fields.ts';
+import { requireFields, pickString } from './unknown-fields.ts';
 
 export type Platform = 'ios' | 'android';
 
 export type AppReleaseType = 'manual' | 'afterApproval';
 
-export interface IosConfig {
+export interface IosAppSettings {
   name: string;
   bundleId: string;
   version: string;
@@ -19,7 +19,7 @@ export interface IosConfig {
   releaseType?: AppReleaseType;
 }
 
-export interface AndroidConfig {
+export interface AndroidAppSettings {
   name: string;
   packageName: string;
   version: string;
@@ -30,21 +30,21 @@ export interface AndroidConfig {
   rolloutFraction?: number;
 }
 
-export interface LaunchConfig {
+export interface LaunchSettings {
   name: string;
   projectPath: string;
-  ios?: IosConfig;
-  android?: AndroidConfig;
+  ios?: IosAppSettings;
+  android?: AndroidAppSettings;
 }
 
-export function defineConfig(config: LaunchConfig): LaunchConfig {
-  return readConfig(config);
+export function defineConfig(settings: LaunchSettings): LaunchSettings {
+  return parseLaunchSettings(settings);
 }
 
-export async function loadConfig(configPath?: string): Promise<LaunchConfig> {
-  const fullPath = resolve(process.cwd(), configPath ?? 'launch.config.ts');
+export async function loadLaunchSettings(settingsPath?: string): Promise<LaunchSettings> {
+  const fullPath = resolve(process.cwd(), settingsPath ?? 'launch.config.ts');
   const loaded: unknown = await import(pathToFileURL(fullPath).href);
-  const fields = readObject(loaded, 'launch.config.ts module');
+  const fields = requireFields(loaded, 'launch.config.ts module');
   const candidate = fields['default'];
 
   const hasDefaultExport = candidate != null;
@@ -53,22 +53,22 @@ export async function loadConfig(configPath?: string): Promise<LaunchConfig> {
     throw new Error(`${fullPath} needs a default export from defineConfig(...).`);
   }
 
-  return readConfig(candidate);
+  return parseLaunchSettings(candidate);
 }
 
-function readConfig(candidate: unknown): LaunchConfig {
-  const fields = readObject(candidate, 'launch.config.ts');
-  const name = requireText(fields, 'name', 'name');
-  const projectPath = requireText(fields, 'projectPath', 'projectPath');
-  const iosApp = readIos(fields['ios']);
-  const androidApp = readAndroid(fields['android']);
+function parseLaunchSettings(candidate: unknown): LaunchSettings {
+  const fields = requireFields(candidate, 'launch.config.ts');
+  const name = requireString(fields, 'name', 'name');
+  const projectPath = requireString(fields, 'projectPath', 'projectPath');
+  const iosApp = parseIosAppSettings(fields['ios']);
+  const androidApp = parseAndroidAppSettings(fields['android']);
   const hasNoApp = iosApp == null && androidApp == null;
 
   if (hasNoApp) {
     throw new Error('launch.config.ts needs an ios or android block.');
   }
 
-  const settings: LaunchConfig = { name, projectPath };
+  const settings: LaunchSettings = { name, projectPath };
   const hasIosApp = iosApp != null;
 
   if (hasIosApp) {
@@ -84,22 +84,22 @@ function readConfig(candidate: unknown): LaunchConfig {
   return settings;
 }
 
-function readIos(candidate: unknown): IosConfig | null {
+function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
   const isMissing = candidate == null;
 
   if (isMissing) {
     return null;
   }
 
-  const fields = readObject(candidate, 'ios');
-  const releaseType = readReleaseType(fields['releaseType']);
-  const iosApp: IosConfig = {
-    name: requireText(fields, 'name', 'ios.name'),
-    bundleId: requireText(fields, 'bundleId', 'ios.bundleId'),
-    version: requireText(fields, 'version', 'ios.version'),
-    buildNumber: readWholeNumber(fields['buildNumber'], 'ios.buildNumber'),
-    scheme: requireText(fields, 'scheme', 'ios.scheme'),
-    projectPath: requireText(fields, 'projectPath', 'ios.projectPath'),
+  const fields = requireFields(candidate, 'ios');
+  const releaseType = parseReleaseType(fields['releaseType']);
+  const iosApp: IosAppSettings = {
+    name: requireString(fields, 'name', 'ios.name'),
+    bundleId: requireString(fields, 'bundleId', 'ios.bundleId'),
+    version: requireString(fields, 'version', 'ios.version'),
+    buildNumber: requireWholeNumber(fields['buildNumber'], 'ios.buildNumber'),
+    scheme: requireString(fields, 'scheme', 'ios.scheme'),
+    projectPath: requireString(fields, 'projectPath', 'ios.projectPath'),
   };
   const hasReleaseType = releaseType != null;
 
@@ -110,23 +110,23 @@ function readIos(candidate: unknown): IosConfig | null {
   return iosApp;
 }
 
-function readAndroid(candidate: unknown): AndroidConfig | null {
+function parseAndroidAppSettings(candidate: unknown): AndroidAppSettings | null {
   const isMissing = candidate == null;
 
   if (isMissing) {
     return null;
   }
 
-  const fields = readObject(candidate, 'android');
-  const releaseNotes = readReleaseNotes(fields['releaseNotes']);
-  const rolloutFraction = readRolloutFraction(fields['rolloutFraction']);
-  const androidApp: AndroidConfig = {
-    name: requireText(fields, 'name', 'android.name'),
-    packageName: requireText(fields, 'packageName', 'android.packageName'),
-    version: requireText(fields, 'version', 'android.version'),
-    versionCode: readWholeNumber(fields['versionCode'], 'android.versionCode'),
-    track: requireText(fields, 'track', 'android.track'),
-    projectPath: requireText(fields, 'projectPath', 'android.projectPath'),
+  const fields = requireFields(candidate, 'android');
+  const releaseNotes = parseReleaseNotes(fields['releaseNotes']);
+  const rolloutFraction = parseRolloutFraction(fields['rolloutFraction']);
+  const androidApp: AndroidAppSettings = {
+    name: requireString(fields, 'name', 'android.name'),
+    packageName: requireString(fields, 'packageName', 'android.packageName'),
+    version: requireString(fields, 'version', 'android.version'),
+    versionCode: requireWholeNumber(fields['versionCode'], 'android.versionCode'),
+    track: requireString(fields, 'track', 'android.track'),
+    projectPath: requireString(fields, 'projectPath', 'android.projectPath'),
   };
   const hasReleaseNotes = releaseNotes != null;
 
@@ -143,7 +143,7 @@ function readAndroid(candidate: unknown): AndroidConfig | null {
   return androidApp;
 }
 
-function readReleaseType(candidate: unknown): AppReleaseType | null {
+function parseReleaseType(candidate: unknown): AppReleaseType | null {
   switch (candidate) {
     case undefined:
     case null:
@@ -156,7 +156,7 @@ function readReleaseType(candidate: unknown): AppReleaseType | null {
   }
 }
 
-export function requireIosApp(settings: LaunchConfig): IosConfig {
+export function requireIosApp(settings: LaunchSettings): IosAppSettings {
   const iosApp = settings.ios;
   const hasNoIosApp = iosApp == null;
 
@@ -167,7 +167,7 @@ export function requireIosApp(settings: LaunchConfig): IosConfig {
   return iosApp;
 }
 
-export function requireAndroidApp(settings: LaunchConfig): AndroidConfig {
+export function requireAndroidApp(settings: LaunchSettings): AndroidAppSettings {
   const androidApp = settings.android;
   const hasNoAndroidApp = androidApp == null;
 
@@ -178,20 +178,20 @@ export function requireAndroidApp(settings: LaunchConfig): AndroidConfig {
   return androidApp;
 }
 
-function readReleaseNotes(candidate: unknown): Record<string, string> | null {
+function parseReleaseNotes(candidate: unknown): Record<string, string> | null {
   const hasReleaseNotes = candidate != null;
 
   if (!hasReleaseNotes) {
     return null;
   }
 
-  const fields = readObject(candidate, 'android.releaseNotes');
+  const fields = requireFields(candidate, 'android.releaseNotes');
   const cleaned: Record<string, string> = {};
 
   for (const [locale, note] of Object.entries(fields)) {
-    const isReleaseNoteText = typeof note == 'string' && note.length > 0;
+    const isReleaseNoteString = typeof note == 'string' && note.length > 0;
 
-    if (!isReleaseNoteText) {
+    if (!isReleaseNoteString) {
       throw new Error(`android.releaseNotes.${locale} must be text.`);
     }
 
@@ -201,7 +201,7 @@ function readReleaseNotes(candidate: unknown): Record<string, string> | null {
   return cleaned;
 }
 
-function readRolloutFraction(candidate: unknown): number | null {
+function parseRolloutFraction(candidate: unknown): number | null {
   const hasRolloutFraction = candidate != null;
 
   if (!hasRolloutFraction) {
@@ -218,19 +218,19 @@ function readRolloutFraction(candidate: unknown): number | null {
   return candidate;
 }
 
-function requireText(fields: Record<string, unknown>, name: string, label: string): string {
-  const value = readText(fields, name);
+function requireString(fields: Record<string, unknown>, name: string, label: string): string {
+  const candidate = pickString(fields, name);
 
-  const hasFieldText = value != null;
+  const hasFieldString = candidate != null;
 
-  if (!hasFieldText) {
+  if (!hasFieldString) {
     throw new Error(`${label} is required.`);
   }
 
-  return value;
+  return candidate;
 }
 
-function readWholeNumber(candidate: unknown, fieldName: string): number {
+function requireWholeNumber(candidate: unknown, fieldName: string): number {
   const isWholeNumberAboveZero =
     typeof candidate == 'number' && Number.isInteger(candidate) && candidate >= 1;
 
@@ -241,16 +241,16 @@ function readWholeNumber(candidate: unknown, fieldName: string): number {
   return candidate;
 }
 
-export function printConfig(config: LaunchConfig): string {
+export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
   const lines: string[] = [
     "import { defineConfig } from 'launch-store';",
     '',
     'export default defineConfig({',
-    `  name: ${JSON.stringify(config.name)},`,
-    `  projectPath: ${JSON.stringify(config.projectPath)},`,
+    `  name: ${JSON.stringify(settings.name)},`,
+    `  projectPath: ${JSON.stringify(settings.projectPath)},`,
   ];
 
-  const iosApp = config.ios;
+  const iosApp = settings.ios;
   const hasIosApp = iosApp != null;
 
   if (hasIosApp) {
@@ -274,7 +274,7 @@ export function printConfig(config: LaunchConfig): string {
     lines.push('  },');
   }
 
-  const androidApp = config.android;
+  const androidApp = settings.android;
   const hasAndroidApp = androidApp != null;
 
   if (hasAndroidApp) {

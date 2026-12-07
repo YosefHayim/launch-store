@@ -3,32 +3,33 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-import type { ShipResult } from './ship.ts';
+import type { ShipReport } from './ship.ts';
 import type { SigningAssets } from './apple/signing.ts';
-import { pickFields, readJson, readText } from './unknown-fields.ts';
+import { pickFields, parseDocument, pickString } from './unknown-fields.ts';
 
-export interface StoredShip {
+export interface SavedShip {
   at: string;
-  results: ShipResult[];
+  results: ShipReport[];
 }
 
-export interface LaunchState {
+export interface LaunchHistory {
   signing?: {
     ios?: SigningAssets;
   };
-  lastShip?: StoredShip;
+  lastShip?: SavedShip;
 }
 
-export async function readState(projectPath: string): Promise<LaunchState> {
+export async function loadLaunchHistory(projectPath: string): Promise<LaunchHistory> {
   try {
-    const text = await readFile(statePath(projectPath), 'utf8');
-    const value = readJson(text, 'launch state');
+    const historyFile = await readFile(getLaunchHistoryPath(projectPath), 'utf8');
+    const savedHistory = parseDocument(historyFile, 'launch state');
 
-    return readLaunchState(value);
+    return parseLaunchHistory(savedHistory);
   } catch (error) {
-    const isMissingStateFile = error instanceof Error && 'code' in error && error.code == 'ENOENT';
+    const isMissingHistoryFile =
+      error instanceof Error && 'code' in error && error.code == 'ENOENT';
 
-    if (isMissingStateFile) {
+    if (isMissingHistoryFile) {
       return {};
     }
 
@@ -36,65 +37,68 @@ export async function readState(projectPath: string): Promise<LaunchState> {
   }
 }
 
-export async function writeState(projectPath: string, state: LaunchState): Promise<void> {
-  const path = statePath(projectPath);
+export async function saveLaunchHistory(
+  projectPath: string,
+  history: LaunchHistory,
+): Promise<void> {
+  const path = getLaunchHistoryPath(projectPath);
 
   await mkdir(resolve(projectPath, '.launch'), { recursive: true });
 
-  await writeFile(path, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  await writeFile(path, `${JSON.stringify(history, null, 2)}\n`, 'utf8');
 }
 
-export async function recordShip(
+export async function saveLastShip(
   projectPath: string,
-  results: ShipResult[],
+  shipReports: ShipReport[],
   signing?: SigningAssets,
 ): Promise<void> {
-  const state = await readState(projectPath);
-  const next: LaunchState = {
-    ...state,
-    lastShip: { at: new Date().toISOString(), results },
+  const history = await loadLaunchHistory(projectPath);
+  const nextHistory: LaunchHistory = {
+    ...history,
+    lastShip: { at: new Date().toISOString(), results: shipReports },
   };
 
   const hasSigning = signing != null;
 
   if (hasSigning) {
-    next.signing = { ...state.signing, ios: signing };
+    nextHistory.signing = { ...history.signing, ios: signing };
   }
 
-  await writeState(projectPath, next);
+  await saveLaunchHistory(projectPath, nextHistory);
 }
 
-function statePath(projectPath: string): string {
+function getLaunchHistoryPath(projectPath: string): string {
   return join(projectPath, '.launch', 'state.json');
 }
 
-function readLaunchState(candidate: unknown): LaunchState {
-  const state: LaunchState = {};
+function parseLaunchHistory(candidate: unknown): LaunchHistory {
+  const history: LaunchHistory = {};
   const fields = pickFields(candidate);
   const hasFields = fields != null;
 
   if (!hasFields) {
-    return state;
+    return history;
   }
 
-  const signing = readIosSigning(fields['signing']);
+  const signing = parseIosSigning(fields['signing']);
   const hasSigning = signing != null;
 
   if (hasSigning) {
-    state.signing = { ios: signing };
+    history.signing = { ios: signing };
   }
 
-  const lastShip = readStoredShip(fields['lastShip']);
+  const lastShip = parseSavedShip(fields['lastShip']);
   const hasLastShip = lastShip != null;
 
   if (hasLastShip) {
-    state.lastShip = lastShip;
+    history.lastShip = lastShip;
   }
 
-  return state;
+  return history;
 }
 
-function readIosSigning(candidate: unknown): SigningAssets | null {
+function parseIosSigning(candidate: unknown): SigningAssets | null {
   const signingFields = pickFields(candidate);
   const hasSigningFields = signingFields != null;
 
@@ -109,12 +113,12 @@ function readIosSigning(candidate: unknown): SigningAssets | null {
     return null;
   }
 
-  const bundleIdId = readText(fields, 'bundleIdId');
-  const certificateId = readText(fields, 'certificateId');
-  const certificateName = readText(fields, 'certificateName');
-  const profileName = readText(fields, 'profileName');
-  const teamId = readText(fields, 'teamId');
-  const identityAccount = readText(fields, 'identityAccount');
+  const bundleIdId = pickString(fields, 'bundleIdId');
+  const certificateId = pickString(fields, 'certificateId');
+  const certificateName = pickString(fields, 'certificateName');
+  const profileName = pickString(fields, 'profileName');
+  const teamId = pickString(fields, 'teamId');
+  const identityAccount = pickString(fields, 'identityAccount');
   const isSigningComplete =
     bundleIdId != null &&
     certificateId != null &&
@@ -137,7 +141,7 @@ function readIosSigning(candidate: unknown): SigningAssets | null {
   };
 }
 
-function readStoredShip(candidate: unknown): StoredShip | null {
+function parseSavedShip(candidate: unknown): SavedShip | null {
   const fields = pickFields(candidate);
   const hasFields = fields != null;
 
@@ -145,31 +149,31 @@ function readStoredShip(candidate: unknown): StoredShip | null {
     return null;
   }
 
-  const at = readText(fields, 'at');
-  const resultsValue = fields['results'];
-  const hasTimeAndResults = at != null && Array.isArray(resultsValue);
+  const at = pickString(fields, 'at');
+  const savedReports = fields['results'];
+  const hasTimeAndReports = at != null && Array.isArray(savedReports);
 
-  if (!hasTimeAndResults) {
+  if (!hasTimeAndReports) {
     return null;
   }
 
-  const results: ShipResult[] = [];
+  const shipReports: ShipReport[] = [];
 
-  for (const resultValue of resultsValue) {
-    const result = readShipResult(resultValue);
-    const hasShipResult = result != null;
+  for (const savedReport of savedReports) {
+    const shipReport = parseShipReport(savedReport);
+    const hasShipReport = shipReport != null;
 
-    if (!hasShipResult) {
+    if (!hasShipReport) {
       return null;
     }
 
-    results.push(result);
+    shipReports.push(shipReport);
   }
 
-  return { at, results };
+  return { at, results: shipReports };
 }
 
-function readShipResult(candidate: unknown): ShipResult | null {
+function parseShipReport(candidate: unknown): ShipReport | null {
   const fields = pickFields(candidate);
   const hasFields = fields != null;
 
@@ -177,14 +181,14 @@ function readShipResult(candidate: unknown): ShipResult | null {
     return null;
   }
 
-  const platform = readText(fields, 'platform');
+  const platform = pickString(fields, 'platform');
   const isKnownPlatform = platform == 'ios' || platform == 'android';
 
   if (!isKnownPlatform) {
     return null;
   }
 
-  const artifact = readText(fields, 'artifact');
+  const artifact = pickString(fields, 'artifact');
   const hasArtifact = artifact != null;
 
   if (!hasArtifact) {
@@ -199,8 +203,8 @@ function readShipResult(candidate: unknown): ShipResult | null {
     return null;
   }
 
-  const detailsValue = fields['details'];
-  const hasDetailList = Array.isArray(detailsValue);
+  const savedDetails = fields['details'];
+  const hasDetailList = Array.isArray(savedDetails);
 
   if (!hasDetailList) {
     return null;
@@ -208,10 +212,10 @@ function readShipResult(candidate: unknown): ShipResult | null {
 
   const details: string[] = [];
 
-  for (const detail of detailsValue) {
-    const isDetailText = typeof detail == 'string';
+  for (const detail of savedDetails) {
+    const isDetailString = typeof detail == 'string';
 
-    if (!isDetailText) {
+    if (!isDetailString) {
       return null;
     }
 

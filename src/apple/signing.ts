@@ -6,9 +6,14 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { readRawItem, systemSecretRunner, writeRawItem, type SecretRunner } from '../keychain.ts';
+import {
+  getKeychainSecret,
+  systemSecretRunner,
+  saveKeychainSecret,
+  type SecretRunner,
+} from '../keychain.ts';
 import type { CommandRunner } from '../command-runner.ts';
-import type { CreateProfileInput } from './client.ts';
+import type { ProvisioningProfileRequest } from './client.ts';
 
 export interface SigningAssets {
   bundleIdId: string;
@@ -27,13 +32,15 @@ export interface SigningClient {
   findOrCreateBundleId(identifier: string, name: string): Promise<string>;
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-certificates */
-  createCertificate(csrContent: string): Promise<{ id: string; content: string }>;
+  createCertificate(certificateSigningRequest: string): Promise<{ id: string; content: string }>;
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-profiles */
-  createProfile(input: CreateProfileInput): Promise<{ id: string; content: string }>;
+  createProfile(
+    profileRequest: ProvisioningProfileRequest,
+  ): Promise<{ id: string; content: string }>;
 }
 
-export interface EnsureSigningInput {
+export interface SigningTarget {
   appName: string;
   bundleId: string;
 }
@@ -50,7 +57,7 @@ export interface SigningDependencies {
  */
 export async function ensureSigning(
   client: SigningClient,
-  input: EnsureSigningInput,
+  signingTarget: SigningTarget,
   dependencies: SigningDependencies,
   existing?: SigningAssets,
 ): Promise<SigningAssets> {
@@ -61,11 +68,14 @@ export async function ensureSigning(
   }
 
   const secrets = dependencies.secrets ?? systemSecretRunner;
-  const identityAccount = `ios:${input.bundleId}:identity`;
-  const certificateName = `${input.appName} Launch Distribution`;
-  const profileName = `${input.appName} Launch App Store`;
+  const identityAccount = `ios:${signingTarget.bundleId}:identity`;
+  const certificateName = `${signingTarget.appName} Launch Distribution`;
+  const profileName = `${signingTarget.appName} Launch App Store`;
 
-  const bundleIdId = await client.findOrCreateBundleId(input.bundleId, input.appName);
+  const bundleIdId = await client.findOrCreateBundleId(
+    signingTarget.bundleId,
+    signingTarget.appName,
+  );
   const workDir = await mkdtemp(join(tmpdir(), 'launch-sign-'));
 
   try {
@@ -121,7 +131,7 @@ export async function ensureSigning(
 
     const identityP12 = (await readFile(identityPath)).toString('base64');
 
-    await writeRawItem(secrets, identityAccount, identityP12);
+    await saveKeychainSecret(secrets, identityAccount, identityP12);
 
     await dependencies.runner.run('security', [
       'import',
@@ -139,13 +149,13 @@ export async function ensureSigning(
       bundleIdId,
       certificateId: certificate.id,
     });
-    const profilePath = join(workDir, `${input.bundleId}.mobileprovision`);
+    const profilePath = join(workDir, `${signingTarget.bundleId}.mobileprovision`);
 
     await writeFile(profilePath, Buffer.from(profile.content, 'base64'));
 
     const profileDump = await dependencies.runner.run('security', ['cms', '-D', '-i', profilePath]);
-    const uuid = readProfileUuid(profileDump.stdout);
-    const teamId = readProfileTeamId(profileDump.stdout);
+    const uuid = parseProfileUuid(profileDump.stdout);
+    const teamId = parseProfileTeamId(profileDump.stdout);
     const profilesDirectory = join(
       dependencies.homeDirectory ?? homedir(),
       'Library',
@@ -172,7 +182,7 @@ export async function hasStoredIdentity(
   account: string,
   secrets: SecretRunner = systemSecretRunner,
 ): Promise<boolean> {
-  const storedIdentity = await readRawItem(secrets, account);
+  const storedIdentity = await getKeychainSecret(secrets, account);
   const hasIdentity = storedIdentity != null && storedIdentity.length > 0;
 
   return hasIdentity;
@@ -187,10 +197,10 @@ async function installProfile(
   await writeFile(join(profilesDirectory, `${uuid}.mobileprovision`), await readFile(profilePath));
 }
 
-function readProfileUuid(profileDump: string): string {
+function parseProfileUuid(profileDump: string): string {
   // `security cms -D` prints the profile plist; capture group 1 is the UUID value.
-  const match = profileDump.match(/<key>UUID<\/key>\s*<string>([^<]+)<\/string>/);
-  const uuid = match?.[1];
+  const uuidCapture = profileDump.match(/<key>UUID<\/key>\s*<string>([^<]+)<\/string>/);
+  const uuid = uuidCapture?.[1];
   const isUuidMissing = uuid == null || uuid.length == 0;
 
   if (isUuidMissing) {
@@ -200,12 +210,12 @@ function readProfileUuid(profileDump: string): string {
   return uuid;
 }
 
-function readProfileTeamId(profileDump: string): string {
+function parseProfileTeamId(profileDump: string): string {
   // The plist stores the team ID as the first string in the TeamIdentifier array.
-  const match = profileDump.match(
+  const teamIdCapture = profileDump.match(
     /<key>TeamIdentifier<\/key>\s*<array>\s*<string>([^<]+)<\/string>/,
   );
-  const teamId = match?.[1];
+  const teamId = teamIdCapture?.[1];
   const isTeamIdMissing = teamId == null || teamId.length == 0;
 
   if (isTeamIdMissing) {

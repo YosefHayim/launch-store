@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { readAppleCredentials, readRawItem, writeRawItem, type SecretRunner } from './keychain.ts';
+import {
+  loadAppleCredentials,
+  getKeychainSecret,
+  saveKeychainSecret,
+  type SecretRunner,
+} from './keychain.ts';
 
-test('readAppleCredentials uses complete environment variables', async function readEnv(): Promise<void> {
-  const credentials = await readAppleCredentials(
+test('loadAppleCredentials uses complete environment variables', async function loadFromEnvironmentVariables(): Promise<void> {
+  const credentials = await loadAppleCredentials(
     {
       async run() {
         throw new Error('The keychain must not be used.');
@@ -27,15 +32,15 @@ test('readAppleCredentials uses complete environment variables', async function 
 test('injected secret runners work without a macOS keychain', async function injected(): Promise<void> {
   const encoded = Buffer.from('secret', 'utf8').toString('base64');
   const runner: SecretRunner = {
-    async run(command, args) {
+    async run(command, commandArguments) {
       assert.equal(command, 'security');
 
       // The first arg selects the security subcommand.
-      const isSaveSecretCommand = args[0] == 'add-generic-password';
+      const isSaveSecretCommand = commandArguments[0] == 'add-generic-password';
 
       if (isSaveSecretCommand) {
         // The base64 secret follows the -w flag name.
-        assert.equal(args[args.indexOf('-w') + 1], encoded);
+        assert.equal(commandArguments[commandArguments.indexOf('-w') + 1], encoded);
 
         return { stdout: '', stderr: '' };
       }
@@ -43,7 +48,7 @@ test('injected secret runners work without a macOS keychain', async function inj
       return { stdout: `${encoded}\n`, stderr: '' };
     },
   };
-  await writeRawItem(runner, 'account', 'secret');
+  await saveKeychainSecret(runner, 'account', 'secret');
 
-  assert.equal(await readRawItem(runner, 'account'), 'secret');
+  assert.equal(await getKeychainSecret(runner, 'account'), 'secret');
 });

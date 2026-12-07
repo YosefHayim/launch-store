@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { LiveStatus } from '../live-status.ts';
-import type { LaunchState } from '../launch-history.ts';
-import type { LaunchConfig } from '../launch-settings.ts';
-import { readJson, readObject } from '../unknown-fields.ts';
+import type { LaunchHistory } from '../launch-history.ts';
+import type { LaunchSettings } from '../launch-settings.ts';
+import { parseDocument, requireFields } from '../unknown-fields.ts';
 import { runStatusCommand } from './status.ts';
 import type { CliUi } from './ui.ts';
 
-const config: LaunchConfig = {
+const settings: LaunchSettings = {
   name: 'Demo',
   projectPath: '.',
   ios: {
@@ -29,7 +29,7 @@ const config: LaunchConfig = {
   },
 };
 
-test('status --live --json includes local state, live state, and blockers', async function liveJson(): Promise<void> {
+test('status --live --json includes local state, live state, and blockers', async function emitLiveStatusEnvelope(): Promise<void> {
   const messages: string[] = [];
   const live: LiveStatus = {
     ios: {
@@ -50,26 +50,29 @@ test('status --live --json includes local state, live state, and blockers', asyn
     out(message) {
       messages.push(message);
     },
-    json: true,
+    isAgentReportRequested: true,
     live: true,
-    config,
-    async stateReader() {
-      return {} satisfies LaunchState;
+    settings,
+    async historyReader() {
+      return {} satisfies LaunchHistory;
     },
     async liveReader() {
       return live;
     },
   });
-  const statusJson = readObject(readJson(messages[0] ?? '', 'status json'), 'status json');
+  const statusReport = requireFields(
+    parseDocument(messages[0] ?? '', 'status json'),
+    'status json',
+  );
 
-  assert.equal(statusJson['schemaVersion'], 1);
-  assert.equal(statusJson['command'], 'status');
-  assert.equal(statusJson['mode'], 'live');
-  assert.deepEqual(statusJson['live'], live);
-  assert.ok(Array.isArray(statusJson['manualBlockers']));
+  assert.equal(statusReport['schemaVersion'], 1);
+  assert.equal(statusReport['command'], 'status');
+  assert.equal(statusReport['mode'], 'live');
+  assert.deepEqual(statusReport['live'], live);
+  assert.ok(Array.isArray(statusReport['manualBlockers']));
 });
 
-test('status --readiness --json emits blockers without live calls', async function readinessJson(): Promise<void> {
+test('status --readiness --json emits blockers without live calls', async function emitReadinessEnvelope(): Promise<void> {
   const messages: string[] = [];
   let liveCalls = 0;
 
@@ -78,11 +81,11 @@ test('status --readiness --json emits blockers without live calls', async functi
     out(message) {
       messages.push(message);
     },
-    json: true,
+    isAgentReportRequested: true,
     readiness: true,
-    config,
-    async stateReader() {
-      return {} satisfies LaunchState;
+    settings,
+    async historyReader() {
+      return {} satisfies LaunchHistory;
     },
     async liveReader() {
       liveCalls += 1;
@@ -90,12 +93,15 @@ test('status --readiness --json emits blockers without live calls', async functi
       return { ios: null, android: null };
     },
   });
-  const statusJson = readObject(readJson(messages[0] ?? '', 'status json'), 'status json');
+  const statusReport = requireFields(
+    parseDocument(messages[0] ?? '', 'status json'),
+    'status json',
+  );
 
-  assert.equal(statusJson['mode'], 'readiness');
-  assert.equal(statusJson['live'], null);
+  assert.equal(statusReport['mode'], 'readiness');
+  assert.equal(statusReport['live'], null);
   assert.equal(liveCalls, 0);
-  assert.ok(Array.isArray(statusJson['manualBlockers']));
+  assert.ok(Array.isArray(statusReport['manualBlockers']));
 });
 
 function rejectUi(): CliUi {
@@ -106,7 +112,7 @@ function rejectUi(): CliUi {
     outro() {
       throw new Error('status --json must not use the interactive UI.');
     },
-    info() {
+    step() {
       throw new Error('status --json must not use the interactive UI.');
     },
     warn() {
@@ -118,7 +124,7 @@ function rejectUi(): CliUi {
     note() {
       throw new Error('status --json must not use the interactive UI.');
     },
-    async text() {
+    async askQuestion() {
       throw new Error('status --json must not use the interactive UI.');
     },
     async password() {

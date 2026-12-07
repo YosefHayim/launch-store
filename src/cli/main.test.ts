@@ -28,8 +28,8 @@ test('runCli rejects an invalid platform with a usage error', async function inv
   }, /--platform needs ios or android/);
 });
 
-test('runCli rejects a missing config value', async function missingConfig(): Promise<void> {
-  await assert.rejects(function parseMissingConfig() {
+test('runCli rejects a missing config value', async function rejectMissingSettingsPath(): Promise<void> {
+  await assert.rejects(function parseMissingSettingsPath() {
     return runCli(['doctor', '--config']);
   }, /--config needs a path/);
 });

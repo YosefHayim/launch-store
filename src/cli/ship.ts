@@ -1,73 +1,73 @@
-import { loadConfig } from '../launch-settings.ts';
+import { loadLaunchSettings } from '../launch-settings.ts';
 import { planShip, ship } from '../ship.ts';
-import type { LaunchConfig, Platform } from '../launch-settings.ts';
+import type { LaunchSettings, Platform } from '../launch-settings.ts';
 import type { CliUi } from './ui.ts';
 
-export interface ShipCommandOptions {
+export interface ShipCommandRequest {
   ui: CliUi;
-  configPath?: string | undefined;
+  settingsPath?: string | undefined;
   platform?: Platform | undefined;
   yes: boolean;
   dryRun?: boolean;
 }
 
-export async function runShipCommand(options: ShipCommandOptions): Promise<void> {
-  const config = await loadConfig(options.configPath);
-  const platforms = resolvePlatforms(config, options.platform);
-  const isDryRun = options.dryRun == true;
+export async function runShipCommand(request: ShipCommandRequest): Promise<void> {
+  const settings = await loadLaunchSettings(request.settingsPath);
+  const platforms = pickPlatforms(settings, request.platform);
+  const isDryRun = request.dryRun == true;
 
   if (isDryRun) {
-    options.ui.intro('launch ship --dry-run');
+    request.ui.intro('launch ship --dry-run');
 
-    const plan = await planShip(config, platforms);
+    const plan = await planShip(settings, platforms);
 
     plan.steps.forEach(function printStep(step) {
-      options.ui.info(`${step.platform}: ${step.step} — ${step.detail}`);
+      request.ui.step(`${step.platform}: ${step.step} — ${step.detail}`);
     });
     plan.manualBlockers.forEach(function printBlocker(blocker) {
-      options.ui.warn(`${blocker.code}: ${blocker.label} — ${blocker.detail}`);
+      request.ui.warn(`${blocker.code}: ${blocker.label} — ${blocker.detail}`);
     });
-    options.ui.outro(`Dry run only. No builds, uploads, or store changes were made.`);
+    request.ui.outro(`Dry run only. No builds, uploads, or store changes were made.`);
 
     return;
   }
 
-  options.ui.intro('launch ship');
+  request.ui.intro('launch ship');
 
-  const results = await ship({
-    config,
+  const shipReports = await ship({
+    settings,
     platforms,
     dependencies: {
-      yes: options.yes,
+      yes: request.yes,
       confirmation: {
         async confirm(message) {
-          return options.ui.confirm(message);
+          return request.ui.confirm(message);
         },
       },
     },
   });
 
-  results.forEach(function printShipReport(result) {
-    options.ui.info(`${result.platform}: ${result.artifact}`);
-    result.details.forEach(function printDetail(detail) {
-      options.ui.info(`  - ${detail}`);
+  shipReports.forEach(function printShipReport(shipReport) {
+    request.ui.step(`${shipReport.platform}: ${shipReport.artifact}`);
+    shipReport.details.forEach(function printDetail(detail) {
+      request.ui.step(`  - ${detail}`);
     });
   });
 
-  const hasShippedIos = results.some(function isIosShip(result) {
-    return result.platform == 'ios';
+  const hasShippedIos = shipReports.some(function isIosShip(shipReport) {
+    return shipReport.platform == 'ios';
   });
 
   if (hasShippedIos) {
-    options.ui.outro('Shipped. Open App Store Connect to see review status.');
+    request.ui.outro('Shipped. Open App Store Connect to see review status.');
 
     return;
   }
 
-  options.ui.outro('Shipped. Open Google Play Console to see release status.');
+  request.ui.outro('Shipped. Open Google Play Console to see release status.');
 }
 
-function resolvePlatforms(config: LaunchConfig, requested: Platform | undefined): Platform[] {
+function pickPlatforms(settings: LaunchSettings, requested: Platform | undefined): Platform[] {
   const hasRequestedPlatform = requested != null;
 
   if (hasRequestedPlatform) {
@@ -75,13 +75,13 @@ function resolvePlatforms(config: LaunchConfig, requested: Platform | undefined)
   }
 
   const platforms: Platform[] = [];
-  const hasIosApp = config.ios != null;
+  const hasIosApp = settings.ios != null;
 
   if (hasIosApp) {
     platforms.push('ios');
   }
 
-  const hasAndroidApp = config.android != null;
+  const hasAndroidApp = settings.android != null;
 
   if (hasAndroidApp) {
     platforms.push('android');

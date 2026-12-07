@@ -2,18 +2,22 @@
 
 import { spawn } from 'node:child_process';
 
-export interface CommandOptions {
+export interface CommandRunSettings {
   cwd?: string;
-  env?: Record<string, string>;
+  environment?: Record<string, string>;
 }
 
-export interface CommandResult {
+export interface CommandStreams {
   stdout: string;
   stderr: string;
 }
 
 export interface CommandRunner {
-  run(command: string, args: readonly string[], options?: CommandOptions): Promise<CommandResult>;
+  run(
+    command: string,
+    commandArguments: readonly string[],
+    runSettings?: CommandRunSettings,
+  ): Promise<CommandStreams>;
 }
 
 export function commandError(command: string, code: number | null, stderr: string): Error {
@@ -40,11 +44,11 @@ export function commandExitCode(error: unknown): number | null {
 }
 
 export const systemRunner: CommandRunner = {
-  async run(command, args, options) {
-    return new Promise<CommandResult>(function settle(resolve, reject) {
-      const child = spawn(command, [...args], {
-        cwd: options?.cwd,
-        env: { ...process.env, ...options?.env },
+  async run(command, commandArguments, runSettings) {
+    return new Promise<CommandStreams>(function settle(resolve, reject) {
+      const child = spawn(command, [...commandArguments], {
+        cwd: runSettings?.cwd,
+        env: { ...process.env, ...runSettings?.environment },
       });
       let stdout = '';
       let stderr = '';

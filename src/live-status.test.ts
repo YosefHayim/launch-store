@@ -3,11 +3,11 @@ import { generateKeyPairSync } from 'node:crypto';
 import test from 'node:test';
 
 import type { AppleCredentials } from './apple/client.ts';
-import type { LaunchConfig } from './launch-settings.ts';
-import { readLiveStatus } from './live-status.ts';
+import type { LaunchSettings } from './launch-settings.ts';
+import { getLiveStatus } from './live-status.ts';
 import type { PlayEditClient } from './google-play.ts';
 
-const config: LaunchConfig = {
+const settings: LaunchSettings = {
   name: 'Demo',
   projectPath: '.',
   ios: {
@@ -28,7 +28,7 @@ const config: LaunchConfig = {
   },
 };
 
-test('readLiveStatus reads both stores without publishing', async function live(): Promise<void> {
+test('getLiveStatus reads both stores without publishing', async function live(): Promise<void> {
   const playCalls: string[] = [];
   const playClient: PlayEditClient = {
     edits: {
@@ -62,21 +62,21 @@ test('readLiveStatus reads both stores without publishing', async function live(
       },
     },
   };
-  const status = await readLiveStatus(config, {
+  const status = await getLiveStatus(settings, {
     appleCredentials: createCredentials(),
-    appleFetch: async function appleFetch(input): Promise<Response> {
-      const url = String(input);
+    appleFetch: async function appleFetch(requestTarget): Promise<Response> {
+      const url = String(requestTarget);
 
       const isAppLookup = url.includes('/apps?');
 
       if (isAppLookup) {
-        return documentResponse({ data: [{ id: 'app-1', attributes: { name: 'Demo' } }] });
+        return createDocumentReply({ data: [{ id: 'app-1', attributes: { name: 'Demo' } }] });
       }
 
       const isVersionList = url.includes('/appStoreVersions?');
 
       if (isVersionList) {
-        return documentResponse({
+        return createDocumentReply({
           data: [{ id: 'version-1', attributes: { versionString: '1.0.0' } }],
         });
       }
@@ -84,7 +84,7 @@ test('readLiveStatus reads both stores without publishing', async function live(
       const isBuildLookup = url.includes('/build?');
 
       if (isBuildLookup) {
-        return documentResponse({
+        return createDocumentReply({
           data: { id: 'build-2', attributes: { version: '2', processingState: 'VALID' } },
         });
       }
@@ -92,15 +92,15 @@ test('readLiveStatus reads both stores without publishing', async function live(
       const isReviewSubmissionList = url.includes('/reviewSubmissions?');
 
       if (isReviewSubmissionList) {
-        return documentResponse({ data: [] });
+        return createDocumentReply({ data: [] });
       }
 
-      return documentResponse({ data: [] }, 404);
+      return createDocumentReply({ data: [] }, 404);
     },
-    async googleServiceAccount() {
+    async loadServiceAccountKey() {
       return '{}';
     },
-    createPlayClient() {
+    createPlayEditClient() {
       return playClient;
     },
   });
@@ -121,7 +121,7 @@ function createCredentials(): AppleCredentials {
   return { keyId: 'KEY', issuerId: 'ISSUER', privateKey: pair.privateKey };
 }
 
-function documentResponse(document: unknown, status = 200): Response {
+function createDocumentReply(document: unknown, status = 200): Response {
   return new Response(JSON.stringify(document), {
     status,
     headers: { 'content-type': 'application/json' },

@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import { createAppleClient, type AppleClient, type AppleCredentials } from './apple/client.ts';
 import { systemRunner } from './command-runner.ts';
 import type { CommandRunner } from './command-runner.ts';
-import { readAppleCredentials, readGoogleCredentials } from './keychain.ts';
-import type { LaunchConfig } from './launch-settings.ts';
-import { pickErrorMessage, readJson, readObject, readText } from './unknown-fields.ts';
+import { loadAppleCredentials, loadGoogleCredentials } from './keychain.ts';
+import type { LaunchSettings } from './launch-settings.ts';
+import { pickErrorMessage, parseDocument, requireFields, pickString } from './unknown-fields.ts';
 
 export type CheckStatus = 'ok' | 'warn' | 'fail';
 
@@ -25,7 +25,7 @@ export interface DoctorDependencies {
   runner?: CommandRunner;
   appleCredentials?: AppleCredentials;
   appleFetch?: typeof fetch;
-  googleServiceAccount?: (packageName: string) => Promise<string>;
+  loadServiceAccountKey?: (packageName: string) => Promise<string>;
 }
 
 interface RoleProbe {
@@ -35,19 +35,19 @@ interface RoleProbe {
 }
 
 export async function runDoctor(
-  config: LaunchConfig,
+  settings: LaunchSettings,
   dependencies: DoctorDependencies = {},
 ): Promise<DoctorCheck[]> {
   const checks: DoctorCheck[] = [];
   const runner = dependencies.runner ?? systemRunner;
-  const iosApp = config.ios;
+  const iosApp = settings.ios;
   const hasIosApp = iosApp != null;
 
   if (hasIosApp) {
-    checks.push(await commandCheck('xcode', 'Xcode', 'xcodebuild', ['-version'], runner));
-    checks.push(await pathCheck('ios.project', 'iOS project', join(iosApp.projectPath, 'ios')));
+    checks.push(await checkCommand('xcode', 'Xcode', 'xcodebuild', ['-version'], runner));
+    checks.push(await checkFolder('ios.project', 'iOS project', join(iosApp.projectPath, 'ios')));
     checks.push(
-      ...(await appleStoreChecks(
+      ...(await checkAppleStoreAccess(
         iosApp.bundleId,
         dependencies.appleCredentials,
         dependencies.appleFetch,
@@ -64,27 +64,27 @@ export async function runDoctor(
     });
   }
 
-  const androidApp = config.android;
+  const androidApp = settings.android;
   const hasAndroidApp = androidApp != null;
 
   if (hasAndroidApp) {
-    checks.push(await commandCheck('java', 'Java', 'java', ['-version'], runner));
+    checks.push(await checkCommand('java', 'Java', 'java', ['-version'], runner));
     checks.push(
-      await pathCheck(
+      await checkFolder(
         'android.project',
         'Android project',
         join(androidApp.projectPath, 'android'),
       ),
     );
     checks.push(
-      await googleCredentialsCheck(androidApp.packageName, dependencies.googleServiceAccount),
+      await checkGoogleServiceAccount(androidApp.packageName, dependencies.loadServiceAccountKey),
     );
   }
 
   return checks;
 }
 
-async function commandCheck(
+async function checkCommand(
   code: string,
   label: string,
   command: string,
@@ -110,7 +110,7 @@ async function commandCheck(
   }
 }
 
-async function pathCheck(code: string, label: string, path: string): Promise<DoctorCheck> {
+async function checkFolder(code: string, label: string, path: string): Promise<DoctorCheck> {
   try {
     const pathStats = await stat(path);
     const isFolder = pathStats.isDirectory();
@@ -125,13 +125,13 @@ async function pathCheck(code: string, label: string, path: string): Promise<Doc
   }
 }
 
-async function appleStoreChecks(
+async function checkAppleStoreAccess(
   bundleId: string,
   suppliedCredentials: AppleCredentials | undefined,
   fetchImpl: typeof fetch | undefined,
 ): Promise<DoctorCheck[]> {
   try {
-    const credentials = suppliedCredentials ?? (await readAppleCredentials());
+    const credentials = suppliedCredentials ?? (await loadAppleCredentials());
     const client = await createAppleClient(credentials, fetchImpl);
     const app = await client.findApp(bundleId);
     const checks: DoctorCheck[] = [
@@ -144,8 +144,8 @@ async function appleStoreChecks(
       { code: 'apple.app', label: 'App Store app', status: 'ok', detail: bundleId },
     ];
     const probeChecks = await Promise.all(
-      roleProbes(app.id).map(function probeRole(probe) {
-        return roleProbe(client, probe);
+      listRoleProbes(app.id).map(function probeRole(probe) {
+        return checkRoleAccess(client, probe);
       }),
     );
 
@@ -162,7 +162,7 @@ async function appleStoreChecks(
   }
 }
 
-function roleProbes(appId: string): RoleProbe[] {
+function listRoleProbes(appId: string): RoleProbe[] {
   return [
     {
       code: 'apple.versions',
@@ -182,7 +182,7 @@ function roleProbes(appId: string): RoleProbe[] {
   ];
 }
 
-async function roleProbe(client: AppleClient, probe: RoleProbe): Promise<DoctorCheck> {
+async function checkRoleAccess(client: AppleClient, probe: RoleProbe): Promise<DoctorCheck> {
   try {
     await client.request('GET', probe.path);
 
@@ -197,17 +197,17 @@ async function roleProbe(client: AppleClient, probe: RoleProbe): Promise<DoctorC
   }
 }
 
-async function googleCredentialsCheck(
+async function checkGoogleServiceAccount(
   packageName: string,
-  loadServiceAccountKey: (packageName: string) => Promise<string> = readGoogleCredentials,
+  loadServiceAccountKey: (packageName: string) => Promise<string> = loadGoogleCredentials,
 ): Promise<DoctorCheck> {
   try {
     const serviceAccountKey = await loadServiceAccountKey(packageName);
-    const serviceAccountFields = readObject(
-      readJson(serviceAccountKey, 'Play service account'),
+    const serviceAccountFields = requireFields(
+      parseDocument(serviceAccountKey, 'Play service account'),
       'Play service account',
     );
-    const clientEmail = readText(serviceAccountFields, 'client_email');
+    const clientEmail = pickString(serviceAccountFields, 'client_email');
 
     return {
       code: 'google.serviceAccount',

@@ -6,40 +6,43 @@
 
 import { commandExitCode, systemRunner } from './command-runner.ts';
 import type { AppleCredentials } from './apple/client.ts';
-import { readJson, readObject, readText } from './unknown-fields.ts';
+import { parseDocument, requireFields, pickString } from './unknown-fields.ts';
 
 const SERVICE = 'launch';
-const ITEM_NOT_FOUND = 44;
+const KEYCHAIN_SECRET_MISSING_EXIT_CODE = 44;
 
 export interface SecretRunner {
-  run(command: string, args: readonly string[]): Promise<{ stdout: string; stderr: string }>;
+  run(
+    command: string,
+    commandArguments: readonly string[],
+  ): Promise<{ stdout: string; stderr: string }>;
 }
 
 export const systemSecretRunner: SecretRunner = {
-  run(command, args) {
+  run(command, commandArguments) {
     const isMacOs = process.platform == 'darwin';
 
     if (!isMacOs) {
       throw new Error('The keychain needs macOS. Use the LAUNCH_* environment variables instead.');
     }
 
-    return systemRunner.run(command, args);
+    return systemRunner.run(command, commandArguments);
   },
 };
 
-export async function readAppleCredentials(
+export async function loadAppleCredentials(
   runner: SecretRunner = systemSecretRunner,
-  env: NodeJS.ProcessEnv = process.env,
+  environment: NodeJS.ProcessEnv = process.env,
 ): Promise<AppleCredentials> {
-  const fromEnv = readAppleFromEnv(env);
+  const environmentCredentials = pickEnvironmentAppleCredentials(environment);
 
-  const hasEnvCredentials = fromEnv != null;
+  const hasEnvironmentCredentials = environmentCredentials != null;
 
-  if (hasEnvCredentials) {
-    return fromEnv;
+  if (hasEnvironmentCredentials) {
+    return environmentCredentials;
   }
 
-  const stored = await readRawItem(runner, 'apple');
+  const stored = await getKeychainSecret(runner, 'apple');
 
   const hasStoredCredentials = stored != null;
 
@@ -49,24 +52,24 @@ export async function readAppleCredentials(
     );
   }
 
-  return readAppleFromJson(stored);
+  return parseAppleCredentials(stored);
 }
 
 export async function saveAppleCredentials(
   credentials: AppleCredentials,
   runner: SecretRunner = systemSecretRunner,
 ): Promise<void> {
-  await writeRawItem(runner, 'apple', JSON.stringify(credentials));
+  await saveKeychainSecret(runner, 'apple', JSON.stringify(credentials));
 }
 
-export async function readGoogleCredentials(
+export async function loadGoogleCredentials(
   packageName: string,
   runner: SecretRunner = systemSecretRunner,
-  env: NodeJS.ProcessEnv = process.env,
+  environment: NodeJS.ProcessEnv = process.env,
 ): Promise<string> {
-  const value = await readGoogleValue(packageName, runner, env);
+  const serviceAccountKey = await findGoogleServiceAccountKey(packageName, runner, environment);
 
-  const hasServiceAccountKey = value != null && value.length > 0;
+  const hasServiceAccountKey = serviceAccountKey != null && serviceAccountKey.length > 0;
 
   if (!hasServiceAccountKey) {
     throw new Error(
@@ -74,41 +77,41 @@ export async function readGoogleCredentials(
     );
   }
 
-  readObject(readJson(value, 'Play service account'), 'Play service account');
+  requireFields(parseDocument(serviceAccountKey, 'Play service account'), 'Play service account');
 
-  return value;
+  return serviceAccountKey;
 }
 
 export async function saveGoogleCredentials(
   packageName: string,
-  serviceAccountJson: string,
+  serviceAccountKey: string,
   runner: SecretRunner = systemSecretRunner,
 ): Promise<void> {
-  readObject(readJson(serviceAccountJson, 'Play service account'), 'Play service account');
-  await writeRawItem(runner, `google:${packageName}`, serviceAccountJson);
+  requireFields(parseDocument(serviceAccountKey, 'Play service account'), 'Play service account');
+  await saveKeychainSecret(runner, `google:${packageName}`, serviceAccountKey);
 }
 
-function readAppleFromEnv(env: NodeJS.ProcessEnv): AppleCredentials | null {
-  const keyId = env['LAUNCH_APPLE_KEY_ID'];
-  const issuerId = env['LAUNCH_APPLE_ISSUER_ID'];
-  const privateKey = env['LAUNCH_APPLE_PRIVATE_KEY'];
+function pickEnvironmentAppleCredentials(environment: NodeJS.ProcessEnv): AppleCredentials | null {
+  const keyId = environment['LAUNCH_APPLE_KEY_ID'];
+  const issuerId = environment['LAUNCH_APPLE_ISSUER_ID'];
+  const privateKey = environment['LAUNCH_APPLE_PRIVATE_KEY'];
   const hasKeyId = keyId != null && keyId.length > 0;
   const hasIssuerId = issuerId != null && issuerId.length > 0;
   const hasPrivateKey = privateKey != null && privateKey.length > 0;
-  const hasAllEnvCredentials = hasKeyId && hasIssuerId && hasPrivateKey;
+  const hasAllEnvironmentCredentials = hasKeyId && hasIssuerId && hasPrivateKey;
 
-  if (!hasAllEnvCredentials) {
+  if (!hasAllEnvironmentCredentials) {
     return null;
   }
 
   return { keyId, issuerId, privateKey };
 }
 
-function readAppleFromJson(text: string): AppleCredentials {
-  const fields = readObject(readJson(text, 'Apple key'), 'Apple key');
-  const keyId = readText(fields, 'keyId');
-  const issuerId = readText(fields, 'issuerId');
-  const privateKey = readText(fields, 'privateKey');
+function parseAppleCredentials(savedCredentials: string): AppleCredentials {
+  const fields = requireFields(parseDocument(savedCredentials, 'Apple key'), 'Apple key');
+  const keyId = pickString(fields, 'keyId');
+  const issuerId = pickString(fields, 'issuerId');
+  const privateKey = pickString(fields, 'privateKey');
 
   const hasKeyId = keyId != null;
 
@@ -131,25 +134,29 @@ function readAppleFromJson(text: string): AppleCredentials {
   return { keyId, issuerId, privateKey };
 }
 
-async function readGoogleValue(
+async function findGoogleServiceAccountKey(
   packageName: string,
   runner: SecretRunner,
-  env: NodeJS.ProcessEnv,
+  environment: NodeJS.ProcessEnv,
 ): Promise<string | null> {
-  const serviceAccountFromEnv = env['LAUNCH_GOOGLE_SERVICE_ACCOUNT'];
+  const environmentServiceAccountKey = environment['LAUNCH_GOOGLE_SERVICE_ACCOUNT'];
 
-  const hasServiceAccountInEnv = serviceAccountFromEnv != null && serviceAccountFromEnv.length > 0;
+  const hasEnvironmentServiceAccountKey =
+    environmentServiceAccountKey != null && environmentServiceAccountKey.length > 0;
 
-  if (hasServiceAccountInEnv) {
-    return serviceAccountFromEnv;
+  if (hasEnvironmentServiceAccountKey) {
+    return environmentServiceAccountKey;
   }
 
-  return readRawItem(runner, `google:${packageName}`);
+  return getKeychainSecret(runner, `google:${packageName}`);
 }
 
-export async function readRawItem(runner: SecretRunner, account: string): Promise<string | null> {
+export async function getKeychainSecret(
+  runner: SecretRunner,
+  account: string,
+): Promise<string | null> {
   try {
-    const result = await runner.run('security', [
+    const securityCommand = await runner.run('security', [
       'find-generic-password',
       '-s',
       SERVICE,
@@ -158,11 +165,11 @@ export async function readRawItem(runner: SecretRunner, account: string): Promis
       '-w',
     ]);
 
-    return decodeSecret(result.stdout);
+    return decodeSecret(securityCommand.stdout);
   } catch (error) {
-    const isItemMissing = commandExitCode(error) == ITEM_NOT_FOUND;
+    const isSecretMissing = commandExitCode(error) == KEYCHAIN_SECRET_MISSING_EXIT_CODE;
 
-    if (isItemMissing) {
+    if (isSecretMissing) {
       return null;
     }
 
@@ -170,7 +177,7 @@ export async function readRawItem(runner: SecretRunner, account: string): Promis
   }
 }
 
-export async function writeRawItem(
+export async function saveKeychainSecret(
   runner: SecretRunner,
   account: string,
   secret: string,

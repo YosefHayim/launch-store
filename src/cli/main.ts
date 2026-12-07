@@ -6,9 +6,9 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import type { Platform } from '../launch-settings.ts';
-import { pickErrorMessage, readJson, readObject, readText } from '../unknown-fields.ts';
+import { pickErrorMessage, parseDocument, requireFields, pickString } from '../unknown-fields.ts';
 import { runDoctorCommand } from './doctor.ts';
-import { runInit } from './init.ts';
+import { runInitCommand } from './init.ts';
 import { type RolloutAction, runRolloutCommand } from './rollout.ts';
 import { runShipCommand } from './ship.ts';
 import { runStatusCommand } from './status.ts';
@@ -28,11 +28,11 @@ function isUsageError(error: unknown): boolean {
 }
 
 interface Flags {
-  config?: string;
+  settingsPath?: string;
   platform?: Platform;
   versionCode?: string;
   yes: boolean;
-  json: boolean;
+  isAgentReportRequested: boolean;
   live: boolean;
   readiness: boolean;
   dryRun: boolean;
@@ -51,7 +51,7 @@ export async function runCli(
   const hasNoCommand = command == null;
 
   if (hasNoCommand) {
-    out(help());
+    out(describeUsage());
 
     return;
   }
@@ -59,7 +59,7 @@ export async function runCli(
   const isHelpRequested = ['--help', '-h', 'help'].includes(command);
 
   if (isHelpRequested) {
-    out(help());
+    out(describeUsage());
 
     return;
   }
@@ -67,7 +67,7 @@ export async function runCli(
   const isVersionRequested = ['--version', '-v', 'version'].includes(command);
 
   if (isVersionRequested) {
-    out(readVersion());
+    out(loadPackageVersion());
 
     return;
   }
@@ -80,7 +80,7 @@ export async function runCli(
 
   if (isRolloutCommand) {
     // rollout takes an action word before its flags.
-    const rolloutAction = readRolloutAction(argv[1]);
+    const rolloutAction = parseRolloutAction(argv[1]);
     const flags = parseFlags(argv.slice(2));
 
     validateFlags(command, rolloutAction, flags);
@@ -89,8 +89,8 @@ export async function runCli(
       out,
       action: rolloutAction,
       yes: flags.yes,
-      json: flags.json,
-      configPath: flags.config,
+      isAgentReportRequested: flags.isAgentReportRequested,
+      settingsPath: flags.settingsPath,
       platform: flags.platform,
       versionCode: flags.versionCode,
     });
@@ -104,11 +104,16 @@ export async function runCli(
 
   switch (command) {
     case 'init':
-      await runInit({ ui });
+      await runInitCommand({ ui });
 
       return;
     case 'doctor':
-      await runDoctorCommand({ ui, out, json: flags.json, configPath: flags.config });
+      await runDoctorCommand({
+        ui,
+        out,
+        isAgentReportRequested: flags.isAgentReportRequested,
+        settingsPath: flags.settingsPath,
+      });
 
       return;
     case 'ship':
@@ -116,7 +121,7 @@ export async function runCli(
         ui,
         yes: flags.yes,
         dryRun: flags.dryRun,
-        configPath: flags.config,
+        settingsPath: flags.settingsPath,
         platform: flags.platform,
       });
 
@@ -125,10 +130,10 @@ export async function runCli(
       await runStatusCommand({
         ui,
         out,
-        json: flags.json,
+        isAgentReportRequested: flags.isAgentReportRequested,
         live: flags.live,
         readiness: flags.readiness,
-        configPath: flags.config,
+        settingsPath: flags.settingsPath,
       });
 
       return;
@@ -148,7 +153,7 @@ function isCommand(token: string): token is Command {
   }
 }
 
-function readRolloutAction(actionToken: string | undefined): RolloutAction {
+function parseRolloutAction(actionToken: string | undefined): RolloutAction {
   switch (actionToken) {
     case 'status':
     case 'hold':
@@ -163,7 +168,7 @@ function readRolloutAction(actionToken: string | undefined): RolloutAction {
 function parseFlags(flagTokens: readonly string[]): Flags {
   const flags: Flags = {
     yes: false,
-    json: false,
+    isAgentReportRequested: false,
     live: false,
     readiness: false,
     dryRun: false,
@@ -185,7 +190,7 @@ function parseFlags(flagTokens: readonly string[]): Flags {
         index += 1;
         break;
       case '--json':
-        flags.json = true;
+        flags.isAgentReportRequested = true;
         index += 1;
         break;
       case '--live':
@@ -201,18 +206,18 @@ function parseFlags(flagTokens: readonly string[]): Flags {
         index += 1;
         break;
       case '--config': {
-        const isConfigPathMissing = nextToken == null || nextToken.startsWith('--');
+        const isSettingsPathMissing = nextToken == null || nextToken.startsWith('--');
 
-        if (isConfigPathMissing) {
+        if (isSettingsPathMissing) {
           throw usageError('--config needs a path.');
         }
 
-        flags.config = nextToken;
+        flags.settingsPath = nextToken;
         index += 2;
         break;
       }
       case '--platform': {
-        const platform = readPlatform(nextToken);
+        const platform = parsePlatform(nextToken);
         const isPlatformMissing = platform == null;
 
         if (isPlatformMissing) {
@@ -247,15 +252,15 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
   const isStatusCommand = command == 'status';
   const isShipCommand = command == 'ship';
   const isRolloutCommand = command == 'rollout';
-  const canPrintJson = command == 'doctor' || isStatusCommand || isRolloutCommand;
+  const canPrintAgentReport = command == 'doctor' || isStatusCommand || isRolloutCommand;
   const canPickPlatform = isShipCommand || isRolloutCommand;
   const hasPlatform = flags.platform != null;
   const hasVersionCode = flags.versionCode != null;
   const isRolloutChange = rolloutAction != null && rolloutAction != 'status';
 
-  const isJsonUnavailable = flags.json && !canPrintJson;
+  const isAgentReportUnavailable = flags.isAgentReportRequested && !canPrintAgentReport;
 
-  if (isJsonUnavailable) {
+  if (isAgentReportUnavailable) {
     throw usageError(`--json is not available for ${command}.`);
   }
 
@@ -308,7 +313,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
   }
 }
 
-function readPlatform(platformToken: string | undefined): Platform | null {
+function parsePlatform(platformToken: string | undefined): Platform | null {
   switch (platformToken) {
     case 'ios':
     case 'android':
@@ -318,7 +323,7 @@ function readPlatform(platformToken: string | undefined): Platform | null {
   }
 }
 
-function help(): string {
+function describeUsage(): string {
   return `launch — ship mobile apps with as little store UI as possible
 
 Commands:
@@ -345,11 +350,11 @@ One-time UI: create an ASC API key, create the App Store app record, accept agre
 `;
 }
 
-function readVersion(): string {
+function loadPackageVersion(): string {
   const packagePath = fileURLToPath(new URL('../../package.json', import.meta.url));
-  const text = readFileSync(packagePath, 'utf8');
-  const fields = readObject(readJson(text, 'package.json'), 'package.json');
-  const version = readText(fields, 'version');
+  const packageFile = readFileSync(packagePath, 'utf8');
+  const fields = requireFields(parseDocument(packageFile, 'package.json'), 'package.json');
+  const version = pickString(fields, 'version');
   const hasVersion = version != null;
 
   if (!hasVersion) {
@@ -379,8 +384,9 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
 }
 
 // Node puts the launched script at argv[1]; compare it to this module URL.
-const entryPath = process.argv[1];
-const isLaunchedDirectly = entryPath != null && import.meta.url == pathToFileURL(entryPath).href;
+const launchedScriptPath = process.argv[1];
+const isLaunchedDirectly =
+  launchedScriptPath != null && import.meta.url == pathToFileURL(launchedScriptPath).href;
 
 if (isLaunchedDirectly) {
   await main();

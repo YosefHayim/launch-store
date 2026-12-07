@@ -6,8 +6,8 @@ import { basename } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 
 import type { AppleDocument, AppleResource } from './client.ts';
-import { readCreatedResource, readAttribute } from './client.ts';
-import { pickFields, readObject, readText } from '../unknown-fields.ts';
+import { pickCreatedResource, pickAttribute } from './client.ts';
+import { pickFields, requireFields, pickString } from '../unknown-fields.ts';
 
 const BUILD_POLL_ATTEMPTS = 30;
 const BUILD_POLL_INTERVAL_MILLISECONDS = 5000;
@@ -29,7 +29,7 @@ export interface AppleUploadClient {
   findBuild(appId: string, version: string, buildNumber: number): Promise<AppleResource | null>;
 }
 
-export interface UploadIosBuildInput {
+export interface IpaUploadRequest {
   appId: string;
   bundleId: string;
   version: string;
@@ -56,28 +56,28 @@ export interface ProcessedBuild {
  */
 export async function uploadIpa(
   client: AppleUploadClient,
-  input: UploadIosBuildInput,
+  uploadRequest: IpaUploadRequest,
   dependencies: UploadDependencies = {},
 ): Promise<void> {
   const created = await client.request('POST', '/buildUploads', {
     data: {
       type: 'buildUploads',
       attributes: {
-        cfBundleShortVersionString: input.version,
-        cfBundleVersion: String(input.buildNumber),
+        cfBundleShortVersionString: uploadRequest.version,
+        cfBundleVersion: String(uploadRequest.buildNumber),
         platform: 'IOS',
       },
-      relationships: { app: { data: { type: 'apps', id: input.appId } } },
+      relationships: { app: { data: { type: 'apps', id: uploadRequest.appId } } },
     },
   });
-  const buildUpload = readCreatedResource(created);
-  const fileSize = (await stat(input.ipaPath)).size;
+  const buildUpload = pickCreatedResource(created);
+  const fileSize = (await stat(uploadRequest.ipaPath)).size;
 
   const reserved = await client.request('POST', '/buildUploadFiles', {
     data: {
       type: 'buildUploadFiles',
       attributes: {
-        fileName: basename(input.ipaPath),
+        fileName: basename(uploadRequest.ipaPath),
         fileSize,
         assetType: 'ASSET',
         uti: 'com.apple.ipa',
@@ -87,9 +87,9 @@ export async function uploadIpa(
       },
     },
   });
-  const reservedFile = readCreatedResource(reserved);
+  const reservedFile = pickCreatedResource(reserved);
   // The reservation response contains the pre-signed PUT parts for the IPA.
-  const operations = readUploadOperations(reservedFile);
+  const operations = pickUploadOperations(reservedFile);
   const hasNoUploadParts = operations.length == 0;
 
   if (hasNoUploadParts) {
@@ -98,10 +98,10 @@ export async function uploadIpa(
 
   const uploadFetch = dependencies.fetchImpl ?? fetch;
 
-  await putAllChunks(operations, input.ipaPath, fileSize, uploadFetch);
+  await putAllChunks(operations, uploadRequest.ipaPath, fileSize, uploadFetch);
 
   const checksum = createHash('md5')
-    .update(await readFile(input.ipaPath))
+    .update(await readFile(uploadRequest.ipaPath))
     .digest('hex');
 
   // ASC expects the MD5 value inside the Checksums.file object.
@@ -135,17 +135,17 @@ export async function waitForBuild(
     // Each poll needs the previous result; parallel polling would not make sense.
     // biome-ignore lint/performance/noAwaitInLoops: polling is intentionally sequential.
     const build = await client.findBuild(appId, version, buildNumber);
-    const state = readAttribute(build, 'processingState');
-    const isBuildReady = build != null && state == 'VALID';
+    const processingStatus = pickAttribute(build, 'processingState');
+    const isBuildReady = build != null && processingStatus == 'VALID';
 
     if (isBuildReady) {
       return { id: build.id, version };
     }
 
-    const hasBuildFailed = state == 'FAILED' || state == 'INVALID';
+    const hasBuildFailed = processingStatus == 'FAILED' || processingStatus == 'INVALID';
 
     if (hasBuildFailed) {
-      throw new Error(`App Store Connect could not process the build (${state}).`);
+      throw new Error(`App Store Connect could not process the build (${processingStatus}).`);
     }
 
     await sleep(interval);
@@ -188,10 +188,10 @@ async function putChunk(
   }
 
   const chunk = await readFileRange(ipaPath, operation.offset, length);
-  let uploadResult: Response;
+  let partUploadReply: Response;
 
   try {
-    uploadResult = await fetchImpl(operation.url, {
+    partUploadReply = await fetchImpl(operation.url, {
       method: operation.method,
       headers: operation.headers,
       body: chunk,
@@ -200,10 +200,12 @@ async function putChunk(
     throw new Error(`Could not upload a build part to ${operation.url}.`, { cause: error });
   }
 
-  const isUploadAccepted = uploadResult.ok;
+  const isUploadAccepted = partUploadReply.ok;
 
   if (!isUploadAccepted) {
-    throw new Error(`App Store Connect build part upload failed (${String(uploadResult.status)}).`);
+    throw new Error(
+      `App Store Connect build part upload failed (${String(partUploadReply.status)}).`,
+    );
   }
 }
 
@@ -220,7 +222,7 @@ async function readFileRange(filePath: string, offset: number, length: number): 
   return chunk;
 }
 
-function readUploadOperations(resource: AppleResource): UploadOperation[] {
+function pickUploadOperations(resource: AppleResource): UploadOperation[] {
   const candidate = resource.attributes?.['uploadOperations'];
   const hasUploadOperations = Array.isArray(candidate);
 
@@ -228,12 +230,12 @@ function readUploadOperations(resource: AppleResource): UploadOperation[] {
     return [];
   }
 
-  return candidate.map(readUploadOperation);
+  return candidate.map(parseUploadOperation);
 }
 
-function readUploadOperation(entry: unknown): UploadOperation {
-  const fields = readObject(entry, 'App Store Connect upload part');
-  const url = readText(fields, 'url');
+function parseUploadOperation(candidate: unknown): UploadOperation {
+  const fields = requireFields(candidate, 'App Store Connect upload part');
+  const url = pickString(fields, 'url');
   const hasNoUrl = url == null;
 
   if (hasNoUrl) {
@@ -242,14 +244,14 @@ function readUploadOperation(entry: unknown): UploadOperation {
 
   return {
     url,
-    method: readText(fields, 'method') ?? 'PUT',
-    offset: readNumber(fields['offset']) ?? 0,
-    length: readNumber(fields['length']) ?? 0,
-    headers: readHeaders(fields['requestHeaders']),
+    method: pickString(fields, 'method') ?? 'PUT',
+    offset: pickNumber(fields['offset']) ?? 0,
+    length: pickNumber(fields['length']) ?? 0,
+    headers: parseUploadHeaders(fields['requestHeaders']),
   };
 }
 
-function readHeaders(candidate: unknown): Record<string, string> {
+function parseUploadHeaders(candidate: unknown): Record<string, string> {
   const headers: Record<string, string> = {};
   const hasHeaderList = Array.isArray(candidate);
 
@@ -265,19 +267,19 @@ function readHeaders(candidate: unknown): Record<string, string> {
       continue;
     }
 
-    const headerName = readText(headerFields, 'name');
-    const headerValue = readText(headerFields, 'value');
-    const hasNameAndValue = headerName != null && headerValue != null;
+    const headerName = pickString(headerFields, 'name');
+    const headerSetting = pickString(headerFields, 'value');
+    const hasCompleteHeader = headerName != null && headerSetting != null;
 
-    if (hasNameAndValue) {
-      headers[headerName] = headerValue;
+    if (hasCompleteHeader) {
+      headers[headerName] = headerSetting;
     }
   }
 
   return headers;
 }
 
-function readNumber(candidate: unknown): number | null {
+function pickNumber(candidate: unknown): number | null {
   const isNumber = typeof candidate == 'number';
 
   if (isNumber) {

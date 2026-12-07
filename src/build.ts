@@ -3,7 +3,7 @@
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { AndroidConfig, IosConfig } from './launch-settings.ts';
+import type { AndroidAppSettings, IosAppSettings } from './launch-settings.ts';
 import type { CommandRunner } from './command-runner.ts';
 import type { SigningAssets } from './apple/signing.ts';
 
@@ -13,16 +13,16 @@ interface NativeProject {
 }
 
 export async function compileIos(
-  app: IosConfig,
+  app: IosAppSettings,
   signing: SigningAssets,
   runner: CommandRunner,
 ): Promise<string> {
   const iosDirectory = join(app.projectPath, 'ios');
   const nativeProject = await findIosProject(iosDirectory);
-  const outputDirectory = join(app.projectPath, 'build', 'ios');
+  const ipaFolder = join(app.projectPath, 'build', 'ios');
   const archivePath = join(app.projectPath, 'build', `${app.scheme}.xcarchive`);
 
-  await mkdir(outputDirectory, { recursive: true });
+  await mkdir(ipaFolder, { recursive: true });
 
   const signingArguments = [
     'CODE_SIGN_STYLE=Manual',
@@ -50,11 +50,11 @@ export async function compileIos(
     { cwd: iosDirectory },
   );
 
-  const exportOptionsPath = join(outputDirectory, 'ExportOptions.plist');
+  const exportPlistPath = join(ipaFolder, 'ExportOptions.plist');
 
   await writeFile(
-    exportOptionsPath,
-    exportOptionsPlist(app.bundleId, signing.profileName, signing.teamId),
+    exportPlistPath,
+    createExportPlist(app.bundleId, signing.profileName, signing.teamId),
   );
 
   await runner.run(
@@ -64,50 +64,53 @@ export async function compileIos(
       '-archivePath',
       archivePath,
       '-exportOptionsPlist',
-      exportOptionsPath,
+      exportPlistPath,
       '-exportPath',
-      outputDirectory,
+      ipaFolder,
       ...signingArguments,
     ],
     { cwd: iosDirectory },
   );
 
-  const files = await readdir(outputDirectory);
+  const files = await readdir(ipaFolder);
   const ipa = files.find(function nameEndsWithIpa(name) {
     return name.endsWith('.ipa');
   });
   const ipaMissing = ipa == null;
 
   if (ipaMissing) {
-    throw new Error(`xcodebuild finished but no .ipa was found in ${outputDirectory}.`);
+    throw new Error(`xcodebuild finished but no .ipa was found in ${ipaFolder}.`);
   }
 
-  return join(outputDirectory, ipa);
+  return join(ipaFolder, ipa);
 }
 
-export async function compileAndroid(app: AndroidConfig, runner: CommandRunner): Promise<string> {
+export async function compileAndroid(
+  app: AndroidAppSettings,
+  runner: CommandRunner,
+): Promise<string> {
   const androidDirectory = join(app.projectPath, 'android');
 
   await runner.run('./gradlew', ['bundleRelease'], { cwd: androidDirectory });
 
-  const outputDirectory = join(androidDirectory, 'app', 'build', 'outputs', 'bundle', 'release');
-  const files = await readdir(outputDirectory);
+  const bundleFolder = join(androidDirectory, 'app', 'build', 'outputs', 'bundle', 'release');
+  const files = await readdir(bundleFolder);
   const aab = files.find(function nameEndsWithAab(name) {
     return name.endsWith('.aab');
   });
   const aabMissing = aab == null;
 
   if (aabMissing) {
-    throw new Error(`Gradle finished but no .aab was found in ${outputDirectory}.`);
+    throw new Error(`Gradle finished but no .aab was found in ${bundleFolder}.`);
   }
 
-  return join(outputDirectory, aab);
+  return join(bundleFolder, aab);
 }
 
 async function findIosProject(directory: string): Promise<NativeProject> {
   const entries = await readdir(directory, { withFileTypes: true });
-  const workspace = entries.find(function directoryEndsWithWorkspace(entry) {
-    return entry.isDirectory() && entry.name.endsWith('.xcworkspace');
+  const workspace = entries.find(function directoryEndsWithWorkspace(folder) {
+    return folder.isDirectory() && folder.name.endsWith('.xcworkspace');
   });
   const workspaceFound = workspace != null;
 
@@ -115,8 +118,8 @@ async function findIosProject(directory: string): Promise<NativeProject> {
     return { flag: '-workspace', name: workspace.name };
   }
 
-  const project = entries.find(function directoryEndsWithProject(entry) {
-    return entry.isDirectory() && entry.name.endsWith('.xcodeproj');
+  const project = entries.find(function directoryEndsWithProject(folder) {
+    return folder.isDirectory() && folder.name.endsWith('.xcodeproj');
   });
   const projectFound = project != null;
 
@@ -127,7 +130,7 @@ async function findIosProject(directory: string): Promise<NativeProject> {
   throw new Error(`No .xcworkspace or .xcodeproj was found in ${directory}.`);
 }
 
-function exportOptionsPlist(bundleId: string, profileName: string, teamId: string): string {
+function createExportPlist(bundleId: string, profileName: string, teamId: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -148,8 +151,8 @@ function exportOptionsPlist(bundleId: string, profileName: string, teamId: strin
 `;
 }
 
-function escapeXml(value: string): string {
-  return value
+function escapeXml(plainString: string): string {
+  return plainString
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')

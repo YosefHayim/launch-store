@@ -8,7 +8,7 @@ import type { AppleDocument, AppleReleaseClient } from './apple/client.ts';
 import type { SecretRunner } from './keychain.ts';
 import { ship } from './ship.ts';
 import type { CommandRunner } from './command-runner.ts';
-import type { LaunchConfig } from './launch-settings.ts';
+import type { LaunchSettings } from './launch-settings.ts';
 
 test('ship builds, uploads, attaches the build, and submits iOS', async function shipIos(): Promise<void> {
   const projectPath = await mkdtemp(join(tmpdir(), 'launch-ship-'));
@@ -65,16 +65,16 @@ test('ship builds, uploads, attaches the build, and submits iOS', async function
     async findBuild() {
       return { id: 'build-1', attributes: { processingState: 'VALID' } };
     },
-    async readPhasedRelease() {
+    async getPhasedRelease() {
       return null;
     },
-    async startPhasedRelease() {
+    async createPhasedRelease() {
       return { id: 'phased-1', state: 'INACTIVE' };
     },
-    async setPhasedReleaseState() {
+    async updatePhasedRelease() {
       return { id: 'phased-1', state: 'ACTIVE' };
     },
-    async readStoreState(appId, version) {
+    async getStoreStatus(appId, version) {
       return {
         appId,
         version,
@@ -108,12 +108,12 @@ test('ship builds, uploads, attaches the build, and submits iOS', async function
     },
   };
   const runner: CommandRunner = {
-    async run(command, args) {
-      const isIpaExport = command == 'xcodebuild' && args.includes('-exportArchive');
+    async run(command, commandArguments) {
+      const isIpaExport = command == 'xcodebuild' && commandArguments.includes('-exportArchive');
 
       if (isIpaExport) {
         // The output path follows the -exportPath flag name.
-        const exportPath = args[args.indexOf('-exportPath') + 1] ?? '';
+        const exportPath = commandArguments[commandArguments.indexOf('-exportPath') + 1] ?? '';
         await writeFile(join(exportPath, 'Demo.ipa'), 'ipa');
       }
 
@@ -121,15 +121,15 @@ test('ship builds, uploads, attaches the build, and submits iOS', async function
     },
   };
   const secrets: SecretRunner = {
-    async run(command, args) {
+    async run(command, commandArguments) {
       assert.equal(command, 'security');
       // The first arg selects the keychain action.
-      assert.equal(args[0], 'find-generic-password');
+      assert.equal(commandArguments[0], 'find-generic-password');
 
       return { stdout: `${Buffer.from('stored-p12').toString('base64')}\n`, stderr: '' };
     },
   };
-  const config: LaunchConfig = {
+  const settings: LaunchSettings = {
     name: 'Demo',
     projectPath,
     ios: {
@@ -141,8 +141,8 @@ test('ship builds, uploads, attaches the build, and submits iOS', async function
       projectPath,
     },
   };
-  const results = await ship({
-    config,
+  const shipReports = await ship({
+    settings,
     platforms: ['ios'],
     dependencies: {
       yes: true,
@@ -162,9 +162,9 @@ test('ship builds, uploads, attaches the build, and submits iOS', async function
     },
   });
 
-  assert.equal(results.length, 1);
+  assert.equal(shipReports.length, 1);
   // Only iOS shipped, so the first result is the iOS result.
-  assert.equal(results[0]?.submitted, true);
+  assert.equal(shipReports[0]?.submitted, true);
   assert.equal(reviewed, true);
 });
 
@@ -174,7 +174,7 @@ test('ship asks once and stops before side effects when approval is declined', a
   let commands = 0;
   await assert.rejects(function declinedShip() {
     return ship({
-      config: { name: 'Demo', projectPath },
+      settings: { name: 'Demo', projectPath },
       platforms: [],
       dependencies: {
         runner: {
@@ -204,8 +204,8 @@ test('ship asks once and stops before side effects when approval is declined', a
 
 test('ship --yes bypasses an injected confirmation handler', async function skipApproval(): Promise<void> {
   const projectPath = await mkdtemp(join(tmpdir(), 'launch-yes-'));
-  const results = await ship({
-    config: { name: 'Demo', projectPath },
+  const shipReports = await ship({
+    settings: { name: 'Demo', projectPath },
     platforms: [],
     dependencies: {
       yes: true,
@@ -220,5 +220,5 @@ test('ship --yes bypasses an injected confirmation handler', async function skip
     },
   });
 
-  assert.deepEqual(results, []);
+  assert.deepEqual(shipReports, []);
 });

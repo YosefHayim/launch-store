@@ -3,19 +3,24 @@
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 
-import { printConfig } from '../launch-settings.ts';
+import { createLaunchSettingsFileCode } from '../launch-settings.ts';
 import { saveAppleCredentials, saveGoogleCredentials, systemSecretRunner } from '../keychain.ts';
-import type { AndroidConfig, AppReleaseType, IosConfig, LaunchConfig } from '../launch-settings.ts';
+import type {
+  AndroidAppSettings,
+  AppReleaseType,
+  IosAppSettings,
+  LaunchSettings,
+} from '../launch-settings.ts';
 import type { CliUi } from './ui.ts';
 
-export interface InitOptions {
+export interface InitCommandRequest {
   ui: CliUi;
   cwd?: string;
 }
 
-export async function runInit(options: InitOptions): Promise<LaunchConfig> {
-  const ui = options.ui;
-  const cwd = options.cwd ?? process.cwd();
+export async function runInitCommand(request: InitCommandRequest): Promise<LaunchSettings> {
+  const ui = request.ui;
+  const cwd = request.cwd ?? process.cwd();
   const defaultName = basename(cwd);
 
   ui.intro('launch init');
@@ -25,26 +30,26 @@ export async function runInit(options: InitOptions): Promise<LaunchConfig> {
     { value: 'android', label: 'Android' },
     { value: 'both', label: 'iOS and Android', hint: 'recommended' },
   ]);
-  const name = await ui.text('Project name', defaultName);
-  const projectPath = await ui.text('Project root', '.');
-  const config: LaunchConfig = { name, projectPath };
+  const name = await ui.askQuestion('Project name', defaultName);
+  const projectPath = await ui.askQuestion('Project root', '.');
+  const settings: LaunchSettings = { name, projectPath };
 
   const wantsIos = ['ios', 'both'].includes(platformChoice);
 
   if (wantsIos) {
-    config.ios = await askIos(ui, name, projectPath);
+    settings.ios = await askIos(ui, name, projectPath);
   }
 
   const wantsAndroid = ['android', 'both'].includes(platformChoice);
 
   if (wantsAndroid) {
-    config.android = await askAndroid(ui, name, projectPath);
+    settings.android = await askAndroid(ui, name, projectPath);
   }
 
-  const configPath = resolve(cwd, 'launch.config.ts');
-  const configExists = await exists(configPath);
+  const settingsPath = resolve(cwd, 'launch.config.ts');
+  const hasSettingsFile = await exists(settingsPath);
 
-  if (configExists) {
+  if (hasSettingsFile) {
     const overwrite = await ui.confirm('launch.config.ts exists. Replace it?');
 
     if (!overwrite) {
@@ -52,37 +57,37 @@ export async function runInit(options: InitOptions): Promise<LaunchConfig> {
     }
   }
 
-  await writeFile(configPath, printConfig(config), 'utf8');
+  await writeFile(settingsPath, createLaunchSettingsFileCode(settings), 'utf8');
 
   ui.note(
     'One-time Apple UI: create the API key in Users and Access → Integrations, create the App Store app record, and accept agreements/tax/banking. launch doctor checks the rest.',
     'Before you ship',
   );
-  ui.outro(`Wrote ${configPath}`);
+  ui.outro(`Wrote ${settingsPath}`);
 
-  return config;
+  return settings;
 }
 
-async function askIos(ui: CliUi, name: string, projectPath: string): Promise<IosConfig> {
-  const bundleId = await ui.text('iOS bundle ID', `com.example.${safeName(name)}`);
-  const version = await ui.text('iOS version', '1.0.0');
+async function askIos(ui: CliUi, name: string, projectPath: string): Promise<IosAppSettings> {
+  const bundleId = await ui.askQuestion('iOS bundle ID', `com.example.${safeName(name)}`);
+  const version = await ui.askQuestion('iOS version', '1.0.0');
   const buildNumber = await askNumber(ui, 'First iOS build number', 1);
-  const scheme = await ui.text('Xcode scheme', safeName(name));
+  const scheme = await ui.askQuestion('Xcode scheme', safeName(name));
   const releaseChoice = await ui.select('Release after App Store approval?', [
     { value: 'afterApproval', label: 'Yes', hint: 'recommended' },
     { value: 'manual', label: 'No, release manually' },
   ]);
-  const releaseType = readReleaseTypeChoice(releaseChoice);
+  const releaseType = parseReleaseTypeChoice(releaseChoice);
 
-  ui.info('Apple API key');
-  const keyId = await ui.text('Key ID');
-  const issuerId = await ui.text('Issuer ID');
-  const keyInput = await ui.password('.p8 path or private key contents');
-  const privateKey = await readPathOrValue(keyInput);
+  ui.step('Apple API key');
+  const keyId = await ui.askQuestion('Key ID');
+  const issuerId = await ui.askQuestion('Issuer ID');
+  const privateKeyAnswer = await ui.password('.p8 path or private key contents');
+  const privateKey = await loadPathOrPastedSecret(privateKeyAnswer);
 
   await saveAppleCredentials({ keyId, issuerId, privateKey }, systemSecretRunner);
 
-  ui.info('Apple key saved in the macOS keychain.');
+  ui.step('Apple key saved in the macOS keychain.');
 
   return {
     name,
@@ -95,43 +100,54 @@ async function askIos(ui: CliUi, name: string, projectPath: string): Promise<Ios
   };
 }
 
-async function askAndroid(ui: CliUi, name: string, projectPath: string): Promise<AndroidConfig> {
-  const packageName = await ui.text('Android package name', `com.example.${safeName(name)}`);
-  const version = await ui.text('Android version name', '1.0.0');
+async function askAndroid(
+  ui: CliUi,
+  name: string,
+  projectPath: string,
+): Promise<AndroidAppSettings> {
+  const packageName = await ui.askQuestion('Android package name', `com.example.${safeName(name)}`);
+  const version = await ui.askQuestion('Android version name', '1.0.0');
   const versionCode = await askNumber(ui, 'First Android version code', 1);
-  const track = await ui.text('Play track', 'production');
-  const notes = await ui.text('Release notes for en-US (optional)', '');
-  const rolloutText = await ui.text('Staged rollout fraction (optional)', '');
+  const track = await ui.askQuestion('Play track', 'production');
+  const notes = await ui.askQuestion('Release notes for en-US (optional)', '');
+  const rolloutAnswer = await ui.askQuestion('Staged rollout fraction (optional)', '');
 
-  ui.info('Play service account');
-  const serviceAccountInput = await ui.password('service account JSON path or contents');
-  const serviceAccountJson = await readPathOrValue(serviceAccountInput);
+  ui.step('Play service account');
+  const serviceAccountAnswer = await ui.password('service account JSON path or contents');
+  const serviceAccountKey = await loadPathOrPastedSecret(serviceAccountAnswer);
 
-  await saveGoogleCredentials(packageName, serviceAccountJson, systemSecretRunner);
+  await saveGoogleCredentials(packageName, serviceAccountKey, systemSecretRunner);
 
-  ui.info('Play service account saved in the macOS keychain.');
+  ui.step('Play service account saved in the macOS keychain.');
 
-  const config: AndroidConfig = { name, packageName, version, versionCode, track, projectPath };
+  const androidSettings: AndroidAppSettings = {
+    name,
+    packageName,
+    version,
+    versionCode,
+    track,
+    projectPath,
+  };
 
   const hasReleaseNotes = notes.length > 0;
 
   if (hasReleaseNotes) {
-    config.releaseNotes = { 'en-US': notes };
+    androidSettings.releaseNotes = { 'en-US': notes };
   }
 
-  const rolloutFraction = readOptionalFraction(rolloutText);
+  const rolloutFraction = parseOptionalFraction(rolloutAnswer);
 
   const hasRolloutFraction = rolloutFraction != null;
 
   if (hasRolloutFraction) {
-    config.rolloutFraction = rolloutFraction;
+    androidSettings.rolloutFraction = rolloutFraction;
   }
 
-  return config;
+  return androidSettings;
 }
 
 async function askNumber(ui: CliUi, message: string, fallback: number): Promise<number> {
-  const answer = await ui.text(message, String(fallback));
+  const answer = await ui.askQuestion(message, String(fallback));
   const parsed = Number(answer);
   const isWholeNumberAboveZero = Number.isInteger(parsed) && parsed > 0;
 
@@ -142,15 +158,15 @@ async function askNumber(ui: CliUi, message: string, fallback: number): Promise<
   return parsed;
 }
 
-async function readPathOrValue(value: string): Promise<string> {
-  const path = resolve(value);
+async function loadPathOrPastedSecret(pathOrSecret: string): Promise<string> {
+  const path = resolve(pathOrSecret);
   const pathExists = await exists(path);
 
   if (pathExists) {
     return readFile(path, 'utf8');
   }
 
-  return value;
+  return pathOrSecret;
 }
 
 async function exists(path: string): Promise<boolean> {
@@ -163,7 +179,7 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-function readReleaseTypeChoice(choice: string): AppReleaseType {
+function parseReleaseTypeChoice(choice: string): AppReleaseType {
   const isManualRelease = choice == 'manual';
 
   if (isManualRelease) {
@@ -173,14 +189,14 @@ function readReleaseTypeChoice(choice: string): AppReleaseType {
   return 'afterApproval';
 }
 
-function readOptionalFraction(value: string): number | null {
-  const isFractionSkipped = value.length == 0;
+function parseOptionalFraction(fractionAnswer: string): number | null {
+  const isFractionSkipped = fractionAnswer.length == 0;
 
   if (isFractionSkipped) {
     return null;
   }
 
-  const fraction = Number(value);
+  const fraction = Number(fractionAnswer);
   const isFractionBetweenZeroAndOne = Number.isFinite(fraction) && fraction > 0 && fraction < 1;
 
   if (!isFractionBetweenZeroAndOne) {
@@ -190,7 +206,7 @@ function readOptionalFraction(value: string): number | null {
   return fraction;
 }
 
-function safeName(value: string): string {
+function safeName(appName: string): string {
   // Matches each run of characters that is not a lowercase letter or digit.
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, '');
+  return appName.toLowerCase().replace(/[^a-z0-9]+/g, '');
 }

@@ -1,10 +1,10 @@
 // Parse unknown values at trust boundaries without type assertions.
 
-export function readJson(text: string, label: string): unknown {
+export function parseDocument(serializedDocument: string, label: string): unknown {
   try {
-    const value: unknown = JSON.parse(text);
+    const parsedDocument: unknown = JSON.parse(serializedDocument);
 
-    return value;
+    return parsedDocument;
   } catch (error) {
     throw new Error(`${label} is not valid JSON.`, { cause: error });
   }
@@ -21,8 +21,8 @@ export function pickFields(candidate: unknown): Record<string, unknown> | null {
   return Object.fromEntries(Object.entries(candidate));
 }
 
-export function readObject(value: unknown, label: string): Record<string, unknown> {
-  const fields = pickFields(value);
+export function requireFields(candidate: unknown, label: string): Record<string, unknown> {
+  const fields = pickFields(candidate);
   const isNotObject = fields == null;
 
   if (isNotObject) {
@@ -42,14 +42,14 @@ export function pickErrorMessage(error: unknown): string {
   return String(error);
 }
 
-export function readText(fields: Record<string, unknown>, name: string): string | null {
-  const value = fields[name];
+export function pickString(fields: Record<string, unknown>, name: string): string | null {
+  const candidate = fields[name];
 
-  const isNonEmptyText = typeof value == 'string' && value.length > 0;
+  const isNonEmptyString = typeof candidate == 'string' && candidate.length > 0;
 
-  if (!isNonEmptyText) {
+  if (!isNonEmptyString) {
     return null;
   }
 
-  return value;
+  return candidate;
 }

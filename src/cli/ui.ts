@@ -23,13 +23,13 @@ export interface PromptOption {
 export interface CliUi {
   intro(message: string): void;
   outro(message: string): void;
-  info(message: string): void;
+  step(message: string): void;
   warn(message: string): void;
   error(message: string): void;
   note(message: string, title?: string): void;
-  text(message: string, initialValue?: string): Promise<string>;
+  askQuestion(message: string, suggestedAnswer?: string): Promise<string>;
   password(message: string): Promise<string>;
-  select(message: string, options: readonly PromptOption[]): Promise<string>;
+  select(message: string, choices: readonly PromptOption[]): Promise<string>;
   confirm(message: string): Promise<boolean>;
 }
 
@@ -37,7 +37,7 @@ export function createCliUi(): CliUi {
   return {
     intro: showIntro,
     outro: showOutro,
-    info(message) {
+    step(message) {
       log.step(message);
     },
     warn(message) {
@@ -47,7 +47,7 @@ export function createCliUi(): CliUi {
       log.error(message);
     },
     note: showNote,
-    text: askText,
+    askQuestion,
     password: askPassword,
     select: askSelect,
     confirm: askConfirm,
@@ -66,32 +66,32 @@ function showNote(message: string, title?: string): void {
   note(message, title);
 }
 
-async function askText(message: string, initialValue?: string): Promise<string> {
+async function askQuestion(message: string, suggestedAnswer?: string): Promise<string> {
   assertInteractive('text prompt');
-  const textPrompt: TextOptions = { message };
-  const hasSuggestedAnswer = initialValue != null;
+  const questionPrompt: TextOptions = { message };
+  const hasSuggestedAnswer = suggestedAnswer != null;
 
   if (hasSuggestedAnswer) {
-    textPrompt.initialValue = initialValue;
+    questionPrompt.initialValue = suggestedAnswer;
   }
 
-  const answer = await text(textPrompt);
+  const answer = await text(questionPrompt);
 
-  return readTextAnswer(answer, message);
+  return requireTypedAnswer(answer, message);
 }
 
 async function askPassword(message: string): Promise<string> {
   assertInteractive('password prompt');
   const answer = await password({ message });
 
-  return readTextAnswer(answer, message);
+  return requireTypedAnswer(answer, message);
 }
 
-async function askSelect(message: string, options: readonly PromptOption[]): Promise<string> {
+async function askSelect(message: string, choices: readonly PromptOption[]): Promise<string> {
   assertInteractive('select prompt');
   const answer = await select({
     message,
-    options: options.map(function createClackOption(option) {
+    options: choices.map(function createClackOption(option) {
       const hasHint = option.hint != null;
 
       if (hasHint) {
@@ -102,14 +102,14 @@ async function askSelect(message: string, options: readonly PromptOption[]): Pro
     }),
   });
 
-  return readTextAnswer(answer, message);
+  return requireTypedAnswer(answer, message);
 }
 
 async function askConfirm(message: string): Promise<boolean> {
   assertInteractive('confirmation');
   const answer = await confirm({ message });
 
-  return readBooleanAnswer(answer, message);
+  return requireYesNoAnswer(answer, message);
 }
 
 function assertInteractive(kind: string): void {
@@ -120,19 +120,19 @@ function assertInteractive(kind: string): void {
   }
 }
 
-function readTextAnswer(answer: unknown, label: string): string {
+function requireTypedAnswer(answer: unknown, label: string): string {
   rejectCancellation(answer, label);
 
-  const isNonEmptyText = typeof answer == 'string' && answer.length > 0;
+  const isNonEmptyAnswer = typeof answer == 'string' && answer.length > 0;
 
-  if (!isNonEmptyText) {
+  if (!isNonEmptyAnswer) {
     throw new Error(`Expected text at ${label}.`);
   }
 
   return answer;
 }
 
-function readBooleanAnswer(answer: unknown, label: string): boolean {
+function requireYesNoAnswer(answer: unknown, label: string): boolean {
   rejectCancellation(answer, label);
 
   const isBooleanAnswer = typeof answer == 'boolean';

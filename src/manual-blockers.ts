@@ -1,7 +1,7 @@
 // Manual store steps that the public APIs cannot perform.
 
 import type { DoctorCheck } from './doctor.ts';
-import type { LaunchConfig } from './launch-settings.ts';
+import type { LaunchSettings } from './launch-settings.ts';
 
 export interface ManualBlocker {
   code: string;
@@ -28,33 +28,33 @@ export const PLAY_ROLLOUT_SCHEDULE: ManualBlocker = {
   source: 'https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/update',
 };
 
-export function manualBlockersFor(
-  config: LaunchConfig,
+export function listManualBlockers(
+  settings: LaunchSettings,
   checks: readonly DoctorCheck[] = [],
 ): ManualBlocker[] {
-  const resolved = new Set(
+  const passingCheckCodes = new Set(
     checks
       .filter(function isResolved(check) {
         return check.status == 'ok';
       })
-      .map(function readCode(check) {
+      .map(function pickCheckCode(check) {
         return check.code;
       }),
   );
 
-  return catalogFor(config).filter(function isUnresolved(blocker) {
+  return listBlockersForSettings(settings).filter(function isUnresolved(blocker) {
     const checkCode = RESOLVED_BY_CHECK[blocker.code];
 
-    const isResolvedByPassingCheck = checkCode != null && resolved.has(checkCode);
+    const isResolvedByPassingCheck = checkCode != null && passingCheckCodes.has(checkCode);
 
     return !isResolvedByPassingCheck;
   });
 }
 
-function catalogFor(config: LaunchConfig): ManualBlocker[] {
+function listBlockersForSettings(settings: LaunchSettings): ManualBlocker[] {
   const blockers: ManualBlocker[] = [];
 
-  const hasIosApp = config.ios != null;
+  const hasIosApp = settings.ios != null;
 
   if (hasIosApp) {
     blockers.push(
@@ -107,7 +107,7 @@ function catalogFor(config: LaunchConfig): ManualBlocker[] {
     );
   }
 
-  const hasAndroidApp = config.android != null;
+  const hasAndroidApp = settings.android != null;
 
   if (hasAndroidApp) {
     blockers.push(

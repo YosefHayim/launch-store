@@ -5,11 +5,11 @@ import type { ReadStream } from 'node:fs';
 
 import { androidpublisher, auth } from '@googleapis/androidpublisher';
 
-import type { AndroidConfig } from './launch-settings.ts';
-import { readJson, readObject, readText } from './unknown-fields.ts';
+import type { AndroidAppSettings } from './launch-settings.ts';
+import { parseDocument, requireFields, pickString } from './unknown-fields.ts';
 
-export interface PlayReleaseInput {
-  app: AndroidConfig;
+export interface PlayReleaseRequest {
+  app: AndroidAppSettings;
   aabPath: string;
 }
 
@@ -32,7 +32,7 @@ export interface PlayTrackStatus {
 
 export type PlayRolloutStatus = 'halted' | 'resume' | 'completed';
 
-export interface PlayRolloutInput {
+export interface PlayRolloutRequest {
   packageName: string;
   track: string;
   status: PlayRolloutStatus;
@@ -42,14 +42,14 @@ export interface PlayRolloutInput {
 export interface PlayEditClient {
   edits: {
     /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/insert */
-    insert(params: { packageName: string }): Promise<{ data: { id?: string | null } }>;
+    insert(appPackage: { packageName: string }): Promise<{ data: { id?: string | null } }>;
 
     /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/validate */
-    validate(params: { packageName: string; editId: string }): Promise<unknown>;
+    validate(editToValidate: { packageName: string; editId: string }): Promise<unknown>;
 
     bundles: {
       /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.bundles/upload */
-      upload(params: {
+      upload(bundleUpload: {
         packageName: string;
         editId: string;
         media: { mimeType: string; body: ReadStream };
@@ -58,14 +58,14 @@ export interface PlayEditClient {
 
     tracks: {
       /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/get */
-      get(params: {
+      get(trackLookup: {
         packageName: string;
         editId: string;
         track: string;
       }): Promise<{ data: unknown }>;
 
       /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/update */
-      update(params: {
+      update(trackUpdate: {
         packageName: string;
         editId: string;
         track: string;
@@ -77,7 +77,7 @@ export interface PlayEditClient {
     };
 
     /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/commit */
-    commit(params: {
+    commit(editCommit: {
       packageName: string;
       editId: string;
       changesInReviewBehavior: 'ERROR_IF_IN_REVIEW';
@@ -86,7 +86,7 @@ export interface PlayEditClient {
 }
 
 export function createPlayClient(serviceAccountKey: string): PlayEditClient {
-  const credentials = readServiceAccount(serviceAccountKey);
+  const credentials = parseServiceAccountKey(serviceAccountKey);
   const googleAuth = new auth.GoogleAuth({
     credentials,
     scopes: ['https://www.googleapis.com/auth/androidpublisher'],
@@ -96,27 +96,27 @@ export function createPlayClient(serviceAccountKey: string): PlayEditClient {
   // Adapt overloaded SDK methods to the one call shape this CLI uses.
   return {
     edits: {
-      async insert(params) {
-        return client.edits.insert(params);
+      async insert(appPackage) {
+        return client.edits.insert(appPackage);
       },
-      async validate(params) {
-        await client.edits.validate(params);
+      async validate(editToValidate) {
+        await client.edits.validate(editToValidate);
       },
       bundles: {
-        async upload(params) {
-          return client.edits.bundles.upload(params);
+        async upload(bundleUpload) {
+          return client.edits.bundles.upload(bundleUpload);
         },
       },
       tracks: {
-        async get(params) {
-          return client.edits.tracks.get(params);
+        async get(trackLookup) {
+          return client.edits.tracks.get(trackLookup);
         },
-        async update(params) {
-          await client.edits.tracks.update(params);
+        async update(trackUpdate) {
+          await client.edits.tracks.update(trackUpdate);
         },
       },
-      async commit(params) {
-        await client.edits.commit(params);
+      async commit(editCommit) {
+        await client.edits.commit(editCommit);
       },
     },
   };
@@ -126,7 +126,7 @@ export function createPlayClient(serviceAccountKey: string): PlayEditClient {
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/insert
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/get
  */
-export async function readPlayTrack(
+export async function getPlayTrack(
   client: PlayEditClient,
   packageName: string,
   track: string,
@@ -134,7 +134,7 @@ export async function readPlayTrack(
   // A read opens an edit but never validates, commits, or publishes it.
   const edit = await client.edits.insert({ packageName });
 
-  return readTrackState(client, packageName, requireEditId(edit), track);
+  return getTrackInEdit(client, packageName, requireEditId(edit), track);
 }
 
 /**
@@ -146,14 +146,20 @@ export async function readPlayTrack(
  */
 export async function setPlayRollout(
   client: PlayEditClient,
-  input: PlayRolloutInput,
+  rolloutRequest: PlayRolloutRequest,
 ): Promise<PlayTrackStatus> {
-  const edit = await client.edits.insert({ packageName: input.packageName });
+  const edit = await client.edits.insert({ packageName: rolloutRequest.packageName });
   const editId = requireEditId(edit);
-  const current = await readTrackState(client, input.packageName, editId, input.track);
+  const current = await getTrackInEdit(
+    client,
+    rolloutRequest.packageName,
+    editId,
+    rolloutRequest.track,
+  );
   const target = current.releases.find(function isTarget(release) {
     const hasRequestedVersionCode =
-      input.versionCode == null || release.versionCodes.includes(input.versionCode);
+      rolloutRequest.versionCode == null ||
+      release.versionCodes.includes(rolloutRequest.versionCode);
     const isRollout = release.status == 'inProgress' || release.status == 'halted';
 
     return hasRequestedVersionCode && isRollout;
@@ -161,10 +167,10 @@ export async function setPlayRollout(
   const hasNoTarget = target == null;
 
   if (hasNoTarget) {
-    throw new Error(`No active rollout on the ${input.track} track to change.`);
+    throw new Error(`No active rollout on the ${rolloutRequest.track} track to change.`);
   }
 
-  const desiredStatus = resolvePlayStatus(input.status, target);
+  const desiredStatus = pickNextPlayStatus(rolloutRequest.status, target);
   const releases = current.releases.map(function changeStatus(release) {
     const isTargetRelease = release == target;
 
@@ -176,14 +182,14 @@ export async function setPlayRollout(
   });
 
   await client.edits.tracks.update({
-    packageName: input.packageName,
+    packageName: rolloutRequest.packageName,
     editId,
     track: current.track,
     requestBody: { track: current.track, releases },
   });
-  await client.edits.validate({ packageName: input.packageName, editId });
+  await client.edits.validate({ packageName: rolloutRequest.packageName, editId });
   await client.edits.commit({
-    packageName: input.packageName,
+    packageName: rolloutRequest.packageName,
     editId,
     changesInReviewBehavior: 'ERROR_IF_IN_REVIEW',
   });
@@ -191,7 +197,7 @@ export async function setPlayRollout(
   return { track: current.track, releases };
 }
 
-function resolvePlayStatus(
+function pickNextPlayStatus(
   status: PlayRolloutStatus,
   release: PlayRelease,
 ): 'halted' | 'inProgress' | 'completed' {
@@ -222,22 +228,22 @@ function requireEditId(edit: { data: { id?: string | null } }): string {
   return editId;
 }
 
-async function readTrackState(
+async function getTrackInEdit(
   client: PlayEditClient,
   packageName: string,
   editId: string,
   track: string,
 ): Promise<PlayTrackStatus> {
-  const trackResult = await client.edits.tracks.get({ packageName, editId, track });
-  const fields = readObject(trackResult.data, 'Play track');
+  const trackReply = await client.edits.tracks.get({ packageName, editId, track });
+  const fields = requireFields(trackReply.data, 'Play track');
 
   return {
-    track: readText(fields, 'track') ?? track,
-    releases: readPlayReleases(fields['releases']),
+    track: pickString(fields, 'track') ?? track,
+    releases: parsePlayReleases(fields['releases']),
   };
 }
 
-function readPlayReleases(candidate: unknown): PlayRelease[] {
+function parsePlayReleases(candidate: unknown): PlayRelease[] {
   const releases: PlayRelease[] = [];
   const hasReleaseList = Array.isArray(candidate);
 
@@ -246,7 +252,7 @@ function readPlayReleases(candidate: unknown): PlayRelease[] {
   }
 
   for (const listedRelease of candidate) {
-    const release = readPlayRelease(listedRelease);
+    const release = parsePlayRelease(listedRelease);
     const hasRelease = release != null;
 
     if (hasRelease) {
@@ -266,33 +272,33 @@ function readPlayReleases(candidate: unknown): PlayRelease[] {
  */
 export async function releaseToPlay(
   client: PlayEditClient,
-  input: PlayReleaseInput,
+  releaseRequest: PlayReleaseRequest,
 ): Promise<string> {
-  const edit = await client.edits.insert({ packageName: input.app.packageName });
+  const edit = await client.edits.insert({ packageName: releaseRequest.app.packageName });
   const editId = requireEditId(edit);
 
   const uploaded = await client.edits.bundles.upload({
-    packageName: input.app.packageName,
+    packageName: releaseRequest.app.packageName,
     editId,
-    media: { mimeType: 'application/octet-stream', body: createReadStream(input.aabPath) },
+    media: { mimeType: 'application/octet-stream', body: createReadStream(releaseRequest.aabPath) },
   });
   // Play assigns the version code from the bundle; config is the fallback.
-  const versionCode = uploaded.data.versionCode ?? input.app.versionCode;
+  const versionCode = uploaded.data.versionCode ?? releaseRequest.app.versionCode;
 
   await client.edits.tracks.update({
-    packageName: input.app.packageName,
+    packageName: releaseRequest.app.packageName,
     editId,
-    track: input.app.track,
+    track: releaseRequest.app.track,
     requestBody: {
-      track: input.app.track,
-      releases: readTrackReleases(input.app, versionCode),
+      track: releaseRequest.app.track,
+      releases: createTrackReleases(releaseRequest.app, versionCode),
     },
   });
 
-  await client.edits.validate({ packageName: input.app.packageName, editId });
+  await client.edits.validate({ packageName: releaseRequest.app.packageName, editId });
 
   await client.edits.commit({
-    packageName: input.app.packageName,
+    packageName: releaseRequest.app.packageName,
     editId,
     changesInReviewBehavior: 'ERROR_IF_IN_REVIEW',
   });
@@ -300,10 +306,10 @@ export async function releaseToPlay(
   return String(versionCode);
 }
 
-function readTrackReleases(app: AndroidConfig, versionCode: number): PlayRelease[] {
+function createTrackReleases(app: AndroidAppSettings, versionCode: number): PlayRelease[] {
   const release: PlayRelease = {
     versionCodes: [String(versionCode)],
-    status: readReleaseStatus(app),
+    status: pickReleaseStatus(app),
   };
   const rolloutFraction = app.rolloutFraction;
   const hasRolloutFraction = rolloutFraction != null;
@@ -327,7 +333,7 @@ function readTrackReleases(app: AndroidConfig, versionCode: number): PlayRelease
   return [release];
 }
 
-function readReleaseStatus(app: AndroidConfig): string {
+function pickReleaseStatus(app: AndroidAppSettings): string {
   const isStagedRollout = app.rolloutFraction != null;
 
   if (isStagedRollout) {
@@ -337,9 +343,9 @@ function readReleaseStatus(app: AndroidConfig): string {
   return 'completed';
 }
 
-function readPlayRelease(candidate: unknown): PlayRelease | null {
-  const fields = readObject(candidate, 'Play release');
-  const status = readText(fields, 'status');
+function parsePlayRelease(candidate: unknown): PlayRelease | null {
+  const fields = requireFields(candidate, 'Play release');
+  const status = pickString(fields, 'status');
   const versionCodes = fields['versionCodes'];
   const hasStatusAndVersionCodes = status != null && Array.isArray(versionCodes);
 
@@ -349,7 +355,7 @@ function readPlayRelease(candidate: unknown): PlayRelease | null {
 
   const release: PlayRelease = {
     status,
-    versionCodes: readVersionCodes(versionCodes),
+    versionCodes: pickVersionCodes(versionCodes),
   };
   const fraction = fields['userFraction'];
   const isStagedFraction = typeof fraction == 'number' && fraction > 0 && fraction < 1;
@@ -362,13 +368,13 @@ function readPlayRelease(candidate: unknown): PlayRelease | null {
   const hasReleaseNoteList = Array.isArray(releaseNotes);
 
   if (hasReleaseNoteList) {
-    release.releaseNotes = readPlayReleaseNotes(releaseNotes);
+    release.releaseNotes = parsePlayReleaseNotes(releaseNotes);
   }
 
   return release;
 }
 
-function readVersionCodes(candidates: readonly unknown[]): string[] {
+function pickVersionCodes(candidates: readonly unknown[]): string[] {
   const versionCodes: string[] = [];
 
   for (const candidate of candidates) {
@@ -382,13 +388,13 @@ function readVersionCodes(candidates: readonly unknown[]): string[] {
   return versionCodes;
 }
 
-function readPlayReleaseNotes(candidates: readonly unknown[]): PlayReleaseNotes[] {
+function parsePlayReleaseNotes(candidates: readonly unknown[]): PlayReleaseNotes[] {
   const notes: PlayReleaseNotes[] = [];
 
   for (const candidate of candidates) {
-    const fields = readObject(candidate, 'Play release note');
-    const language = readText(fields, 'language');
-    const releaseNote = readText(fields, 'text');
+    const fields = requireFields(candidate, 'Play release note');
+    const language = pickString(fields, 'language');
+    const releaseNote = pickString(fields, 'text');
     const hasLanguageAndNote = language != null && releaseNote != null;
 
     if (hasLanguageAndNote) {
@@ -399,14 +405,14 @@ function readPlayReleaseNotes(candidates: readonly unknown[]): PlayReleaseNotes[
   return notes;
 }
 
-function readServiceAccount(serviceAccountKey: string): {
+function parseServiceAccountKey(serviceAccountKey: string): {
   client_email: string;
   private_key: string;
 } {
   const label = 'Play service account';
-  const fields = readObject(readJson(serviceAccountKey, label), label);
-  const clientEmail = readText(fields, 'client_email');
-  const privateKey = readText(fields, 'private_key');
+  const fields = requireFields(parseDocument(serviceAccountKey, label), label);
+  const clientEmail = pickString(fields, 'client_email');
+  const privateKey = pickString(fields, 'private_key');
   const hasEmailAndKey = clientEmail != null && privateKey != null;
 
   if (!hasEmailAndKey) {

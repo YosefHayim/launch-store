@@ -3,16 +3,16 @@ import test from 'node:test';
 
 import type {
   AppleDocument,
-  AppleLiveState,
+  AppleLiveStatus,
   ApplePhasedRelease,
   AppleReleaseClient,
   AppleResource,
 } from './apple/client.ts';
 import type { PlayEditClient } from './google-play.ts';
 import { changeRollout } from './rollout.ts';
-import type { LaunchConfig } from './launch-settings.ts';
+import type { LaunchSettings } from './launch-settings.ts';
 
-const config: LaunchConfig = {
+const settings: LaunchSettings = {
   name: 'Demo',
   projectPath: '.',
   ios: {
@@ -40,10 +40,10 @@ test('changeRollout schedules an Apple phased release once', async function sche
   const dependencies = {
     appleClient: {
       ...client,
-      async readPhasedRelease() {
+      async getPhasedRelease() {
         return existing;
       },
-      async startPhasedRelease() {
+      async createPhasedRelease() {
         calls.push('start');
         existing = { id: 'phased-1', state: 'INACTIVE' };
 
@@ -51,8 +51,8 @@ test('changeRollout schedules an Apple phased release once', async function sche
       },
     },
   };
-  const first = await changeRollout(config, 'schedule', 'ios', dependencies);
-  const second = await changeRollout(config, 'schedule', 'ios', dependencies);
+  const first = await changeRollout(settings, 'schedule', 'ios', dependencies);
+  const second = await changeRollout(settings, 'schedule', 'ios', dependencies);
 
   assert.equal(first.changed, true);
   assert.match(first.detail, /INACTIVE/);
@@ -64,7 +64,7 @@ test('changeRollout schedules an Apple phased release once', async function sche
 test('changeRollout pauses an active Apple phased release', async function holdIos(): Promise<void> {
   const calls: string[] = [];
   const client = appleClient({ id: 'phased-1', state: 'ACTIVE' }, calls);
-  const change = await changeRollout(config, 'hold', 'ios', { appleClient: client });
+  const change = await changeRollout(settings, 'hold', 'ios', { appleClient: client });
 
   assert.equal(change.changed, true);
   assert.deepEqual(change.manualBlockers, []);
@@ -72,8 +72,8 @@ test('changeRollout pauses an active Apple phased release', async function holdI
 });
 
 test('changeRollout reports Play scheduling as an exact manual blocker', async function scheduleAndroid(): Promise<void> {
-  const change = await changeRollout(config, 'schedule', 'android', {
-    playClient() {
+  const change = await changeRollout(settings, 'schedule', 'android', {
+    createPlayEditClient() {
       throw new Error('Play client must not be used to schedule.');
     },
   });
@@ -106,18 +106,18 @@ test('changeRollout halts the active Play release', async function holdAndroid()
             },
           };
         },
-        async update(params) {
-          updatedStatus = params.requestBody.releases[0]?.status ?? '';
+        async update(trackUpdate) {
+          updatedStatus = trackUpdate.requestBody.releases[0]?.status ?? '';
         },
       },
       async commit() {},
     },
   };
-  const change = await changeRollout(config, 'hold', 'android', {
-    async googleServiceAccount() {
+  const change = await changeRollout(settings, 'hold', 'android', {
+    async loadServiceAccountKey() {
       return '{}';
     },
-    playClient() {
+    createPlayEditClient() {
       return client;
     },
   });
@@ -130,7 +130,7 @@ test('changeRollout halts the active Play release', async function holdAndroid()
 function appleClient(phased: ApplePhasedRelease | null, calls: string[]): AppleReleaseClient {
   const app: AppleResource = { id: 'app-1', attributes: {} };
   const version: AppleResource = { id: 'version-1', attributes: { versionString: '1.2.0' } };
-  const state: AppleLiveState = {
+  const storeStatus: AppleLiveStatus = {
     appId: 'app-1',
     version: '1.2.0',
     appStoreState: null,
@@ -163,19 +163,19 @@ function appleClient(phased: ApplePhasedRelease | null, calls: string[]): AppleR
     async findBuild() {
       return null;
     },
-    async readPhasedRelease() {
+    async getPhasedRelease() {
       return phased;
     },
-    async startPhasedRelease() {
+    async createPhasedRelease() {
       return { id: 'phased-1', state: 'INACTIVE' };
     },
-    async setPhasedReleaseState(_releaseId, state) {
-      calls.push(`pause:${String(state)}`);
+    async updatePhasedRelease(_releaseId, targetStatus) {
+      calls.push(`pause:${String(targetStatus)}`);
 
-      return { id: 'phased-1', state };
+      return { id: 'phased-1', state: targetStatus };
     },
-    async readStoreState() {
-      return state;
+    async getStoreStatus() {
+      return storeStatus;
     },
     async ensureVersion() {
       return 'version-1';
