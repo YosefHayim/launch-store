@@ -11,6 +11,7 @@ import { parseAppleScreenshots, type AppleScreenshots } from '#src/apple/app-scr
 import { parseAppleBetaTesters, type AppleBetaTesters } from '#src/apple/beta-testers';
 import { parseAppleInAppPurchases, type AppleInAppPurchases } from '#src/apple/in-app-purchases';
 import { parseAppleAppPrice, type ApplePrice } from '#src/apple/prices';
+import { parseAppleCountries } from '#src/apple/app-availability';
 import {
   parseAppleSubscriptionGroups,
   type AppleSubscriptionGroups,
@@ -18,6 +19,7 @@ import {
 import { parseAppleStoreListing, type AppleStoreListing } from '#src/apple/store-listing';
 import { parsePlayStoreImages, type PlayStoreImages } from '#src/google-play/play-store-images';
 import { parsePlayTesters, type PlayTesters } from '#src/google-play/play-testers';
+import { parsePlayCountries } from '#src/google-play/play-countries';
 import {
   parsePlayOneTimeProducts,
   type PlayOneTimeProducts,
@@ -51,6 +53,8 @@ export interface IosAppSettings {
   subscriptionGroups?: AppleSubscriptionGroups;
   /** The app's base price; Apple sets equal prices in the other territories. */
   price?: ApplePrice;
+  /** Territory codes such as USA where the app is on sale; off sale everywhere else. */
+  countries?: string[];
 }
 
 export interface AndroidAppSettings {
@@ -72,6 +76,8 @@ export interface AndroidAppSettings {
   oneTimeProducts?: PlayOneTimeProducts;
   /** Subscriptions per product ID, with listings per language and auto-renewing base plans. */
   subscriptions?: PlaySubscriptions;
+  /** Country codes such as US where the production track is available; checked, not set. */
+  countries?: string[];
 }
 
 export interface LaunchSettings {
@@ -200,6 +206,13 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
     iosApp.price = appPrice;
   }
 
+  const appleCountries = parseAppleCountries(fields['countries']);
+  const hasAppleCountries = appleCountries != null;
+
+  if (hasAppleCountries) {
+    iosApp.countries = appleCountries;
+  }
+
   return iosApp;
 }
 
@@ -272,6 +285,13 @@ function parseAndroidAppSettings(candidate: unknown): AndroidAppSettings | null 
 
   if (hasSubscriptions) {
     androidApp.subscriptions = subscriptions;
+  }
+
+  const playCountries = parsePlayCountries(fields['countries']);
+  const hasPlayCountries = playCountries != null;
+
+  if (hasPlayCountries) {
+    androidApp.countries = playCountries;
   }
 
   return androidApp;
@@ -442,6 +462,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
       lines.push(`    price: ${JSON.stringify(iosAppPrice)},`);
     }
 
+    const iosCountries = iosApp.countries;
+    const hasIosCountries = iosCountries != null;
+
+    if (hasIosCountries) {
+      lines.push(`    countries: ${JSON.stringify(iosCountries)},`);
+    }
+
     lines.push('  },');
   }
 
@@ -513,6 +540,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
 
     if (hasAndroidSubscriptions) {
       lines.push(`    subscriptions: ${JSON.stringify(androidSubscriptions)},`);
+    }
+
+    const androidCountries = androidApp.countries;
+    const hasAndroidCountries = androidCountries != null;
+
+    if (hasAndroidCountries) {
+      lines.push(`    countries: ${JSON.stringify(androidCountries)},`);
     }
 
     lines.push('  },');

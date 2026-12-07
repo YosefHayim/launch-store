@@ -8,6 +8,7 @@ import type { PlayTestersClient } from '#src/google-play/play-testers';
 import type { PlayOneTimeProductsClient } from '#src/google-play/play-one-time-products';
 import type { PlaySubscriptionsClient } from '#src/google-play/play-subscriptions';
 import type { PlayReviewsClient } from '#src/google-play/play-reviews';
+import type { PlayCountriesClient } from '#src/google-play/play-countries';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 
 export interface FakeStoreClients {
@@ -20,6 +21,7 @@ export interface FakeStoreClients {
   playOneTimeProductsClient?: PlayOneTimeProductsClient;
   playSubscriptionsClient?: PlaySubscriptionsClient;
   playReviewsClient?: PlayReviewsClient;
+  playCountriesClient?: PlayCountriesClient;
   uploadFetch?: typeof fetch;
 }
 
@@ -107,6 +109,16 @@ export function createFakeStoreAccess(storeClients: FakeStoreClients = {}): Stor
       }
 
       return playReviewsClient;
+    },
+    async getPlayCountriesClient() {
+      const playCountriesClient = storeClients.playCountriesClient;
+      const hasNoPlayCountriesClient = playCountriesClient == null;
+
+      if (hasNoPlayCountriesClient) {
+        throw new Error('Play countries are not used in this test.');
+      }
+
+      return playCountriesClient;
     },
     appleUploads: {
       uploadFetch: pickUploadFetch(storeClients),

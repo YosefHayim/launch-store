@@ -118,6 +118,13 @@ export {
   parseAppleAppPrice,
 } from '#src/apple/prices';
 export type { ApplePrice, EqualizedApplePrice } from '#src/apple/prices';
+export { appleCountriesSurface, parseAppleCountries } from '#src/apple/app-availability';
+export {
+  createPlayCountriesClient,
+  parsePlayCountries,
+  playCountriesSurface,
+} from '#src/google-play/play-countries';
+export type { PlayCountriesClient } from '#src/google-play/play-countries';
 export {
   createPlayTestersClient,
   parsePlayTesters,

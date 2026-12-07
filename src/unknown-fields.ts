@@ -78,27 +78,31 @@ export function requireStringLists(candidate: unknown, label: string): Record<st
   const stringLists: Record<string, string[]> = {};
 
   for (const [name, listCandidate] of Object.entries(fields)) {
-    const listLabel = `${label}.${name}`;
-    const isList = Array.isArray(listCandidate);
-
-    if (!isList) {
-      throw new Error(`${listLabel} must be a list of text.`);
-    }
-
-    const listMembers: unknown[] = listCandidate;
-
-    stringLists[name] = listMembers.map(function requireListString(listMember, position) {
-      const isNonEmptyString = typeof listMember == 'string' && listMember.length > 0;
-
-      if (!isNonEmptyString) {
-        throw new Error(`${listLabel}[${position}] must be non-empty text.`);
-      }
-
-      return listMember;
-    });
+    stringLists[name] = requireStringList(listCandidate, `${label}.${name}`);
   }
 
   return stringLists;
+}
+
+/** Reads a list of non-empty text, such as ['USA', 'GBR']. */
+export function requireStringList(candidate: unknown, label: string): string[] {
+  const isList = Array.isArray(candidate);
+
+  if (!isList) {
+    throw new Error(`${label} must be a list of text.`);
+  }
+
+  const listMembers: unknown[] = candidate;
+
+  return listMembers.map(function requireListString(listMember, position) {
+    const isNonEmptyString = typeof listMember == 'string' && listMember.length > 0;
+
+    if (!isNonEmptyString) {
+      throw new Error(`${label}[${position}] must be non-empty text.`);
+    }
+
+    return listMember;
+  });
 }
 
 /** Reads an object whose only fields are the allowed names. */

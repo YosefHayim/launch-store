@@ -6,6 +6,7 @@ import { appleTestersSurface } from '#src/apple/beta-testers';
 import { appleInAppPurchasesSurface } from '#src/apple/in-app-purchases';
 import { appleSubscriptionsSurface } from '#src/apple/subscriptions';
 import { appleAppPriceSurface } from '#src/apple/prices';
+import { appleCountriesSurface } from '#src/apple/app-availability';
 import { appleStoreListingSurface } from '#src/apple/store-listing';
 import { submissionDetailsSurface } from '#src/apple/submission-details';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
@@ -15,6 +16,7 @@ import { playStoreListingSurface } from '#src/google-play/play-store-listing';
 import { playTestersSurface } from '#src/google-play/play-testers';
 import { playOneTimeProductsSurface } from '#src/google-play/play-one-time-products';
 import { playSubscriptionsSurface } from '#src/google-play/play-subscriptions';
+import { playCountriesSurface } from '#src/google-play/play-countries';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import {
   createStoreAccess,
@@ -31,12 +33,14 @@ export const storeSurfaces: StoreSurface[] = [
   appleInAppPurchasesSurface,
   appleSubscriptionsSurface,
   appleAppPriceSurface,
+  appleCountriesSurface,
   playStoreListingSurface,
   playStoreImagesSurface,
   playDataSafetySurface,
   playTestersSurface,
   playOneTimeProductsSurface,
   playSubscriptionsSurface,
+  playCountriesSurface,
 ];
 
 export interface LaunchPlanDependencies {

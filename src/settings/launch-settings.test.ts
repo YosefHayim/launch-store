@@ -397,6 +397,36 @@ test('createLaunchSettingsFileCode keeps the App Store app price', function crea
   assert.ok(settingsFileCode.includes('price: {"territory":"USA","amount":"1.99"},'));
 });
 
+test('createLaunchSettingsFileCode keeps the store countries', function createCountriesSettingsFileCode(): void {
+  const settingsFileCode = createLaunchSettingsFileCode(
+    defineConfig({
+      name: 'Demo',
+      projectPath: '.',
+      ios: {
+        name: 'Demo',
+        bundleId: 'com.demo.app',
+        version: '1.0.0',
+        buildNumber: 1,
+        scheme: 'Demo',
+        projectPath: '.',
+        countries: ['USA', 'GBR'],
+      },
+      android: {
+        name: 'Demo',
+        packageName: 'com.demo.app',
+        version: '1.0.0',
+        versionCode: 7,
+        track: 'internal',
+        projectPath: '.',
+        countries: ['US'],
+      },
+    }),
+  );
+
+  assert.ok(settingsFileCode.includes('countries: ["USA","GBR"],'));
+  assert.ok(settingsFileCode.includes('countries: ["US"],'));
+});
+
 test('defineConfig rejects Play testers that are not lists', function rejectPlayTestersSettings(): void {
   assert.throws(
     function defineBadPlayTesters() {
