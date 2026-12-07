@@ -6,7 +6,9 @@ import { join } from 'node:path';
 import { createAppleClient, type AppleClient, type AppleCredentials } from '#src/apple/client';
 import { childProcessRunner } from '#src/command-runner';
 import type { CommandRunner } from '#src/command-runner';
+import { createPlayClient, type PlayEditClient } from '#src/google-play/play-releases';
 import { loadAppleCredentials, loadGoogleCredentials } from '#src/keychain';
+import { checkAppleReadiness, checkPlayReadiness } from '#src/preflight/store-readiness';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { pickErrorMessage, parseDocument, requireFields, pickString } from '#src/unknown-fields';
 
@@ -26,6 +28,7 @@ export interface DoctorDependencies {
   appleCredentials?: AppleCredentials;
   appleFetch?: typeof fetch;
   loadServiceAccountKey?: (packageName: string) => Promise<string>;
+  createPlayEditClient?: (serviceAccountKey: string) => PlayEditClient;
 }
 
 interface RoleProbe {
@@ -49,6 +52,7 @@ export async function runDoctor(
     checks.push(
       ...(await checkAppleStoreAccess(
         iosApp.bundleId,
+        iosApp.version,
         dependencies.appleCredentials,
         dependencies.appleFetch,
       )),
@@ -77,7 +81,11 @@ export async function runDoctor(
       ),
     );
     checks.push(
-      await checkGoogleServiceAccount(androidApp.packageName, dependencies.loadServiceAccountKey),
+      ...(await checkGooglePlayAccess(
+        androidApp.packageName,
+        dependencies.loadServiceAccountKey ?? loadGoogleCredentials,
+        dependencies.createPlayEditClient ?? createPlayClient,
+      )),
     );
   }
 
@@ -127,6 +135,7 @@ async function checkFolder(code: string, label: string, path: string): Promise<D
 
 async function checkAppleStoreAccess(
   bundleId: string,
+  plannedVersion: string,
   suppliedCredentials: AppleCredentials | undefined,
   fetchImpl: typeof fetch | undefined,
 ): Promise<DoctorCheck[]> {
@@ -150,6 +159,7 @@ async function checkAppleStoreAccess(
     );
 
     checks.push(...probeChecks);
+    checks.push(...(await checkAppleReadiness(client, app.id, plannedVersion)));
 
     return checks;
   } catch (error) {
@@ -197,10 +207,14 @@ async function checkRoleAccess(client: AppleClient, probe: RoleProbe): Promise<D
   }
 }
 
-async function checkGoogleServiceAccount(
+async function checkGooglePlayAccess(
   packageName: string,
-  loadServiceAccountKey: (packageName: string) => Promise<string> = loadGoogleCredentials,
-): Promise<DoctorCheck> {
+  loadServiceAccountKey: (packageName: string) => Promise<string>,
+  createPlayEditClient: (serviceAccountKey: string) => PlayEditClient,
+): Promise<DoctorCheck[]> {
+  let serviceAccountCheck: DoctorCheck;
+  let playClient: PlayEditClient;
+
   try {
     const serviceAccountKey = await loadServiceAccountKey(packageName);
     const serviceAccountFields = requireFields(
@@ -209,18 +223,25 @@ async function checkGoogleServiceAccount(
     );
     const clientEmail = pickString(serviceAccountFields, 'client_email');
 
-    return {
+    playClient = createPlayEditClient(serviceAccountKey);
+    serviceAccountCheck = {
       code: 'google.serviceAccount',
       label: 'Play service account',
       status: 'ok',
       detail: clientEmail ?? packageName,
     };
   } catch (error) {
-    return {
-      code: 'google.serviceAccount',
-      label: 'Play service account',
-      status: 'fail',
-      detail: pickErrorMessage(error),
-    };
+    return [
+      {
+        code: 'google.serviceAccount',
+        label: 'Play service account',
+        status: 'fail',
+        detail: pickErrorMessage(error),
+      },
+    ];
   }
+
+  const readinessChecks = await checkPlayReadiness(playClient, packageName);
+
+  return [serviceAccountCheck, ...readinessChecks];
 }

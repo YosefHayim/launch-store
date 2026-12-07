@@ -17,6 +17,9 @@ const RESOLVED_BY_CHECK: Record<string, string> = {
   ASC_API_KEY: 'apple.key',
   APP_RECORD: 'apple.app',
   PLAY_SERVICE_ACCOUNT: 'google.serviceAccount',
+  APP_PRIVACY: 'apple.privacy',
+  EXPORT_COMPLIANCE: 'apple.exportCompliance',
+  PLAY_APP_RECORD: 'google.firstUpload',
 };
 
 export const PLAY_ROLLOUT_SCHEDULE: ManualBlocker = {
