@@ -10,29 +10,46 @@ export function readJson(text: string, label: string): unknown {
   }
 }
 
+export function pickFields(candidate: unknown): Record<string, unknown> | null {
+  const isPlainObject =
+    candidate != null && typeof candidate == 'object' && !Array.isArray(candidate);
+
+  if (!isPlainObject) {
+    return null;
+  }
+
+  return Object.fromEntries(Object.entries(candidate));
+}
+
 export function readObject(value: unknown, label: string): Record<string, unknown> {
-  if (value == null || typeof value != 'object' || Array.isArray(value)) {
+  const fields = pickFields(value);
+  const isNotObject = fields == null;
+
+  if (isNotObject) {
     throw new Error(`${label} must be an object.`);
   }
 
-  return Object.fromEntries(Object.entries(value));
+  return fields;
+}
+
+export function pickErrorMessage(error: unknown): string {
+  const isError = error instanceof Error;
+
+  if (isError) {
+    return error.message;
+  }
+
+  return String(error);
 }
 
 export function readText(fields: Record<string, unknown>, name: string): string | null {
   const value = fields[name];
 
-  if (typeof value != 'string' || value.length == 0) {
+  const isNonEmptyText = typeof value == 'string' && value.length > 0;
+
+  if (!isNonEmptyText) {
     return null;
   }
 
   return value;
-}
-
-// One stable envelope for every agent-facing command.
-export function writeJsonEnvelope(
-  out: (message: string) => void,
-  command: string,
-  fields: Record<string, unknown>,
-): void {
-  out(JSON.stringify({ schemaVersion: 1, command, ...fields }, null, 2));
 }

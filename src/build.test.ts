@@ -24,7 +24,9 @@ test('compileIos archives, exports, and returns the IPA', async function buildIo
     async run(command, args) {
       commands.push([command, ...args]);
 
-      if (args.includes('-exportArchive')) {
+      const isIpaExport = args.includes('-exportArchive');
+
+      if (isIpaExport) {
         // The output path follows the -exportPath flag name.
         const exportPath = args[args.indexOf('-exportPath') + 1] ?? '';
         await writeFile(join(exportPath, 'Demo.ipa'), 'ipa');

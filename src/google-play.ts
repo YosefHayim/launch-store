@@ -11,7 +11,6 @@ import { readJson, readObject, readText } from './unknown-fields.ts';
 export interface PlayReleaseInput {
   app: AndroidConfig;
   aabPath: string;
-  serviceAccountJson: string;
 }
 
 export interface PlayReleaseNotes {
@@ -86,8 +85,8 @@ export interface PlayEditClient {
   };
 }
 
-export function createPlayClient(serviceAccountJson: string): PlayEditClient {
-  const credentials = readServiceAccount(serviceAccountJson);
+export function createPlayClient(serviceAccountKey: string): PlayEditClient {
+  const credentials = readServiceAccount(serviceAccountKey);
   const googleAuth = new auth.GoogleAuth({
     credentials,
     scopes: ['https://www.googleapis.com/auth/androidpublisher'],
@@ -153,20 +152,27 @@ export async function setPlayRollout(
   const editId = requireEditId(edit);
   const current = await readTrackState(client, input.packageName, editId, input.track);
   const target = current.releases.find(function isTarget(release) {
-    const codeMatches =
+    const hasRequestedVersionCode =
       input.versionCode == null || release.versionCodes.includes(input.versionCode);
     const isRollout = release.status == 'inProgress' || release.status == 'halted';
 
-    return codeMatches && isRollout;
+    return hasRequestedVersionCode && isRollout;
   });
+  const hasNoTarget = target == null;
 
-  if (target == null) {
+  if (hasNoTarget) {
     throw new Error(`No active rollout on the ${input.track} track to change.`);
   }
 
   const desiredStatus = resolvePlayStatus(input.status, target);
   const releases = current.releases.map(function changeStatus(release) {
-    return release == target ? { ...release, status: desiredStatus } : release;
+    const isTargetRelease = release == target;
+
+    if (isTargetRelease) {
+      return { ...release, status: desiredStatus };
+    }
+
+    return release;
   });
 
   await client.edits.tracks.update({
@@ -189,18 +195,27 @@ function resolvePlayStatus(
   status: PlayRolloutStatus,
   release: PlayRelease,
 ): 'halted' | 'inProgress' | 'completed' {
-  if (status == 'resume') {
-    // A staged release resumes at its fraction; a halted full release resumes at 100%.
-    return release.userFraction == null ? 'completed' : 'inProgress';
+  const isResume = status == 'resume';
+
+  if (!isResume) {
+    return status;
   }
 
-  return status;
+  // A staged release resumes at its fraction; a halted full release resumes at 100%.
+  const isStagedRelease = release.userFraction != null;
+
+  if (isStagedRelease) {
+    return 'inProgress';
+  }
+
+  return 'completed';
 }
 
 function requireEditId(edit: { data: { id?: string | null } }): string {
   const editId = edit.data.id;
+  const hasNoEditId = editId == null;
 
-  if (editId == null) {
+  if (hasNoEditId) {
     throw new Error('Google Play opened an edit without an id.');
   }
 
@@ -215,23 +230,31 @@ async function readTrackState(
 ): Promise<PlayTrackStatus> {
   const trackResult = await client.edits.tracks.get({ packageName, editId, track });
   const fields = readObject(trackResult.data, 'Play track');
-  const releasesValue = fields['releases'];
-  const releases: PlayRelease[] = [];
-
-  if (Array.isArray(releasesValue)) {
-    for (const value of releasesValue) {
-      const release = readPlayRelease(value);
-
-      if (release != null) {
-        releases.push(release);
-      }
-    }
-  }
 
   return {
     track: readText(fields, 'track') ?? track,
-    releases,
+    releases: readPlayReleases(fields['releases']),
   };
+}
+
+function readPlayReleases(candidate: unknown): PlayRelease[] {
+  const releases: PlayRelease[] = [];
+  const hasReleaseList = Array.isArray(candidate);
+
+  if (!hasReleaseList) {
+    return releases;
+  }
+
+  for (const listedRelease of candidate) {
+    const release = readPlayRelease(listedRelease);
+    const hasRelease = release != null;
+
+    if (hasRelease) {
+      releases.push(release);
+    }
+  }
+
+  return releases;
 }
 
 /**
@@ -282,97 +305,113 @@ function readTrackReleases(app: AndroidConfig, versionCode: number): PlayRelease
     versionCodes: [String(versionCode)],
     status: readReleaseStatus(app),
   };
+  const rolloutFraction = app.rolloutFraction;
+  const hasRolloutFraction = rolloutFraction != null;
 
-  if (app.rolloutFraction != null) {
-    release.userFraction = app.rolloutFraction;
+  if (hasRolloutFraction) {
+    release.userFraction = rolloutFraction;
   }
 
-  if (app.releaseNotes != null) {
-    const notes: PlayReleaseNotes[] = [];
+  const releaseNotes = app.releaseNotes;
+  const hasReleaseNotes = releaseNotes != null;
 
-    for (const [language, text] of Object.entries(app.releaseNotes)) {
-      notes.push({ language, text });
-    }
-
-    release.releaseNotes = notes;
+  if (hasReleaseNotes) {
+    release.releaseNotes = Object.entries(releaseNotes).map(function listReleaseNote([
+      language,
+      releaseNote,
+    ]) {
+      return { language, text: releaseNote };
+    });
   }
 
   return [release];
 }
 
 function readReleaseStatus(app: AndroidConfig): string {
-  if (app.rolloutFraction != null) {
+  const isStagedRollout = app.rolloutFraction != null;
+
+  if (isStagedRollout) {
     return 'inProgress';
   }
 
   return 'completed';
 }
 
-function readPlayRelease(value: unknown): PlayRelease | null {
-  const fields = readObject(value, 'Play release');
+function readPlayRelease(candidate: unknown): PlayRelease | null {
+  const fields = readObject(candidate, 'Play release');
   const status = readText(fields, 'status');
-  const versionCodesValue = fields['versionCodes'];
+  const versionCodes = fields['versionCodes'];
+  const hasStatusAndVersionCodes = status != null && Array.isArray(versionCodes);
 
-  if (status == null || !Array.isArray(versionCodesValue)) {
+  if (!hasStatusAndVersionCodes) {
     return null;
   }
 
   const release: PlayRelease = {
     status,
-    versionCodes: readStringList(versionCodesValue),
+    versionCodes: readVersionCodes(versionCodes),
   };
   const fraction = fields['userFraction'];
+  const isStagedFraction = typeof fraction == 'number' && fraction > 0 && fraction < 1;
 
-  if (typeof fraction == 'number' && fraction > 0 && fraction < 1) {
+  if (isStagedFraction) {
     release.userFraction = fraction;
   }
 
-  const notesValue = fields['releaseNotes'];
+  const releaseNotes = fields['releaseNotes'];
+  const hasReleaseNoteList = Array.isArray(releaseNotes);
 
-  if (Array.isArray(notesValue)) {
-    release.releaseNotes = readPlayReleaseNotes(notesValue);
+  if (hasReleaseNoteList) {
+    release.releaseNotes = readPlayReleaseNotes(releaseNotes);
   }
 
   return release;
 }
 
-function readStringList(values: readonly unknown[]): string[] {
-  const list: string[] = [];
+function readVersionCodes(candidates: readonly unknown[]): string[] {
+  const versionCodes: string[] = [];
 
-  for (const value of values) {
-    if (typeof value == 'string' && value.length > 0) {
-      list.push(value);
+  for (const candidate of candidates) {
+    const isVersionCode = typeof candidate == 'string' && candidate.length > 0;
+
+    if (isVersionCode) {
+      versionCodes.push(candidate);
     }
   }
 
-  return list;
+  return versionCodes;
 }
 
-function readPlayReleaseNotes(values: readonly unknown[]): PlayReleaseNotes[] {
+function readPlayReleaseNotes(candidates: readonly unknown[]): PlayReleaseNotes[] {
   const notes: PlayReleaseNotes[] = [];
 
-  for (const value of values) {
-    const fields = readObject(value, 'Play release note');
+  for (const candidate of candidates) {
+    const fields = readObject(candidate, 'Play release note');
     const language = readText(fields, 'language');
-    const text = readText(fields, 'text');
+    const releaseNote = readText(fields, 'text');
+    const hasLanguageAndNote = language != null && releaseNote != null;
 
-    if (language != null && text != null) {
-      notes.push({ language, text });
+    if (hasLanguageAndNote) {
+      notes.push({ language, text: releaseNote });
     }
   }
 
   return notes;
 }
 
-function readServiceAccount(text: string): { client_email: string; private_key: string } {
+function readServiceAccount(serviceAccountKey: string): {
+  client_email: string;
+  private_key: string;
+} {
   const label = 'Play service account';
-  const fields = readObject(readJson(text, label), label);
-  const email = readText(fields, 'client_email');
+  const fields = readObject(readJson(serviceAccountKey, label), label);
+  const clientEmail = readText(fields, 'client_email');
   const privateKey = readText(fields, 'private_key');
+  const hasEmailAndKey = clientEmail != null && privateKey != null;
 
-  if (email == null || privateKey == null) {
+  if (!hasEmailAndKey) {
     throw new Error('The Play service account needs client_email and private_key.');
   }
 
-  return { client_email: email, private_key: privateKey };
+  return { client_email: clientEmail, private_key: privateKey };
 }

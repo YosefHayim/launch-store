@@ -33,7 +33,9 @@ test('request retries a transient App Store Connect failure', async function ret
       urls.push(String(input));
       attempt += 1;
 
-      if (attempt == 1) {
+      const isFirstAttempt = attempt == 1;
+
+      if (isFirstAttempt) {
         return jsonDocument({ errors: [{ detail: 'try again' }] }, 503);
       }
 
@@ -65,7 +67,9 @@ test('readStoreState returns live version, build, review, and phased-release sta
     async fetchImpl(input: Parameters<typeof fetch>[0]): Promise<Response> {
       const url = String(input);
 
-      if (url.includes('/appStoreVersions?')) {
+      const isVersionList = url.includes('/appStoreVersions?');
+
+      if (isVersionList) {
         return jsonDocument({
           data: [
             {
@@ -80,13 +84,17 @@ test('readStoreState returns live version, build, review, and phased-release sta
         });
       }
 
-      if (url.includes('/appStoreVersions/version-1/build?')) {
+      const isBuildLookup = url.includes('/appStoreVersions/version-1/build?');
+
+      if (isBuildLookup) {
         return jsonDocument({
           data: { id: 'build-7', attributes: { version: '7', processingState: 'VALID' } },
         });
       }
 
-      if (url.includes('/reviewSubmissions?')) {
+      const isReviewSubmissionList = url.includes('/reviewSubmissions?');
+
+      if (isReviewSubmissionList) {
         return jsonDocument({
           data: [{ id: 'submission-1', attributes: { state: 'InReview' } }],
         });
@@ -115,20 +123,24 @@ test('readStoreState returns live version, build, review, and phased-release sta
 });
 
 test('ensureVersion creates a version and attaches the processed build', async function ensureVersion(): Promise<void> {
-  const calls: { method: string; url: string; sentDocument: string }[] = [];
+  const calls: { method: string; url: string; sentDocument: string | null }[] = [];
   const client = new AppleClient(credentials, {
     async fetchImpl(input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> {
       const url = String(input);
       const method = init?.method ?? 'GET';
-      const sentDocument = init?.body == null ? '' : String(init.body);
+      const sentDocument = pickSentDocument(init);
 
       calls.push({ method, url, sentDocument });
 
-      if (url.includes('/appStoreVersions?')) {
+      const isVersionList = url.includes('/appStoreVersions?');
+
+      if (isVersionList) {
         return jsonDocument({ data: [] });
       }
 
-      if (method == 'POST' && url.endsWith('/appStoreVersions')) {
+      const isVersionCreation = method == 'POST' && url.endsWith('/appStoreVersions');
+
+      if (isVersionCreation) {
         return jsonDocument({ data: [{ id: 'version-1', attributes: {} }] });
       }
 
@@ -145,22 +157,24 @@ test('ensureVersion creates a version and attaches the processed build', async f
   );
   assert.ok(
     calls.some(function releaseScheduled(call) {
-      return call.sentDocument.includes('"releaseType":"AFTER_APPROVAL"');
+      return call.sentDocument?.includes('"releaseType":"AFTER_APPROVAL"') == true;
     }),
   );
 });
 
 test('ensureVersion honors a manual release type', async function manualRelease(): Promise<void> {
-  const calls: { method: string; sentDocument: string }[] = [];
+  const calls: { method: string; sentDocument: string | null }[] = [];
   const client = new AppleClient(credentials, {
     async fetchImpl(input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> {
       const url = String(input);
       const method = init?.method ?? 'GET';
-      const sentDocument = init?.body == null ? '' : String(init.body);
+      const sentDocument = pickSentDocument(init);
 
       calls.push({ method, sentDocument });
 
-      if (url.includes('/appStoreVersions?')) {
+      const isVersionList = url.includes('/appStoreVersions?');
+
+      if (isVersionList) {
         return jsonDocument({
           data: [{ id: 'version-9', attributes: { versionString: '1.0.0' } }],
         });
@@ -174,7 +188,9 @@ test('ensureVersion honors a manual release type', async function manualRelease(
   assert.equal(versionId, 'version-9');
   assert.ok(
     calls.some(function releaseKeptManual(call) {
-      return call.method == 'PATCH' && call.sentDocument.includes('"releaseType":"MANUAL"');
+      return (
+        call.method == 'PATCH' && call.sentDocument?.includes('"releaseType":"MANUAL"') == true
+      );
     }),
   );
 });
@@ -186,7 +202,9 @@ test('submitForReview creates a submission and submits it', async function submi
       methods.push(init?.method ?? 'GET');
       const url = String(input);
 
-      if (url.endsWith('/reviewSubmissions')) {
+      const isReviewSubmissionCreation = url.endsWith('/reviewSubmissions');
+
+      if (isReviewSubmissionCreation) {
         return jsonDocument({ data: [{ id: 'submission-1', attributes: {} }] });
       }
 
@@ -200,18 +218,23 @@ test('submitForReview creates a submission and submits it', async function submi
 });
 
 test('phased release endpoints post, patch, and read documented shapes', async function phasedRelease(): Promise<void> {
-  const calls: { method: string; sentDocument: Record<string, unknown> }[] = [];
+  const calls: { method: string; sentFields: Record<string, unknown> | null }[] = [];
   const client = new AppleClient(credentials, {
     async fetchImpl(_input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> {
       const method = init?.method ?? 'GET';
-      const sentDocument =
-        init?.body == null
-          ? {}
-          : readObject(readJson(String(init.body), 'phased request'), 'phased request');
+      const sentDocument = pickSentDocument(init);
+      let sentFields: Record<string, unknown> | null = null;
+      const hasSentDocument = sentDocument != null;
 
-      calls.push({ method, sentDocument });
+      if (hasSentDocument) {
+        sentFields = readObject(readJson(sentDocument, 'phased request'), 'phased request');
+      }
 
-      if (method == 'POST') {
+      calls.push({ method, sentFields });
+
+      const isPhasedReleaseCreation = method == 'POST';
+
+      if (isPhasedReleaseCreation) {
         return jsonDocument({
           data: [{ id: 'phased-1', attributes: { phasedReleaseState: 'INACTIVE' } }],
         });
@@ -225,13 +248,13 @@ test('phased release endpoints post, patch, and read documented shapes', async f
   const started = await client.startPhasedRelease('version-1');
   const paused = await client.setPhasedReleaseState('phased-1', 'PAUSED');
   const read = await client.readPhasedRelease('version-1');
-  const posted = readObject(calls[0]?.sentDocument['data'] ?? {}, 'posted data');
+  const posted = readObject(calls[0]?.sentFields?.['data'], 'posted data');
   const relationships = readObject(posted['relationships'], 'relationships');
   const relatedVersion = readObject(
     readObject(relationships['appStoreVersion'], 'appStoreVersion')['data'],
     'relationship data',
   );
-  const patched = readObject(calls[1]?.sentDocument['data'] ?? {}, 'patched data');
+  const patched = readObject(calls[1]?.sentFields?.['data'], 'patched data');
 
   assert.deepEqual(started, { id: 'phased-1', state: 'INACTIVE' });
   assert.deepEqual(paused, { id: 'phased-1', state: 'PAUSED' });
@@ -260,4 +283,15 @@ function jsonDocument(document: unknown, status = 200): Response {
     status,
     headers: { 'content-type': 'application/json' },
   });
+}
+
+function pickSentDocument(init: RequestInit | undefined): string | null {
+  const sentDocument = init?.body;
+  const hasSentDocument = sentDocument != null;
+
+  if (!hasSentDocument) {
+    return null;
+  }
+
+  return String(sentDocument);
 }

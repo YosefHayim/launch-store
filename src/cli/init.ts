@@ -113,13 +113,17 @@ async function askAndroid(ui: CliUi, name: string, projectPath: string): Promise
 
   const config: AndroidConfig = { name, packageName, version, versionCode, track, projectPath };
 
-  if (notes.length > 0) {
+  const hasReleaseNotes = notes.length > 0;
+
+  if (hasReleaseNotes) {
     config.releaseNotes = { 'en-US': notes };
   }
 
   const rolloutFraction = readOptionalFraction(rolloutText);
 
-  if (rolloutFraction != null) {
+  const hasRolloutFraction = rolloutFraction != null;
+
+  if (hasRolloutFraction) {
     config.rolloutFraction = rolloutFraction;
   }
 
@@ -129,9 +133,9 @@ async function askAndroid(ui: CliUi, name: string, projectPath: string): Promise
 async function askNumber(ui: CliUi, message: string, fallback: number): Promise<number> {
   const answer = await ui.text(message, String(fallback));
   const parsed = Number(answer);
-  const numberValid = Number.isInteger(parsed) && parsed > 0;
+  const isWholeNumberAboveZero = Number.isInteger(parsed) && parsed > 0;
 
-  if (!numberValid) {
+  if (!isWholeNumberAboveZero) {
     throw new Error(`${message} must be a whole number above zero.`);
   }
 
@@ -160,7 +164,9 @@ async function exists(path: string): Promise<boolean> {
 }
 
 function readReleaseTypeChoice(choice: string): AppReleaseType {
-  if (choice == 'manual') {
+  const isManualRelease = choice == 'manual';
+
+  if (isManualRelease) {
     return 'manual';
   }
 
@@ -168,14 +174,16 @@ function readReleaseTypeChoice(choice: string): AppReleaseType {
 }
 
 function readOptionalFraction(value: string): number | null {
-  if (value.length == 0) {
+  const isFractionSkipped = value.length == 0;
+
+  if (isFractionSkipped) {
     return null;
   }
 
   const fraction = Number(value);
-  const fractionValid = Number.isFinite(fraction) && fraction > 0 && fraction < 1;
+  const isFractionBetweenZeroAndOne = Number.isFinite(fraction) && fraction > 0 && fraction < 1;
 
-  if (!fractionValid) {
+  if (!isFractionBetweenZeroAndOne) {
     throw new Error('Staged rollout fraction must be a number between 0 and 1.');
   }
 
@@ -183,5 +191,6 @@ function readOptionalFraction(value: string): number | null {
 }
 
 function safeName(value: string): string {
+  // Matches each run of characters that is not a lowercase letter or digit.
   return value.toLowerCase().replace(/[^a-z0-9]+/g, '');
 }

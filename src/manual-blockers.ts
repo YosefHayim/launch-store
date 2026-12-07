@@ -45,14 +45,18 @@ export function manualBlockersFor(
   return catalogFor(config).filter(function isUnresolved(blocker) {
     const checkCode = RESOLVED_BY_CHECK[blocker.code];
 
-    return checkCode == null || !resolved.has(checkCode);
+    const isResolvedByPassingCheck = checkCode != null && resolved.has(checkCode);
+
+    return !isResolvedByPassingCheck;
   });
 }
 
 function catalogFor(config: LaunchConfig): ManualBlocker[] {
   const blockers: ManualBlocker[] = [];
 
-  if (config.ios != null) {
+  const hasIosApp = config.ios != null;
+
+  if (hasIosApp) {
     blockers.push(
       {
         code: 'ASC_API_KEY',
@@ -103,7 +107,9 @@ function catalogFor(config: LaunchConfig): ManualBlocker[] {
     );
   }
 
-  if (config.android != null) {
+  const hasAndroidApp = config.android != null;
+
+  if (hasAndroidApp) {
     blockers.push(
       {
         code: 'PLAY_APP_RECORD',

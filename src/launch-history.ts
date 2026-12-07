@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 
 import type { ShipResult } from './ship.ts';
 import type { SigningAssets } from './apple/signing.ts';
-import { readJson, readObject, readText } from './unknown-fields.ts';
+import { pickFields, readJson, readText } from './unknown-fields.ts';
 
 export interface StoredShip {
   at: string;
@@ -26,7 +26,9 @@ export async function readState(projectPath: string): Promise<LaunchState> {
 
     return readLaunchState(value);
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code == 'ENOENT') {
+    const isMissingStateFile = error instanceof Error && 'code' in error && error.code == 'ENOENT';
+
+    if (isMissingStateFile) {
       return {};
     }
 
@@ -53,7 +55,9 @@ export async function recordShip(
     lastShip: { at: new Date().toISOString(), results },
   };
 
-  if (signing != null) {
+  const hasSigning = signing != null;
+
+  if (hasSigning) {
     next.signing = { ...state.signing, ios: signing };
   }
 
@@ -64,46 +68,54 @@ function statePath(projectPath: string): string {
   return join(projectPath, '.launch', 'state.json');
 }
 
-function readLaunchState(value: unknown): LaunchState {
-  if (value == null || typeof value != 'object' || Array.isArray(value)) {
-    return {};
+function readLaunchState(candidate: unknown): LaunchState {
+  const state: LaunchState = {};
+  const fields = pickFields(candidate);
+  const hasFields = fields != null;
+
+  if (!hasFields) {
+    return state;
   }
 
-  const fields = readObject(value, 'launch state');
-  const state: LaunchState = {};
   const signing = readIosSigning(fields['signing']);
-  const lastShip = readStoredShip(fields['lastShip']);
+  const hasSigning = signing != null;
 
-  if (signing != null) {
+  if (hasSigning) {
     state.signing = { ios: signing };
   }
 
-  if (lastShip != null) {
+  const lastShip = readStoredShip(fields['lastShip']);
+  const hasLastShip = lastShip != null;
+
+  if (hasLastShip) {
     state.lastShip = lastShip;
   }
 
   return state;
 }
 
-function readIosSigning(value: unknown): SigningAssets | null {
-  if (value == null || typeof value != 'object' || Array.isArray(value)) {
+function readIosSigning(candidate: unknown): SigningAssets | null {
+  const signingFields = pickFields(candidate);
+  const hasSigningFields = signingFields != null;
+
+  if (!hasSigningFields) {
     return null;
   }
 
-  const iosValue = readObject(value, 'launch state signing')['ios'];
+  const fields = pickFields(signingFields['ios']);
+  const hasIosFields = fields != null;
 
-  if (iosValue == null || typeof iosValue != 'object' || Array.isArray(iosValue)) {
+  if (!hasIosFields) {
     return null;
   }
 
-  const fields = readObject(iosValue, 'launch state iOS signing');
   const bundleIdId = readText(fields, 'bundleIdId');
   const certificateId = readText(fields, 'certificateId');
   const certificateName = readText(fields, 'certificateName');
   const profileName = readText(fields, 'profileName');
   const teamId = readText(fields, 'teamId');
   const identityAccount = readText(fields, 'identityAccount');
-  const signingComplete =
+  const isSigningComplete =
     bundleIdId != null &&
     certificateId != null &&
     certificateName != null &&
@@ -111,7 +123,7 @@ function readIosSigning(value: unknown): SigningAssets | null {
     teamId != null &&
     identityAccount != null;
 
-  if (!signingComplete) {
+  if (!isSigningComplete) {
     return null;
   }
 
@@ -125,16 +137,19 @@ function readIosSigning(value: unknown): SigningAssets | null {
   };
 }
 
-function readStoredShip(value: unknown): StoredShip | null {
-  if (value == null || typeof value != 'object' || Array.isArray(value)) {
+function readStoredShip(candidate: unknown): StoredShip | null {
+  const fields = pickFields(candidate);
+  const hasFields = fields != null;
+
+  if (!hasFields) {
     return null;
   }
 
-  const fields = readObject(value, 'launch state ship');
   const at = readText(fields, 'at');
   const resultsValue = fields['results'];
+  const hasTimeAndResults = at != null && Array.isArray(resultsValue);
 
-  if (at == null || !Array.isArray(resultsValue)) {
+  if (!hasTimeAndResults) {
     return null;
   }
 
@@ -142,8 +157,9 @@ function readStoredShip(value: unknown): StoredShip | null {
 
   for (const resultValue of resultsValue) {
     const result = readShipResult(resultValue);
+    const hasShipResult = result != null;
 
-    if (result == null) {
+    if (!hasShipResult) {
       return null;
     }
 
@@ -153,38 +169,49 @@ function readStoredShip(value: unknown): StoredShip | null {
   return { at, results };
 }
 
-function readShipResult(value: unknown): ShipResult | null {
-  if (value == null || typeof value != 'object' || Array.isArray(value)) {
+function readShipResult(candidate: unknown): ShipResult | null {
+  const fields = pickFields(candidate);
+  const hasFields = fields != null;
+
+  if (!hasFields) {
     return null;
   }
 
-  const fields = readObject(value, 'launch ship result');
   const platform = readText(fields, 'platform');
+  const isKnownPlatform = platform == 'ios' || platform == 'android';
+
+  if (!isKnownPlatform) {
+    return null;
+  }
+
   const artifact = readText(fields, 'artifact');
+  const hasArtifact = artifact != null;
+
+  if (!hasArtifact) {
+    return null;
+  }
+
   const uploaded = fields['uploaded'];
   const submitted = fields['submitted'];
+  const hasDeliveryFlags = typeof uploaded == 'boolean' && typeof submitted == 'boolean';
+
+  if (!hasDeliveryFlags) {
+    return null;
+  }
+
   const detailsValue = fields['details'];
+  const hasDetailList = Array.isArray(detailsValue);
 
-  if (platform != 'ios' && platform != 'android') {
-    return null;
-  }
-
-  if (artifact == null) {
-    return null;
-  }
-
-  if (typeof uploaded != 'boolean' || typeof submitted != 'boolean') {
-    return null;
-  }
-
-  if (!Array.isArray(detailsValue)) {
+  if (!hasDetailList) {
     return null;
   }
 
   const details: string[] = [];
 
   for (const detail of detailsValue) {
-    if (typeof detail != 'string') {
+    const isDetailText = typeof detail == 'string';
+
+    if (!isDetailText) {
       return null;
     }
 

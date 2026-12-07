@@ -17,7 +17,9 @@ export interface SecretRunner {
 
 export const systemSecretRunner: SecretRunner = {
   run(command, args) {
-    if (process.platform != 'darwin') {
+    const isMacOs = process.platform == 'darwin';
+
+    if (!isMacOs) {
       throw new Error('The keychain needs macOS. Use the LAUNCH_* environment variables instead.');
     }
 
@@ -31,13 +33,17 @@ export async function readAppleCredentials(
 ): Promise<AppleCredentials> {
   const fromEnv = readAppleFromEnv(env);
 
-  if (fromEnv != null) {
+  const hasEnvCredentials = fromEnv != null;
+
+  if (hasEnvCredentials) {
     return fromEnv;
   }
 
   const stored = await readRawItem(runner, 'apple');
 
-  if (stored == null) {
+  const hasStoredCredentials = stored != null;
+
+  if (!hasStoredCredentials) {
     throw new Error(
       'No Apple key. Run launch init, or set LAUNCH_APPLE_KEY_ID, LAUNCH_APPLE_ISSUER_ID and LAUNCH_APPLE_PRIVATE_KEY.',
     );
@@ -60,7 +66,9 @@ export async function readGoogleCredentials(
 ): Promise<string> {
   const value = await readGoogleValue(packageName, runner, env);
 
-  if (value == null || value.length == 0) {
+  const hasServiceAccountKey = value != null && value.length > 0;
+
+  if (!hasServiceAccountKey) {
     throw new Error(
       `No Play service account for ${packageName}. Run launch init, or set LAUNCH_GOOGLE_SERVICE_ACCOUNT.`,
     );
@@ -84,11 +92,12 @@ function readAppleFromEnv(env: NodeJS.ProcessEnv): AppleCredentials | null {
   const keyId = env['LAUNCH_APPLE_KEY_ID'];
   const issuerId = env['LAUNCH_APPLE_ISSUER_ID'];
   const privateKey = env['LAUNCH_APPLE_PRIVATE_KEY'];
-  const keyIdPresent = keyId != null && keyId.length > 0;
-  const issuerIdPresent = issuerId != null && issuerId.length > 0;
-  const privateKeyPresent = privateKey != null && privateKey.length > 0;
+  const hasKeyId = keyId != null && keyId.length > 0;
+  const hasIssuerId = issuerId != null && issuerId.length > 0;
+  const hasPrivateKey = privateKey != null && privateKey.length > 0;
+  const hasAllEnvCredentials = hasKeyId && hasIssuerId && hasPrivateKey;
 
-  if (!keyIdPresent || !issuerIdPresent || !privateKeyPresent) {
+  if (!hasAllEnvCredentials) {
     return null;
   }
 
@@ -101,15 +110,21 @@ function readAppleFromJson(text: string): AppleCredentials {
   const issuerId = readText(fields, 'issuerId');
   const privateKey = readText(fields, 'privateKey');
 
-  if (keyId == null) {
+  const hasKeyId = keyId != null;
+
+  if (!hasKeyId) {
     throw new Error('The stored Apple key needs keyId.');
   }
 
-  if (issuerId == null) {
+  const hasIssuerId = issuerId != null;
+
+  if (!hasIssuerId) {
     throw new Error('The stored Apple key needs issuerId.');
   }
 
-  if (privateKey == null) {
+  const hasPrivateKey = privateKey != null;
+
+  if (!hasPrivateKey) {
     throw new Error('The stored Apple key needs privateKey.');
   }
 
@@ -123,15 +138,13 @@ async function readGoogleValue(
 ): Promise<string | null> {
   const serviceAccountFromEnv = env['LAUNCH_GOOGLE_SERVICE_ACCOUNT'];
 
-  if (serviceAccountFromEnv == null) {
-    return readRawItem(runner, `google:${packageName}`);
+  const hasServiceAccountInEnv = serviceAccountFromEnv != null && serviceAccountFromEnv.length > 0;
+
+  if (hasServiceAccountInEnv) {
+    return serviceAccountFromEnv;
   }
 
-  if (serviceAccountFromEnv.length == 0) {
-    return readRawItem(runner, `google:${packageName}`);
-  }
-
-  return serviceAccountFromEnv;
+  return readRawItem(runner, `google:${packageName}`);
 }
 
 export async function readRawItem(runner: SecretRunner, account: string): Promise<string | null> {
@@ -147,7 +160,9 @@ export async function readRawItem(runner: SecretRunner, account: string): Promis
 
     return decodeSecret(result.stdout);
   } catch (error) {
-    if (commandExitCode(error) == ITEM_NOT_FOUND) {
+    const isItemMissing = commandExitCode(error) == ITEM_NOT_FOUND;
+
+    if (isItemMissing) {
       return null;
     }
 
@@ -179,17 +194,20 @@ export async function writeRawItem(
 }
 
 function decodeSecret(stdout: string): string {
-  let text = stdout;
+  let storedSecret = stdout;
   const hasTrailingNewline = stdout.endsWith('\n');
 
   if (hasTrailingNewline) {
-    // `security` appends one newline after the value; drop only that byte.
-    text = stdout.slice(0, -1);
+    // `security` appends one newline after the secret; drop only that byte.
+    storedSecret = stdout.slice(0, -1);
   }
 
-  if (text.startsWith('{')) {
-    return text;
+  // A JSON object saved without base64 encoding starts with a brace.
+  const isUnencodedSecret = storedSecret.startsWith('{');
+
+  if (isUnencodedSecret) {
+    return storedSecret;
   }
 
-  return Buffer.from(text, 'base64').toString('utf8');
+  return Buffer.from(storedSecret, 'base64').toString('utf8');
 }

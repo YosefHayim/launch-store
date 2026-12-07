@@ -1,4 +1,4 @@
-export { AppleClient, signAppleToken } from './apple/client.ts';
+export { AppleClient, createAppleClient, signAppleToken } from './apple/client.ts';
 export type { AppleLiveState, ApplePhasedRelease } from './apple/client.ts';
 export { runDoctor } from './doctor.ts';
 export { ensureSigning } from './apple/signing.ts';

@@ -1,12 +1,12 @@
 import { loadConfig } from '../launch-settings.ts';
 import { planShip, ship } from '../ship.ts';
-import type { Platform } from '../launch-settings.ts';
+import type { LaunchConfig, Platform } from '../launch-settings.ts';
 import type { CliUi } from './ui.ts';
 
 export interface ShipCommandOptions {
   ui: CliUi;
-  configPath?: string;
-  platform?: Platform;
+  configPath?: string | undefined;
+  platform?: Platform | undefined;
   yes: boolean;
   dryRun?: boolean;
 }
@@ -14,9 +14,11 @@ export interface ShipCommandOptions {
 export async function runShipCommand(options: ShipCommandOptions): Promise<void> {
   const config = await loadConfig(options.configPath);
   const platforms = resolvePlatforms(config, options.platform);
-  options.ui.intro(options.dryRun == true ? 'launch ship --dry-run' : 'launch ship');
+  const isDryRun = options.dryRun == true;
 
-  if (options.dryRun == true) {
+  if (isDryRun) {
+    options.ui.intro('launch ship --dry-run');
+
     const plan = await planShip(config, platforms);
 
     plan.steps.forEach(function printStep(step) {
@@ -29,6 +31,8 @@ export async function runShipCommand(options: ShipCommandOptions): Promise<void>
 
     return;
   }
+
+  options.ui.intro('launch ship');
 
   const results = await ship({
     config,
@@ -43,36 +47,43 @@ export async function runShipCommand(options: ShipCommandOptions): Promise<void>
     },
   });
 
-  results.forEach(function print(result) {
+  results.forEach(function printShipReport(result) {
     options.ui.info(`${result.platform}: ${result.artifact}`);
     result.details.forEach(function printDetail(detail) {
       options.ui.info(`  - ${detail}`);
     });
   });
-  options.ui.outro(
-    results.some(function isIos(result) {
-      return result.platform == 'ios';
-    })
-      ? 'Shipped. Open App Store Connect to see review status.'
-      : 'Shipped. Open Google Play Console to see release status.',
-  );
+
+  const hasShippedIos = results.some(function isIosShip(result) {
+    return result.platform == 'ios';
+  });
+
+  if (hasShippedIos) {
+    options.ui.outro('Shipped. Open App Store Connect to see review status.');
+
+    return;
+  }
+
+  options.ui.outro('Shipped. Open Google Play Console to see release status.');
 }
 
-function resolvePlatforms(
-  config: Awaited<ReturnType<typeof loadConfig>>,
-  requested: Platform | undefined,
-): Platform[] {
-  if (requested != null) {
+function resolvePlatforms(config: LaunchConfig, requested: Platform | undefined): Platform[] {
+  const hasRequestedPlatform = requested != null;
+
+  if (hasRequestedPlatform) {
     return [requested];
   }
 
   const platforms: Platform[] = [];
+  const hasIosApp = config.ios != null;
 
-  if (config.ios != null) {
+  if (hasIosApp) {
     platforms.push('ios');
   }
 
-  if (config.android != null) {
+  const hasAndroidApp = config.android != null;
+
+  if (hasAndroidApp) {
     platforms.push('android');
   }
 

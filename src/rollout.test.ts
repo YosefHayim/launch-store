@@ -138,7 +138,7 @@ function appleClient(phased: ApplePhasedRelease | null, calls: string[]): AppleR
     buildNumber: null,
     buildProcessingState: null,
     reviewState: null,
-    phasedReleaseState: phased == null ? null : phased.state,
+    phasedReleaseState: phased?.state ?? null,
   };
 
   return {

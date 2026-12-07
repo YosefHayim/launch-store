@@ -1,9 +1,11 @@
 // A deliberately small App Store Connect client: signed fetch, JSON helpers, and retry.
 
 import { createSign } from 'node:crypto';
+import { setTimeout } from 'node:timers/promises';
 
+import { readAppleCredentials } from '../keychain.ts';
 import type { AppReleaseType } from '../launch-settings.ts';
-import { readJson, readObject, readText } from '../unknown-fields.ts';
+import { pickFields, readJson, readObject, readText } from '../unknown-fields.ts';
 
 export interface AppleCredentials {
   keyId: string;
@@ -15,6 +17,8 @@ const APPLE_API = 'https://api.appstoreconnect.apple.com/v1';
 const APPLE_AUDIENCE = 'appstoreconnect-v1';
 const APPLE_JSON = 'application/vnd.api+json';
 const TOKEN_LIFETIME_SECONDS = 20 * 60;
+const RETRY_WAIT_LIMIT_MILLISECONDS = 10_000;
+const RETRY_WAIT_STEP_MILLISECONDS = 1000;
 
 export interface AppleDocument {
   data?: unknown;
@@ -24,7 +28,7 @@ export interface AppleDocument {
 
 export interface AppleResource {
   id: string;
-  attributes: Record<string, unknown>;
+  attributes: Record<string, unknown> | null;
 }
 
 export interface AppleLiveState {
@@ -137,7 +141,7 @@ export class AppleClient implements AppleReleaseClient {
   constructor(credentials: AppleCredentials, options: AppleClientOptions = {}) {
     this.credentials = credentials;
     this.fetchImpl = options.fetchImpl ?? fetch;
-    this.sleep = options.sleep ?? sleepMilliseconds;
+    this.sleep = options.sleep ?? setTimeout;
     this.maxRetries = options.maxRetries ?? 2;
   }
 
@@ -154,7 +158,9 @@ export class AppleClient implements AppleReleaseClient {
     };
     const init: RequestInit = { method, headers };
 
-    if (document != null) {
+    const hasDocument = document != null;
+
+    if (hasDocument) {
       headers['Content-Type'] = APPLE_JSON;
       init.body = JSON.stringify(document);
     }
@@ -168,8 +174,9 @@ export class AppleClient implements AppleReleaseClient {
     const document = await this.request('GET', path);
     // The query asks for one app, so the first resource is the bundle ID match.
     const app = readResourceList(document)[0];
+    const hasApp = app != null;
 
-    if (app == null) {
+    if (!hasApp) {
       throw new Error(
         `No App Store Connect app for ${bundleId}. Create the app once in App Store Connect.`,
       );
@@ -187,7 +194,9 @@ export class AppleClient implements AppleReleaseClient {
     // The query asks for one bundle ID, so the first resource is the existing match.
     const existing = readResourceList(await this.request('GET', path))[0];
 
-    if (existing != null) {
+    const hasExistingBundleId = existing != null;
+
+    if (hasExistingBundleId) {
       return existing.id;
     }
 
@@ -210,13 +219,14 @@ export class AppleClient implements AppleReleaseClient {
       },
     });
     const certificate = readCreatedResource(created);
-    const content = readAttribute(certificate, 'certificateContent');
+    const certificateContent = readAttribute(certificate, 'certificateContent');
+    const hasCertificateContent = certificateContent != null;
 
-    if (content == null) {
+    if (!hasCertificateContent) {
       throw new Error('App Store Connect created a certificate without certificateContent.');
     }
 
-    return { id: certificate.id, content };
+    return { id: certificate.id, content: certificateContent };
   }
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-profiles */
@@ -234,13 +244,14 @@ export class AppleClient implements AppleReleaseClient {
       },
     });
     const profile = readCreatedResource(created);
-    const content = readAttribute(profile, 'profileContent');
+    const profileContent = readAttribute(profile, 'profileContent');
+    const hasProfileContent = profileContent != null;
 
-    if (content == null) {
+    if (!hasProfileContent) {
       throw new Error('App Store Connect created a profile without profileContent.');
     }
 
-    return { id: profile.id, content };
+    return { id: profile.id, content: profileContent };
   }
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-appstoreversions */
@@ -252,7 +263,9 @@ export class AppleClient implements AppleReleaseClient {
       return readAttribute(resource, 'versionString') == versionString;
     });
 
-    if (matchingVersion != null) {
+    const hasMatchingVersion = matchingVersion != null;
+
+    if (hasMatchingVersion) {
       return matchingVersion;
     }
 
@@ -275,9 +288,12 @@ export class AppleClient implements AppleReleaseClient {
   ): Promise<string> {
     const existing = await this.findEditableVersion(appId, versionString);
     const appleReleaseType = toAppleReleaseType(releaseType);
-    let versionId = existing?.id;
+    const hasEditableVersion = existing != null;
+    let versionId: string;
 
-    if (versionId == null) {
+    if (hasEditableVersion) {
+      versionId = existing.id;
+    } else {
       const created = await this.request('POST', '/appStoreVersions', {
         data: {
           type: 'appStoreVersions',
@@ -289,12 +305,19 @@ export class AppleClient implements AppleReleaseClient {
       versionId = readCreatedResource(created).id;
     }
 
+    const versionRelationships: { build?: { data: { type: 'builds'; id: string } } } = {};
+    const hasBuild = buildId != null;
+
+    if (hasBuild) {
+      versionRelationships.build = { data: { type: 'builds', id: buildId } };
+    }
+
     await this.request('PATCH', `/appStoreVersions/${versionId}`, {
       data: {
         type: 'appStoreVersions',
         id: versionId,
         attributes: { releaseType: appleReleaseType },
-        relationships: buildId == null ? {} : { build: { data: { type: 'builds', id: buildId } } },
+        relationships: versionRelationships,
       },
     });
 
@@ -338,7 +361,9 @@ export class AppleClient implements AppleReleaseClient {
         return readAttribute(resource, 'versionString') == version;
       }) ?? versions[0];
 
-    if (current == null) {
+    const hasCurrentVersion = current != null;
+
+    if (!hasCurrentVersion) {
       return emptyAppleLiveState(appId);
     }
 
@@ -361,10 +386,10 @@ export class AppleClient implements AppleReleaseClient {
       version: readAttribute(current, 'versionString'),
       appStoreState: readAttribute(current, 'appStoreState'),
       releaseType: readAttribute(current, 'releaseType'),
-      buildNumber: build == null ? null : readAttribute(build, 'version'),
-      buildProcessingState: build == null ? null : readAttribute(build, 'processingState'),
-      reviewState: reviews[0] == null ? null : readAttribute(reviews[0], 'state'),
-      phasedReleaseState: phased == null ? null : phased.state,
+      buildNumber: readAttribute(build, 'version'),
+      buildProcessingState: readAttribute(build, 'processingState'),
+      reviewState: readAttribute(reviews[0], 'state'),
+      phasedReleaseState: phased?.state ?? null,
     };
   }
 
@@ -414,7 +439,13 @@ export class AppleClient implements AppleReleaseClient {
         ),
       );
 
-      return phased == null ? null : readPhasedReleaseResource(phased);
+      const hasNoPhasedRelease = phased == null;
+
+      if (hasNoPhasedRelease) {
+        return null;
+      }
+
+      return readPhasedReleaseResource(phased);
     } catch (error) {
       if (isMissingResource(error)) {
         return null;
@@ -454,7 +485,9 @@ export class AppleClient implements AppleReleaseClient {
       }),
     );
 
-    if (updated == null) {
+    const hasUpdatedPhasedRelease = updated != null;
+
+    if (!hasUpdatedPhasedRelease) {
       throw new Error('App Store Connect returned no phased release.');
     }
 
@@ -464,7 +497,9 @@ export class AppleClient implements AppleReleaseClient {
   private async readToken(): Promise<string> {
     const cached = this.tokenCache;
 
-    if (cached != null && cached.expiresAtMilliseconds > Date.now()) {
+    const hasFreshToken = cached != null && cached.expiresAtMilliseconds > Date.now();
+
+    if (hasFreshToken) {
       return cached.value;
     }
 
@@ -484,7 +519,13 @@ export class AppleClient implements AppleReleaseClient {
     pathOrUrl: string,
     init: RequestInit,
   ): Promise<AppleDocument> {
-    const url = pathOrUrl.startsWith('http') ? pathOrUrl : `${APPLE_API}${pathOrUrl}`;
+    let url = `${APPLE_API}${pathOrUrl}`;
+    const isFullUrl = pathOrUrl.startsWith('http');
+
+    if (isFullUrl) {
+      url = pathOrUrl;
+    }
+
     let apiResult: Response;
 
     try {
@@ -493,11 +534,16 @@ export class AppleClient implements AppleReleaseClient {
       throw new Error(`App Store Connect ${method} ${pathOrUrl} failed.`, { cause: error });
     }
 
-    if (!apiResult.ok) {
+    const isSuccessfulStatus = apiResult.ok;
+
+    if (!isSuccessfulStatus) {
       const detail = await apiResult.text();
       const status = apiResult.status;
 
-      if (attempt < this.maxRetries && (status == 429 || status >= 500)) {
+      const isRetryableStatus = status == 429 || status >= 500;
+      const canRetry = attempt < this.maxRetries && isRetryableStatus;
+
+      if (canRetry) {
         await this.sleep(retryDelay(apiResult.headers, attempt));
 
         return this.send(attempt + 1, method, pathOrUrl, init);
@@ -506,12 +552,24 @@ export class AppleClient implements AppleReleaseClient {
       throw new Error(appleFailure(method, pathOrUrl, status, detail));
     }
 
-    if (apiResult.status == 204) {
+    const hasNoDocument = apiResult.status == 204;
+
+    if (hasNoDocument) {
       return {};
     }
 
     return parseAppleDocument(await apiResult.text());
   }
+}
+
+/** Uses the given credentials, or the ones saved by `launch init`. */
+export async function createAppleClient(
+  suppliedCredentials?: AppleCredentials,
+  fetchImpl?: typeof fetch,
+): Promise<AppleClient> {
+  const credentials = suppliedCredentials ?? (await readAppleCredentials());
+
+  return new AppleClient(credentials, { fetchImpl: fetchImpl ?? fetch });
 }
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/generating-tokens-for-api-requests */
@@ -544,8 +602,9 @@ export function signAppleToken(credentials: AppleCredentials): string {
 
 export function readResourceList(document: AppleDocument): AppleResource[] {
   const listed = document.data;
+  const isResourceList = Array.isArray(listed);
 
-  if (!Array.isArray(listed)) {
+  if (!isResourceList) {
     return [];
   }
 
@@ -555,8 +614,9 @@ export function readResourceList(document: AppleDocument): AppleResource[] {
 export function readCreatedResource(document: AppleDocument): AppleResource {
   // Create responses put the new resource first in the JSON:API data array.
   const created = readResourceList(document)[0];
+  const hasCreatedResource = created != null;
 
-  if (created == null) {
+  if (!hasCreatedResource) {
     throw new Error('App Store Connect returned no resource.');
   }
 
@@ -564,13 +624,14 @@ export function readCreatedResource(document: AppleDocument): AppleResource {
 }
 
 function readSingleResource(document: AppleDocument): AppleResource | null {
-  const resourceData = document.data;
+  const resourceFields = pickFields(document.data);
+  const hasNoResource = resourceFields == null;
 
-  if (resourceData == null || typeof resourceData != 'object' || Array.isArray(resourceData)) {
+  if (hasNoResource) {
     return null;
   }
 
-  return readResourceEntry(resourceData);
+  return readResourceEntry(resourceFields);
 }
 
 function readPhasedReleaseResource(resource: AppleResource): ApplePhasedRelease {
@@ -594,58 +655,56 @@ function isMissingResource(error: unknown): boolean {
   return error instanceof Error && error.message.includes('(404)');
 }
 
-export function readAttribute(resource: AppleResource, name: string): string | null {
-  const value = resource.attributes[name];
+export function readAttribute(
+  resource: AppleResource | null | undefined,
+  name: string,
+): string | null {
+  const attributes = resource?.attributes;
+  const hasNoAttributes = attributes == null;
 
-  if (typeof value != 'string' || value.length == 0) {
+  if (hasNoAttributes) {
     return null;
   }
 
-  return value;
+  return readText(attributes, name);
 }
 
 function readResourceEntry(entry: unknown): AppleResource {
   const fields = readObject(entry, 'App Store Connect resource');
   const id = fields['id'];
 
-  if (typeof id != 'string' || id.length == 0) {
+  const hasId = typeof id == 'string' && id.length > 0;
+
+  if (!hasId) {
     throw new Error('App Store Connect returned a resource with no id.');
   }
 
-  const attributeValue = fields['attributes'];
-  let attributes: Record<string, unknown> = {};
-
-  if (
-    attributeValue != null &&
-    typeof attributeValue == 'object' &&
-    !Array.isArray(attributeValue)
-  ) {
-    attributes = readObject(attributeValue, 'App Store Connect attributes');
-  }
+  // JSON:API leaves attributes out when a resource has none.
+  const attributes = pickFields(fields['attributes']);
 
   return { id, attributes };
 }
 
 function parseAppleDocument(documentText: string): AppleDocument {
-  const value = readJson(documentText, 'App Store Connect document');
+  const documentFields = pickFields(readJson(documentText, 'App Store Connect document'));
+  const hasNoDocumentFields = documentFields == null;
 
-  if (value == null || typeof value != 'object' || Array.isArray(value)) {
+  if (hasNoDocumentFields) {
     throw new Error('App Store Connect returned invalid JSON.');
   }
 
-  const fields = readObject(value, 'App Store Connect document');
-
   return {
-    data: fields['data'],
-    included: fields['included'],
-    errors: fields['errors'],
+    data: documentFields['data'],
+    included: documentFields['included'],
+    errors: documentFields['errors'],
   };
 }
 
 function appleFailure(method: string, path: string, status: number, errorText: string): string {
   const detail = readAppleErrorDetail(errorText);
+  const hasDetail = detail != null;
 
-  if (detail == null) {
+  if (!hasDetail) {
     return `App Store Connect ${method} ${path} failed (${String(status)}).`;
   }
 
@@ -653,54 +712,51 @@ function appleFailure(method: string, path: string, status: number, errorText: s
 }
 
 function readAppleErrorDetail(errorText: string): string | null {
-  const value = readJson(errorText, 'App Store Connect error');
+  const errorFields = pickFields(readJson(errorText, 'App Store Connect error'));
+  const appleErrors = errorFields?.['errors'];
+  const hasAppleErrors = Array.isArray(appleErrors);
 
-  if (value == null || typeof value != 'object' || Array.isArray(value)) {
-    return null;
-  }
-
-  const errors = readObject(value, 'App Store Connect error')['errors'];
-
-  if (!Array.isArray(errors)) {
+  if (!hasAppleErrors) {
     return null;
   }
 
   // One detail is enough for the error message.
-  const first = errors[0];
+  const firstErrorFields = pickFields(appleErrors[0]);
+  const hasNoFirstError = firstErrorFields == null;
 
-  if (first == null || typeof first != 'object' || Array.isArray(first)) {
+  if (hasNoFirstError) {
     return null;
   }
 
-  return readText(readObject(first, 'App Store Connect error detail'), 'detail');
+  return readText(firstErrorFields, 'detail');
 }
 
 function toAppleReleaseType(releaseType: AppReleaseType): string {
-  if (releaseType == 'manual') {
-    return 'MANUAL';
+  switch (releaseType) {
+    case 'manual':
+      return 'MANUAL';
+    case 'afterApproval':
+      return 'AFTER_APPROVAL';
   }
-
-  return 'AFTER_APPROVAL';
 }
 
 function retryDelay(headers: Headers, attempt: number): number {
-  const retryAfter = Number(headers.get('retry-after'));
+  const retryAfterSeconds = Number(headers.get('retry-after'));
+  const hasRetryAfter = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0;
 
-  if (Number.isFinite(retryAfter) && retryAfter > 0) {
-    return Math.min(retryAfter * 1000, 10_000);
+  if (hasRetryAfter) {
+    return Math.min(retryAfterSeconds * 1000, RETRY_WAIT_LIMIT_MILLISECONDS);
   }
 
-  return 1000 * (attempt + 1);
-}
-
-function sleepMilliseconds(milliseconds: number): Promise<void> {
-  return new Promise(function settle(resolve) {
-    setTimeout(resolve, milliseconds);
-  });
+  return RETRY_WAIT_STEP_MILLISECONDS * (attempt + 1);
 }
 
 function base64Url(contents: string | Buffer): string {
-  const buffer = typeof contents == 'string' ? Buffer.from(contents) : contents;
+  const isString = typeof contents == 'string';
 
-  return buffer.toString('base64url');
+  if (isString) {
+    return Buffer.from(contents).toString('base64url');
+  }
+
+  return contents.toString('base64url');
 }

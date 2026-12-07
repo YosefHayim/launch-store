@@ -1,25 +1,24 @@
 // The one release flow. Every step is visible here.
 
-import { AppleClient, type AppleReleaseClient } from './apple/client.ts';
-import { runDoctor, type DoctorCheck } from './doctor.ts';
+import {
+  createAppleClient,
+  type AppleCredentials,
+  type AppleReleaseClient,
+} from './apple/client.ts';
 import { ensureSigning, hasStoredIdentity } from './apple/signing.ts';
+import type { SigningAssets } from './apple/signing.ts';
 import { uploadIpa, waitForBuild, type UploadDependencies } from './apple/upload.ts';
 import { compileAndroid, compileIos } from './build.ts';
-import { createPlayClient, releaseToPlay, type PlayEditClient } from './google-play.ts';
-import {
-  readAppleCredentials,
-  readGoogleCredentials,
-  systemSecretRunner,
-  type SecretRunner,
-} from './keychain.ts';
-import { readLiveStatus, type LiveStatus } from './live-status.ts';
 import { systemRunner } from './command-runner.ts';
-import { manualBlockersFor, type ManualBlocker } from './manual-blockers.ts';
-import { readState, recordShip } from './launch-history.ts';
-import type { AppleCredentials } from './apple/client.ts';
 import type { CommandRunner } from './command-runner.ts';
-import type { LaunchConfig, Platform } from './launch-settings.ts';
-import type { SigningAssets } from './apple/signing.ts';
+import { runDoctor, type DoctorCheck } from './doctor.ts';
+import { createPlayClient, releaseToPlay, type PlayEditClient } from './google-play.ts';
+import { readGoogleCredentials, systemSecretRunner, type SecretRunner } from './keychain.ts';
+import { readState, recordShip } from './launch-history.ts';
+import { requireAndroidApp, requireIosApp } from './launch-settings.ts';
+import type { AndroidConfig, IosConfig, LaunchConfig, Platform } from './launch-settings.ts';
+import { readLiveStatus, type LiveStatus } from './live-status.ts';
+import { manualBlockersFor, type ManualBlocker } from './manual-blockers.ts';
 
 export interface ShipResult {
   platform: Platform;
@@ -71,152 +70,167 @@ export interface PlanDependencies {
   liveReader?: (config: LaunchConfig) => Promise<LiveStatus>;
 }
 
+interface ShippedIosRelease {
+  shipReport: ShipResult;
+  signing: SigningAssets;
+}
+
 /** A read-only preview: no builds, uploads, commits, submissions, or state writes. */
 export async function planShip(
   config: LaunchConfig,
   platforms: readonly Platform[],
   dependencies: PlanDependencies = {},
 ): Promise<ShipPlan> {
-  const checks = await (dependencies.doctor ?? runDoctor)(config);
-  const live = await (dependencies.liveReader ?? readLiveStatus)(config);
+  const runChecks = dependencies.doctor ?? runDoctor;
+  const checks = await runChecks(config);
+  const loadLiveStatus = dependencies.liveReader ?? readLiveStatus;
+  const live = await loadLiveStatus(config);
+  const steps = platforms.flatMap(function listPlatformSteps(platform) {
+    const isIosPlatform = platform == 'ios';
+
+    if (isIosPlatform) {
+      return listIosShipSteps(config.ios);
+    }
+
+    return listAndroidShipSteps(config.android);
+  });
 
   return {
     platforms: [...platforms],
-    steps: platforms.flatMap(function planPlatform(platform): ShipPlanStep[] {
-      if (platform == 'ios' && config.ios != null) {
-        return [
-          {
-            platform,
-            step: 'Build IPA',
-            detail: `Archive scheme ${config.ios.scheme} and export a distribution IPA.`,
-          },
-          {
-            platform,
-            step: 'Upload build',
-            detail: `Upload build ${String(config.ios.buildNumber)} for version ${config.ios.version}.`,
-          },
-          {
-            platform,
-            step: 'Submit for review',
-            detail: `Attach the build to ${config.ios.version} and submit (${config.ios.releaseType ?? 'afterApproval'}).`,
-          },
-        ];
-      }
-
-      if (platform == 'android' && config.android != null) {
-        return [
-          { platform, step: 'Build AAB', detail: 'Run the Gradle release bundle task.' },
-          {
-            platform,
-            step: 'Upload bundle',
-            detail: `Release on track ${config.android.track} at ${describeFraction(config.android.rolloutFraction)}.`,
-          },
-          { platform, step: 'Commit release', detail: 'Validate and commit the Play edit.' },
-        ];
-      }
-
-      return [];
-    }),
+    steps,
     checks,
     live,
     manualBlockers: manualBlockersFor(config, checks),
   };
 }
 
+function listIosShipSteps(iosApp: IosConfig | undefined): ShipPlanStep[] {
+  const hasNoIosApp = iosApp == null;
+
+  if (hasNoIosApp) {
+    return [];
+  }
+
+  return [
+    {
+      platform: 'ios',
+      step: 'Build IPA',
+      detail: `Archive scheme ${iosApp.scheme} and export a distribution IPA.`,
+    },
+    {
+      platform: 'ios',
+      step: 'Upload build',
+      detail: `Upload build ${String(iosApp.buildNumber)} for version ${iosApp.version}.`,
+    },
+    {
+      platform: 'ios',
+      step: 'Submit for review',
+      detail: `Attach the build to ${iosApp.version} and submit (${iosApp.releaseType ?? 'afterApproval'}).`,
+    },
+  ];
+}
+
+function listAndroidShipSteps(androidApp: AndroidConfig | undefined): ShipPlanStep[] {
+  const hasNoAndroidApp = androidApp == null;
+
+  if (hasNoAndroidApp) {
+    return [];
+  }
+
+  return [
+    { platform: 'android', step: 'Build AAB', detail: 'Run the Gradle release bundle task.' },
+    {
+      platform: 'android',
+      step: 'Upload bundle',
+      detail: `Release on track ${androidApp.track} at ${describeFraction(androidApp.rolloutFraction)}.`,
+    },
+    { platform: 'android', step: 'Commit release', detail: 'Validate and commit the Play edit.' },
+  ];
+}
+
 function describeFraction(fraction: number | undefined): string {
-  return fraction == null ? '100%' : `${String(fraction * 100)}%`;
+  const isFullRollout = fraction == null;
+
+  if (isFullRollout) {
+    return '100%';
+  }
+
+  return `${String(fraction * 100)}%`;
 }
 
 export async function ship(options: ShipOptions): Promise<ShipResult[]> {
   const dependencies = options.dependencies ?? {};
   const runner = dependencies.runner ?? systemRunner;
-  const results: ShipResult[] = [];
+  const shipReports: ShipResult[] = [];
   let signing: SigningAssets | undefined;
 
   await preflight(options.config, dependencies);
   await confirmShip(dependencies, 'Build and submit this release?');
 
+  // Each release must finish before the next one starts.
   for (const platform of options.platforms) {
-    if (platform == 'ios') {
-      const app = requireIosConfig(options.config);
-      // Each release must finish before the next one starts.
-      // biome-ignore lint/performance/noAwaitInLoops: releases are intentionally sequential.
-      const shipped = await shipIos(app, dependencies, runner, signing);
+    switch (platform) {
+      case 'ios': {
+        const iosApp = requireIosApp(options.config);
+        // biome-ignore lint/performance/noAwaitInLoops: releases are intentionally sequential.
+        const shippedIos = await shipIos(iosApp, dependencies, runner, signing);
 
-      results.push(shipped.result);
-      signing = shipped.signing;
+        shipReports.push(shippedIos.shipReport);
+        signing = shippedIos.signing;
+        break;
+      }
+      case 'android': {
+        const androidApp = requireAndroidApp(options.config);
+        const shippedAndroid = await shipAndroid(androidApp, dependencies, runner);
 
-      continue;
+        shipReports.push(shippedAndroid);
+        break;
+      }
+      default:
+        throw new Error('Unknown platform.');
     }
-
-    if (platform == 'android') {
-      const app = requireAndroidConfig(options.config);
-      const result = await shipAndroid(app, dependencies, runner);
-
-      results.push(result);
-
-      continue;
-    }
-
-    throw new Error('Unknown platform.');
   }
 
-  await recordShip(options.config.projectPath, results, signing);
+  await recordShip(options.config.projectPath, shipReports, signing);
 
-  return results;
+  return shipReports;
 }
 
 async function preflight(config: LaunchConfig, dependencies: ShipDependencies): Promise<void> {
-  const checks = await (dependencies.doctor ?? runDoctor)(config);
-  const failures = checks.filter(function checkFailed(check) {
+  const runChecks = dependencies.doctor ?? runDoctor;
+  const checks = await runChecks(config);
+  const filteringFailedChecks = checks.filter(function hasCheckFailed(check) {
     return check.status == 'fail';
   });
-  const failuresFound = failures.length > 0;
+  const hasFailedChecks = filteringFailedChecks.length > 0;
 
-  if (failuresFound) {
-    const details = failures
-      .map(function describe(check) {
+  if (hasFailedChecks) {
+    const failureLines = filteringFailedChecks
+      .map(function describeFailedCheck(check) {
         return `- ${check.label}: ${check.detail}`;
       })
       .join('\n');
 
-    throw new Error(`Preflight failed:\n${details}`);
+    throw new Error(`Preflight failed:\n${failureLines}`);
   }
 }
 
 async function shipIos(
-  app: NonNullable<LaunchConfig['ios']>,
+  app: IosConfig,
   dependencies: ShipDependencies,
   runner: CommandRunner,
   existingSigning: SigningAssets | undefined,
-): Promise<{ result: ShipResult; signing: SigningAssets }> {
-  let client = dependencies.appleClient;
-
-  if (client == null) {
-    const credentials = dependencies.appleCredentials ?? (await readAppleCredentials());
-
-    client = new AppleClient(credentials);
-  }
-
+): Promise<ShippedIosRelease> {
+  const client =
+    dependencies.appleClient ?? (await createAppleClient(dependencies.appleCredentials));
   const appleApp = await client.findApp(app.bundleId);
-  const stored = await readState(app.projectPath);
-  const previous = stored.signing?.ios;
   const secrets = dependencies.secrets ?? systemSecretRunner;
-  let signingSource = existingSigning;
-
-  if (previous != null) {
-    const identityAvailable = await hasStoredIdentity(previous.identityAccount, secrets);
-
-    if (identityAvailable) {
-      signingSource = previous;
-    }
-  }
-
+  const signingToReuse = await pickSigningToReuse(app.projectPath, secrets, existingSigning);
   const signing = await ensureSigning(
     client,
-    { appName: app.name, bundleId: app.bundleId, version: app.version },
+    { appName: app.name, bundleId: app.bundleId },
     { runner, secrets },
-    signingSource,
+    signingToReuse,
   );
   const ipaPath = await compileIos(app, signing, runner);
 
@@ -250,7 +264,7 @@ async function shipIos(
 
   return {
     signing,
-    result: {
+    shipReport: {
       platform: 'ios',
       artifact: ipaPath,
       uploaded: true,
@@ -266,27 +280,41 @@ async function shipIos(
   };
 }
 
+/** Reuses the signing saved by the last ship when its identity is still in the keychain. */
+async function pickSigningToReuse(
+  projectPath: string,
+  secrets: SecretRunner,
+  existingSigning: SigningAssets | undefined,
+): Promise<SigningAssets | undefined> {
+  const launchHistory = await readState(projectPath);
+  const savedSigning = launchHistory.signing?.ios;
+  const hasNoSavedSigning = savedSigning == null;
+
+  if (hasNoSavedSigning) {
+    return existingSigning;
+  }
+
+  const hasSavedIdentity = await hasStoredIdentity(savedSigning.identityAccount, secrets);
+
+  if (hasSavedIdentity) {
+    return savedSigning;
+  }
+
+  return existingSigning;
+}
+
 async function shipAndroid(
-  app: NonNullable<LaunchConfig['android']>,
+  app: AndroidConfig,
   dependencies: ShipDependencies,
   runner: CommandRunner,
 ): Promise<ShipResult> {
-  const serviceAccountSupplier = dependencies.playServiceAccount;
-  let serviceAccountJson: string;
-
-  if (serviceAccountSupplier == null) {
-    serviceAccountJson = await readGoogleCredentials(app.packageName);
-  } else {
-    serviceAccountJson = await serviceAccountSupplier(app.packageName);
-  }
-
+  const loadServiceAccountKey = dependencies.playServiceAccount ?? readGoogleCredentials;
+  const serviceAccountKey = await loadServiceAccountKey(app.packageName);
   const aabPath = await compileAndroid(app, runner);
-  const playClientFactory = dependencies.playClient ?? createPlayClient;
-  const client = playClientFactory(serviceAccountJson);
-  const versionCode = await releaseToPlay(client, {
+  const createPlayEditClient = dependencies.playClient ?? createPlayClient;
+  const versionCode = await releaseToPlay(createPlayEditClient(serviceAccountKey), {
     app,
     aabPath,
-    serviceAccountJson,
   });
 
   return {
@@ -302,34 +330,23 @@ async function shipAndroid(
   };
 }
 
-function requireIosConfig(config: LaunchConfig): NonNullable<LaunchConfig['ios']> {
-  if (config.ios != null) {
-    return config.ios;
-  }
-
-  throw new Error('launch.config.ts has no ios block.');
-}
-
-function requireAndroidConfig(config: LaunchConfig): NonNullable<LaunchConfig['android']> {
-  if (config.android != null) {
-    return config.android;
-  }
-
-  throw new Error('launch.config.ts has no android block.');
-}
-
 async function confirmShip(dependencies: ShipDependencies, message: string): Promise<void> {
-  if (dependencies.yes) {
+  const isAlreadyConfirmed = dependencies.yes == true;
+
+  if (isAlreadyConfirmed) {
     return;
   }
 
-  if (dependencies.confirmation == null) {
+  const confirmation = dependencies.confirmation;
+  const hasNoConfirmation = confirmation == null;
+
+  if (hasNoConfirmation) {
     throw new Error('Confirmation is required. Pass --yes or inject a confirmation handler.');
   }
 
-  const approved = await dependencies.confirmation.confirm(message);
+  const isApproved = await confirmation.confirm(message);
 
-  if (!approved) {
+  if (!isApproved) {
     throw new Error('Cancelled.');
   }
 }

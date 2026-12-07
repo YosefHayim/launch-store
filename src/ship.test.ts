@@ -36,32 +36,31 @@ test('ship builds, uploads, attaches the build, and submits iOS', async function
       return { id: 'app-1', attributes: {} };
     },
     async request(_method: string, path: string): Promise<AppleDocument> {
-      if (path == '/buildUploads') {
-        return { data: [{ id: 'upload-1', attributes: {} }] };
-      }
-
-      if (path == '/buildUploadFiles') {
-        return {
-          data: [
-            {
-              id: 'file-1',
-              attributes: {
-                uploadOperations: [
-                  {
-                    url: 'https://upload.example/ipa',
-                    method: 'PUT',
-                    offset: 0,
-                    length: 3,
-                    requestHeaders: [],
-                  },
-                ],
+      switch (path) {
+        case '/buildUploads':
+          return { data: [{ id: 'upload-1', attributes: {} }] };
+        case '/buildUploadFiles':
+          return {
+            data: [
+              {
+                id: 'file-1',
+                attributes: {
+                  uploadOperations: [
+                    {
+                      url: 'https://upload.example/ipa',
+                      method: 'PUT',
+                      offset: 0,
+                      length: 3,
+                      requestHeaders: [],
+                    },
+                  ],
+                },
               },
-            },
-          ],
-        };
+            ],
+          };
+        default:
+          return { data: [] };
       }
-
-      return { data: [] };
     },
     async findBuild() {
       return { id: 'build-1', attributes: { processingState: 'VALID' } };
@@ -110,7 +109,9 @@ test('ship builds, uploads, attaches the build, and submits iOS', async function
   };
   const runner: CommandRunner = {
     async run(command, args) {
-      if (command == 'xcodebuild' && args.includes('-exportArchive')) {
+      const isIpaExport = command == 'xcodebuild' && args.includes('-exportArchive');
+
+      if (isIpaExport) {
         // The output path follows the -exportPath flag name.
         const exportPath = args[args.indexOf('-exportPath') + 1] ?? '';
         await writeFile(join(exportPath, 'Demo.ipa'), 'ipa');

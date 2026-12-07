@@ -18,11 +18,15 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
   let commitDocument: Record<string, unknown> | null = null;
   const client: AppleUploadClient = {
     async request(method: string, path: string, document?: unknown): Promise<AppleDocument> {
-      if (method == 'POST' && path == '/buildUploads') {
+      const isUploadCreation = method == 'POST' && path == '/buildUploads';
+
+      if (isUploadCreation) {
         return { data: [{ id: 'build-upload', attributes: {} }] };
       }
 
-      if (method == 'POST' && path == '/buildUploadFiles') {
+      const isFileReservation = method == 'POST' && path == '/buildUploadFiles';
+
+      if (isFileReservation) {
         return {
           data: [
             {
@@ -62,14 +66,19 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
     input: Parameters<typeof fetch>[0],
     init?: RequestInit,
   ): Promise<Response> {
-    const uploadPartUrlKnown = [
+    const isKnownUploadPartUrl = [
       'https://upload.example/one',
       'https://upload.example/two',
     ].includes(String(input));
 
-    assert.equal(uploadPartUrlKnown, true);
+    assert.equal(isKnownUploadPartUrl, true);
     const headers = new Headers(init?.headers);
-    const expectedHeader = String(input).endsWith('one') ? 'one' : 'two';
+    const isFirstPart = String(input).endsWith('one');
+    let expectedHeader = 'two';
+
+    if (isFirstPart) {
+      expectedHeader = 'one';
+    }
 
     assert.equal(headers.get('x-part') ?? 'two', expectedHeader);
     // Parallel parts finish out of order, so keep the part name for sorting.
@@ -119,9 +128,13 @@ test('waitForBuild polls until the build is valid', async function wait(): Promi
     async findBuild() {
       findCalls += 1;
 
-      return findCalls == 1
-        ? { id: 'build-1', attributes: { processingState: 'PROCESSING' } }
-        : { id: 'build-2', attributes: { processingState: 'VALID' } };
+      const isFirstPoll = findCalls == 1;
+
+      if (isFirstPoll) {
+        return { id: 'build-1', attributes: { processingState: 'PROCESSING' } };
+      }
+
+      return { id: 'build-2', attributes: { processingState: 'VALID' } };
     },
   };
   const build = await waitForBuild(client, 'app-1', '1.0.0', 1, {
@@ -133,15 +146,21 @@ test('waitForBuild polls until the build is valid', async function wait(): Promi
 });
 
 function readUploadPart(uploadPart: RequestInit['body']): Buffer {
-  if (uploadPart == null) {
+  const hasNoUploadPart = uploadPart == null;
+
+  if (hasNoUploadPart) {
     throw new Error('The upload part has no body.');
   }
 
-  if (typeof uploadPart == 'string') {
+  const isStringPart = typeof uploadPart == 'string';
+
+  if (isStringPart) {
     return Buffer.from(uploadPart);
   }
 
-  if (uploadPart instanceof ArrayBuffer) {
+  const isArrayBufferPart = uploadPart instanceof ArrayBuffer;
+
+  if (isArrayBufferPart) {
     return Buffer.from(uploadPart);
   }
 
@@ -155,7 +174,9 @@ function readUploadPart(uploadPart: RequestInit['body']): Buffer {
 function readCommittedAttributes(
   document: Record<string, unknown> | null,
 ): Record<string, unknown> {
-  if (document == null) {
+  const hasNoCommitDocument = document == null;
+
+  if (hasNoCommitDocument) {
     throw new Error('The commit document was not captured.');
   }
 
@@ -172,7 +193,9 @@ function readCommittedChecksum(attributes: Record<string, unknown>): string {
   assert.equal(readText(file, 'algorithm'), 'MD5');
   const hash = readText(file, 'hash');
 
-  if (hash == null) {
+  const hasNoChecksumHash = hash == null;
+
+  if (hasNoChecksumHash) {
     throw new Error('The commit document has no checksum hash.');
   }
 

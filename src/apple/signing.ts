@@ -36,7 +36,6 @@ export interface SigningClient {
 export interface EnsureSigningInput {
   appName: string;
   bundleId: string;
-  version: string;
 }
 
 export interface SigningDependencies {
@@ -55,7 +54,9 @@ export async function ensureSigning(
   dependencies: SigningDependencies,
   existing?: SigningAssets,
 ): Promise<SigningAssets> {
-  if (existing != null) {
+  const hasExistingSigning = existing != null;
+
+  if (hasExistingSigning) {
     return existing;
   }
 
@@ -171,13 +172,10 @@ export async function hasStoredIdentity(
   account: string,
   secrets: SecretRunner = systemSecretRunner,
 ): Promise<boolean> {
-  const value = await readRawItem(secrets, account);
+  const storedIdentity = await readRawItem(secrets, account);
+  const hasIdentity = storedIdentity != null && storedIdentity.length > 0;
 
-  if (value == null) {
-    return false;
-  }
-
-  return value.length > 0;
+  return hasIdentity;
 }
 
 async function installProfile(
@@ -193,9 +191,9 @@ function readProfileUuid(profileDump: string): string {
   // `security cms -D` prints the profile plist; capture group 1 is the UUID value.
   const match = profileDump.match(/<key>UUID<\/key>\s*<string>([^<]+)<\/string>/);
   const uuid = match?.[1];
-  const uuidMissing = uuid == null || uuid.length == 0;
+  const isUuidMissing = uuid == null || uuid.length == 0;
 
-  if (uuidMissing) {
+  if (isUuidMissing) {
     throw new Error('Could not read the UUID from the provisioning profile.');
   }
 
@@ -208,9 +206,9 @@ function readProfileTeamId(profileDump: string): string {
     /<key>TeamIdentifier<\/key>\s*<array>\s*<string>([^<]+)<\/string>/,
   );
   const teamId = match?.[1];
-  const teamIdMissing = teamId == null || teamId.length == 0;
+  const isTeamIdMissing = teamId == null || teamId.length == 0;
 
-  if (teamIdMissing) {
+  if (isTeamIdMissing) {
     throw new Error('Could not read the team ID from the provisioning profile.');
   }
 

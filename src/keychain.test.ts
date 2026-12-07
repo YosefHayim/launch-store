@@ -31,7 +31,9 @@ test('injected secret runners work without a macOS keychain', async function inj
       assert.equal(command, 'security');
 
       // The first arg selects the security subcommand.
-      if (args[0] == 'add-generic-password') {
+      const isSaveSecretCommand = args[0] == 'add-generic-password';
+
+      if (isSaveSecretCommand) {
         // The base64 secret follows the -w flag name.
         assert.equal(args[args.indexOf('-w') + 1], encoded);
 

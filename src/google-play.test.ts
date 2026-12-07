@@ -63,7 +63,6 @@ test('releaseToPlay validates, uploads, and commits a completed release', async 
       projectPath: '.',
     },
     aabPath,
-    serviceAccountJson: '{}',
   });
 
   assert.equal(versionCode, '12');
@@ -112,7 +111,6 @@ test('releaseToPlay sends release notes and a staged rollout fraction', async fu
       rolloutFraction: 0.1,
     },
     aabPath,
-    serviceAccountJson: '{}',
   });
 
   assert.equal(versionCode, '13');

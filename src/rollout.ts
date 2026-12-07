@@ -1,14 +1,23 @@
 // Rollout control: hold, resume, or schedule the current release on one store.
 
-import { AppleClient, readAttribute, type AppleReleaseClient } from './apple/client.ts';
+import {
+  createAppleClient,
+  readAttribute,
+  type AppleCredentials,
+  type ApplePhasedRelease,
+  type AppleReleaseClient,
+} from './apple/client.ts';
 import {
   createPlayClient,
   setPlayRollout,
   type PlayEditClient,
-  type PlayTrackStatus,
+  type PlayRelease,
+  type PlayRolloutInput,
+  type PlayRolloutStatus,
 } from './google-play.ts';
-import { readAppleCredentials, readGoogleCredentials } from './keychain.ts';
+import { readGoogleCredentials } from './keychain.ts';
 import { PLAY_ROLLOUT_SCHEDULE, type ManualBlocker } from './manual-blockers.ts';
+import { requireAndroidApp, requireIosApp } from './launch-settings.ts';
 import type { AndroidConfig, IosConfig, LaunchConfig, Platform } from './launch-settings.ts';
 
 export type RolloutChangeAction = 'hold' | 'resume' | 'schedule';
@@ -22,7 +31,7 @@ export interface RolloutChange {
 }
 
 export interface RolloutDependencies {
-  appleCredentials?: Awaited<ReturnType<typeof readAppleCredentials>>;
+  appleCredentials?: AppleCredentials;
   appleClient?: AppleReleaseClient;
   googleServiceAccount?: (packageName: string) => Promise<string>;
   playClient?: (serviceAccountJson: string) => PlayEditClient;
@@ -35,11 +44,12 @@ export async function changeRollout(
   platform: Platform,
   dependencies: RolloutDependencies = {},
 ): Promise<RolloutChange> {
-  if (platform == 'ios') {
-    return changeIosRollout(requireIosConfig(config), action, dependencies);
+  switch (platform) {
+    case 'ios':
+      return changeIosRollout(requireIosApp(config), action, dependencies);
+    case 'android':
+      return changeAndroidRollout(requireAndroidApp(config), action, dependencies);
   }
-
-  return changeAndroidRollout(requireAndroidConfig(config), action, dependencies);
 }
 
 async function changeIosRollout(
@@ -47,51 +57,77 @@ async function changeIosRollout(
   action: RolloutChangeAction,
   dependencies: RolloutDependencies,
 ): Promise<RolloutChange> {
-  const client = dependencies.appleClient ?? (await readAppleClient(dependencies));
+  const client =
+    dependencies.appleClient ?? (await createAppleClient(dependencies.appleCredentials));
   const storeApp = await client.findApp(app.bundleId);
   const version = await client.findEditableVersion(storeApp.id, app.version);
+  const hasNoConfiguredVersion =
+    version == null || readAttribute(version, 'versionString') != app.version;
 
-  if (version == null || readAttribute(version, 'versionString') != app.version) {
+  if (hasNoConfiguredVersion) {
     throw new Error(`No App Store Connect version ${app.version} for ${app.bundleId}.`);
   }
 
-  const existing = await client.readPhasedRelease(version.id);
+  const phasedRelease = await client.readPhasedRelease(version.id);
+  const isScheduleAction = action == 'schedule';
 
-  if (action == 'schedule') {
-    if (existing != null) {
-      return rolloutChange(
-        'ios',
-        action,
-        false,
-        `Phased release already scheduled (${existing.state ?? 'unknown'}).`,
-      );
-    }
-
-    const created = await client.startPhasedRelease(version.id);
-
-    return rolloutChange(
-      'ios',
-      action,
-      true,
-      `Phased release scheduled (${created.state ?? 'INACTIVE'}).`,
-    );
+  if (isScheduleAction) {
+    return scheduleIosPhasedRelease(client, version.id, phasedRelease);
   }
 
-  if (existing == null) {
+  const hasNoPhasedRelease = phasedRelease == null;
+
+  if (hasNoPhasedRelease) {
     throw new Error(
       'No phased release for this version. Run rollout schedule --platform ios first.',
     );
   }
 
-  const desired = action == 'hold' ? 'PAUSED' : 'ACTIVE';
+  const targetState = pickPhasedReleaseTarget(action);
+  const isAlreadyAtTarget = phasedRelease.state == targetState;
 
-  if (existing.state == desired) {
-    return rolloutChange('ios', action, false, `Phased release already ${desired}.`);
+  if (isAlreadyAtTarget) {
+    return rolloutChange('ios', action, false, `Phased release already ${targetState}.`);
   }
 
-  const updated = await client.setPhasedReleaseState(existing.id, desired);
+  const updated = await client.setPhasedReleaseState(phasedRelease.id, targetState);
 
-  return rolloutChange('ios', action, true, `Phased release ${updated.state ?? desired}.`);
+  return rolloutChange('ios', action, true, `Phased release ${updated.state ?? targetState}.`);
+}
+
+async function scheduleIosPhasedRelease(
+  client: AppleReleaseClient,
+  versionId: string,
+  phasedRelease: ApplePhasedRelease | null,
+): Promise<RolloutChange> {
+  const hasPhasedRelease = phasedRelease != null;
+
+  if (hasPhasedRelease) {
+    return rolloutChange(
+      'ios',
+      'schedule',
+      false,
+      `Phased release already scheduled (${phasedRelease.state ?? 'unknown'}).`,
+    );
+  }
+
+  const created = await client.startPhasedRelease(versionId);
+
+  return rolloutChange(
+    'ios',
+    'schedule',
+    true,
+    `Phased release scheduled (${created.state ?? 'INACTIVE'}).`,
+  );
+}
+
+function pickPhasedReleaseTarget(action: 'hold' | 'resume'): 'PAUSED' | 'ACTIVE' {
+  switch (action) {
+    case 'hold':
+      return 'PAUSED';
+    case 'resume':
+      return 'ACTIVE';
+  }
 }
 
 async function changeAndroidRollout(
@@ -99,7 +135,9 @@ async function changeAndroidRollout(
   action: RolloutChangeAction,
   dependencies: RolloutDependencies,
 ): Promise<RolloutChange> {
-  if (action == 'schedule') {
+  const isScheduleAction = action == 'schedule';
+
+  if (isScheduleAction) {
     return {
       platform: 'android',
       action,
@@ -109,18 +147,23 @@ async function changeAndroidRollout(
     };
   }
 
-  const serviceAccount =
-    dependencies.googleServiceAccount == null
-      ? await readGoogleCredentials(app.packageName)
-      : await dependencies.googleServiceAccount(app.packageName);
-  const clientFactory = dependencies.playClient ?? createPlayClient;
-  const updated: PlayTrackStatus = await setPlayRollout(clientFactory(serviceAccount), {
+  const loadServiceAccountKey = dependencies.googleServiceAccount ?? readGoogleCredentials;
+  const serviceAccountKey = await loadServiceAccountKey(app.packageName);
+  const createPlayEditClient = dependencies.playClient ?? createPlayClient;
+  const requestedRollout: PlayRolloutInput = {
     packageName: app.packageName,
     track: app.track,
-    status: action == 'hold' ? 'halted' : 'resume',
-    ...(dependencies.versionCode == null ? {} : { versionCode: dependencies.versionCode }),
-  });
-  const serving = updated.releases.find(function isServing(release) {
+    status: pickPlayRolloutStatus(action),
+  };
+  const versionCode = dependencies.versionCode;
+  const hasVersionCode = versionCode != null;
+
+  if (hasVersionCode) {
+    requestedRollout.versionCode = versionCode;
+  }
+
+  const updated = await setPlayRollout(createPlayEditClient(serviceAccountKey), requestedRollout);
+  const servingRelease = updated.releases.find(function isServing(release) {
     return (
       release.status == 'halted' || release.status == 'inProgress' || release.status == 'completed'
     );
@@ -130,14 +173,27 @@ async function changeAndroidRollout(
     'android',
     action,
     true,
-    `Track ${updated.track}: ${serving?.status ?? 'updated'} ${serving?.versionCodes.join(', ') ?? ''}`.trim(),
+    describeServingRelease(updated.track, servingRelease),
   );
 }
 
-async function readAppleClient(dependencies: RolloutDependencies): Promise<AppleReleaseClient> {
-  const credentials = dependencies.appleCredentials ?? (await readAppleCredentials());
+function pickPlayRolloutStatus(action: 'hold' | 'resume'): PlayRolloutStatus {
+  switch (action) {
+    case 'hold':
+      return 'halted';
+    case 'resume':
+      return 'resume';
+  }
+}
 
-  return new AppleClient(credentials);
+function describeServingRelease(track: string, servingRelease: PlayRelease | undefined): string {
+  const hasNoServingRelease = servingRelease == null;
+
+  if (hasNoServingRelease) {
+    return `Track ${track}: updated`;
+  }
+
+  return `Track ${track}: ${servingRelease.status} ${servingRelease.versionCodes.join(', ')}`.trim();
 }
 
 function rolloutChange(
@@ -147,20 +203,4 @@ function rolloutChange(
   detail: string,
 ): RolloutChange {
   return { platform, action, changed, detail, manualBlockers: [] };
-}
-
-function requireIosConfig(config: LaunchConfig): IosConfig {
-  if (config.ios == null) {
-    throw new Error('launch.config.ts has no ios block.');
-  }
-
-  return config.ios;
-}
-
-function requireAndroidConfig(config: LaunchConfig): AndroidConfig {
-  if (config.android == null) {
-    throw new Error('launch.config.ts has no android block.');
-  }
-
-  return config.android;
 }

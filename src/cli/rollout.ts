@@ -7,8 +7,8 @@ import {
   type RolloutDependencies,
 } from '../rollout.ts';
 import type { LaunchConfig, Platform } from '../launch-settings.ts';
-import { writeJsonEnvelope } from '../unknown-fields.ts';
-import type { CliUi } from './ui.ts';
+import { describePlayReleases } from './status.ts';
+import { type CliUi, printAgentReport } from './ui.ts';
 
 export type RolloutAction = 'status' | RolloutChangeAction;
 
@@ -16,12 +16,12 @@ export interface RolloutCommandOptions {
   ui: CliUi;
   out?: (message: string) => void;
   action: RolloutAction;
-  platform?: Platform;
-  versionCode?: string;
+  platform?: Platform | undefined;
+  versionCode?: string | undefined;
   yes: boolean;
   json?: boolean;
   config?: LaunchConfig;
-  configPath?: string;
+  configPath?: string | undefined;
   statusReader?: (config: LaunchConfig) => Promise<LiveStatus>;
   changer?: (
     config: LaunchConfig,
@@ -34,12 +34,16 @@ export interface RolloutCommandOptions {
 export async function runRolloutCommand(options: RolloutCommandOptions): Promise<void> {
   const config = options.config ?? (await loadConfig(options.configPath));
   const out = options.out ?? console.log;
+  const rolloutAction = options.action;
+  const isAgentReportRequested = options.json == true;
+  const isStatusAction = rolloutAction == 'status';
 
-  if (options.action == 'status') {
-    const status = await (options.statusReader ?? readLiveStatus)(config);
+  if (isStatusAction) {
+    const statusReader = options.statusReader ?? readLiveStatus;
+    const status = await statusReader(config);
 
-    if (options.json == true) {
-      writeJsonEnvelope(out, 'rollout', {
+    if (isAgentReportRequested) {
+      printAgentReport(out, 'rollout', {
         action: 'status',
         ios: status.ios,
         android: status.android,
@@ -48,57 +52,82 @@ export async function runRolloutCommand(options: RolloutCommandOptions): Promise
       return;
     }
 
-    options.ui.intro('launch rollout status');
-
-    if (status.ios != null) {
-      options.ui.info(
-        `ios ${status.ios.version ?? 'unknown'}: ${status.ios.phasedReleaseState ?? 'no phased release'}`,
-      );
-    }
-
-    if (status.android != null) {
-      const releases = status.android.releases.map(function describe(release) {
-        return `${release.status} ${release.versionCodes.join(', ')}`;
-      });
-
-      options.ui.info(`android ${status.android.track}: ${releases.join(' · ') || 'no releases'}`);
-    }
-
-    options.ui.outro('Done.');
+    printRolloutStatus(options.ui, status);
 
     return;
   }
 
   const platform = options.platform;
+  const hasNoPlatform = platform == null;
 
-  if (platform == null) {
+  if (hasNoPlatform) {
     throw new Error('--platform is required for rollout changes.');
   }
 
-  if (!options.yes) {
-    const approved = await options.ui.confirm(
-      `Change the ${platform} rollout (${options.action})?`,
+  const isConfirmationSkipped = options.yes;
+
+  if (!isConfirmationSkipped) {
+    const isApproved = await options.ui.confirm(
+      `Change the ${platform} rollout (${rolloutAction})?`,
     );
 
-    if (!approved) {
+    if (!isApproved) {
       throw new Error('Cancelled.');
     }
   }
 
-  const change = await (options.changer ?? changeRollout)(config, options.action, platform, {
-    ...(options.versionCode == null ? {} : { versionCode: options.versionCode }),
-  });
+  const rolloutDependencies: RolloutDependencies = {};
+  const versionCode = options.versionCode;
+  const hasVersionCode = versionCode != null;
 
-  if (options.json == true) {
-    writeJsonEnvelope(out, 'rollout', { action: options.action, result: change });
+  if (hasVersionCode) {
+    rolloutDependencies.versionCode = versionCode;
+  }
+
+  const changer = options.changer ?? changeRollout;
+  const change = await changer(config, rolloutAction, platform, rolloutDependencies);
+
+  if (isAgentReportRequested) {
+    printAgentReport(out, 'rollout', { action: rolloutAction, result: change });
 
     return;
   }
 
-  options.ui.intro(`launch rollout ${options.action}`);
+  options.ui.intro(`launch rollout ${rolloutAction}`);
   options.ui.info(`${change.platform}: ${change.detail}`);
   change.manualBlockers.forEach(function printBlocker(blocker) {
     options.ui.warn(`${blocker.code}: ${blocker.label} — ${blocker.detail} (${blocker.source})`);
   });
-  options.ui.outro(change.changed ? 'Rollout updated.' : 'No store changes were needed.');
+
+  const hasStoreChange = change.changed;
+
+  if (hasStoreChange) {
+    options.ui.outro('Rollout updated.');
+
+    return;
+  }
+
+  options.ui.outro('No store changes were needed.');
+}
+
+function printRolloutStatus(ui: CliUi, status: LiveStatus): void {
+  ui.intro('launch rollout status');
+
+  const iosStatus = status.ios;
+  const hasIosStatus = iosStatus != null;
+
+  if (hasIosStatus) {
+    ui.info(
+      `ios ${iosStatus.version ?? 'unknown'}: ${iosStatus.phasedReleaseState ?? 'no phased release'}`,
+    );
+  }
+
+  const playTrack = status.android;
+  const hasPlayTrack = playTrack != null;
+
+  if (hasPlayTrack) {
+    ui.info(`android ${playTrack.track}: ${describePlayReleases(playTrack)}`);
+  }
+
+  ui.outro('Done.');
 }

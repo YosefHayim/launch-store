@@ -15,17 +15,23 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
       commands.push(`${command} ${args.join(' ')}`);
 
       // The first arg selects the openssl subcommand.
-      if (command == 'openssl' && args[0] == 'req') {
+      const isCsrRequest = command == 'openssl' && args[0] == 'req';
+
+      if (isCsrRequest) {
         // Output paths follow the -out and -keyout flag names.
         await writeFile(args[args.indexOf('-out') + 1] ?? '', 'csr');
         await writeFile(args[args.indexOf('-keyout') + 1] ?? '', 'key');
       }
 
-      if (command == 'openssl' && args[0] == 'pkcs12') {
+      const isIdentityExport = command == 'openssl' && args[0] == 'pkcs12';
+
+      if (isIdentityExport) {
         await writeFile(args[args.indexOf('-out') + 1] ?? '', 'p12');
       }
 
-      if (command == 'security' && args[0] == 'cms') {
+      const isProfileDecode = command == 'security' && args[0] == 'cms';
+
+      if (isProfileDecode) {
         return {
           stdout:
             '<key>UUID</key><string>UUID-1</string><key>TeamIdentifier</key><array><string>TEAM1</string></array>',
@@ -41,7 +47,9 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
     async run(command, args) {
       assert.equal(command, 'security');
 
-      if (args[0] == 'find-generic-password') {
+      const isFindSecretCommand = args[0] == 'find-generic-password';
+
+      if (isFindSecretCommand) {
         throw Object.assign(new Error('missing'), { exitCode: 44 });
       }
 
@@ -68,7 +76,7 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
   const homeDirectory = await mkdtemp(join(tmpdir(), 'launch-home-'));
   const assets = await ensureSigning(
     client,
-    { appName: 'Demo', bundleId: 'com.demo.app', version: '1.0.0' },
+    { appName: 'Demo', bundleId: 'com.demo.app' },
     { runner, secrets, homeDirectory },
   );
 

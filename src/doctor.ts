@@ -3,12 +3,12 @@
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { readAppleCredentials, readGoogleCredentials } from './keychain.ts';
+import { createAppleClient, type AppleClient, type AppleCredentials } from './apple/client.ts';
 import { systemRunner } from './command-runner.ts';
 import type { CommandRunner } from './command-runner.ts';
+import { readAppleCredentials, readGoogleCredentials } from './keychain.ts';
 import type { LaunchConfig } from './launch-settings.ts';
-import { readJson, readObject, readText } from './unknown-fields.ts';
-import { AppleClient } from './apple/client.ts';
+import { pickErrorMessage, readJson, readObject, readText } from './unknown-fields.ts';
 
 export type CheckStatus = 'ok' | 'warn' | 'fail';
 
@@ -23,9 +23,15 @@ export interface DoctorCheck {
 
 export interface DoctorDependencies {
   runner?: CommandRunner;
-  appleCredentials?: Awaited<ReturnType<typeof readAppleCredentials>>;
+  appleCredentials?: AppleCredentials;
   appleFetch?: typeof fetch;
   googleServiceAccount?: (packageName: string) => Promise<string>;
+}
+
+interface RoleProbe {
+  code: string;
+  label: string;
+  path: string;
 }
 
 export async function runDoctor(
@@ -34,14 +40,15 @@ export async function runDoctor(
 ): Promise<DoctorCheck[]> {
   const checks: DoctorCheck[] = [];
   const runner = dependencies.runner ?? systemRunner;
-  const ios = config.ios;
+  const iosApp = config.ios;
+  const hasIosApp = iosApp != null;
 
-  if (ios != null) {
+  if (hasIosApp) {
     checks.push(await commandCheck('xcode', 'Xcode', 'xcodebuild', ['-version'], runner));
-    checks.push(await pathCheck('ios.project', 'iOS project', join(ios.projectPath, 'ios')));
+    checks.push(await pathCheck('ios.project', 'iOS project', join(iosApp.projectPath, 'ios')));
     checks.push(
       ...(await appleStoreChecks(
-        ios.bundleId,
+        iosApp.bundleId,
         dependencies.appleCredentials,
         dependencies.appleFetch,
       )),
@@ -57,15 +64,20 @@ export async function runDoctor(
     });
   }
 
-  const android = config.android;
+  const androidApp = config.android;
+  const hasAndroidApp = androidApp != null;
 
-  if (android != null) {
+  if (hasAndroidApp) {
     checks.push(await commandCheck('java', 'Java', 'java', ['-version'], runner));
     checks.push(
-      await pathCheck('android.project', 'Android project', join(android.projectPath, 'android')),
+      await pathCheck(
+        'android.project',
+        'Android project',
+        join(androidApp.projectPath, 'android'),
+      ),
     );
     checks.push(
-      await googleCredentialsCheck(android.packageName, dependencies.googleServiceAccount),
+      await googleCredentialsCheck(androidApp.packageName, dependencies.googleServiceAccount),
     );
   }
 
@@ -76,34 +88,38 @@ async function commandCheck(
   code: string,
   label: string,
   command: string,
-  args: readonly string[],
+  commandArguments: readonly string[],
   runner: CommandRunner,
 ): Promise<DoctorCheck> {
   try {
-    const result = await runner.run(command, args);
-    // Version tools print to stdout or stderr; use the first non-empty line.
-    let firstLine = result.stdout.split('\n')[0] ?? '';
+    const commandRun = await runner.run(command, commandArguments);
+    // Version tools print to stdout or stderr; use the first line that has text.
+    const printedLines = `${commandRun.stdout}\n${commandRun.stderr}`.split('\n');
+    const firstPrintedLine = printedLines.find(function hasPrintedText(line) {
+      return line.trim().length > 0;
+    });
+    const hasNoPrintedLine = firstPrintedLine == null;
 
-    if (firstLine.length == 0) {
-      firstLine = result.stderr.split('\n')[0] ?? '';
+    if (hasNoPrintedLine) {
+      return { code, label, status: 'ok', detail: 'available' };
     }
 
-    if (firstLine.length == 0) {
-      firstLine = 'available';
-    }
-
-    return { code, label, status: 'ok', detail: firstLine.trim() };
+    return { code, label, status: 'ok', detail: firstPrintedLine.trim() };
   } catch (error) {
-    return { code, label, status: 'fail', detail: readErrorMessage(error) };
+    return { code, label, status: 'fail', detail: pickErrorMessage(error) };
   }
 }
 
 async function pathCheck(code: string, label: string, path: string): Promise<DoctorCheck> {
   try {
-    const info = await stat(path);
-    const status = info.isDirectory() ? 'ok' : 'fail';
+    const pathStats = await stat(path);
+    const isFolder = pathStats.isDirectory();
 
-    return { code, label, status, detail: path };
+    if (isFolder) {
+      return { code, label, status: 'ok', detail: path };
+    }
+
+    return { code, label, status: 'fail', detail: path };
   } catch {
     return { code, label, status: 'fail', detail: `${path} does not exist.` };
   }
@@ -111,12 +127,12 @@ async function pathCheck(code: string, label: string, path: string): Promise<Doc
 
 async function appleStoreChecks(
   bundleId: string,
-  supplied: Awaited<ReturnType<typeof readAppleCredentials>> | undefined,
+  suppliedCredentials: AppleCredentials | undefined,
   fetchImpl: typeof fetch | undefined,
 ): Promise<DoctorCheck[]> {
   try {
-    const credentials = await pickAppleCredentials(supplied);
-    const client = new AppleClient(credentials, fetchImpl == null ? {} : { fetchImpl });
+    const credentials = suppliedCredentials ?? (await readAppleCredentials());
+    const client = await createAppleClient(credentials, fetchImpl);
     const app = await client.findApp(bundleId);
     const checks: DoctorCheck[] = [
       {
@@ -127,9 +143,8 @@ async function appleStoreChecks(
       },
       { code: 'apple.app', label: 'App Store app', status: 'ok', detail: bundleId },
     ];
-    const probes = roleProbes(app.id);
     const probeChecks = await Promise.all(
-      probes.map(function probeRole(probe) {
+      roleProbes(app.id).map(function probeRole(probe) {
         return roleProbe(client, probe);
       }),
     );
@@ -138,19 +153,13 @@ async function appleStoreChecks(
 
     return checks;
   } catch (error) {
-    const detail = readErrorMessage(error);
+    const detail = pickErrorMessage(error);
 
     return [
       { code: 'apple.key', label: 'Apple API key', status: 'fail', detail },
       { code: 'apple.app', label: 'App Store app', status: 'fail', detail },
     ];
   }
-}
-
-interface RoleProbe {
-  code: string;
-  label: string;
-  path: string;
 }
 
 function roleProbes(appId: string): RoleProbe[] {
@@ -183,61 +192,35 @@ async function roleProbe(client: AppleClient, probe: RoleProbe): Promise<DoctorC
       code: probe.code,
       label: probe.label,
       status: 'fail',
-      detail: readErrorMessage(error),
+      detail: pickErrorMessage(error),
     };
   }
 }
 
 async function googleCredentialsCheck(
   packageName: string,
-  supplied: ((packageName: string) => Promise<string>) | undefined,
+  loadServiceAccountKey: (packageName: string) => Promise<string> = readGoogleCredentials,
 ): Promise<DoctorCheck> {
   try {
-    const serviceAccount = await pickServiceAccount(packageName, supplied);
-    const fields = readObject(
-      readJson(serviceAccount, 'Play service account'),
+    const serviceAccountKey = await loadServiceAccountKey(packageName);
+    const serviceAccountFields = readObject(
+      readJson(serviceAccountKey, 'Play service account'),
       'Play service account',
     );
-    const email = readText(fields, 'client_email');
-    const detail = email ?? packageName;
+    const clientEmail = readText(serviceAccountFields, 'client_email');
 
     return {
       code: 'google.serviceAccount',
       label: 'Play service account',
       status: 'ok',
-      detail,
+      detail: clientEmail ?? packageName,
     };
   } catch (error) {
     return {
       code: 'google.serviceAccount',
       label: 'Play service account',
       status: 'fail',
-      detail: readErrorMessage(error),
+      detail: pickErrorMessage(error),
     };
   }
-}
-
-async function pickAppleCredentials(
-  supplied: Awaited<ReturnType<typeof readAppleCredentials>> | undefined,
-): Promise<Awaited<ReturnType<typeof readAppleCredentials>>> {
-  if (supplied != null) {
-    return supplied;
-  }
-
-  return readAppleCredentials();
-}
-
-async function pickServiceAccount(
-  packageName: string,
-  supplied: ((packageName: string) => Promise<string>) | undefined,
-): Promise<string> {
-  if (supplied == null) {
-    return readGoogleCredentials(packageName);
-  }
-
-  return supplied(packageName);
-}
-
-function readErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

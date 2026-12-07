@@ -10,6 +10,7 @@ import {
   outro,
   password,
   select,
+  type TextOptions,
   text,
 } from '@clack/prompts';
 
@@ -67,10 +68,14 @@ function showNote(message: string, title?: string): void {
 
 async function askText(message: string, initialValue?: string): Promise<string> {
   assertInteractive('text prompt');
-  const answer = await text({
-    message,
-    ...(initialValue == null ? {} : { initialValue }),
-  });
+  const textPrompt: TextOptions = { message };
+  const hasSuggestedAnswer = initialValue != null;
+
+  if (hasSuggestedAnswer) {
+    textPrompt.initialValue = initialValue;
+  }
+
+  const answer = await text(textPrompt);
 
   return readTextAnswer(answer, message);
 }
@@ -86,11 +91,14 @@ async function askSelect(message: string, options: readonly PromptOption[]): Pro
   assertInteractive('select prompt');
   const answer = await select({
     message,
-    options: options.map(function toClackOption(option) {
-      return {
-        value: option.value,
-        label: option.hint == null ? option.label : `${option.label} — ${option.hint}`,
-      };
+    options: options.map(function createClackOption(option) {
+      const hasHint = option.hint != null;
+
+      if (hasHint) {
+        return { value: option.value, label: `${option.label} — ${option.hint}` };
+      }
+
+      return { value: option.value, label: option.label };
     }),
   });
 
@@ -115,7 +123,9 @@ function assertInteractive(kind: string): void {
 function readTextAnswer(answer: unknown, label: string): string {
   rejectCancellation(answer, label);
 
-  if (typeof answer != 'string' || answer.length == 0) {
+  const isNonEmptyText = typeof answer == 'string' && answer.length > 0;
+
+  if (!isNonEmptyText) {
     throw new Error(`Expected text at ${label}.`);
   }
 
@@ -125,7 +135,9 @@ function readTextAnswer(answer: unknown, label: string): string {
 function readBooleanAnswer(answer: unknown, label: string): boolean {
   rejectCancellation(answer, label);
 
-  if (typeof answer != 'boolean') {
+  const isBooleanAnswer = typeof answer == 'boolean';
+
+  if (!isBooleanAnswer) {
     throw new Error(`Expected a yes or no answer at ${label}.`);
   }
 
@@ -136,4 +148,13 @@ function rejectCancellation(answer: unknown, label: string): void {
   if (isCancel(answer)) {
     throw new Error(`Cancelled at ${label}.`);
   }
+}
+
+// Agents read schemaVersion and command first, so every --json report starts with both.
+export function printAgentReport(
+  printLine: (line: string) => void,
+  command: string,
+  reportFields: Record<string, unknown>,
+): void {
+  printLine(JSON.stringify({ schemaVersion: 1, command, ...reportFields }, null, 2));
 }

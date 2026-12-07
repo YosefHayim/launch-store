@@ -67,23 +67,31 @@ test('readLiveStatus reads both stores without publishing', async function live(
     appleFetch: async function appleFetch(input): Promise<Response> {
       const url = String(input);
 
-      if (url.includes('/apps?')) {
+      const isAppLookup = url.includes('/apps?');
+
+      if (isAppLookup) {
         return documentResponse({ data: [{ id: 'app-1', attributes: { name: 'Demo' } }] });
       }
 
-      if (url.includes('/appStoreVersions?')) {
+      const isVersionList = url.includes('/appStoreVersions?');
+
+      if (isVersionList) {
         return documentResponse({
           data: [{ id: 'version-1', attributes: { versionString: '1.0.0' } }],
         });
       }
 
-      if (url.includes('/build?')) {
+      const isBuildLookup = url.includes('/build?');
+
+      if (isBuildLookup) {
         return documentResponse({
           data: { id: 'build-2', attributes: { version: '2', processingState: 'VALID' } },
         });
       }
 
-      if (url.includes('/reviewSubmissions?')) {
+      const isReviewSubmissionList = url.includes('/reviewSubmissions?');
+
+      if (isReviewSubmissionList) {
         return documentResponse({ data: [] });
       }
 

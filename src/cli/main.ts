@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import type { Platform } from '../launch-settings.ts';
-import { readJson, readObject, readText } from '../unknown-fields.ts';
+import { pickErrorMessage, readJson, readObject, readText } from '../unknown-fields.ts';
 import { runDoctorCommand } from './doctor.ts';
 import { runInit } from './init.ts';
 import { type RolloutAction, runRolloutCommand } from './rollout.ts';
@@ -48,118 +48,119 @@ export async function runCli(
   const ui = dependencies.ui ?? createCliUi();
   // The first token is the command; everything after it is flags.
   const command = argv[0];
+  const hasNoCommand = command == null;
 
-  if (command == null) {
+  if (hasNoCommand) {
     out(help());
 
     return;
   }
 
-  const helpRequested = ['--help', '-h', 'help'].includes(command);
+  const isHelpRequested = ['--help', '-h', 'help'].includes(command);
 
-  if (helpRequested) {
+  if (isHelpRequested) {
     out(help());
 
     return;
   }
 
-  const versionRequested = ['--version', '-v', 'version'].includes(command);
+  const isVersionRequested = ['--version', '-v', 'version'].includes(command);
 
-  if (versionRequested) {
+  if (isVersionRequested) {
     out(readVersion());
 
     return;
   }
 
-  const commandKnown = isCommand(command);
-
-  if (!commandKnown) {
+  if (!isCommand(command)) {
     throw usageError(`Unknown command ${command}.`);
   }
 
-  const rolloutAction = command == 'rollout' ? readRolloutAction(argv[1]) : null;
-  const flagStart = command == 'rollout' ? 2 : 1;
-  const flags = parseFlags(argv.slice(flagStart));
-  validateFlags(command, rolloutAction, flags);
-  const initRequested = command == 'init';
+  const isRolloutCommand = command == 'rollout';
 
-  if (initRequested) {
-    await runInit({ ui });
+  if (isRolloutCommand) {
+    // rollout takes an action word before its flags.
+    const rolloutAction = readRolloutAction(argv[1]);
+    const flags = parseFlags(argv.slice(2));
 
-    return;
-  }
-
-  const doctorRequested = command == 'doctor';
-
-  if (doctorRequested) {
-    await runDoctorCommand({
-      ui,
-      out,
-      json: flags.json,
-      ...(flags.config == null ? {} : { configPath: flags.config }),
-    });
-
-    return;
-  }
-
-  const shipRequested = command == 'ship';
-
-  if (shipRequested) {
-    await runShipCommand({
-      ui,
-      yes: flags.yes,
-      dryRun: flags.dryRun,
-      ...(flags.config == null ? {} : { configPath: flags.config }),
-      ...(flags.platform == null ? {} : { platform: flags.platform }),
-    });
-
-    return;
-  }
-
-  if (command == 'rollout' && rolloutAction != null) {
+    validateFlags(command, rolloutAction, flags);
     await runRolloutCommand({
       ui,
       out,
       action: rolloutAction,
       yes: flags.yes,
       json: flags.json,
-      ...(flags.config == null ? {} : { configPath: flags.config }),
-      ...(flags.platform == null ? {} : { platform: flags.platform }),
-      ...(flags.versionCode == null ? {} : { versionCode: flags.versionCode }),
+      configPath: flags.config,
+      platform: flags.platform,
+      versionCode: flags.versionCode,
     });
 
     return;
   }
 
-  await runStatusCommand({
-    ui,
-    out,
-    json: flags.json,
-    live: flags.live,
-    readiness: flags.readiness,
-    ...(flags.config == null ? {} : { configPath: flags.config }),
-  });
-}
+  const flags = parseFlags(argv.slice(1));
 
-function isCommand(value: string): value is Command {
-  return (
-    value == 'init' ||
-    value == 'doctor' ||
-    value == 'ship' ||
-    value == 'status' ||
-    value == 'rollout'
-  );
-}
+  validateFlags(command, null, flags);
 
-function readRolloutAction(value: string | undefined): RolloutAction {
-  if (value == 'status' || value == 'hold' || value == 'resume' || value == 'schedule') {
-    return value;
+  switch (command) {
+    case 'init':
+      await runInit({ ui });
+
+      return;
+    case 'doctor':
+      await runDoctorCommand({ ui, out, json: flags.json, configPath: flags.config });
+
+      return;
+    case 'ship':
+      await runShipCommand({
+        ui,
+        yes: flags.yes,
+        dryRun: flags.dryRun,
+        configPath: flags.config,
+        platform: flags.platform,
+      });
+
+      return;
+    case 'status':
+      await runStatusCommand({
+        ui,
+        out,
+        json: flags.json,
+        live: flags.live,
+        readiness: flags.readiness,
+        configPath: flags.config,
+      });
+
+      return;
   }
-
-  throw usageError('rollout needs status, hold, resume, or schedule.');
 }
 
-function parseFlags(args: readonly string[]): Flags {
+function isCommand(token: string): token is Command {
+  switch (token) {
+    case 'init':
+    case 'doctor':
+    case 'ship':
+    case 'status':
+    case 'rollout':
+      return true;
+    default:
+      return false;
+  }
+}
+
+function readRolloutAction(actionToken: string | undefined): RolloutAction {
+  switch (actionToken) {
+    case 'status':
+    case 'hold':
+    case 'resume':
+    case 'schedule':
+      return actionToken;
+    default:
+      throw usageError('rollout needs status, hold, resume, or schedule.');
+  }
+}
+
+function parseFlags(flagTokens: readonly string[]): Flags {
   const flags: Flags = {
     yes: false,
     json: false,
@@ -169,147 +170,152 @@ function parseFlags(args: readonly string[]): Flags {
   };
   let index = 0;
 
-  while (index < args.length) {
-    const flag = args[index] ?? '';
+  while (index < flagTokens.length) {
+    const flag = flagTokens[index];
+    // Value flags read the token after the flag name.
+    const nextToken = flagTokens[index + 1];
 
-    if (['--help', '-h'].includes(flag)) {
-      throw usageError('Command help is not available; run launch --help.');
-    }
+    switch (flag) {
+      case '--help':
+      case '-h':
+        throw usageError('Command help is not available; run launch --help.');
+      case '--yes':
+      case '-y':
+        flags.yes = true;
+        index += 1;
+        break;
+      case '--json':
+        flags.json = true;
+        index += 1;
+        break;
+      case '--live':
+        flags.live = true;
+        index += 1;
+        break;
+      case '--readiness':
+        flags.readiness = true;
+        index += 1;
+        break;
+      case '--dry-run':
+        flags.dryRun = true;
+        index += 1;
+        break;
+      case '--config': {
+        const isConfigPathMissing = nextToken == null || nextToken.startsWith('--');
 
-    if (['--yes', '-y'].includes(flag)) {
-      flags.yes = true;
-      index += 1;
+        if (isConfigPathMissing) {
+          throw usageError('--config needs a path.');
+        }
 
-      continue;
-    }
-
-    if (flag == '--json') {
-      flags.json = true;
-      index += 1;
-
-      continue;
-    }
-
-    if (flag == '--live') {
-      flags.live = true;
-      index += 1;
-
-      continue;
-    }
-
-    if (flag == '--readiness') {
-      flags.readiness = true;
-      index += 1;
-
-      continue;
-    }
-
-    if (flag == '--dry-run') {
-      flags.dryRun = true;
-      index += 1;
-
-      continue;
-    }
-
-    if (flag == '--config') {
-      // Value flags consume the token after the flag name.
-      const value = args[index + 1];
-      const configMissing = value == null || value.startsWith('--');
-
-      if (configMissing) {
-        throw usageError('--config needs a path.');
+        flags.config = nextToken;
+        index += 2;
+        break;
       }
+      case '--platform': {
+        const platform = readPlatform(nextToken);
+        const isPlatformMissing = platform == null;
 
-      flags.config = value;
-      index += 2;
+        if (isPlatformMissing) {
+          throw usageError('--platform needs ios or android.');
+        }
 
-      continue;
-    }
-
-    if (flag == '--platform') {
-      // Value flags consume the token after the flag name.
-      const value = args[index + 1];
-      const platform = readPlatform(value);
-
-      if (platform == null) {
-        throw usageError('--platform needs ios or android.');
+        flags.platform = platform;
+        index += 2;
+        break;
       }
+      case '--version-code': {
+        // Matches a token made only of digits.
+        const isWholeNumber = nextToken != null && /^\d+$/.test(nextToken);
 
-      flags.platform = platform;
-      index += 2;
+        if (!isWholeNumber) {
+          throw usageError('--version-code needs a whole number.');
+        }
 
-      continue;
-    }
-
-    if (flag == '--version-code') {
-      const value = args[index + 1];
-
-      if (value == null || !/^\d+$/.test(value)) {
-        throw usageError('--version-code needs a whole number.');
+        flags.versionCode = nextToken;
+        index += 2;
+        break;
       }
-
-      flags.versionCode = value;
-      index += 2;
-
-      continue;
+      default:
+        throw usageError(`Unknown flag ${String(flag)}.`);
     }
-
-    throw usageError(`Unknown flag ${flag}.`);
   }
 
   return flags;
 }
 
-function validateFlags(command: Command, action: RolloutAction | null, flags: Flags): void {
-  const jsonSupported = command == 'doctor' || command == 'status' || command == 'rollout';
+function validateFlags(command: Command, rolloutAction: RolloutAction | null, flags: Flags): void {
+  const isStatusCommand = command == 'status';
+  const isShipCommand = command == 'ship';
+  const isRolloutCommand = command == 'rollout';
+  const canPrintJson = command == 'doctor' || isStatusCommand || isRolloutCommand;
+  const canPickPlatform = isShipCommand || isRolloutCommand;
+  const hasPlatform = flags.platform != null;
+  const hasVersionCode = flags.versionCode != null;
+  const isRolloutChange = rolloutAction != null && rolloutAction != 'status';
 
-  if (flags.json && !jsonSupported) {
+  const isJsonUnavailable = flags.json && !canPrintJson;
+
+  if (isJsonUnavailable) {
     throw usageError(`--json is not available for ${command}.`);
   }
 
-  if (flags.live && command != 'status') {
+  const isLiveUnavailable = flags.live && !isStatusCommand;
+
+  if (isLiveUnavailable) {
     throw usageError('--live is only available for status.');
   }
 
-  if (flags.readiness && command != 'status') {
+  const isReadinessUnavailable = flags.readiness && !isStatusCommand;
+
+  if (isReadinessUnavailable) {
     throw usageError('--readiness is only available for status.');
   }
 
-  if (flags.live && flags.readiness) {
+  const hasLiveAndReadiness = flags.live && flags.readiness;
+
+  if (hasLiveAndReadiness) {
     throw usageError('Use --live or --readiness, not both.');
   }
 
-  if (flags.platform != null && command != 'ship' && command != 'rollout') {
+  const isPlatformUnavailable = hasPlatform && !canPickPlatform;
+
+  if (isPlatformUnavailable) {
     throw usageError('--platform is only available for ship and rollout.');
   }
 
-  if (flags.dryRun && command != 'ship') {
+  const isDryRunUnavailable = flags.dryRun && !isShipCommand;
+
+  if (isDryRunUnavailable) {
     throw usageError('--dry-run is only available for ship.');
   }
 
-  if (flags.versionCode != null && command != 'rollout') {
+  const isVersionCodeUnavailable = hasVersionCode && !isRolloutCommand;
+
+  if (isVersionCodeUnavailable) {
     throw usageError('--version-code is only available for rollout.');
   }
 
-  if (flags.yes && command != 'ship' && command != 'rollout') {
+  const isYesUnavailable = flags.yes && !canPickPlatform;
+
+  if (isYesUnavailable) {
     throw usageError('--yes is only available for ship and rollout.');
   }
 
-  if (command == 'rollout' && action != 'status' && action != null && flags.platform == null) {
+  const isPlatformMissingForChange = isRolloutChange && !hasPlatform;
+
+  if (isPlatformMissingForChange) {
     throw usageError('--platform is required to change a rollout.');
   }
 }
 
-function readPlatform(value: string | undefined): Platform | null {
-  if (value == 'ios') {
-    return 'ios';
+function readPlatform(platformToken: string | undefined): Platform | null {
+  switch (platformToken) {
+    case 'ios':
+    case 'android':
+      return platformToken;
+    default:
+      return null;
   }
-
-  if (value == 'android') {
-    return 'android';
-  }
-
-  return null;
 }
 
 function help(): string {
@@ -344,8 +350,9 @@ function readVersion(): string {
   const text = readFileSync(packagePath, 'utf8');
   const fields = readObject(readJson(text, 'package.json'), 'package.json');
   const version = readText(fields, 'version');
+  const hasVersion = version != null;
 
-  if (version == null) {
+  if (!hasVersion) {
     throw new Error('package.json needs a version.');
   }
 
@@ -357,17 +364,24 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   try {
     await runCli(argv);
   } catch (error) {
-    const usage = isUsageError(error);
-    const message = error instanceof Error ? error.message : String(error);
+    const message = pickErrorMessage(error);
 
-    console.error(usage ? `Usage error: ${message}` : `Error: ${message}`);
-    process.exitCode = usage ? 2 : 1;
+    if (isUsageError(error)) {
+      console.error(`Usage error: ${message}`);
+      process.exitCode = 2;
+
+      return;
+    }
+
+    console.error(`Error: ${message}`);
+    process.exitCode = 1;
   }
 }
 
 // Node puts the launched script at argv[1]; compare it to this module URL.
 const entryPath = process.argv[1];
+const isLaunchedDirectly = entryPath != null && import.meta.url == pathToFileURL(entryPath).href;
 
-if (entryPath != null && import.meta.url == pathToFileURL(entryPath).href) {
+if (isLaunchedDirectly) {
   await main();
 }
