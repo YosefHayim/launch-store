@@ -8,8 +8,10 @@ import {
   type SubmissionDetailsSettings,
 } from '#src/apple/submission-details';
 import { parseAppleScreenshots, type AppleScreenshots } from '#src/apple/app-screenshots';
+import { parseAppleBetaTesters, type AppleBetaTesters } from '#src/apple/beta-testers';
 import { parseAppleStoreListing, type AppleStoreListing } from '#src/apple/store-listing';
 import { parsePlayStoreImages, type PlayStoreImages } from '#src/google-play/play-store-images';
+import { parsePlayTesters, type PlayTesters } from '#src/google-play/play-testers';
 import { parsePlayStoreListing, type PlayStoreListing } from '#src/google-play/play-store-listing';
 import { requireFields, requireString } from '#src/unknown-fields';
 
@@ -28,6 +30,8 @@ export interface IosAppSettings {
   submissionDetails?: SubmissionDetailsSettings;
   listing?: AppleStoreListing;
   screenshots?: AppleScreenshots;
+  /** Tester emails per external TestFlight group name. */
+  testers?: AppleBetaTesters;
 }
 
 export interface AndroidAppSettings {
@@ -43,6 +47,8 @@ export interface AndroidAppSettings {
   images?: PlayStoreImages;
   /** Path to the Data safety CSV exported from Play Console, from the top-level projectPath. */
   dataSafety?: string;
+  /** Google Group emails per testing track; the full set for each track listed. */
+  testers?: PlayTesters;
 }
 
 export interface LaunchSettings {
@@ -143,6 +149,13 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
     iosApp.screenshots = screenshots;
   }
 
+  const betaTesters = parseAppleBetaTesters(fields['testers']);
+  const hasBetaTesters = betaTesters != null;
+
+  if (hasBetaTesters) {
+    iosApp.testers = betaTesters;
+  }
+
   return iosApp;
 }
 
@@ -194,6 +207,13 @@ function parseAndroidAppSettings(candidate: unknown): AndroidAppSettings | null 
 
   if (hasDataSafety) {
     androidApp.dataSafety = requireString(fields, 'dataSafety', 'android.dataSafety');
+  }
+
+  const playTesters = parsePlayTesters(fields['testers']);
+  const hasPlayTesters = playTesters != null;
+
+  if (hasPlayTesters) {
+    androidApp.testers = playTesters;
   }
 
   return androidApp;
@@ -336,6 +356,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
       lines.push(`    screenshots: ${JSON.stringify(iosScreenshots)},`);
     }
 
+    const iosBetaTesters = iosApp.testers;
+    const hasIosBetaTesters = iosBetaTesters != null;
+
+    if (hasIosBetaTesters) {
+      lines.push(`    testers: ${JSON.stringify(iosBetaTesters)},`);
+    }
+
     lines.push('  },');
   }
 
@@ -386,6 +413,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
 
     if (hasAndroidDataSafety) {
       lines.push(`    dataSafety: ${JSON.stringify(androidDataSafety)},`);
+    }
+
+    const androidTesters = androidApp.testers;
+    const hasAndroidTesters = androidTesters != null;
+
+    if (hasAndroidTesters) {
+      lines.push(`    testers: ${JSON.stringify(androidTesters)},`);
     }
 
     lines.push('  },');

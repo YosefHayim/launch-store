@@ -18,7 +18,7 @@ launch rollout resume   # resume a paused or halted rollout
 launch rollout schedule # start Apple's seven-day phased release
 launch rollout complete # release to every user now (Apple phased release or Play staged rollout)
 launch plan     # read-only diff of store details against launch.config.ts
-launch sync     # apply that diff (listing text, screenshots, review details)
+launch sync     # apply that diff (listing text, screenshots, review details, testers)
 ```
 
 `ship` takes a release from source to testers: TestFlight on iOS, the internal track on Android. `release` publishes that same build: it submits the processed iOS build for App Review and promotes the Play version code from internal to the configured track.
@@ -46,7 +46,7 @@ launch rollout schedule --platform ios --yes
 
 `--json` emits `{ "schemaVersion": 1, ... }`. Exit codes are `0` for success, `1` for runtime or preflight failure, and `2` for usage errors. `--live` opens a transient Play edit for the read but never validates or commits it, and lists every Play track with its releases (`androidTracks`).
 
-`rollout` is the first added workflow root. `plan` and `sync` keep store details in line with `launch.config.ts`: Apple review details and store listing text (app name, subtitle, description, keywords, what's new, URLs per locale), Apple screenshots per locale and placement group, Play listing text (title, short and full description, video per language), and Play images per language and image type. Images are compared by SHA-256, so an unchanged group is never uploaded again. Apple listing and screenshot changes apply only while the app and version can still be edited; Play changes go into one edit committed with `ERROR_IF_IN_REVIEW`. Still to add one workflow family at a time: `testflight` and `catalog`. There is no root per store endpoint.
+`rollout` is the first added workflow root. `plan` and `sync` keep store details in line with `launch.config.ts`: Apple review details and store listing text (app name, subtitle, description, keywords, what's new, URLs per locale), Apple screenshots per locale and placement group, Play listing text (title, short and full description, video per language), and Play images per language and image type, TestFlight groups and their testers, and Play testers per track. Images are compared by SHA-256, so an unchanged group is never uploaded again. Apple listing and screenshot changes apply only while the app and version can still be edited; Play changes go into one edit committed with `ERROR_IF_IN_REVIEW`. Still to add one workflow family at a time: `catalog`. There is no root per store endpoint.
 
 ## What still needs the store UI
 
@@ -89,6 +89,7 @@ export default defineConfig({
     screenshots: {
       'en-US': { APP_IPHONE_67: ['store/ios/home.png', 'store/ios/level.png'] },
     },
+    testers: { Friends: ['friend@example.com'] },
   },
   android: {
     name: 'Demo',
@@ -105,11 +106,12 @@ export default defineConfig({
     images: {
       'en-US': { icon: ['store/android/icon.png'], phoneScreenshots: ['store/android/home.png'] },
     },
+    testers: { internal: ['team@googlegroups.com'] },
   },
 });
 ```
 
-`releaseType`, `releaseNotes`, `rolloutFraction`, `listing`, `screenshots`, and `images` are optional. Image paths are relative to the top-level `projectPath`, and their order is the store order. `screenshots` keys are Apple placement groups such as `APP_IPHONE_67`, up to 10 files each. `images` keys are Play image types: `phoneScreenshots`, `sevenInchScreenshots`, `tenInchScreenshots`, `tvScreenshots`, `wearScreenshots` (up to 8 each), `icon`, `featureGraphic`, and `tvBanner` (1 each), as PNG or JPEG. `listing` sets only the fields you write; fields you leave out keep their store value. Adding a new Apple locale needs its `appInfo.name`. Omit `rolloutFraction` for a full rollout; omit `releaseNotes` if the listing already has them. `android.dataSafety` is the path of the Data safety CSV that Play Console exports; Play has no read endpoint for it, so every `plan` lists the upload and `sync` sends it again, which is safe. Apple app privacy answers have no API and stay in App Store Connect.
+`releaseType`, `releaseNotes`, `rolloutFraction`, `listing`, `screenshots`, `images`, and `testers` are optional. Image paths are relative to the top-level `projectPath`, and their order is the store order. `screenshots` keys are Apple placement groups such as `APP_IPHONE_67`, up to 10 files each. `images` keys are Play image types: `phoneScreenshots`, `sevenInchScreenshots`, `tenInchScreenshots`, `tvScreenshots`, `wearScreenshots` (up to 8 each), `icon`, `featureGraphic`, and `tvBanner` (1 each), as PNG or JPEG. `listing` sets only the fields you write; fields you leave out keep their store value. Adding a new Apple locale needs its `appInfo.name`. Omit `rolloutFraction` for a full rollout; omit `releaseNotes` if the listing already has them. `android.dataSafety` is the path of the Data safety CSV that Play Console exports; Play has no read endpoint for it, so every `plan` lists the upload and `sync` sends it again, which is safe. Apple app privacy answers have no API and stay in App Store Connect. `ios.testers` keys are external TestFlight group names and the values are tester emails; launch creates missing groups and adds missing testers but never removes one. `android.testers` keys are testing tracks and the values are Google Group emails, the full list for that track, so a group you leave out is removed.
 
 Node 24 executes this TypeScript file directly. There is no `jiti`, `tsx`, or schema runtime.
 

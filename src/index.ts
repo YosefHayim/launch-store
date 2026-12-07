@@ -90,6 +90,14 @@ export type {
   PlayStoreListing,
   PlayStoreListingClient,
 } from '#src/google-play/play-store-listing';
+export { appleTestersSurface, parseAppleBetaTesters } from '#src/apple/beta-testers';
+export type { AppleBetaTesters } from '#src/apple/beta-testers';
+export {
+  createPlayTestersClient,
+  parsePlayTesters,
+  playTestersSurface,
+} from '#src/google-play/play-testers';
+export type { PlayTesters, PlayTestersClient } from '#src/google-play/play-testers';
 export { confirmChange } from '#src/confirm-change';
 export type { ChangeApproval, ChangeConfirmation } from '#src/confirm-change';
 export { loadDemoAccountPassword } from '#src/keychain';

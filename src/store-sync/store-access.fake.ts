@@ -4,6 +4,7 @@ import type { AppleReleaseClient } from '#src/apple/client';
 import type { PlayDataSafetyClient } from '#src/google-play/play-data-safety';
 import type { PlayStoreImagesClient } from '#src/google-play/play-store-images';
 import type { PlayStoreListingClient } from '#src/google-play/play-store-listing';
+import type { PlayTestersClient } from '#src/google-play/play-testers';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 
 export interface FakeStoreClients {
@@ -12,6 +13,7 @@ export interface FakeStoreClients {
   playStoreListingClient?: PlayStoreListingClient;
   playStoreImagesClient?: PlayStoreImagesClient;
   playDataSafetyClient?: PlayDataSafetyClient;
+  playTestersClient?: PlayTestersClient;
   uploadFetch?: typeof fetch;
 }
 
@@ -59,6 +61,16 @@ export function createFakeStoreAccess(storeClients: FakeStoreClients = {}): Stor
       }
 
       return playDataSafetyClient;
+    },
+    async getPlayTestersClient() {
+      const playTestersClient = storeClients.playTestersClient;
+      const hasNoPlayTestersClient = playTestersClient == null;
+
+      if (hasNoPlayTestersClient) {
+        throw new Error('Play testers are not used in this test.');
+      }
+
+      return playTestersClient;
     },
     appleUploads: {
       uploadFetch: pickUploadFetch(storeClients),

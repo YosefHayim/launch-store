@@ -210,6 +210,57 @@ test('createLaunchSettingsFileCode keeps the Play data safety CSV path', functio
   assert.ok(settingsFileCode.includes('dataSafety: "store/data-safety.csv",'));
 });
 
+test('createLaunchSettingsFileCode keeps the testers of both apps', function createTestersSettingsFileCode(): void {
+  const settingsFileCode = createLaunchSettingsFileCode(
+    defineConfig({
+      name: 'Demo',
+      projectPath: '.',
+      ios: {
+        name: 'Demo',
+        bundleId: 'com.demo.app',
+        version: '1.0.0',
+        buildNumber: 1,
+        scheme: 'Demo',
+        projectPath: '.',
+        testers: { Friends: ['a@demo.app'] },
+      },
+      android: {
+        name: 'Demo',
+        packageName: 'com.demo.app',
+        version: '1.0.0',
+        versionCode: 7,
+        track: 'internal',
+        projectPath: '.',
+        testers: { internal: ['team@googlegroups.com'] },
+      },
+    }),
+  );
+
+  assert.ok(settingsFileCode.includes('testers: {"Friends":["a@demo.app"]},'));
+  assert.ok(settingsFileCode.includes('testers: {"internal":["team@googlegroups.com"]},'));
+});
+
+test('defineConfig rejects Play testers that are not lists', function rejectPlayTestersSettings(): void {
+  assert.throws(
+    function defineBadPlayTesters() {
+      return defineConfig({
+        name: 'Demo',
+        projectPath: '.',
+        android: {
+          name: 'Demo',
+          packageName: 'com.demo.app',
+          version: '1.0.0',
+          versionCode: 7,
+          track: 'internal',
+          projectPath: '.',
+          testers: { internal: 'team' as unknown as string[] },
+        },
+      });
+    },
+    { message: 'android.testers.internal must be a list of text.' },
+  );
+});
+
 test('defineConfig rejects a Play data safety path that is not text', function rejectDataSafetyPath(): void {
   assert.throws(
     function defineBadDataSafety() {

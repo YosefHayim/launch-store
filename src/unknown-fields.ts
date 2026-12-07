@@ -70,6 +70,35 @@ export function requireString(
   return candidate;
 }
 
+/** Reads an object whose every field is a list of non-empty strings. */
+export function requireStringLists(candidate: unknown, label: string): Record<string, string[]> {
+  const fields = requireFields(candidate, label);
+  const stringLists: Record<string, string[]> = {};
+
+  for (const [name, listCandidate] of Object.entries(fields)) {
+    const listLabel = `${label}.${name}`;
+    const isList = Array.isArray(listCandidate);
+
+    if (!isList) {
+      throw new Error(`${listLabel} must be a list of text.`);
+    }
+
+    const listMembers: unknown[] = listCandidate;
+
+    stringLists[name] = listMembers.map(function requireListString(listMember, position) {
+      const isNonEmptyString = typeof listMember == 'string' && listMember.length > 0;
+
+      if (!isNonEmptyString) {
+        throw new Error(`${listLabel}[${position}] must be non-empty text.`);
+      }
+
+      return listMember;
+    });
+  }
+
+  return stringLists;
+}
+
 /** Reads an object whose only fields are the allowed names, each a non-empty string. */
 export function requireStringFields<FieldName extends string>(
   candidate: unknown,

@@ -2,12 +2,14 @@
 // then apply the differences after one confirmation.
 
 import { appleScreenshotsSurface } from '#src/apple/app-screenshots';
+import { appleTestersSurface } from '#src/apple/beta-testers';
 import { appleStoreListingSurface } from '#src/apple/store-listing';
 import { submissionDetailsSurface } from '#src/apple/submission-details';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
 import { playStoreImagesSurface } from '#src/google-play/play-store-images';
 import { playDataSafetySurface } from '#src/google-play/play-data-safety';
 import { playStoreListingSurface } from '#src/google-play/play-store-listing';
+import { playTestersSurface } from '#src/google-play/play-testers';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import {
   createStoreAccess,
@@ -20,9 +22,11 @@ export const storeSurfaces: StoreSurface[] = [
   submissionDetailsSurface,
   appleStoreListingSurface,
   appleScreenshotsSurface,
+  appleTestersSurface,
   playStoreListingSurface,
   playStoreImagesSurface,
   playDataSafetySurface,
+  playTestersSurface,
 ];
 
 export interface LaunchPlanDependencies {
