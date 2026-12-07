@@ -449,6 +449,28 @@ test('createLaunchSettingsFileCode keeps the accessibility labels', function cre
   );
 });
 
+test('createLaunchSettingsFileCode keeps the Wallet IDs', function createWalletIdsSettingsFileCode(): void {
+  const settingsFileCode = createLaunchSettingsFileCode(
+    defineConfig({
+      name: 'Demo',
+      projectPath: '.',
+      ios: {
+        name: 'Demo',
+        bundleId: 'com.demo.app',
+        version: '1.0.0',
+        buildNumber: 1,
+        scheme: 'Demo',
+        projectPath: '.',
+        walletIds: { passTypeIds: { 'pass.com.demo.app': 'Demo Pass' } },
+      },
+    }),
+  );
+
+  assert.ok(
+    settingsFileCode.includes('walletIds: {"passTypeIds":{"pass.com.demo.app":"Demo Pass"}},'),
+  );
+});
+
 test('defineConfig rejects Play testers that are not lists', function rejectPlayTestersSettings(): void {
   assert.throws(
     function defineBadPlayTesters() {

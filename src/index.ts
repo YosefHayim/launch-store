@@ -128,6 +128,8 @@ export type {
   AppleAccessibility,
   AppleDeviceFamily,
 } from '#src/apple/accessibility-declarations';
+export { appleWalletIdsSurface, parseAppleWalletIds } from '#src/apple/wallet-ids';
+export type { AppleWalletIds, WalletIdNames } from '#src/apple/wallet-ids';
 export {
   createPlayCountriesClient,
   parsePlayCountries,

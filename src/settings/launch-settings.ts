@@ -17,6 +17,7 @@ import {
   parseAppleAccessibility,
   type AppleAccessibility,
 } from '#src/apple/accessibility-declarations';
+import { parseAppleWalletIds, type AppleWalletIds } from '#src/apple/wallet-ids';
 import {
   parseAppleSubscriptionGroups,
   type AppleSubscriptionGroups,
@@ -66,6 +67,8 @@ export interface IosAppSettings {
   vendorNumber?: string;
   /** Accessibility features the app supports per device family, such as IPHONE. */
   accessibility?: AppleAccessibility;
+  /** Apple Pay merchant IDs and Wallet pass type IDs, each identifier with its description. */
+  walletIds?: AppleWalletIds;
 }
 
 export interface AndroidAppSettings {
@@ -242,6 +245,13 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
 
   if (hasAppleAccessibility) {
     iosApp.accessibility = appleAccessibility;
+  }
+
+  const appleWalletIds = parseAppleWalletIds(fields['walletIds']);
+  const hasAppleWalletIds = appleWalletIds != null;
+
+  if (hasAppleWalletIds) {
+    iosApp.walletIds = appleWalletIds;
   }
 
   return iosApp;
@@ -505,6 +515,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
 
     if (hasIosAccessibility) {
       lines.push(`    accessibility: ${JSON.stringify(iosAccessibility)},`);
+    }
+
+    const iosWalletIds = iosApp.walletIds;
+    const hasIosWalletIds = iosWalletIds != null;
+
+    if (hasIosWalletIds) {
+      lines.push(`    walletIds: ${JSON.stringify(iosWalletIds)},`);
     }
 
     lines.push('  },');
