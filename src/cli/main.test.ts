@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { runCli } from '#src/cli/main';
+import { main, runCli } from '#src/cli/main';
 
 test('runCli prints the command help', async function help(): Promise<void> {
   const lines: string[] = [];
@@ -296,4 +296,23 @@ test('runCli asks keystore import for a file', async function missingKeystoreFil
     },
     { message: 'credentials keystore import needs a keystore file.' },
   );
+});
+
+test('main prints an error without the terminal codes it holds', async function printPlainError(t): Promise<void> {
+  const printedErrors: string[] = [];
+
+  t.mock.method(console, 'error', function collectError(message: string) {
+    printedErrors.push(message);
+  });
+  t.after(function resetExitCode() {
+    process.exitCode = undefined;
+  });
+  await main(['\u001b[2Jdemo\u202E']);
+
+  const printedError = printedErrors[0] ?? '';
+
+  assert.equal(printedErrors.length, 1);
+  assert.ok(printedError.includes('[2Jdemo'));
+  assert.ok(!printedError.includes('\u001b'));
+  assert.ok(!printedError.includes('\u202E'));
 });

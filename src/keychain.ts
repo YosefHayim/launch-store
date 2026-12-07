@@ -1,33 +1,51 @@
 // Secrets live in the macOS keychain, or in env vars on CI.
 //
-// `security -w` takes the value as an argument, so the base64 secret is briefly
-// visible in the process list. That is the same trade-off the previous CLI
-// made; use env vars on shared machines.
+// A secret reaches `security` on stdin through its interactive mode (`security -i`), never as
+// a command argument, so other processes cannot see it in the process list.
 
-import { pickCommandExitCode, childProcessRunner } from '#src/command-runner';
+import { randomUUID } from 'node:crypto';
+
+import {
+  type CommandRunSettings,
+  type CommandStreams,
+  childProcessRunner,
+  pickCommandExitCode,
+} from '#src/command-runner';
 import type { AppleCredentials } from '#src/apple/client';
 import { parseDocument, requireFields, pickString } from '#src/unknown-fields';
 
 /** The keychain service name every Launch secret is saved under. */
 export const KEYCHAIN_SERVICE = 'launch';
+/** The full path, so a `security` earlier on PATH can never receive a secret. */
+export const SECURITY_TOOL_PATH = '/usr/bin/security';
 const KEYCHAIN_SECRET_MISSING_EXIT_CODE = 44;
+// `security -i` cuts each command line at 4096 bytes, so a longer secret is saved in parts.
+const SECRET_PART_LENGTH = 3000;
+// 64 parts hold about 140 KB, far above any key or keystore, and keep a damaged part list from starting thousands of `security` runs.
+const SECRET_PART_LIMIT = 64;
+const SECURITY_LINE_LIMIT = 4000;
+// A whole secret saved by Launch starts with this prefix; any other item is the plain secret.
+const ENCODED_SECRET_PREFIX = 'b64:';
+// The first keychain item of a secret saved in parts names the save ID and the part count.
+const SECRET_PARTS_PREFIX = 'parts:';
 
 export interface KeychainRunner {
   run(
     command: string,
     commandArguments: readonly string[],
-  ): Promise<{ stdout: string; stderr: string }>;
+    runSettings?: CommandRunSettings,
+  ): Promise<CommandStreams>;
 }
 
 export const macosKeychainRunner: KeychainRunner = {
-  run(command, commandArguments) {
+  run(command, commandArguments, runSettings) {
     const isMacOs = process.platform == 'darwin';
 
     if (!isMacOs) {
       throw new Error('The keychain needs macOS. Use the LAUNCH_* environment variables instead.');
     }
 
-    return childProcessRunner.run(command, commandArguments);
+    return childProcessRunner.run(command, commandArguments, runSettings);
   },
 };
 
@@ -295,12 +313,162 @@ export async function loadDemoAccountPassword(
   return getKeychainSecret(runner, `apple:demo-account-password:${bundleId}`);
 }
 
+/** The secret saved under the account, or null when the keychain has none. */
 export async function getKeychainSecret(
   runner: KeychainRunner,
   account: string,
 ): Promise<string | null> {
+  const storedSecret = await findStoredSecret(runner, account);
+  const hasStoredSecret = storedSecret != null;
+
+  if (!hasStoredSecret) {
+    return null;
+  }
+
+  const isEncodedSecret = storedSecret.startsWith(ENCODED_SECRET_PREFIX);
+
+  if (isEncodedSecret) {
+    return decodeBase64(storedSecret.slice(ENCODED_SECRET_PREFIX.length));
+  }
+
+  const isSecretInParts = storedSecret.startsWith(SECRET_PARTS_PREFIX);
+
+  if (!isSecretInParts) {
+    // Saved by hand or by an older Launch, so it is the plain secret.
+    return storedSecret;
+  }
+
+  const savedParts = parseSecretPartsMarker(storedSecret);
+  const hasSavedParts = savedParts != null;
+
+  if (!hasSavedParts) {
+    throw new Error(`The keychain item ${account} has a broken part list. Run launch init again.`);
+  }
+
+  const encodedParts: string[] = [];
+
+  for (let partNumber = 1; partNumber <= savedParts.partCount; partNumber += 1) {
+    const partAccount = getSecretPartAccount(account, savedParts.saveId, partNumber);
+    // biome-ignore lint/performance/noAwaitInLoops: one part at a time, so a missing part stops at a known part.
+    const encodedPart = await findStoredSecret(runner, partAccount);
+    const hasEncodedPart = encodedPart != null;
+
+    if (!hasEncodedPart) {
+      throw new Error(`The keychain is missing ${partAccount}. Run launch init again.`);
+    }
+
+    encodedParts.push(encodedPart);
+  }
+
+  return decodeBase64(encodedParts.join(''));
+}
+
+/**
+ * Saves the secret base64-encoded. A secret too long for one `security -i` line is saved in
+ * numbered parts under a new save ID, and the account item then names that save ID and the part
+ * count. The account item changes last, so a save that stops partway leaves the old secret whole.
+ */
+export async function saveKeychainSecret(
+  runner: KeychainRunner,
+  account: string,
+  secret: string,
+): Promise<void> {
+  const previousParts = await findSavedSecretParts(runner, account);
+  const encodedSecret = Buffer.from(secret, 'utf8').toString('base64');
+  const isShortSecret = encodedSecret.length <= SECRET_PART_LENGTH;
+
+  if (isShortSecret) {
+    await saveStoredSecret(runner, account, `${ENCODED_SECRET_PREFIX}${encodedSecret}`);
+  } else {
+    await saveSecretInParts(runner, account, encodedSecret);
+  }
+
+  const hasPreviousParts = previousParts != null;
+
+  if (hasPreviousParts) {
+    await deleteSecretParts(runner, account, previousParts);
+  }
+}
+
+interface SavedSecretParts {
+  saveId: string;
+  partCount: number;
+}
+
+async function saveSecretInParts(
+  runner: KeychainRunner,
+  account: string,
+  encodedSecret: string,
+): Promise<void> {
+  const saveId = randomUUID();
+  const encodedParts: string[] = [];
+
+  for (let partStart = 0; partStart < encodedSecret.length; partStart += SECRET_PART_LENGTH) {
+    encodedParts.push(encodedSecret.slice(partStart, partStart + SECRET_PART_LENGTH));
+  }
+
+  const isOverPartLimit = encodedParts.length > SECRET_PART_LIMIT;
+
+  if (isOverPartLimit) {
+    throw new Error(`The secret for ${account} is too large to save in the keychain.`);
+  }
+
+  for (const [partIndex, encodedPart] of encodedParts.entries()) {
+    const partAccount = getSecretPartAccount(account, saveId, partIndex + 1);
+    // biome-ignore lint/performance/noAwaitInLoops: one part at a time, so a failure stops at a known part.
+    await saveStoredSecret(runner, partAccount, encodedPart);
+  }
+
+  await saveStoredSecret(runner, account, `${SECRET_PARTS_PREFIX}${saveId}:${encodedParts.length}`);
+}
+
+/** The parts the account item points to now, or null when it holds a whole secret or nothing. */
+async function findSavedSecretParts(
+  runner: KeychainRunner,
+  account: string,
+): Promise<SavedSecretParts | null> {
+  const storedSecret = await findStoredSecret(runner, account);
+  const hasStoredSecret = storedSecret != null;
+
+  if (!hasStoredSecret) {
+    return null;
+  }
+
+  return parseSecretPartsMarker(storedSecret);
+}
+
+// Matches the account item of a secret saved in parts: parts:<save ID>:<part count>.
+const secretPartsMarkerPattern = /^parts:([0-9a-f-]+):([1-9][0-9]*)$/;
+
+function parseSecretPartsMarker(storedSecret: string): SavedSecretParts | null {
+  const markerParts = secretPartsMarkerPattern.exec(storedSecret);
+  const isPartsMarker = markerParts != null;
+
+  if (!isPartsMarker) {
+    return null;
+  }
+
+  const [, saveId, partCount] = markerParts;
+  const savedPartCount = Number(partCount);
+  const isOverPartLimit = savedPartCount > SECRET_PART_LIMIT;
+
+  if (isOverPartLimit) {
+    return null;
+  }
+
+  return { saveId: String(saveId), partCount: savedPartCount };
+}
+
+function getSecretPartAccount(account: string, saveId: string, partNumber: number): string {
+  return `${account}:${saveId}:part-${partNumber}`;
+}
+
+/** The keychain item as `security` stores it, without the newline it prints after it. */
+async function findStoredSecret(runner: KeychainRunner, account: string): Promise<string | null> {
+  assertKeychainAccount(account);
+
   try {
-    const securityCommand = await runner.run('security', [
+    const securityCommand = await runner.run(SECURITY_TOOL_PATH, [
       'find-generic-password',
       '-s',
       KEYCHAIN_SERVICE,
@@ -308,8 +476,13 @@ export async function getKeychainSecret(
       account,
       '-w',
     ]);
+    const hasTrailingNewline = securityCommand.stdout.endsWith('\n');
 
-    return decodeSecret(securityCommand.stdout);
+    if (hasTrailingNewline) {
+      return securityCommand.stdout.slice(0, -1);
+    }
+
+    return securityCommand.stdout;
   } catch (error) {
     const isSecretMissing = pickCommandExitCode(error) == KEYCHAIN_SECRET_MISSING_EXIT_CODE;
 
@@ -321,44 +494,87 @@ export async function getKeychainSecret(
   }
 }
 
-export async function saveKeychainSecret(
+/** Sends the save command on stdin, so the secret never shows in the process list. */
+async function saveStoredSecret(
   runner: KeychainRunner,
   account: string,
-  secret: string,
+  storedSecret: string,
 ): Promise<void> {
-  const encoded = Buffer.from(secret, 'utf8').toString('base64');
+  assertKeychainAccount(account);
+
+  const saveCommandLine = `add-generic-password -s ${KEYCHAIN_SERVICE} -a ${account} -w ${storedSecret} -U`;
+  const isLineTooLong = saveCommandLine.length > SECURITY_LINE_LIMIT;
+
+  if (isLineTooLong) {
+    throw new Error(`The keychain item ${account} is too long to save.`);
+  }
 
   try {
-    await runner.run('security', [
-      'add-generic-password',
-      '-s',
-      KEYCHAIN_SERVICE,
-      '-a',
-      account,
-      '-w',
-      encoded,
-      '-U',
-    ]);
+    await runner.run(SECURITY_TOOL_PATH, ['-i'], { stdin: `${saveCommandLine}\n` });
   } catch (error) {
     throw new Error(`Could not save ${account} in the keychain.`, { cause: error });
   }
 }
 
-function decodeSecret(stdout: string): string {
-  let storedSecret = stdout;
-  const hasTrailingNewline = stdout.endsWith('\n');
+/** Deletes the parts of an earlier save; a part already gone is skipped. */
+async function deleteSecretParts(
+  runner: KeychainRunner,
+  account: string,
+  savedParts: SavedSecretParts,
+): Promise<void> {
+  const partNumbers = Array.from(
+    { length: savedParts.partCount },
+    function getPartNumber(_, partIndex) {
+      return partIndex + 1;
+    },
+  );
 
-  if (hasTrailingNewline) {
-    // `security` appends one newline after the secret; drop only that byte.
-    storedSecret = stdout.slice(0, -1);
+  await Promise.all(
+    partNumbers.map(function deleteSecretPart(partNumber) {
+      return deleteStoredSecret(
+        runner,
+        getSecretPartAccount(account, savedParts.saveId, partNumber),
+      );
+    }),
+  );
+}
+
+async function deleteStoredSecret(runner: KeychainRunner, account: string): Promise<void> {
+  assertKeychainAccount(account);
+
+  try {
+    await runner.run(SECURITY_TOOL_PATH, [
+      'delete-generic-password',
+      '-s',
+      KEYCHAIN_SERVICE,
+      '-a',
+      account,
+    ]);
+  } catch (error) {
+    const isSecretMissing = pickCommandExitCode(error) == KEYCHAIN_SECRET_MISSING_EXIT_CODE;
+
+    if (isSecretMissing) {
+      return;
+    }
+
+    throw new Error(`Could not delete ${account} from the keychain.`, { cause: error });
   }
+}
 
-  // A JSON object saved without base64 encoding starts with a brace.
-  const isUnencodedSecret = storedSecret.startsWith('{');
+// Letters, digits, dots, underscores, colons, and dashes only: no space or quote that
+// `security -i` would read as the start of another argument.
+const keychainAccountPattern = /^[A-Za-z0-9._:-]+$/;
 
-  if (isUnencodedSecret) {
-    return storedSecret;
+function assertKeychainAccount(account: string): void {
+  const isSafeAccount = keychainAccountPattern.test(account);
+
+  if (!isSafeAccount) {
+    throw new Error(
+      `The keychain account ${JSON.stringify(account)} may only use letters, digits, dots, underscores, colons, and dashes.`,
+    );
   }
+}
 
-  return Buffer.from(storedSecret, 'base64').toString('utf8');
+function decodeBase64(encodedSecret: string): string {
+  return Buffer.from(encodedSecret, 'base64').toString('utf8');
 }

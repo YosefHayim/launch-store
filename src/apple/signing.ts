@@ -10,6 +10,7 @@ import {
   getKeychainSecret,
   macosKeychainRunner,
   saveKeychainSecret,
+  SECURITY_TOOL_PATH,
   type KeychainRunner,
 } from '#src/keychain';
 import type { CommandRunner } from '#src/command-runner';
@@ -165,33 +166,41 @@ export async function createDistributionCertificate(
     const passphrase = randomBytes(16).toString('hex');
     const identityPath = join(workDir, 'identity.p12');
 
-    await dependencies.runner.run('openssl', [
-      'pkcs12',
-      '-export',
-      '-inkey',
-      keyPath,
-      '-in',
-      certificatePemPath,
-      '-out',
-      identityPath,
-      '-passout',
-      `pass:${passphrase}`,
-    ]);
+    await dependencies.runner.run(
+      'openssl',
+      [
+        'pkcs12',
+        '-export',
+        '-inkey',
+        keyPath,
+        '-in',
+        certificatePemPath,
+        '-out',
+        identityPath,
+        '-passout',
+        'stdin',
+      ],
+      { stdin: `${passphrase}\n` },
+    );
 
     const identityP12 = (await readFile(identityPath)).toString('base64');
 
     await saveKeychainSecret(secrets, identityAccount, identityP12);
 
-    await dependencies.runner.run('security', [
-      'import',
-      identityPath,
-      '-P',
-      passphrase,
-      '-T',
-      '/usr/bin/codesign',
-      '-T',
-      '/usr/bin/xcodebuild',
-    ]);
+    // Matches a quote, backslash, or line break, any of which would end the quoted
+    // `security -i` path early.
+    const isQuotablePath = !/["\\\n]/.test(identityPath);
+
+    if (!isQuotablePath) {
+      throw new Error(
+        `The signing work folder ${identityPath} has a quote, backslash, or line break.`,
+      );
+    }
+
+    // The passphrase goes on stdin through `security -i`, so it never shows in the process list.
+    await dependencies.runner.run(SECURITY_TOOL_PATH, ['-i'], {
+      stdin: `import "${identityPath}" -P ${passphrase} -T /usr/bin/codesign -T /usr/bin/xcodebuild\n`,
+    });
 
     return { certificateId: certificate.id, certificateName, identityAccount };
   } finally {
@@ -221,7 +230,12 @@ export async function createAppStoreProfile(
 
     await writeFile(profilePath, Buffer.from(profile.content, 'base64'));
 
-    const profileDump = await dependencies.runner.run('security', ['cms', '-D', '-i', profilePath]);
+    const profileDump = await dependencies.runner.run(SECURITY_TOOL_PATH, [
+      'cms',
+      '-D',
+      '-i',
+      profilePath,
+    ]);
     const uuid = parseProfileUuid(profileDump.stdout);
     const teamId = parseProfileTeamId(profileDump.stdout);
     const profilesDirectory = join(

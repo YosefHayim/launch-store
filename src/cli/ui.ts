@@ -65,18 +65,21 @@ export type FindAnswerProblem = (answer: string) => string | null;
 
 export type FindFileProblem = (filePath: string) => Promise<string | null>;
 
+// Store names, API error messages, and file contents can hold escape codes that move the
+// cursor, change colors, or flip the text direction. Every message this file prints goes
+// through removeTerminalControls, so those codes reach the terminal as nothing.
 export function createCliUi(): CliUi {
   return {
     intro: showIntro,
     outro: showOutro,
     step(message) {
-      log.step(message);
+      log.step(removeTerminalControls(message));
     },
     warn(message) {
-      log.warn(message);
+      log.warn(removeTerminalControls(message));
     },
     error(message) {
-      log.error(message);
+      log.error(removeTerminalControls(message));
     },
     note: showNote,
     askQuestion,
@@ -89,16 +92,43 @@ export function createCliUi(): CliUi {
   };
 }
 
+// Matches any control character (ESC, carriage return, backspace, bell, C1 codes) except a
+// new line or a tab, and the bidirectional embedding, override, and isolate marks.
+const terminalControlPattern = /(?![\n\t])[\p{Cc}\u202A-\u202E\u2066-\u2069]/gu;
+
+/** The message without control characters and text-direction marks; new lines and tabs stay. */
+export function removeTerminalControls(message: string): string {
+  return message.replace(terminalControlPattern, '');
+}
+
+/**
+ * The line with each control character and text-direction mark written as a \\uXXXX escape, so
+ * the terminal cannot act on it and a JSON line still parses to the same text.
+ */
+export function escapeTerminalControls(line: string): string {
+  return line.replace(terminalControlPattern, function writeControlEscape(control) {
+    return `\\u${control.charCodeAt(0).toString(16).padStart(4, '0')}`;
+  });
+}
+
 function showIntro(message: string): void {
-  intro(message);
+  intro(removeTerminalControls(message));
 }
 
 function showOutro(message: string): void {
-  outro(message);
+  outro(removeTerminalControls(message));
 }
 
 function showNote(message: string, title?: string): void {
-  note(message, title);
+  const hasTitle = title != null;
+
+  if (hasTitle) {
+    note(removeTerminalControls(message), removeTerminalControls(title));
+
+    return;
+  }
+
+  note(removeTerminalControls(message));
 }
 
 async function askQuestion(
@@ -108,7 +138,7 @@ async function askQuestion(
 ): Promise<string> {
   assertInteractive('text prompt');
   const questionPrompt: TextOptions = {
-    message,
+    message: removeTerminalControls(message),
     validate: function findRequiredAnswerProblem(answer) {
       const isEmptyAnswer = answer == null || answer.trim().length == 0;
 
@@ -116,13 +146,13 @@ async function askQuestion(
         return 'Type an answer.';
       }
 
-      return findAnswerProblem?.(answer.trim()) ?? undefined;
+      return pickShownProblem(findAnswerProblem?.(answer.trim()) ?? null);
     },
   };
   const hasSuggestedAnswer = suggestedAnswer != null;
 
   if (hasSuggestedAnswer) {
-    questionPrompt.initialValue = suggestedAnswer;
+    questionPrompt.initialValue = removeTerminalControls(suggestedAnswer);
   }
 
   const answer = await text(questionPrompt);
@@ -137,7 +167,7 @@ async function askOptionalQuestion(
 ): Promise<string | null> {
   assertInteractive('text prompt');
   const questionPrompt: TextOptions = {
-    message,
+    message: removeTerminalControls(message),
     validate: function findOptionalAnswerProblem(answer) {
       const isEmptyAnswer = answer == null || answer.trim().length == 0;
 
@@ -145,13 +175,13 @@ async function askOptionalQuestion(
         return undefined;
       }
 
-      return findAnswerProblem?.(answer.trim()) ?? undefined;
+      return pickShownProblem(findAnswerProblem?.(answer.trim()) ?? null);
     },
   };
   const hasSuggestedAnswer = suggestedAnswer != null;
 
   if (hasSuggestedAnswer) {
-    questionPrompt.initialValue = suggestedAnswer;
+    questionPrompt.initialValue = removeTerminalControls(suggestedAnswer);
   }
 
   const answer = await text(questionPrompt);
@@ -171,7 +201,7 @@ async function askOptionalQuestion(
 async function askFilePath(message: string, findFileProblem: FindFileProblem): Promise<string> {
   assertInteractive('path prompt');
   const answer = await path({
-    message,
+    message: removeTerminalControls(message),
     // The prompt does not expand ~, so it starts in the home folder instead.
     initialValue: `${homedir()}/`,
     validate: async function findPickedFileProblem(filePath) {
@@ -181,7 +211,7 @@ async function askFilePath(message: string, findFileProblem: FindFileProblem): P
         return 'Type the path to the file.';
       }
 
-      return (await findFileProblem(filePath)) ?? undefined;
+      return pickShownProblem(await findFileProblem(filePath));
     },
   });
 
@@ -195,7 +225,7 @@ async function askSelect(
 ): Promise<string> {
   assertInteractive('select prompt');
   const selectPrompt: Parameters<typeof select<string>>[0] = {
-    message,
+    message: removeTerminalControls(message),
     options: choices.map(createClackOption),
   };
   const hasChosenValue = chosenValue != null;
@@ -216,7 +246,7 @@ async function chooseMany(
 ): Promise<string[]> {
   assertInteractive('multiple choice prompt');
   const answer = await multiselect({
-    message,
+    message: removeTerminalControls(message),
     options: choices.map(createClackOption),
     initialValues: [...chosenValues],
     required: false,
@@ -237,15 +267,29 @@ function createClackOption(option: PromptOption): { value: string; label: string
   const hasHint = option.hint != null;
 
   if (hasHint) {
-    return { value: option.value, label: `${option.label} — ${option.hint}` };
+    return {
+      value: option.value,
+      label: removeTerminalControls(`${option.label} — ${option.hint}`),
+    };
   }
 
-  return { value: option.value, label: option.label };
+  return { value: option.value, label: removeTerminalControls(option.label) };
+}
+
+/** The problem as the prompt shows it under the answer; clack reads undefined as no problem. */
+function pickShownProblem(problem: string | null): string | undefined {
+  const hasProblem = problem != null;
+
+  if (!hasProblem) {
+    return undefined;
+  }
+
+  return removeTerminalControls(problem);
 }
 
 async function askConfirm(message: string): Promise<boolean> {
   assertInteractive('confirmation');
-  const answer = await confirm({ message });
+  const answer = await confirm({ message: removeTerminalControls(message) });
 
   return requireYesNoAnswer(answer, message);
 }
@@ -264,7 +308,7 @@ async function waitFor<Loaded>(message: string, load: () => Promise<Loaded>): Pr
 
   const loadingSpinner = spinner({ frames: brailleDotFrames, delay: 80 });
 
-  loadingSpinner.start(message);
+  loadingSpinner.start(removeTerminalControls(message));
 
   try {
     return await load();

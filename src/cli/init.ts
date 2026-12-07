@@ -2,8 +2,10 @@
 // A first run asks every question. A re-run shows a menu and asks only about the parts the
 // user picks, with the saved answers filled in.
 
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { open, stat, writeFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
+import { buffer } from 'node:stream/consumers';
 
 import {
   type AppleCredentials,
@@ -82,6 +84,9 @@ type SettingsPart =
   | 'androidRelease'
   | 'playKey'
   | 'addAndroid';
+
+/** The most a key file may hold. A .p8 key is under 1 KB and a service account key under 3 KB. */
+const KEY_FILE_SIZE_LIMIT = 64 * 1024;
 
 /** A select value no bundle ID can have, since bundle IDs never hold a space. */
 const NEW_BUNDLE_ID_CHOICE = 'new bundle ID';
@@ -520,9 +525,11 @@ async function askAppleKey(session: InitSession, keyChoice: KeyChoice): Promise<
 
   const keyPath = await ui.askFilePath(
     'Path to the App Store Connect API key (.p8 file, Tab completes)',
-    findApiKeyFileProblem,
+    async function findApiKeyFileProblem(filePath) {
+      return findKeyFileProblem(filePath, findApiKeyProblem);
+    },
   );
-  const privateKey = await readFile(keyPath, 'utf8');
+  const privateKey = await loadCheckedKeyFile(keyPath, findApiKeyProblem);
   const keyId = await ui.askQuestion(
     'Key ID (shown next to the key in App Store Connect)',
     pickKeyIdFromFileName(keyPath) ?? savedKey?.keyId ?? null,
@@ -569,14 +576,7 @@ async function findSavedAppleKey(session: InitSession): Promise<AppleCredentials
   }
 }
 
-async function findApiKeyFileProblem(filePath: string): Promise<string | null> {
-  const keyFile = await loadReadableFile(filePath);
-  const isFileUnreadable = keyFile == null;
-
-  if (isFileUnreadable) {
-    return 'No readable file at that path.';
-  }
-
+function findApiKeyProblem(keyFile: string): string | null {
   const isApiKeyFile = isPrivateKeyFile(keyFile);
 
   if (!isApiKeyFile) {
@@ -1027,9 +1027,11 @@ async function askPlayKey(
 
   const keyPath = await ui.askFilePath(
     'Path to the Play service account key (.json file, Tab completes)',
-    findServiceAccountFileProblem,
+    async function findServiceAccountFileProblem(filePath) {
+      return findKeyFileProblem(filePath, findServiceAccountProblem);
+    },
   );
-  const serviceAccountKey = await readFile(keyPath, 'utf8');
+  const serviceAccountKey = await loadCheckedKeyFile(keyPath, findServiceAccountProblem);
 
   await saveGoogleCredentials(packageName, serviceAccountKey, session.keychainRunner);
 
@@ -1038,14 +1040,7 @@ async function askPlayKey(
   );
 }
 
-async function findServiceAccountFileProblem(filePath: string): Promise<string | null> {
-  const keyFile = await loadReadableFile(filePath);
-  const isFileUnreadable = keyFile == null;
-
-  if (isFileUnreadable) {
-    return 'No readable file at that path.';
-  }
-
+function findServiceAccountProblem(keyFile: string): string | null {
   const isServiceAccountKey = pickServiceAccountEmail(keyFile) != null;
 
   if (!isServiceAccountKey) {
@@ -1079,10 +1074,80 @@ function pickServiceAccountEmail(keyFile: string): string | null {
   }
 }
 
-/** The file's text, or null when the path is missing, a folder, or not readable. */
-async function loadReadableFile(filePath: string): Promise<string | null> {
+/** Why the key file at the path cannot be used, or null when it can. */
+async function findKeyFileProblem(
+  filePath: string,
+  findKeyProblem: (keyFile: string) => string | null,
+): Promise<string | null> {
   try {
-    return await readFile(filePath, 'utf8');
+    await loadCheckedKeyFile(filePath, findKeyProblem);
+
+    return null;
+  } catch (error) {
+    return pickErrorMessage(error);
+  }
+}
+
+/**
+ * The key file's text after the same checks the prompt ran. The file is loaded and checked
+ * again here, since it can change between the prompt and the save.
+ */
+async function loadCheckedKeyFile(
+  filePath: string,
+  findKeyProblem: (keyFile: string) => string | null,
+): Promise<string> {
+  const keyFile = await loadKeyFile(filePath);
+  const isKeyFileMissing = keyFile == null;
+
+  if (isKeyFileMissing) {
+    throw new Error(
+      `No readable key file at that path. It must be a file of at most ${KEY_FILE_SIZE_LIMIT / 1024} KB.`,
+    );
+  }
+
+  const keyProblem = findKeyProblem(keyFile);
+  const hasKeyProblem = keyProblem != null;
+
+  if (hasKeyProblem) {
+    throw new Error(keyProblem);
+  }
+
+  return keyFile;
+}
+
+/**
+ * The text of a regular file of at most KEY_FILE_SIZE_LIMIT bytes, or null for anything else:
+ * a missing path, a folder, a device, a named pipe, an unreadable file, or a bigger file.
+ */
+async function loadKeyFile(filePath: string): Promise<string | null> {
+  try {
+    // O_NONBLOCK keeps the open from waiting on a named pipe; the stat check below then refuses it.
+    const keyFileHandle = await open(filePath, constants.O_RDONLY | constants.O_NONBLOCK);
+
+    try {
+      const keyFileStats = await keyFileHandle.stat();
+      const isRegularFile = keyFileStats.isFile();
+
+      if (!isRegularFile) {
+        return null;
+      }
+
+      // end is inclusive, so the stream stops one byte past the limit. That byte shows a file
+      // that is too big, even one that grew after the stat check.
+      // @see https://nodejs.org/api/fs.html#filehandlecreatereadstreamoptions
+      const keyFileBytes = await buffer(
+        keyFileHandle.createReadStream({ start: 0, end: KEY_FILE_SIZE_LIMIT, autoClose: false }),
+      );
+      const isTooBig = keyFileBytes.length > KEY_FILE_SIZE_LIMIT;
+
+      if (isTooBig) {
+        return null;
+      }
+
+      return keyFileBytes.toString('utf8');
+    } finally {
+      await keyFileHandle.close();
+    }
   } catch {
     return null;
   }

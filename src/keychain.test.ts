@@ -3,13 +3,15 @@ import test from 'node:test';
 
 import {
   loadAppleCredentials,
+  loadDemoAccountPassword,
   getKeychainSecret,
   loadUploadKeystore,
   pairKeystoreWithEnvironmentPasswords,
   saveKeychainSecret,
   saveUploadKeystore,
-  type KeychainRunner,
 } from '#src/keychain';
+import type { KeychainRunner } from '#src/keychain';
+import { createMemoryKeychain, type MemoryKeychain } from '#src/keychain.fake';
 
 test('loadAppleCredentials uses complete environment variables', async function loadFromEnvironmentVariables(): Promise<void> {
   const credentials = await loadAppleCredentials(
@@ -32,29 +34,165 @@ test('loadAppleCredentials uses complete environment variables', async function 
   });
 });
 
-test('injected secret runners work without a macOS keychain', async function injected(): Promise<void> {
-  const encoded = Buffer.from('secret', 'utf8').toString('base64');
-  const runner: KeychainRunner = {
-    async run(command, commandArguments) {
-      assert.equal(command, 'security');
+test('saveKeychainSecret sends the secret on stdin, never as an argument', async function saveOnStdin(): Promise<void> {
+  const memoryKeychain = createMemoryKeychain();
 
-      // The first arg selects the security subcommand.
-      const isSaveSecretCommand = commandArguments[0] == 'add-generic-password';
+  await saveKeychainSecret(memoryKeychain.keychainRunner, 'account', 'secret');
 
-      if (isSaveSecretCommand) {
-        // The base64 secret follows the -w flag name.
-        assert.equal(commandArguments[commandArguments.indexOf('-w') + 1], encoded);
+  assert.equal(await getKeychainSecret(memoryKeychain.keychainRunner, 'account'), 'secret');
+  assert.equal(
+    memoryKeychain.storedSecrets.get('account'),
+    `b64:${Buffer.from('secret').toString('base64')}`,
+  );
+  assert.ok(!isSentAsArgument(memoryKeychain, Buffer.from('secret').toString('base64')));
+});
 
-        return { stdout: '', stderr: '' };
+test('a secret too long for one security line is saved in parts and read back whole', async function saveInParts(): Promise<void> {
+  const memoryKeychain = createMemoryKeychain();
+  const longSecret = 'k'.repeat(10_000);
+
+  await saveKeychainSecret(memoryKeychain.keychainRunner, 'google:com.demo.app', longSecret);
+
+  // Matches the parts marker of a save: parts:<save ID>:5.
+  assert.match(
+    memoryKeychain.storedSecrets.get('google:com.demo.app') ?? '',
+    /^parts:[0-9a-f-]+:5$/,
+  );
+  assert.equal(
+    await getKeychainSecret(memoryKeychain.keychainRunner, 'google:com.demo.app'),
+    longSecret,
+  );
+  assert.ok(!isSentAsArgument(memoryKeychain, 'kkkk'));
+});
+
+test('a shorter save deletes the parts a longer save left behind', async function deleteOldParts(): Promise<void> {
+  const memoryKeychain = createMemoryKeychain();
+
+  await saveKeychainSecret(memoryKeychain.keychainRunner, 'apple', 'k'.repeat(10_000));
+  await saveKeychainSecret(memoryKeychain.keychainRunner, 'apple', 'short');
+
+  assert.deepEqual([...memoryKeychain.storedSecrets.keys()], ['apple']);
+  assert.equal(await getKeychainSecret(memoryKeychain.keychainRunner, 'apple'), 'short');
+});
+
+test('getKeychainSecret fails loudly when a saved part is missing', async function missingPart(): Promise<void> {
+  const memoryKeychain = createMemoryKeychain();
+
+  await saveKeychainSecret(memoryKeychain.keychainRunner, 'apple', 'k'.repeat(10_000));
+
+  const secondPartAccount = findPartAccount(memoryKeychain, 2);
+
+  memoryKeychain.storedSecrets.delete(secondPartAccount);
+
+  await assert.rejects(getKeychainSecret(memoryKeychain.keychainRunner, 'apple'), {
+    message: `The keychain is missing ${secondPartAccount}. Run launch init again.`,
+  });
+});
+
+test('a long save that stops partway keeps the earlier secret readable', async function keepSecretAfterFailedSave(): Promise<void> {
+  const memoryKeychain = createMemoryKeychain();
+  const firstSecret = 'a'.repeat(10_000);
+
+  await saveKeychainSecret(memoryKeychain.keychainRunner, 'apple', firstSecret);
+
+  let savesSent = 0;
+  const failingSecondSave: KeychainRunner = {
+    async run(command, commandArguments, runSettings) {
+      const isSave = commandArguments[0] == '-i';
+
+      if (isSave) {
+        savesSent += 1;
       }
 
-      return { stdout: `${encoded}\n`, stderr: '' };
+      const isSecondSave = savesSent == 2;
+
+      if (isSecondSave) {
+        throw new Error('User canceled the keychain prompt.');
+      }
+
+      return memoryKeychain.keychainRunner.run(command, commandArguments, runSettings);
     },
   };
-  await saveKeychainSecret(runner, 'account', 'secret');
 
-  assert.equal(await getKeychainSecret(runner, 'account'), 'secret');
+  await assert.rejects(saveKeychainSecret(failingSecondSave, 'apple', 'b'.repeat(10_000)), {
+    message: /Could not save apple:[0-9a-f-]+:part-2 in the keychain/,
+  });
+  assert.equal(await getKeychainSecret(memoryKeychain.keychainRunner, 'apple'), firstSecret);
 });
+
+test('saveKeychainSecret refuses a secret larger than the part limit and saves nothing', async function rejectHugeSecret(): Promise<void> {
+  const memoryKeychain = createMemoryKeychain();
+
+  await assert.rejects(
+    saveKeychainSecret(memoryKeychain.keychainRunner, 'apple', 'k'.repeat(200_000)),
+    {
+      message: 'The secret for apple is too large to save in the keychain.',
+    },
+  );
+  assert.equal(memoryKeychain.storedSecrets.size, 0);
+});
+
+test('getKeychainSecret fails on a part list above the part limit without reading parts', async function rejectHugePartList(): Promise<void> {
+  const memoryKeychain = createMemoryKeychain();
+
+  memoryKeychain.storedSecrets.set('apple', 'parts:0f0f:100000');
+
+  await assert.rejects(
+    getKeychainSecret(memoryKeychain.keychainRunner, 'apple'),
+    /has a broken part list/,
+  );
+  assert.equal(memoryKeychain.sentArgumentLists.length, 1);
+});
+
+test('loadDemoAccountPassword reads a password saved by hand as plain text', async function readHandSavedPassword(): Promise<void> {
+  const memoryKeychain = createMemoryKeychain();
+
+  memoryKeychain.storedSecrets.set('apple:demo-account-password:com.demo.app', 'hunter2!');
+
+  assert.equal(
+    await loadDemoAccountPassword('com.demo.app', memoryKeychain.keychainRunner, {}),
+    'hunter2!',
+  );
+});
+
+test('getKeychainSecret still reads a JSON secret saved without base64', async function readUnencodedSecret(): Promise<void> {
+  const memoryKeychain = createMemoryKeychain();
+
+  memoryKeychain.storedSecrets.set('apple', '{"keyId":"KEY"}');
+
+  assert.equal(await getKeychainSecret(memoryKeychain.keychainRunner, 'apple'), '{"keyId":"KEY"}');
+});
+
+test('saveKeychainSecret refuses an account that security -i would split', async function rejectUnsafeAccount(): Promise<void> {
+  const memoryKeychain = createMemoryKeychain();
+
+  await assert.rejects(
+    saveKeychainSecret(memoryKeychain.keychainRunner, 'apple -w other', 'secret'),
+    /may only use letters, digits, dots, underscores, colons, and dashes/,
+  );
+  assert.equal(memoryKeychain.storedSecrets.size, 0);
+});
+
+function findPartAccount(memoryKeychain: MemoryKeychain, partNumber: number): string {
+  const partAccount = [...memoryKeychain.storedSecrets.keys()].find(function isWantedPart(account) {
+    return account.endsWith(`:part-${partNumber}`);
+  });
+  const hasPartAccount = partAccount != null;
+
+  if (!hasPartAccount) {
+    throw new Error(`No keychain part ${partNumber} was saved.`);
+  }
+
+  return partAccount;
+}
+
+function isSentAsArgument(memoryKeychain: MemoryKeychain, secretPart: string): boolean {
+  return memoryKeychain.sentArgumentLists.some(function hasSecretArgument(sentArguments) {
+    return sentArguments.some(function isSecretArgument(sentArgument) {
+      return sentArgument.includes(secretPart);
+    });
+  });
+}
 
 test('loadUploadKeystore reads the LAUNCH_ANDROID_UPLOAD variables first', async function loadKeystoreFromEnvironment(): Promise<void> {
   const foundKeystore = await loadUploadKeystore(
@@ -98,23 +236,7 @@ test('loadUploadKeystore returns null when the keychain has none', async functio
 });
 
 test('saveUploadKeystore and loadUploadKeystore share one keychain account', async function roundTripKeystore(): Promise<void> {
-  const savedSecrets = new Map<string, string>();
-  const runner: KeychainRunner = {
-    async run(_command, commandArguments) {
-      // The account name follows the -a flag name.
-      const account = commandArguments[commandArguments.indexOf('-a') + 1] ?? '';
-      const isSaveSecretCommand = commandArguments[0] == 'add-generic-password';
-
-      if (isSaveSecretCommand) {
-        // The base64 secret follows the -w flag name.
-        savedSecrets.set(account, commandArguments[commandArguments.indexOf('-w') + 1] ?? '');
-
-        return { stdout: '', stderr: '' };
-      }
-
-      return { stdout: `${savedSecrets.get(account) ?? ''}\n`, stderr: '' };
-    },
-  };
+  const memoryKeychain = createMemoryKeychain();
   const uploadKeystore = {
     keystore: 'a2V5c3RvcmU=',
     storePassword: 'store-password',
@@ -122,10 +244,13 @@ test('saveUploadKeystore and loadUploadKeystore share one keychain account', asy
     keyPassword: 'store-password',
   };
 
-  await saveUploadKeystore('com.demo.app', uploadKeystore, runner);
+  await saveUploadKeystore('com.demo.app', uploadKeystore, memoryKeychain.keychainRunner);
 
-  assert.deepEqual([...savedSecrets.keys()], ['android:com.demo.app:upload-keystore']);
-  assert.deepEqual(await loadUploadKeystore('com.demo.app', runner, {}), {
+  assert.deepEqual(
+    [...memoryKeychain.storedSecrets.keys()],
+    ['android:com.demo.app:upload-keystore'],
+  );
+  assert.deepEqual(await loadUploadKeystore('com.demo.app', memoryKeychain.keychainRunner, {}), {
     storedIn: 'keychain',
     uploadKeystore,
   });

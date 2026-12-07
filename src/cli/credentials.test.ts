@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
 import type { CommandRunner } from '#src/command-runner';
-import type { KeychainRunner } from '#src/keychain';
+import { getKeychainSecret, type KeychainRunner } from '#src/keychain';
+import { createMemoryKeychain } from '#src/keychain.fake';
 import { loadLaunchHistory, saveLaunchHistory } from '#src/release/launch-history';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { parseDocument, requireFields } from '#src/unknown-fields';
@@ -211,23 +212,7 @@ describe('runCredentialsCommand', function describeCredentialsCommand() {
 
   it('imports a keystore file into the keychain', async function importsKeystore() {
     const keystorePath = join(projectPath, 'upload.jks');
-    const savedSecrets: string[] = [];
-    const recordingKeychain: KeychainRunner = {
-      async run(command, commandArguments) {
-        const isSaveSecretCommand = commandArguments[0] == 'add-generic-password';
-
-        if (!isSaveSecretCommand) {
-          return emptyKeychain.run(command, commandArguments);
-        }
-
-        // The base64 secret follows the -w flag name.
-        const encodedSecret = commandArguments[commandArguments.indexOf('-w') + 1] ?? '';
-
-        savedSecrets.push(Buffer.from(encodedSecret, 'base64').toString('utf8'));
-
-        return { stdout: '', stderr: '' };
-      },
-    };
+    const memoryKeychain = createMemoryKeychain();
 
     await writeFile(keystorePath, 'keystore-file');
     await runAgentCredentialsTask(
@@ -236,10 +221,15 @@ describe('runCredentialsCommand', function describeCredentialsCommand() {
         LAUNCH_ANDROID_UPLOAD_KEYSTORE_PASSWORD: STORE_PASSWORD,
         LAUNCH_ANDROID_UPLOAD_KEY_ALIAS: 'upload',
       },
-      recordingKeychain,
+      memoryKeychain.keychainRunner,
     );
 
-    assert.deepEqual(parseDocument(savedSecrets[0] ?? '', 'saved keystore'), {
+    const savedKeystore = await getKeychainSecret(
+      memoryKeychain.keychainRunner,
+      'android:com.demo.app:upload-keystore',
+    );
+
+    assert.deepEqual(parseDocument(savedKeystore ?? '', 'saved keystore'), {
       keystore: Buffer.from('keystore-file').toString('base64'),
       storePassword: STORE_PASSWORD,
       keyAlias: 'upload',

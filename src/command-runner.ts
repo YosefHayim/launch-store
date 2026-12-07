@@ -5,6 +5,8 @@ import { spawn } from 'node:child_process';
 export interface CommandRunSettings {
   cwd?: string;
   environment?: Record<string, string>;
+  /** Written to the command's stdin, which is then closed. Use it for secrets, never arguments. */
+  stdin?: string;
 }
 
 export interface CommandStreams {
@@ -52,6 +54,16 @@ export const childProcessRunner: CommandRunner = {
       });
       let stdout = '';
       let stderr = '';
+      const stdinLines = runSettings?.stdin ?? null;
+      const hasStdinLines = stdinLines != null;
+
+      // A command that exits before it reads stdin closes the pipe. The close event below
+      // reports its exit code, which says more than the pipe error does.
+      child.stdin.on('error', function waitForExitCode(): void {});
+
+      if (hasStdinLines) {
+        child.stdin.end(stdinLines);
+      }
 
       child.stdout.setEncoding('utf8');
       child.stderr.setEncoding('utf8');

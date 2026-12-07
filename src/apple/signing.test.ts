@@ -4,15 +4,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import type { KeychainRunner } from '#src/keychain';
+import { getKeychainSecret, SECURITY_TOOL_PATH } from '#src/keychain';
+import { createMemoryKeychain } from '#src/keychain.fake';
 import type { CommandRunner } from '#src/command-runner';
 import { ensureSigning, type SigningClient } from '#src/apple/signing';
 
 test('ensureSigning creates a certificate and profile through ASC', async function createSigning(): Promise<void> {
   const commands: string[] = [];
+  const sentStdin: string[] = [];
   const runner: CommandRunner = {
-    async run(command, commandArguments) {
+    async run(command, commandArguments, runSettings) {
       commands.push(`${command} ${commandArguments.join(' ')}`);
+      sentStdin.push(runSettings?.stdin ?? '');
 
       // The first arg selects the openssl subcommand.
       const isCsrRequest = command == 'openssl' && commandArguments[0] == 'req';
@@ -29,7 +32,7 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
         await writeFile(commandArguments[commandArguments.indexOf('-out') + 1] ?? '', 'p12');
       }
 
-      const isProfileDecode = command == 'security' && commandArguments[0] == 'cms';
+      const isProfileDecode = command == SECURITY_TOOL_PATH && commandArguments[0] == 'cms';
 
       if (isProfileDecode) {
         return {
@@ -42,26 +45,7 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
       return { stdout: '', stderr: '' };
     },
   };
-  const savedSecrets = new Map<string, string>();
-  const secrets: KeychainRunner = {
-    async run(command, commandArguments) {
-      assert.equal(command, 'security');
-
-      const isFindSecretCommand = commandArguments[0] == 'find-generic-password';
-
-      if (isFindSecretCommand) {
-        throw Object.assign(new Error('missing'), { exitCode: 44 });
-      }
-
-      const accountIndex = commandArguments.indexOf('-a');
-      const secretFlagIndex = commandArguments.indexOf('-w');
-      const account = commandArguments[accountIndex + 1] ?? '';
-      const savedSecret = commandArguments[secretFlagIndex + 1] ?? '';
-      savedSecrets.set(account, savedSecret);
-
-      return { stdout: '', stderr: '' };
-    },
-  };
+  const memoryKeychain = createMemoryKeychain();
   const client: SigningClient = {
     async findOrCreateBundleId() {
       return 'bundle-1';
@@ -77,7 +61,7 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
   const assets = await ensureSigning(
     client,
     { appName: 'Demo', bundleId: 'com.demo.app' },
-    { runner, secrets, homeDirectory },
+    { runner, secrets: memoryKeychain.keychainRunner, homeDirectory },
   );
 
   assert.equal(assets.bundleIdId, 'bundle-1');
@@ -87,12 +71,29 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
       return command.startsWith('openssl req');
     }),
   );
+
+  // The pkcs12 export reads its passphrase from stdin, one line.
+  const pkcs12Index = commands.findIndex(function isPkcs12Export(command) {
+    return command.startsWith('openssl pkcs12');
+  });
+  const passphrase = (sentStdin[pkcs12Index] ?? '').trim();
+  const hasPassphrase = passphrase.length > 0;
+
+  assert.ok(hasPassphrase);
   assert.ok(
-    commands.some(function importCommandFound(command) {
-      return command.startsWith('security import');
+    commands.every(function isPassphraseHidden(command) {
+      return !command.includes(passphrase);
     }),
   );
-  assert.ok(savedSecrets.has('ios:com.demo.app:identity'));
+  assert.ok(
+    sentStdin.some(function isIdentityImport(stdinLines) {
+      return stdinLines.startsWith('import "') && stdinLines.includes(` -P ${passphrase} `);
+    }),
+  );
+  assert.equal(
+    await getKeychainSecret(memoryKeychain.keychainRunner, 'ios:com.demo.app:identity'),
+    Buffer.from('p12').toString('base64'),
+  );
   const installed = await stat(
     join(
       homeDirectory,

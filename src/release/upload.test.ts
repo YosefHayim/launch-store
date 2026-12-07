@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import type { AppleDocument, AppleReleaseClient } from '#src/apple/client';
-import type { KeychainRunner } from '#src/keychain';
+import { SECURITY_TOOL_PATH, type KeychainRunner } from '#src/keychain';
 import { uploadApp } from '#src/release/upload';
 import type { CommandRunner } from '#src/command-runner';
 import type { LaunchSettings } from '#src/settings/launch-settings';
@@ -143,11 +143,11 @@ test('upload stamps the next App Store Connect build number and uploads to TestF
   };
   const secrets: KeychainRunner = {
     async run(command, commandArguments) {
-      assert.equal(command, 'security');
+      assert.equal(command, SECURITY_TOOL_PATH);
       // The first arg selects the keychain action.
       assert.equal(commandArguments[0], 'find-generic-password');
 
-      return { stdout: `${Buffer.from('stored-p12').toString('base64')}\n`, stderr: '' };
+      return { stdout: `b64:${Buffer.from('stored-p12').toString('base64')}\n`, stderr: '' };
     },
   };
   const settings: LaunchSettings = {

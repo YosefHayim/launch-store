@@ -31,7 +31,12 @@ import { runShareCommand } from '#src/cli/share';
 import { runUploadCommand } from '#src/cli/upload';
 import { runStatusCommand } from '#src/cli/status';
 import { runSyncCommand } from '#src/cli/sync';
-import { createCliUi, type CliUi } from '#src/cli/ui';
+import {
+  createCliUi,
+  type CliUi,
+  escapeTerminalControls,
+  removeTerminalControls,
+} from '#src/cli/ui';
 
 export interface CliDependencies {
   ui?: CliUi;
@@ -86,7 +91,7 @@ export async function runCli(
   argv: readonly string[],
   dependencies: CliDependencies = {},
 ): Promise<void> {
-  const out = dependencies.out ?? console.log;
+  const out = dependencies.out ?? printLine;
   const ui = dependencies.ui ?? createCliUi();
   // The first token is the command; everything after it is flags.
   const command = argv[0];
@@ -1122,6 +1127,14 @@ function loadPackageVersion(): string {
   return version;
 }
 
+/**
+ * Prints one line of command output to stdout. Control characters are escaped, not removed,
+ * so --json output still parses to the store's own text.
+ */
+function printLine(line: string): void {
+  console.log(escapeTerminalControls(line));
+}
+
 // Skip the Node binary and script path; the rest are CLI arguments.
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<void> {
   try {
@@ -1130,13 +1143,13 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     const message = pickErrorMessage(error);
 
     if (isUsageError(error)) {
-      console.error(`Usage error: ${message}`);
+      console.error(removeTerminalControls(`Usage error: ${message}`));
       process.exitCode = 2;
 
       return;
     }
 
-    console.error(`Error: ${message}`);
+    console.error(removeTerminalControls(`Error: ${message}`));
     process.exitCode = 1;
   }
 }

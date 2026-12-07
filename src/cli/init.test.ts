@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,7 +12,8 @@ import {
   runInitCommand,
 } from '#src/cli/init';
 import type { CliUi, FindAnswerProblem } from '#src/cli/ui';
-import { type KeychainRunner, parseAppleCredentials } from '#src/keychain';
+import { getKeychainSecret, parseAppleCredentials, saveKeychainSecret } from '#src/keychain';
+import { createMemoryKeychain } from '#src/keychain.fake';
 import { loadLaunchSettings } from '#src/settings/launch-settings';
 
 describe('createAppIdSuggestion', function describeAppIdSuggestion() {
@@ -198,40 +200,6 @@ function createScriptedUi(answers: ScriptedAnswers): ScriptedUi {
   return { ui, printedSteps, printedWarnings, askedQuestions };
 }
 
-/** A keychain in memory that answers the same security commands the macOS keychain does. */
-function createMemoryKeychain(): {
-  keychainRunner: KeychainRunner;
-  savedSecrets: Map<string, string>;
-} {
-  const savedSecrets = new Map<string, string>();
-  const keychainRunner: KeychainRunner = {
-    async run(_command, commandArguments) {
-      const [securityAction, , , , account, , encodedSecret] = commandArguments;
-      const isSave = securityAction == 'add-generic-password';
-
-      if (isSave) {
-        savedSecrets.set(
-          String(account),
-          Buffer.from(String(encodedSecret), 'base64').toString('utf8'),
-        );
-
-        return { stdout: '', stderr: '' };
-      }
-
-      const savedSecret = savedSecrets.get(String(account));
-      const hasSavedSecret = savedSecret != null;
-
-      if (!hasSavedSecret) {
-        throw Object.assign(new Error('The specified item could not be found.'), { exitCode: 44 });
-      }
-
-      return { stdout: `${Buffer.from(savedSecret, 'utf8').toString('base64')}\n`, stderr: '' };
-    },
-  };
-
-  return { keychainRunner, savedSecrets };
-}
-
 const FAKE_PRIVATE_KEY = '-----BEGIN PRIVATE KEY-----\nnot-a-real-key\n-----END PRIVATE KEY-----\n';
 const FAKE_SERVICE_ACCOUNT = JSON.stringify({
   type: 'service_account',
@@ -314,12 +282,20 @@ describe('runInitCommand', function describeInitCommand() {
     );
 
     assert.deepEqual(savedSettings, settings);
-    assert.deepEqual(parseAppleCredentials(memoryKeychain.savedSecrets.get('apple') ?? ''), {
-      keyId: 'ABC123XYZ9',
-      issuerId: 'issuer-1',
-      privateKey: FAKE_PRIVATE_KEY,
-    });
-    assert.equal(memoryKeychain.savedSecrets.get('google:com.acme.demo'), FAKE_SERVICE_ACCOUNT);
+    assert.deepEqual(
+      parseAppleCredentials(
+        (await getKeychainSecret(memoryKeychain.keychainRunner, 'apple')) ?? '',
+      ),
+      {
+        keyId: 'ABC123XYZ9',
+        issuerId: 'issuer-1',
+        privateKey: FAKE_PRIVATE_KEY,
+      },
+    );
+    assert.equal(
+      await getKeychainSecret(memoryKeychain.keychainRunner, 'google:com.acme.demo'),
+      FAKE_SERVICE_ACCOUNT,
+    );
   });
 
   it('says where each key is saved without printing the key', async function printKeyPlaces() {
@@ -406,7 +382,8 @@ describe('runInitCommand', function describeInitCommand() {
     const initProject = await createInitProject();
     const memoryKeychain = createMemoryKeychain();
 
-    memoryKeychain.savedSecrets.set(
+    await saveKeychainSecret(
+      memoryKeychain.keychainRunner,
       'apple',
       JSON.stringify({
         keyId: 'OLD',
@@ -430,7 +407,8 @@ describe('runInitCommand', function describeInitCommand() {
       }),
     );
     assert.equal(
-      parseAppleCredentials(memoryKeychain.savedSecrets.get('apple') ?? '').privateKey,
+      parseAppleCredentials((await getKeychainSecret(memoryKeychain.keychainRunner, 'apple')) ?? '')
+        .privateKey,
       FAKE_PRIVATE_KEY,
     );
   });
@@ -450,6 +428,59 @@ describe('runInitCommand', function describeInitCommand() {
       }),
       { message: /That file is not a \.p8 private key/ },
     );
+  });
+
+  it('refuses a key path that is a folder, a named pipe, or a file over 64 KB', async function rejectNonKeyFiles() {
+    const initProject = await createInitProject();
+    const namedPipePath = join(initProject.projectFolder, 'AuthKey_PIPE.p8');
+    const bigKeyPath = join(initProject.projectFolder, 'AuthKey_BIG.p8');
+
+    execFileSync('mkfifo', [namedPipePath]);
+    await writeFile(bigKeyPath, FAKE_PRIVATE_KEY + 'A'.repeat(64 * 1024));
+
+    for (const refusedPath of [initProject.projectFolder, namedPipePath, bigKeyPath]) {
+      const firstRunAnswers = createFirstRunAnswers(initProject);
+
+      firstRunAnswers['Path to the App Store Connect API key'] = refusedPath;
+
+      // biome-ignore lint/performance/noAwaitInLoops: one refused path at a time names the path that failed.
+      await assert.rejects(
+        runInitCommand({
+          ui: createScriptedUi(firstRunAnswers).ui,
+          cwd: initProject.projectFolder,
+          keychainRunner: createMemoryKeychain().keychainRunner,
+          listAppleApps: listDemoApps,
+        }),
+        { message: /No readable key file at that path/ },
+      );
+    }
+  });
+
+  it('checks the key file again when it changes after the prompt accepted it', async function rejectSwappedKeyFile() {
+    const initProject = await createInitProject();
+    const scriptedUi = createScriptedUi(createFirstRunAnswers(initProject)).ui;
+    const memoryKeychain = createMemoryKeychain();
+    const acceptingUi: CliUi = {
+      ...scriptedUi,
+      async askFilePath(message, findFileProblem) {
+        const filePath = await scriptedUi.askFilePath(message, findFileProblem);
+
+        await writeFile(filePath, FAKE_SERVICE_ACCOUNT);
+
+        return filePath;
+      },
+    };
+
+    await assert.rejects(
+      runInitCommand({
+        ui: acceptingUi,
+        cwd: initProject.projectFolder,
+        keychainRunner: memoryKeychain.keychainRunner,
+        listAppleApps: listDemoApps,
+      }),
+      { message: /That file is not a \.p8 private key/ },
+    );
+    assert.equal(await getKeychainSecret(memoryKeychain.keychainRunner, 'apple'), null);
   });
 
   it('types a new bundle ID with a domain suggestion when no apps are listed', async function typeNewBundleId() {
