@@ -73,6 +73,9 @@ export interface PlayEditClient {
         track: string;
       }): Promise<{ data: unknown }>;
 
+      /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/list */
+      list(editLookup: { packageName: string; editId: string }): Promise<{ data: unknown }>;
+
       /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/update */
       update(trackUpdate: {
         packageName: string;
@@ -128,6 +131,9 @@ export function createPlayClient(serviceAccountKey: string): PlayEditClient {
         async get(trackLookup) {
           return client.edits.tracks.get(trackLookup);
         },
+        async list(editLookup) {
+          return client.edits.tracks.list(editLookup);
+        },
         async update(trackUpdate) {
           await client.edits.tracks.update(trackUpdate);
         },
@@ -152,6 +158,37 @@ export async function getPlayTrack(
   const edit = await client.edits.insert({ packageName });
 
   return getTrackInEdit(client, packageName, requireEditId(edit), track);
+}
+
+/**
+ * Every track of the app with its releases, the release history Play keeps.
+ *
+ * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/insert
+ * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/list
+ */
+export async function listPlayTracks(
+  client: PlayEditClient,
+  packageName: string,
+): Promise<PlayTrackStatus[]> {
+  // A read opens an edit but never validates, commits, or publishes it.
+  const edit = await client.edits.insert({ packageName });
+  const tracksReply = await client.edits.tracks.list({ packageName, editId: requireEditId(edit) });
+  const fields = requireFields(tracksReply.data, 'Play track list');
+  const listedTracks = fields['tracks'];
+  const hasTrackList = Array.isArray(listedTracks);
+
+  if (!hasTrackList) {
+    return [];
+  }
+
+  return listedTracks.map(function parseListedTrack(listedTrack: unknown) {
+    const trackFields = requireFields(listedTrack, 'Play track');
+
+    return {
+      track: pickString(trackFields, 'track') ?? 'unknown',
+      releases: parsePlayReleases(trackFields['releases']),
+    };
+  });
 }
 
 /**

@@ -44,7 +44,7 @@ launch rollout resume --platform android --version-code 12 --yes --json
 launch rollout schedule --platform ios --yes
 ```
 
-`--json` emits `{ "schemaVersion": 1, ... }`. Exit codes are `0` for success, `1` for runtime or preflight failure, and `2` for usage errors. `--live` opens a transient Play edit for the read but never validates or commits it.
+`--json` emits `{ "schemaVersion": 1, ... }`. Exit codes are `0` for success, `1` for runtime or preflight failure, and `2` for usage errors. `--live` opens a transient Play edit for the read but never validates or commits it, and lists every Play track with its releases (`androidTracks`).
 
 `rollout` is the first added workflow root. `plan` and `sync` keep store details in line with `launch.config.ts`: Apple review details and store listing text (app name, subtitle, description, keywords, what's new, URLs per locale), Apple screenshots per locale and placement group, Play listing text (title, short and full description, video per language), and Play images per language and image type. Images are compared by SHA-256, so an unchanged group is never uploaded again. Apple listing and screenshot changes apply only while the app and version can still be edited; Play changes go into one edit committed with `ERROR_IF_IN_REVIEW`. Still to add one workflow family at a time: `testflight` and `catalog`. There is no root per store endpoint.
 

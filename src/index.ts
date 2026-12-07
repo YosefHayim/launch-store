@@ -12,6 +12,7 @@ export {
 export {
   createPlayClient,
   getPlayTrack,
+  listPlayTracks,
   PLAY_INTERNAL_TRACK,
   promotePlayRelease,
   releaseToPlay,

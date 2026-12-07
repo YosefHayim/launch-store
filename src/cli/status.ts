@@ -143,11 +143,13 @@ function printLiveStatus(ui: CliUi, live: LiveStatus): void {
     );
   }
 
-  const androidStatus = live.android;
-  const hasAndroidStatus = androidStatus != null;
+  const androidTracks = live.androidTracks;
+  const hasAndroidTracks = androidTracks != null;
 
-  if (hasAndroidStatus) {
-    ui.step(`Android ${androidStatus.track}: ${describePlayReleases(androidStatus)}`);
+  if (hasAndroidTracks) {
+    androidTracks.forEach(function printPlayTrack(playTrack) {
+      ui.step(`Android ${playTrack.track}: ${describePlayReleases(playTrack)}`);
+    });
   }
 }
 

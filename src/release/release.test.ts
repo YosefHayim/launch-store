@@ -226,6 +226,9 @@ test('release android promotes the chosen version code to the configured track',
         },
       },
       tracks: {
+        async list() {
+          return { data: { tracks: [] } };
+        },
         async get() {
           return {
             data: { track: 'internal', releases: [{ versionCodes: ['9'], status: 'completed' }] },
@@ -279,6 +282,9 @@ test('release android promotes from the track given with --from-track', async fu
         },
       },
       tracks: {
+        async list() {
+          return { data: { tracks: [] } };
+        },
         async get(trackLookup) {
           readTracks.push(trackLookup.track);
 

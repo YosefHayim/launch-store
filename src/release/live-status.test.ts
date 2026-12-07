@@ -48,6 +48,17 @@ test('getLiveStatus reads both stores without publishing', async function live()
         },
       },
       tracks: {
+        async list() {
+          playCalls.push('list');
+
+          return {
+            data: {
+              tracks: [
+                { track: 'internal', releases: [{ versionCodes: ['12'], status: 'completed' }] },
+              ],
+            },
+          };
+        },
         async get() {
           playCalls.push('get');
 
@@ -108,7 +119,10 @@ test('getLiveStatus reads both stores without publishing', async function live()
   assert.equal(status.ios?.buildNumber, '2');
   assert.equal(status.ios?.version, '1.0.0');
   assert.deepEqual(status.android, { track: 'production', releases: [] });
-  assert.deepEqual(playCalls, ['insert', 'get']);
+  assert.deepEqual(status.androidTracks, [
+    { track: 'internal', releases: [{ versionCodes: ['12'], status: 'completed' }] },
+  ]);
+  assert.deepEqual(playCalls, ['insert', 'list']);
 });
 
 function createCredentials(): AppleCredentials {

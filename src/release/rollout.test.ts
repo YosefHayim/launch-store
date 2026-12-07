@@ -94,6 +94,9 @@ test('changeRollout completes the staged Play release without a user fraction', 
         },
       },
       tracks: {
+        async list() {
+          return { data: { tracks: [] } };
+        },
         async get() {
           return {
             data: {
@@ -149,6 +152,9 @@ test('changeRollout halts the active Play release', async function holdAndroid()
         },
       },
       tracks: {
+        async list() {
+          return { data: { tracks: [] } };
+        },
         async get() {
           return {
             data: {

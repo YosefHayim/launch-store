@@ -43,6 +43,10 @@ test('status --live --json includes local state, live state, and blockers', asyn
       phasedReleaseState: null,
     },
     android: { track: 'production', releases: [] },
+    androidTracks: [
+      { track: 'production', releases: [] },
+      { track: 'internal', releases: [{ versionCodes: ['12'], status: 'completed' }] },
+    ],
   };
 
   await runStatusCommand({
@@ -90,7 +94,7 @@ test('status --readiness --json emits blockers without live calls', async functi
     async liveReader() {
       liveCalls += 1;
 
-      return { ios: null, android: null };
+      return { ios: null, android: null, androidTracks: null };
     },
   });
   const statusReport = requireFields(

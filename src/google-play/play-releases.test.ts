@@ -6,6 +6,7 @@ import test from 'node:test';
 
 import {
   getPlayTrack,
+  listPlayTracks,
   promotePlayRelease,
   releaseToPlay,
   setPlayRollout,
@@ -40,6 +41,9 @@ test('releaseToPlay uploads to the internal track, validates, and commits', asyn
         },
       },
       tracks: {
+        async list() {
+          return { data: { tracks: [] } };
+        },
         async get() {
           return { data: { track: 'production', releases: [] } };
         },
@@ -92,6 +96,9 @@ test('releaseToPlay sends release notes and ignores the rollout fraction on inte
         },
       },
       tracks: {
+        async list() {
+          return { data: { tracks: [] } };
+        },
         async get() {
           return { data: { track: 'production', releases: [] } };
         },
@@ -145,6 +152,9 @@ test('getPlayTrack opens an edit without committing and returns releases', async
         },
       },
       tracks: {
+        async list() {
+          return { data: { tracks: [] } };
+        },
         async get(trackLookup) {
           calls.push('get');
           assert.equal(trackLookup.editId, 'read-edit');
@@ -216,6 +226,9 @@ function rolloutClient(releases: PlayRelease[]): {
           },
         },
         tracks: {
+          async list() {
+            return { data: { tracks: [] } };
+          },
           async get() {
             calls.push('get');
 
@@ -293,6 +306,9 @@ function promotionClient(internalReleases: PlayRelease[]): {
           },
         },
         tracks: {
+          async list() {
+            return { data: { tracks: [] } };
+          },
           async get(trackLookup) {
             calls.push(`get ${trackLookup.track}`);
 
@@ -405,4 +421,35 @@ test('promotePlayRelease names the source track when the version code is missing
     },
     { message: 'Version code 13 is not on the beta track.' },
   );
+});
+
+test('listPlayTracks reads every track and its releases in one uncommitted edit', async function listTracks(): Promise<void> {
+  const fixture = rolloutClient([]);
+  fixture.client.edits.tracks.list = async function listTrackHistory(editLookup) {
+    fixture.calls.push(`list ${editLookup.editId}`);
+
+    return {
+      data: {
+        tracks: [
+          { track: 'production', releases: [{ versionCodes: ['11'], status: 'completed' }] },
+          {
+            track: 'beta',
+            releases: [{ versionCodes: ['12'], status: 'inProgress', userFraction: 0.2 }],
+          },
+          { track: 'alpha' },
+        ],
+      },
+    };
+  };
+  const playTracks = await listPlayTracks(fixture.client, 'com.demo.app');
+
+  assert.deepEqual(fixture.calls, ['insert', 'list rollout-edit']);
+  assert.deepEqual(playTracks, [
+    { track: 'production', releases: [{ versionCodes: ['11'], status: 'completed' }] },
+    {
+      track: 'beta',
+      releases: [{ versionCodes: ['12'], status: 'inProgress', userFraction: 0.2 }],
+    },
+    { track: 'alpha', releases: [] },
+  ]);
 });
