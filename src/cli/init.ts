@@ -3,15 +3,15 @@
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 
-import { createLaunchSettingsFileCode } from '../settings/launch-settings.ts';
-import { saveAppleCredentials, saveGoogleCredentials, macosKeychainRunner } from '../keychain.ts';
+import { createLaunchSettingsFileCode } from '#src/settings/launch-settings';
+import { saveAppleCredentials, saveGoogleCredentials, macosKeychainRunner } from '#src/keychain';
 import type {
   AndroidAppSettings,
   AppReleaseType,
   IosAppSettings,
   LaunchSettings,
-} from '../settings/launch-settings.ts';
-import type { CliUi } from './ui.ts';
+} from '#src/settings/launch-settings';
+import type { CliUi } from '#src/cli/ui';
 
 export interface InitCommandRequest {
   ui: CliUi;

@@ -6,7 +6,7 @@ import {
   getKeychainSecret,
   saveKeychainSecret,
   type KeychainRunner,
-} from './keychain.ts';
+} from '#src/keychain';
 
 test('loadAppleCredentials uses complete environment variables', async function loadFromEnvironmentVariables(): Promise<void> {
   const credentials = await loadAppleCredentials(

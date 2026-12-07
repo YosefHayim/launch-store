@@ -6,8 +6,8 @@ import { pathToFileURL } from 'node:url';
 import {
   parseSubmissionDetails,
   type SubmissionDetailsSettings,
-} from '../apple/submission-details.ts';
-import { requireFields, requireString } from '../unknown-fields.ts';
+} from '#src/apple/submission-details';
+import { requireFields, requireString } from '#src/unknown-fields';
 
 export type Platform = 'ios' | 'android';
 

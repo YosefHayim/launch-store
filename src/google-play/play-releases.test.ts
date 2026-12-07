@@ -10,7 +10,7 @@ import {
   setPlayRollout,
   type PlayEditClient,
   type PlayRelease,
-} from './play-releases.ts';
+} from '#src/google-play/play-releases';
 
 test('releaseToPlay validates, uploads, and commits a completed release', async function release(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-play-'));

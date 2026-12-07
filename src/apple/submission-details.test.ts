@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { AppleDocument, AppleReleaseClient, AppleResource } from './client.ts';
-import type { LaunchSettings } from '../settings/launch-settings.ts';
-import type { StoreAccess } from '../store-sync/store-surface.ts';
-import { parseSubmissionDetails, submissionDetailsSurface } from './submission-details.ts';
+import type { AppleDocument, AppleReleaseClient, AppleResource } from '#src/apple/client';
+import type { LaunchSettings } from '#src/settings/launch-settings';
+import type { StoreAccess } from '#src/store-sync/store-surface';
+import { parseSubmissionDetails, submissionDetailsSurface } from '#src/apple/submission-details';
 
 interface SentRequest {
   method: string;

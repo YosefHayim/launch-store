@@ -5,9 +5,9 @@ import { open, readFile, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 
-import type { AppleDocument, AppleResource } from './client.ts';
-import { pickCreatedResource, pickAttribute } from './client.ts';
-import { pickFields, requireFields, pickString } from '../unknown-fields.ts';
+import type { AppleDocument, AppleResource } from '#src/apple/client';
+import { pickCreatedResource, pickAttribute } from '#src/apple/client';
+import { pickFields, requireFields, pickString } from '#src/unknown-fields';
 
 const BUILD_POLL_ATTEMPTS = 30;
 const BUILD_POLL_INTERVAL_MILLISECONDS = 5000;

@@ -3,9 +3,9 @@
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import type { AndroidAppSettings, IosAppSettings } from '../settings/launch-settings.ts';
-import type { CommandRunner } from '../command-runner.ts';
-import type { SigningAssets } from '../apple/signing.ts';
+import type { AndroidAppSettings, IosAppSettings } from '#src/settings/launch-settings';
+import type { CommandRunner } from '#src/command-runner';
+import type { SigningAssets } from '#src/apple/signing';
 
 interface NativeProject {
   flag: '-workspace' | '-project';

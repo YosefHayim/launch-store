@@ -3,9 +3,9 @@
 import { createSign } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 
-import { loadAppleCredentials } from '../keychain.ts';
-import type { AppReleaseType } from '../settings/launch-settings.ts';
-import { pickFields, parseDocument, requireFields, pickString } from '../unknown-fields.ts';
+import { loadAppleCredentials } from '#src/keychain';
+import type { AppReleaseType } from '#src/settings/launch-settings';
+import { pickFields, parseDocument, requireFields, pickString } from '#src/unknown-fields';
 
 export interface AppleCredentials {
   keyId: string;

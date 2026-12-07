@@ -2,15 +2,15 @@
 // the age rating, the app categories, the App Review contact, the demo account,
 // and the notes for App Review.
 
-import type { LaunchSettings } from '../settings/launch-settings.ts';
-import type { ManualBlocker } from '../preflight/manual-blockers.ts';
+import type { LaunchSettings } from '#src/settings/launch-settings';
+import type { ManualBlocker } from '#src/preflight/manual-blockers';
 import type {
   StoreAccess,
   StoreChange,
   StoreSurface,
   SurfacePlan,
-} from '../store-sync/store-surface.ts';
-import { pickFields, pickString, requireFields, requireString } from '../unknown-fields.ts';
+} from '#src/store-sync/store-surface';
+import { pickFields, pickString, requireFields, requireString } from '#src/unknown-fields';
 import {
   isMissingResource,
   pickAttribute,
@@ -18,7 +18,7 @@ import {
   type AppleDocument,
   type AppleReleaseClient,
   type AppleResource,
-} from './client.ts';
+} from '#src/apple/client';
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-ageratingdeclarations-_id_ */
 const AGE_RATING_YES_NO_QUESTIONS = [

@@ -1,76 +1,76 @@
-export { AppleClient, createAppleClient, signAppleToken } from './apple/client.ts';
-export type { AppleLiveStatus, ApplePhasedRelease } from './apple/client.ts';
-export { runDoctor } from './preflight/doctor.ts';
-export { ensureSigning } from './apple/signing.ts';
-export { uploadIpa, waitForBuild } from './apple/upload.ts';
-export { compileAndroid, compileIos } from './release/compile-app.ts';
+export { AppleClient, createAppleClient, signAppleToken } from '#src/apple/client';
+export type { AppleLiveStatus, ApplePhasedRelease } from '#src/apple/client';
+export { runDoctor } from '#src/preflight/doctor';
+export { ensureSigning } from '#src/apple/signing';
+export { uploadIpa, waitForBuild } from '#src/apple/upload';
+export { compileAndroid, compileIos } from '#src/release/compile-app';
 export {
   defineConfig,
   loadLaunchSettings,
   createLaunchSettingsFileCode,
-} from './settings/launch-settings.ts';
+} from '#src/settings/launch-settings';
 export {
   createPlayClient,
   getPlayTrack,
   releaseToPlay,
   setPlayRollout,
-} from './google-play/play-releases.ts';
+} from '#src/google-play/play-releases';
 export type {
   PlayRolloutRequest,
   PlayRolloutStatus,
   PlayTrackStatus,
-} from './google-play/play-releases.ts';
+} from '#src/google-play/play-releases';
 export {
   loadAppleCredentials,
   loadGoogleCredentials,
   saveAppleCredentials,
   saveGoogleCredentials,
-} from './keychain.ts';
-export { getLiveStatus } from './release/live-status.ts';
-export type { LiveStatusDependencies, LiveStatus } from './release/live-status.ts';
+} from '#src/keychain';
+export { getLiveStatus } from '#src/release/live-status';
+export type { LiveStatusDependencies, LiveStatus } from '#src/release/live-status';
 export {
   listManualBlockers,
   PLAY_ROLLOUT_SCHEDULE,
-} from './preflight/manual-blockers.ts';
-export type { ManualBlocker } from './preflight/manual-blockers.ts';
-export { changeRollout } from './release/rollout.ts';
-export type { RolloutChange, RolloutChangeAction, RolloutDependencies } from './release/rollout.ts';
+} from '#src/preflight/manual-blockers';
+export type { ManualBlocker } from '#src/preflight/manual-blockers';
+export { changeRollout } from '#src/release/rollout';
+export type { RolloutChange, RolloutChangeAction, RolloutDependencies } from '#src/release/rollout';
 export {
   loadLaunchHistory,
   saveLastShip,
   saveLaunchHistory,
-} from './release/launch-history.ts';
-export { planShip, ship } from './release/ship.ts';
+} from '#src/release/launch-history';
+export { planShip, ship } from '#src/release/ship';
 export type {
   AndroidAppSettings,
   IosAppSettings,
   LaunchSettings,
   Platform,
-} from './settings/launch-settings.ts';
-export type { AppleCredentials } from './apple/client.ts';
-export type { CommandRunner } from './command-runner.ts';
-export type { ShipReport } from './release/ship.ts';
-export type { SigningAssets } from './apple/signing.ts';
-export type { DoctorCheck, DoctorDependencies } from './preflight/doctor.ts';
+} from '#src/settings/launch-settings';
+export type { AppleCredentials } from '#src/apple/client';
+export type { CommandRunner } from '#src/command-runner';
+export type { ShipReport } from '#src/release/ship';
+export type { SigningAssets } from '#src/apple/signing';
+export type { DoctorCheck, DoctorDependencies } from '#src/preflight/doctor';
 export type {
   ShipPlanDependencies,
   ShipDependencies,
   ShipRequest,
   ShipPlan,
   ShipPlanStep,
-} from './release/ship.ts';
-export { submissionDetailsSurface, parseSubmissionDetails } from './apple/submission-details.ts';
+} from '#src/release/ship';
+export { submissionDetailsSurface, parseSubmissionDetails } from '#src/apple/submission-details';
 export type {
   AgeRatingAnswers,
   AppCategorySettings,
   DemoAccount,
   ReviewContact,
   SubmissionDetailsSettings,
-} from './apple/submission-details.ts';
-export { confirmChange } from './confirm-change.ts';
-export type { ChangeApproval, ChangeConfirmation } from './confirm-change.ts';
-export { loadDemoAccountPassword } from './keychain.ts';
-export { createStoreAccess } from './store-sync/store-surface.ts';
+} from '#src/apple/submission-details';
+export { confirmChange } from '#src/confirm-change';
+export type { ChangeApproval, ChangeConfirmation } from '#src/confirm-change';
+export { loadDemoAccountPassword } from '#src/keychain';
+export { createStoreAccess } from '#src/store-sync/store-surface';
 export type {
   StoreAccess,
   StoreAccessDependencies,
@@ -78,6 +78,6 @@ export type {
   StoreName,
   StoreSurface,
   SurfacePlan,
-} from './store-sync/store-surface.ts';
-export { applyLaunchPlan, planLaunch, storeSurfaces } from './store-sync/store-sync.ts';
-export type { LaunchPlanDependencies } from './store-sync/store-sync.ts';
+} from '#src/store-sync/store-surface';
+export { applyLaunchPlan, planLaunch, storeSurfaces } from '#src/store-sync/store-sync';
+export type { LaunchPlanDependencies } from '#src/store-sync/store-sync';

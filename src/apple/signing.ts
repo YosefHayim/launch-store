@@ -11,9 +11,9 @@ import {
   macosKeychainRunner,
   saveKeychainSecret,
   type KeychainRunner,
-} from '../keychain.ts';
-import type { CommandRunner } from '../command-runner.ts';
-import type { ProvisioningProfileRequest } from './client.ts';
+} from '#src/keychain';
+import type { CommandRunner } from '#src/command-runner';
+import type { ProvisioningProfileRequest } from '#src/apple/client';
 
 export interface SigningAssets {
   bundleIdId: string;

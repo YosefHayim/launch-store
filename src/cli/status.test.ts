@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { LiveStatus } from '../release/live-status.ts';
-import type { LaunchHistory } from '../release/launch-history.ts';
-import type { LaunchSettings } from '../settings/launch-settings.ts';
-import { parseDocument, requireFields } from '../unknown-fields.ts';
-import { runStatusCommand } from './status.ts';
-import type { CliUi } from './ui.ts';
+import type { LiveStatus } from '#src/release/live-status';
+import type { LaunchHistory } from '#src/release/launch-history';
+import type { LaunchSettings } from '#src/settings/launch-settings';
+import { parseDocument, requireFields } from '#src/unknown-fields';
+import { runStatusCommand } from '#src/cli/status';
+import type { CliUi } from '#src/cli/ui';
 
 const settings: LaunchSettings = {
   name: 'Demo',

@@ -1,7 +1,7 @@
 // Manual store steps that the public APIs cannot perform.
 
-import type { DoctorCheck } from './doctor.ts';
-import type { LaunchSettings } from '../settings/launch-settings.ts';
+import type { DoctorCheck } from '#src/preflight/doctor';
+import type { LaunchSettings } from '#src/settings/launch-settings';
 
 export interface ManualBlocker {
   code: string;

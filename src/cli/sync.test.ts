@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { LaunchSettings } from '../settings/launch-settings.ts';
-import type { StoreAccess, StoreSurface } from '../store-sync/store-surface.ts';
-import { parseDocument, requireFields } from '../unknown-fields.ts';
-import { runSyncCommand } from './sync.ts';
-import type { CliUi } from './ui.ts';
+import type { LaunchSettings } from '#src/settings/launch-settings';
+import type { StoreAccess, StoreSurface } from '#src/store-sync/store-surface';
+import { parseDocument, requireFields } from '#src/unknown-fields';
+import { runSyncCommand } from '#src/cli/sync';
+import type { CliUi } from '#src/cli/ui';
 
 interface FakeSurface {
   surface: StoreSurface;

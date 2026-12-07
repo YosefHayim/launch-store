@@ -8,7 +8,7 @@ import {
   defineConfig,
   loadLaunchSettings,
   createLaunchSettingsFileCode,
-} from './launch-settings.ts';
+} from '#src/settings/launch-settings';
 
 test('defineConfig validates both platforms', function validateBothPlatforms(): void {
   const settings = defineConfig({

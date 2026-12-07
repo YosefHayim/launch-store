@@ -7,10 +7,10 @@ import type {
   ApplePhasedRelease,
   AppleReleaseClient,
   AppleResource,
-} from '../apple/client.ts';
-import type { PlayEditClient } from '../google-play/play-releases.ts';
-import { changeRollout } from './rollout.ts';
-import type { LaunchSettings } from '../settings/launch-settings.ts';
+} from '#src/apple/client';
+import type { PlayEditClient } from '#src/google-play/play-releases';
+import { changeRollout } from '#src/release/rollout';
+import type { LaunchSettings } from '#src/settings/launch-settings';
 
 const settings: LaunchSettings = {
   name: 'Demo',

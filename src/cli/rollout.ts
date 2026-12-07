@@ -1,15 +1,15 @@
-import { confirmChange } from '../confirm-change.ts';
-import { loadLaunchSettings } from '../settings/launch-settings.ts';
-import { getLiveStatus, type LiveStatus } from '../release/live-status.ts';
+import { confirmChange } from '#src/confirm-change';
+import { loadLaunchSettings } from '#src/settings/launch-settings';
+import { getLiveStatus, type LiveStatus } from '#src/release/live-status';
 import {
   changeRollout,
   type RolloutChange,
   type RolloutChangeAction,
   type RolloutDependencies,
-} from '../release/rollout.ts';
-import type { LaunchSettings, Platform } from '../settings/launch-settings.ts';
-import { describePlayReleases } from './status.ts';
-import { type CliUi, printAgentReport } from './ui.ts';
+} from '#src/release/rollout';
+import type { LaunchSettings, Platform } from '#src/settings/launch-settings';
+import { describePlayReleases } from '#src/cli/status';
+import { type CliUi, printAgentReport } from '#src/cli/ui';
 
 export type RolloutAction = 'status' | RolloutChangeAction;
 

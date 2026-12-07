@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { DoctorCheck } from '../preflight/doctor.ts';
-import type { LaunchSettings } from '../settings/launch-settings.ts';
-import { parseDocument, requireFields } from '../unknown-fields.ts';
-import { runDoctorCommand } from './doctor.ts';
-import type { CliUi } from './ui.ts';
+import type { DoctorCheck } from '#src/preflight/doctor';
+import type { LaunchSettings } from '#src/settings/launch-settings';
+import { parseDocument, requireFields } from '#src/unknown-fields';
+import { runDoctorCommand } from '#src/cli/doctor';
+import type { CliUi } from '#src/cli/ui';
 
 const settings: LaunchSettings = {
   name: 'Demo',

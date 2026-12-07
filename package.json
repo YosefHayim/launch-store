@@ -34,6 +34,12 @@
   "bin": {
     "launch": "dist/cli/main.js"
   },
+  "imports": {
+    "#src/*": {
+      "development": "./src/*.ts",
+      "default": "./dist/*.js"
+    }
+  },
   "files": [
     "dist"
   ],
@@ -42,13 +48,13 @@
   },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json && chmod +x dist/cli/main.js",
-    "dev": "node src/cli/main.ts",
-    "launch": "node src/cli/main.ts",
+    "dev": "node --conditions=development src/cli/main.ts",
+    "launch": "node --conditions=development src/cli/main.ts",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "lint:fix": "biome check --write --no-errors-on-unmatched --files-ignore-unknown=true .",
     "format": "biome format --write .",
-    "test": "node --test --experimental-strip-types src/*.test.ts src/*/*.test.ts",
+    "test": "node --conditions=development --test --experimental-strip-types src/*.test.ts src/*/*.test.ts",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "dependencies": {

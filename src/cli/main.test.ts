@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { runCli } from './main.ts';
+import { runCli } from '#src/cli/main';
 
 test('runCli prints the command help', async function help(): Promise<void> {
   const lines: string[] = [];

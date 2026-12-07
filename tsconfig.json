@@ -25,7 +25,7 @@
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
-    "rewriteRelativeImportExtensions": true,
+    "customConditions": ["development"],
     "skipLibCheck": true,
     "declaration": true,
     "sourceMap": true

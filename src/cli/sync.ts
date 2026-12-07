@@ -1,13 +1,13 @@
 // launch plan shows what launch sync would change in the stores; launch sync applies it.
 
-import { loadLaunchSettings, type LaunchSettings } from '../settings/launch-settings.ts';
-import type { SurfacePlan } from '../store-sync/store-surface.ts';
+import { loadLaunchSettings, type LaunchSettings } from '#src/settings/launch-settings';
+import type { SurfacePlan } from '#src/store-sync/store-surface';
 import {
   applyLaunchPlan,
   planLaunch,
   type LaunchPlanDependencies,
-} from '../store-sync/store-sync.ts';
-import { type CliUi, printAgentReport } from './ui.ts';
+} from '#src/store-sync/store-sync';
+import { type CliUi, printAgentReport } from '#src/cli/ui';
 
 export type SyncCommand = 'plan' | 'sync';
 

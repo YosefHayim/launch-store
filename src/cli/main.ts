@@ -5,15 +5,15 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import type { Platform } from '../settings/launch-settings.ts';
-import { pickErrorMessage, parseDocument, requireFields, pickString } from '../unknown-fields.ts';
-import { runDoctorCommand } from './doctor.ts';
-import { runInitCommand } from './init.ts';
-import { type RolloutAction, runRolloutCommand } from './rollout.ts';
-import { runShipCommand } from './ship.ts';
-import { runStatusCommand } from './status.ts';
-import { runSyncCommand } from './sync.ts';
-import { createCliUi, type CliUi } from './ui.ts';
+import type { Platform } from '#src/settings/launch-settings';
+import { pickErrorMessage, parseDocument, requireFields, pickString } from '#src/unknown-fields';
+import { runDoctorCommand } from '#src/cli/doctor';
+import { runInitCommand } from '#src/cli/init';
+import { type RolloutAction, runRolloutCommand } from '#src/cli/rollout';
+import { runShipCommand } from '#src/cli/ship';
+import { runStatusCommand } from '#src/cli/status';
+import { runSyncCommand } from '#src/cli/sync';
+import { createCliUi, type CliUi } from '#src/cli/ui';
 
 export interface CliDependencies {
   ui?: CliUi;

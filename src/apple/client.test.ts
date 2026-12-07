@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import test from 'node:test';
 
-import type { AppleCredentials } from './client.ts';
-import { parseDocument, requireFields } from '../unknown-fields.ts';
-import { AppleClient, signAppleToken } from './client.ts';
+import type { AppleCredentials } from '#src/apple/client';
+import { parseDocument, requireFields } from '#src/unknown-fields';
+import { AppleClient, signAppleToken } from '#src/apple/client';
 
 const credentials = createCredentials();
 

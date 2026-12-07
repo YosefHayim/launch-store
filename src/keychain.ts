@@ -4,9 +4,9 @@
 // visible in the process list. That is the same trade-off the previous CLI
 // made; use env vars on shared machines.
 
-import { pickCommandExitCode, childProcessRunner } from './command-runner.ts';
-import type { AppleCredentials } from './apple/client.ts';
-import { parseDocument, requireFields, pickString } from './unknown-fields.ts';
+import { pickCommandExitCode, childProcessRunner } from '#src/command-runner';
+import type { AppleCredentials } from '#src/apple/client';
+import { parseDocument, requireFields, pickString } from '#src/unknown-fields';
 
 const SERVICE = 'launch';
 const KEYCHAIN_SECRET_MISSING_EXIT_CODE = 44;

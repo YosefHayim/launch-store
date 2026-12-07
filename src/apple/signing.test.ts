@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import type { KeychainRunner } from '../keychain.ts';
-import type { CommandRunner } from '../command-runner.ts';
-import { ensureSigning, type SigningClient } from './signing.ts';
+import type { KeychainRunner } from '#src/keychain';
+import type { CommandRunner } from '#src/command-runner';
+import { ensureSigning, type SigningClient } from '#src/apple/signing';
 
 test('ensureSigning creates a certificate and profile through ASC', async function createSigning(): Promise<void> {
   const commands: string[] = [];

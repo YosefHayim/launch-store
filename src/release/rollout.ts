@@ -6,7 +6,7 @@ import {
   type AppleCredentials,
   type ApplePhasedRelease,
   type AppleReleaseClient,
-} from '../apple/client.ts';
+} from '#src/apple/client';
 import {
   createPlayClient,
   setPlayRollout,
@@ -14,16 +14,16 @@ import {
   type PlayRelease,
   type PlayRolloutRequest,
   type PlayRolloutStatus,
-} from '../google-play/play-releases.ts';
-import { loadGoogleCredentials } from '../keychain.ts';
-import { PLAY_ROLLOUT_SCHEDULE, type ManualBlocker } from '../preflight/manual-blockers.ts';
-import { requireAndroidApp, requireIosApp } from '../settings/launch-settings.ts';
+} from '#src/google-play/play-releases';
+import { loadGoogleCredentials } from '#src/keychain';
+import { PLAY_ROLLOUT_SCHEDULE, type ManualBlocker } from '#src/preflight/manual-blockers';
+import { requireAndroidApp, requireIosApp } from '#src/settings/launch-settings';
 import type {
   AndroidAppSettings,
   IosAppSettings,
   LaunchSettings,
   Platform,
-} from '../settings/launch-settings.ts';
+} from '#src/settings/launch-settings';
 
 export type RolloutChangeAction = 'hold' | 'resume' | 'schedule';
 

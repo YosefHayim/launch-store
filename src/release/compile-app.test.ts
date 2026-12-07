@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { compileAndroid, compileIos } from './compile-app.ts';
-import type { CommandRunner } from '../command-runner.ts';
+import { compileAndroid, compileIos } from '#src/release/compile-app';
+import type { CommandRunner } from '#src/command-runner';
 
 const signing = {
   bundleIdId: 'bundle-1',
