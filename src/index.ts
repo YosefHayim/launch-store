@@ -177,6 +177,13 @@ export type {
   GameCenterScoreSortType,
   GameCenterSubmissionType,
 } from '#src/apple/game-center';
+export { appleExperimentsSurface, parseAppleExperiments } from '#src/apple/version-experiments';
+export type {
+  AppleExperiment,
+  AppleExperiments,
+  AppleExperimentTreatment,
+  AppleExperimentTreatments,
+} from '#src/apple/version-experiments';
 export {
   createPlayCountriesClient,
   parsePlayCountries,
@@ -251,6 +258,8 @@ export type {
   SurfaceIdentity,
 } from '#src/store-sync/store-snapshots';
 export type { LaunchPlanDependencies } from '#src/store-sync/store-sync';
+export { planStoreAdoption } from '#src/store-sync/store-adoption';
+export type { StoreAdoption } from '#src/store-sync/store-adoption';
 export { getAppleReview, listAppleReviews, replyToAppleReview } from '#src/apple/customer-reviews';
 export {
   getBetaCrashLog,

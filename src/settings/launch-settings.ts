@@ -26,6 +26,7 @@ import {
 } from '#src/apple/custom-product-pages';
 import { parseAppleAppClip, type AppleAppClip } from '#src/apple/app-clips';
 import { parseAppleGameCenter, type AppleGameCenter } from '#src/apple/game-center';
+import { parseAppleExperiments, type AppleExperiments } from '#src/apple/version-experiments';
 import {
   parseAppleSubscriptionGroups,
   type AppleSubscriptionGroups,
@@ -87,6 +88,8 @@ export interface IosAppSettings {
   appClip?: AppleAppClip;
   /** Game Center achievements and leaderboards by vendor identifier, each with its text per locale. */
   gameCenter?: AppleGameCenter;
+  /** Product page A/B tests by name, each with its traffic share and treatments. */
+  experiments?: AppleExperiments;
 }
 
 export interface AndroidAppSettings {
@@ -305,6 +308,13 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
 
   if (hasAppleGameCenter) {
     iosApp.gameCenter = appleGameCenter;
+  }
+
+  const appleExperiments = parseAppleExperiments(fields['experiments']);
+  const hasAppleExperiments = appleExperiments != null;
+
+  if (hasAppleExperiments) {
+    iosApp.experiments = appleExperiments;
   }
 
   return iosApp;
@@ -610,6 +620,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
 
     if (hasIosGameCenter) {
       lines.push(`    gameCenter: ${JSON.stringify(iosGameCenter)},`);
+    }
+
+    const iosExperiments = iosApp.experiments;
+    const hasIosExperiments = iosExperiments != null;
+
+    if (hasIosExperiments) {
+      lines.push(`    experiments: ${JSON.stringify(iosExperiments)},`);
     }
 
     lines.push('  },');

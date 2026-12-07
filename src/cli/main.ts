@@ -19,6 +19,7 @@ import { type BasePrice, runPricesCommand } from '#src/cli/prices';
 import { runReleaseCommand } from '#src/cli/release';
 import { type ReviewsTask, runReviewsCommand } from '#src/cli/reviews';
 import { runSnapshotCommand, type SnapshotTask } from '#src/cli/snapshot';
+import { runAdoptCommand } from '#src/cli/adopt';
 import { runTestFlightCommand, type TestFlightTask } from '#src/cli/testflight';
 import { runTeamCommand, type TeamTask } from '#src/cli/team';
 import { runReportsCommand, type ReportsTask } from '#src/cli/reports';
@@ -68,6 +69,7 @@ type Command =
   | 'plan'
   | 'sync'
   | 'snapshot'
+  | 'adopt'
   | 'testflight'
   | 'team'
   | 'reports';
@@ -179,6 +181,24 @@ export async function runCli(
       out,
       platform,
       reviewsTask,
+      yes: flags.yes,
+      isAgentReportRequested: flags.isAgentReportRequested,
+      settingsPath: flags.settingsPath,
+    });
+
+    return;
+  }
+
+  const isAdoptCommand = command == 'adopt';
+
+  if (isAdoptCommand) {
+    const flags = parseFlags(argv.slice(1));
+
+    validateFlags(command, null, flags);
+
+    await runAdoptCommand({
+      ui,
+      out,
       yes: flags.yes,
       isAgentReportRequested: flags.isAgentReportRequested,
       settingsPath: flags.settingsPath,
@@ -369,6 +389,7 @@ function isCommand(token: string): token is Command {
     case 'plan':
     case 'sync':
     case 'snapshot':
+    case 'adopt':
     case 'testflight':
     case 'team':
     case 'reports':
@@ -671,6 +692,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
   const isPlanCommand = command == 'plan';
   const isSyncCommand = command == 'sync';
   const isSnapshotCommand = command == 'snapshot';
+  const isAdoptCommand = command == 'adopt';
   const isTestFlightCommand = command == 'testflight';
   const isTeamCommand = command == 'team';
   const isReportsCommand = command == 'reports';
@@ -685,6 +707,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     isPlanCommand ||
     isSyncCommand ||
     isSnapshotCommand ||
+    isAdoptCommand ||
     isTestFlightCommand ||
     isTeamCommand ||
     isReportsCommand;
@@ -697,6 +720,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     isRolloutCommand ||
     isSyncCommand ||
     isSnapshotCommand ||
+    isAdoptCommand ||
     isTestFlightCommand;
   const canPickPlatform =
     isShipCommand || isPricesCommand || isReleaseCommand || isReviewsCommand || isRolloutCommand;
@@ -765,7 +789,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
 
   if (isYesUnavailable) {
     throw usageError(
-      '--yes is only available for ship, share, release, reviews, rollout, sync, snapshot, and testflight.',
+      '--yes is only available for ship, share, release, reviews, rollout, sync, snapshot, adopt, and testflight.',
     );
   }
 
@@ -805,6 +829,7 @@ Commands:
   snapshot list   List the store states sync saved before it wrote (.launch/snapshots)
   snapshot diff <id>    Show what restoring a snapshot would change (read-only)
   snapshot restore <id> Put a snapshot back after one confirmation
+  adopt           Pull live store settings into launch.config.ts after one confirmation
   testflight status   Show beta review and what to test for the build in launch.config.ts
   testflight submit   Set what to test, add the build to groups, and send it to beta review
   testflight feedback List the newest tester screenshots and crash reports
@@ -823,8 +848,8 @@ Commands:
 Flags:
   --config <path>       Use another launch.config.ts
   --platform ios|android Ship, price, release, review, or roll out one platform
-  -y, --yes             Skip confirmation prompts (ship, share, release, reviews, rollout, sync, snapshot, testflight)
-  --json                Machine-readable output (doctor, share, prices, release, reviews, status, rollout, plan, sync, snapshot, testflight, team, reports)
+  -y, --yes             Skip confirmation prompts (ship, share, release, reviews, rollout, sync, snapshot, adopt, testflight)
+  --json                Machine-readable output (doctor, share, prices, release, reviews, status, rollout, plan, sync, snapshot, adopt, testflight, team, reports)
   --live                Read live store state (status only)
   --readiness           List remaining manual blockers (status only)
   --dry-run             Preview without store changes (ship, sync)

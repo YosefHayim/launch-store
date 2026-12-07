@@ -45,7 +45,7 @@ test('runCli rejects --yes on a read-only command', async function badYes(): Pro
     },
     {
       message:
-        '--yes is only available for ship, share, release, reviews, rollout, sync, snapshot, and testflight.',
+        '--yes is only available for ship, share, release, reviews, rollout, sync, snapshot, adopt, and testflight.',
     },
   );
 });
@@ -111,7 +111,7 @@ test('runCli keeps team read only', async function teamRejectsYes(): Promise<voi
     },
     {
       message:
-        '--yes is only available for ship, share, release, reviews, rollout, sync, snapshot, and testflight.',
+        '--yes is only available for ship, share, release, reviews, rollout, sync, snapshot, adopt, and testflight.',
     },
   );
 });

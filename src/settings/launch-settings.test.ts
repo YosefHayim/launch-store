@@ -6,6 +6,7 @@ import test from 'node:test';
 
 import type { AppleAppClip } from '#src/apple/app-clips';
 import type { AppleGameCenter } from '#src/apple/game-center';
+import type { AppleExperiments } from '#src/apple/version-experiments';
 import {
   defineConfig,
   loadLaunchSettings,
@@ -631,6 +632,33 @@ test('createLaunchSettingsFileCode keeps the Game Center achievements and leader
   );
 
   assert.ok(settingsFileCode.includes(`gameCenter: ${JSON.stringify(plannedGameCenter)},`));
+});
+
+test('createLaunchSettingsFileCode keeps the product page tests', function createExperimentsSettingsFileCode(): void {
+  const plannedExperiments: AppleExperiments = {
+    'icon-test': {
+      trafficProportion: 30,
+      treatments: { 'Blue icon': { appIconName: 'AppIconBlue' } },
+      started: true,
+    },
+  };
+  const settingsFileCode = createLaunchSettingsFileCode(
+    defineConfig({
+      name: 'Demo',
+      projectPath: '.',
+      ios: {
+        name: 'Demo',
+        bundleId: 'com.demo.app',
+        version: '1.0.0',
+        buildNumber: 1,
+        scheme: 'Demo',
+        projectPath: '.',
+        experiments: plannedExperiments,
+      },
+    }),
+  );
+
+  assert.ok(settingsFileCode.includes(`experiments: ${JSON.stringify(plannedExperiments)},`));
 });
 
 test('defineConfig rejects Play testers that are not lists', function rejectPlayTestersSettings(): void {

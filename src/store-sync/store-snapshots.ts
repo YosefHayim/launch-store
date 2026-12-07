@@ -211,7 +211,7 @@ export async function planSnapshotRestore(
   return { snapshot, surfacePlans, manualSteps: [...uncapturedSteps, ...addedSteps] };
 }
 
-function mergeCapturedSettings(
+export function mergeCapturedSettings(
   mergedSettings: CapturedStoreSettings,
   capturedPart: CapturedStoreSettings,
 ): CapturedStoreSettings {
@@ -232,7 +232,7 @@ function mergeCapturedSettings(
 }
 
 /** The saved store fields win over the settings file; parseLaunchSettings checks the merge. */
-function mergeSavedPlatform(
+export function mergeSavedPlatform(
   platformSettings: object | undefined,
   savedPlatform: unknown,
 ): object | undefined {

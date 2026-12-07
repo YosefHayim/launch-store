@@ -15,6 +15,7 @@ import { appleAppEventsSurface } from '#src/apple/app-events';
 import { appleCustomProductPagesSurface } from '#src/apple/custom-product-pages';
 import { appleAppClipSurface } from '#src/apple/app-clips';
 import { appleGameCenterSurface } from '#src/apple/game-center';
+import { appleExperimentsSurface } from '#src/apple/version-experiments';
 import { appleStoreListingSurface } from '#src/apple/store-listing';
 import { submissionDetailsSurface } from '#src/apple/submission-details';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
@@ -50,6 +51,7 @@ export const storeSurfaces: StoreSurface[] = [
   appleCustomProductPagesSurface,
   appleAppClipSurface,
   appleGameCenterSurface,
+  appleExperimentsSurface,
   playStoreListingSurface,
   playStoreImagesSurface,
   playDataSafetySurface,
