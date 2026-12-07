@@ -2,7 +2,14 @@
 
 A minimal interactive CLI for publishing React Native / Expo apps. It builds, signs, and uploads iOS and Android releases for testing, then publishes them when you say so. The goal is simple: the builder does the minimum possible time in Apple Developer and Google Play.
 
-This is a full rebuild on `rebuild/minimal-apple-cli`. It is not merged yet.
+Install it once and run it from any app folder (Node 24.18 or newer):
+
+```bash
+npm install -g launch-store
+launch init
+```
+
+Version 1.0 is a full rebuild and replaces the 0.x commands. See [Scope](#scope).
 
 ## Commands
 
@@ -258,22 +265,20 @@ pnpm launch --help
 
 `pnpm check` runs lint, typecheck, tests, and build. Tests use `node:test` with injected `fetch`, process runners, keychain, and store clients. No live store calls are made in tests.
 
-## Scope of this rebuild
+## Scope
 
 Included:
 
-- Stable roots: `init`, `doctor`, `upload`, `submit`, `release`, `status`, and `rollout`
-- `--json` output, live read-only status, read-only upload dry-run, and exact manual-blocker reporting with official source URLs
-- iOS signing through the App Store Connect API
-- iOS build upload, automatic release timing, and App Review submission
+- Every command above, with `--json` output, read-only `plan`, `status`, and upload dry-run, and exact manual-blocker reporting with official source URLs
+- iOS signing, build upload, App Review submission, and phased release through the App Store Connect API
 - Android AAB upload, release notes, staged rollout, and track release through the official Google SDK
 - Plain config validation with no schema runtime
-- macOS keychain and CI environment variables
+- macOS keychain and CI `LAUNCH_*` environment variables
 
 Not included:
 
-- Game Center, Apple promotional offers, MCP, cloud builds, EAS migration, provider registry
-- Backwards compatibility with the old 60-command CLI
+- Apple promotional offers, MCP, cloud builds, provider registry
+- Backwards compatibility with the 0.x CLI: 1.0 is a full rebuild with a new command set
 - Windows/Linux keychain support; use environment variables there
 
-The old tree remains on `main` and can be tagged separately if needed.
+The 0.x CLI stays on npm as `launch-store@0.33.2` and in git as the `v0.33.2` tag.
