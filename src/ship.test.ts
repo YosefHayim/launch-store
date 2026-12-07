@@ -172,31 +172,34 @@ test('ship asks once and stops before side effects when approval is declined', a
   const projectPath = await mkdtemp(join(tmpdir(), 'launch-decline-'));
   let prompts = 0;
   let commands = 0;
-  await assert.rejects(function declinedShip() {
-    return ship({
-      settings: { name: 'Demo', projectPath },
-      platforms: [],
-      dependencies: {
-        runner: {
-          async run() {
-            commands += 1;
+  await assert.rejects(
+    function declinedShip() {
+      return ship({
+        settings: { name: 'Demo', projectPath },
+        platforms: [],
+        dependencies: {
+          runner: {
+            async run() {
+              commands += 1;
 
-            return { stdout: '', stderr: '' };
+              return { stdout: '', stderr: '' };
+            },
+          },
+          confirmation: {
+            async confirm() {
+              prompts += 1;
+
+              return false;
+            },
+          },
+          doctor: async function skipDoctor(): Promise<[]> {
+            return [];
           },
         },
-        confirmation: {
-          async confirm() {
-            prompts += 1;
-
-            return false;
-          },
-        },
-        doctor: async function skipDoctor(): Promise<[]> {
-          return [];
-        },
-      },
-    });
-  }, /Cancelled/);
+      });
+    },
+    { message: 'Cancelled.' },
+  );
 
   assert.equal(prompts, 1);
   assert.equal(commands, 0);

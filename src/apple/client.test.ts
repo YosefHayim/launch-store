@@ -57,9 +57,15 @@ test('request throws a plain error with the store status and detail', async func
     },
   });
 
-  await assert.rejects(function readForbidden() {
-    return client.findApp('com.demo.app');
-  }, /App Store Connect GET \/apps.*\(403\): Forbidden resource/);
+  await assert.rejects(
+    function readForbidden() {
+      return client.findApp('com.demo.app');
+    },
+    {
+      message:
+        'App Store Connect GET /apps?filter[bundleId]=com.demo.app&limit=1&fields[apps]=name,bundleId failed (403): Forbidden resource',
+    },
+  );
 });
 
 test('getStoreStatus returns live version, build, review, and phased-release state', async function liveStoreStatus(): Promise<void> {

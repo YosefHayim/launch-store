@@ -206,7 +206,18 @@ function parseOptionalFraction(fractionAnswer: string): number | null {
   return fraction;
 }
 
+/** Keeps only the lowercase letters a-z and the digits 0-9 of the app name. */
 function safeName(appName: string): string {
-  // Matches each run of characters that is not a lowercase letter or digit.
-  return appName.toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const keptCharacters: string[] = [];
+
+  for (const character of appName.toLowerCase()) {
+    const isLetter = character >= 'a' && character <= 'z';
+    const isDigit = character >= '0' && character <= '9';
+
+    if (isLetter || isDigit) {
+      keptCharacters.push(character);
+    }
+  }
+
+  return keptCharacters.join('');
 }

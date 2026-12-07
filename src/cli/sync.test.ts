@@ -106,15 +106,18 @@ test('plan --json reports the changes without applying them', async function rep
 test('sync stops with Cancelled. when the change is declined', async function declineSync(): Promise<void> {
   const fakeSurface = createFakeSurface();
 
-  await assert.rejects(function runDeclinedSync() {
-    return runSyncCommand({
-      ui: createQuietUi(false),
-      command: 'sync',
-      yes: false,
-      settings,
-      dependencies: { storeAccess, surfaces: [fakeSurface.surface] },
-    });
-  }, /Cancelled\./);
+  await assert.rejects(
+    function runDeclinedSync() {
+      return runSyncCommand({
+        ui: createQuietUi(false),
+        command: 'sync',
+        yes: false,
+        settings,
+        dependencies: { storeAccess, surfaces: [fakeSurface.surface] },
+      });
+    },
+    { message: 'Cancelled.' },
+  );
   assert.equal(fakeSurface.appliedCount(), 0);
 });
 

@@ -55,9 +55,9 @@ test('changeRollout schedules an Apple phased release once', async function sche
   const second = await changeRollout(settings, 'schedule', 'ios', dependencies);
 
   assert.equal(first.changed, true);
-  assert.match(first.detail, /INACTIVE/);
+  assert.ok(first.detail.includes('INACTIVE'));
   assert.equal(second.changed, false);
-  assert.match(second.detail, /already scheduled/);
+  assert.ok(second.detail.includes('already scheduled'));
   assert.deepEqual(calls, ['start']);
 });
 
@@ -81,7 +81,7 @@ test('changeRollout reports Play scheduling as an exact manual blocker', async f
   assert.equal(change.changed, false);
   assert.equal(change.manualBlockers.length, 1);
   assert.equal(change.manualBlockers[0]?.code, 'PLAY_ROLLOUT_SCHEDULE');
-  assert.match(change.manualBlockers[0]?.source ?? '', /edits\.tracks\/update/);
+  assert.ok((change.manualBlockers[0]?.source ?? '').includes('edits.tracks/update'));
 });
 
 test('changeRollout halts the active Play release', async function holdAndroid(): Promise<void> {
@@ -124,7 +124,7 @@ test('changeRollout halts the active Play release', async function holdAndroid()
 
   assert.equal(updatedStatus, 'halted');
   assert.equal(change.changed, true);
-  assert.match(change.detail, /production: halted 12/);
+  assert.ok(change.detail.includes('production: halted 12'));
 });
 
 function appleClient(phased: ApplePhasedRelease | null, calls: string[]): AppleReleaseClient {

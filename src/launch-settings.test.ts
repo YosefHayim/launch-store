@@ -64,27 +64,33 @@ test('defineConfig validates release metadata options', function validateRelease
   assert.equal(settings.ios?.releaseType, 'manual');
   assert.deepEqual(settings.android?.releaseNotes, { 'en-US': 'Faster startup.' });
   assert.equal(settings.android?.rolloutFraction, 0.1);
-  assert.throws(function rejectBadFraction() {
-    defineConfig({
-      name: 'Demo',
-      projectPath: '.',
-      android: {
+  assert.throws(
+    function rejectBadFraction() {
+      defineConfig({
         name: 'Demo',
-        packageName: 'com.demo.app',
-        version: '1.0.0',
-        versionCode: 1,
-        track: 'production',
         projectPath: '.',
-        rolloutFraction: 1,
-      },
-    });
-  }, /rolloutFraction/);
+        android: {
+          name: 'Demo',
+          packageName: 'com.demo.app',
+          version: '1.0.0',
+          versionCode: 1,
+          track: 'production',
+          projectPath: '.',
+          rolloutFraction: 1,
+        },
+      });
+    },
+    { message: 'android.rolloutFraction must be a number between 0 and 1.' },
+  );
 });
 
 test('defineConfig rejects a config with no platforms', function rejectSettingsWithoutPlatforms(): void {
-  assert.throws(function defineEmpty() {
-    defineConfig({ name: 'Demo', projectPath: '.' });
-  }, /ios or android/);
+  assert.throws(
+    function defineEmpty() {
+      defineConfig({ name: 'Demo', projectPath: '.' });
+    },
+    { message: 'launch.config.ts needs an ios or android block.' },
+  );
 });
 
 test('loadLaunchSettings imports a plain TypeScript config file', async function loadPlainSettingsFile(): Promise<void> {
@@ -116,6 +122,6 @@ test('createLaunchSettingsFileCode includes the Android version code', function 
     }),
   );
 
-  assert.match(settingsFileCode, /versionCode: 7/);
-  assert.match(settingsFileCode, /defineConfig/);
+  assert.ok(settingsFileCode.includes('versionCode: 7'));
+  assert.ok(settingsFileCode.includes('defineConfig'));
 });

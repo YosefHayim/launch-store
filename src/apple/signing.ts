@@ -198,10 +198,8 @@ async function installProfile(
 }
 
 function parseProfileUuid(profileDump: string): string {
-  // `security cms -D` prints the profile plist; capture group 1 is the UUID value.
-  const uuidCapture = profileDump.match(/<key>UUID<\/key>\s*<string>([^<]+)<\/string>/);
-  const uuid = uuidCapture?.[1];
-  const isUuidMissing = uuid == null || uuid.length == 0;
+  const uuid = findFirstStringAfterKey(profileDump, 'UUID');
+  const isUuidMissing = uuid == null;
 
   if (isUuidMissing) {
     throw new Error('Could not read the UUID from the provisioning profile.');
@@ -211,16 +209,53 @@ function parseProfileUuid(profileDump: string): string {
 }
 
 function parseProfileTeamId(profileDump: string): string {
-  // The plist stores the team ID as the first string in the TeamIdentifier array.
-  const teamIdCapture = profileDump.match(
-    /<key>TeamIdentifier<\/key>\s*<array>\s*<string>([^<]+)<\/string>/,
-  );
-  const teamId = teamIdCapture?.[1];
-  const isTeamIdMissing = teamId == null || teamId.length == 0;
+  // TeamIdentifier is an array; the team ID is its first string.
+  const teamId = findFirstStringAfterKey(profileDump, 'TeamIdentifier');
+  const isTeamIdMissing = teamId == null;
 
   if (isTeamIdMissing) {
     throw new Error('Could not read the team ID from the provisioning profile.');
   }
 
   return teamId;
+}
+
+/**
+ * `security cms -D` prints the profile as a plist, where each key is followed by its
+ * value, for example <key>UUID</key><string>abc</string>. Returns the text of the first
+ * <string> after the key, or null when the key or the string is missing.
+ */
+function findFirstStringAfterKey(profileDump: string, keyName: string): string | null {
+  const keyTag = `<key>${keyName}</key>`;
+  const keyStart = profileDump.indexOf(keyTag);
+  const hasKey = keyStart != -1;
+
+  if (!hasKey) {
+    return null;
+  }
+
+  const stringOpenTag = '<string>';
+  const stringStart = profileDump.indexOf(stringOpenTag, keyStart + keyTag.length);
+  const hasString = stringStart != -1;
+
+  if (!hasString) {
+    return null;
+  }
+
+  const textStart = stringStart + stringOpenTag.length;
+  const textEnd = profileDump.indexOf('</string>', textStart);
+  const hasClosingTag = textEnd != -1;
+
+  if (!hasClosingTag) {
+    return null;
+  }
+
+  const stringText = profileDump.slice(textStart, textEnd).trim();
+  const hasStringText = stringText.length > 0;
+
+  if (!hasStringText) {
+    return null;
+  }
+
+  return stringText;
 }

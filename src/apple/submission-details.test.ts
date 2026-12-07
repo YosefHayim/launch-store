@@ -318,7 +318,7 @@ test('submission details create the version first when none is open', async func
 
   const reviewDetailRequest = appleStore.sentRequests.at(-1);
 
-  assert.match(JSON.stringify(reviewDetailRequest?.document), /version-new/);
+  assert.ok(JSON.stringify(reviewDetailRequest?.document).includes('version-new'));
 });
 
 test('submission details block changes while another version is open', async function blockOtherVersion(): Promise<void> {
@@ -366,28 +366,49 @@ test('submission details fail when the required demo password is missing', async
     reviewDetailDocument: null,
   });
 
-  await assert.rejects(function planWithoutPassword() {
-    return submissionDetailsSurface.planChanges(
-      settings,
-      createFakeStoreAccess(appleStore.client, null),
-    );
-  }, /No demo account password for com\.demo\.app/);
+  await assert.rejects(
+    function planWithoutPassword() {
+      return submissionDetailsSurface.planChanges(
+        settings,
+        createFakeStoreAccess(appleStore.client, null),
+      );
+    },
+    {
+      message:
+        'No demo account password for com.demo.app. Set LAUNCH_APPLE_DEMO_ACCOUNT_PASSWORD, or save it in the keychain as apple:demo-account-password:com.demo.app.',
+    },
+  );
 });
 
 test('parseSubmissionDetails rejects an unknown age rating question', function rejectUnknownQuestion(): void {
-  assert.throws(function parseUnknownQuestion() {
-    parseSubmissionDetails({ ageRating: { dragons: true } });
-  }, /ios\.submissionDetails\.ageRating\.dragons is not an App Store age rating question/);
+  assert.throws(
+    function parseUnknownQuestion() {
+      parseSubmissionDetails({ ageRating: { dragons: true } });
+    },
+    { message: 'ios.submissionDetails.ageRating.dragons is not an App Store age rating question.' },
+  );
 });
 
 test('parseSubmissionDetails rejects a demo password in the settings file', function rejectDemoPasswordInSettings(): void {
-  assert.throws(function parsePasswordInSettings() {
-    parseSubmissionDetails({ demoAccount: { required: true, name: 'a', password: 'b' } });
-  }, /must not be in launch\.config\.ts/);
+  assert.throws(
+    function parsePasswordInSettings() {
+      parseSubmissionDetails({ demoAccount: { required: true, name: 'a', password: 'b' } });
+    },
+    {
+      message:
+        'ios.submissionDetails.demoAccount.password must not be in launch.config.ts. Set LAUNCH_APPLE_DEMO_ACCOUNT_PASSWORD or save it in the keychain.',
+    },
+  );
 });
 
 test('parseSubmissionDetails rejects a frequency outside the list', function rejectUnknownFrequency(): void {
-  assert.throws(function parseUnknownFrequency() {
-    parseSubmissionDetails({ ageRating: { violenceCartoonOrFantasy: 'SOMETIMES' } });
-  }, /must be one of: NONE/);
+  assert.throws(
+    function parseUnknownFrequency() {
+      parseSubmissionDetails({ ageRating: { violenceCartoonOrFantasy: 'SOMETIMES' } });
+    },
+    {
+      message:
+        'ios.submissionDetails.ageRating.violenceCartoonOrFantasy must be one of: NONE, INFREQUENT_OR_MILD, FREQUENT_OR_INTENSE, INFREQUENT, FREQUENT.',
+    },
+  );
 });

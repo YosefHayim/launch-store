@@ -53,9 +53,9 @@ test('compileIos archives, exports, and returns the IPA', async function buildIo
   // The plist path follows the -exportOptionsPlist flag name.
   const plistPath = exportCommand?.[exportCommand.indexOf('-exportOptionsPlist') + 1] ?? '';
 
-  assert.match(ipaPath, /Demo\.ipa$/);
+  assert.ok(ipaPath.endsWith('Demo.ipa'));
   assert.equal(commands[0]?.[2], 'Demo.xcodeproj');
-  assert.match(await readFile(plistPath, 'utf8'), /<string>TEAM1<\/string>/);
+  assert.ok((await readFile(plistPath, 'utf8')).includes('<string>TEAM1</string>'));
 });
 
 test('compileAndroid runs Gradle and returns the AAB', async function buildAndroid(): Promise<void> {
@@ -84,5 +84,5 @@ test('compileAndroid runs Gradle and returns the AAB', async function buildAndro
     runner,
   );
 
-  assert.match(aabPath, /app-release\.aab$/);
+  assert.ok(aabPath.endsWith('app-release.aab'));
 });

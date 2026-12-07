@@ -253,8 +253,7 @@ function parseFlags(flagTokens: readonly string[]): Flags {
         break;
       }
       case '--version-code': {
-        // Matches a token made only of digits.
-        const isWholeNumber = nextToken != null && /^\d+$/.test(nextToken);
+        const isWholeNumber = nextToken != null && isOnlyDigits(nextToken);
 
         if (!isWholeNumber) {
           throw usageError('--version-code needs a whole number.');
@@ -421,4 +420,22 @@ const isLaunchedDirectly =
 
 if (isLaunchedDirectly) {
   await main();
+}
+
+function isOnlyDigits(token: string): boolean {
+  const hasCharacters = token.length > 0;
+
+  if (!hasCharacters) {
+    return false;
+  }
+
+  for (const character of token) {
+    const isDigit = character >= '0' && character <= '9';
+
+    if (!isDigit) {
+      return false;
+    }
+  }
+
+  return true;
 }
