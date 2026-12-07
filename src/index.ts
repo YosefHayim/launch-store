@@ -59,3 +59,25 @@ export type {
   ShipPlan,
   ShipPlanStep,
 } from './ship.ts';
+export { submissionDetailsSurface, parseSubmissionDetails } from './apple/submission-details.ts';
+export type {
+  AgeRatingAnswers,
+  AppCategorySettings,
+  DemoAccount,
+  ReviewContact,
+  SubmissionDetailsSettings,
+} from './apple/submission-details.ts';
+export { confirmChange } from './confirm-change.ts';
+export type { ChangeApproval, ChangeConfirmation } from './confirm-change.ts';
+export { loadDemoAccountPassword } from './keychain.ts';
+export { createStoreAccess } from './store-surface.ts';
+export type {
+  StoreAccess,
+  StoreAccessDependencies,
+  StoreChange,
+  StoreName,
+  StoreSurface,
+  SurfacePlan,
+} from './store-surface.ts';
+export { applyLaunchPlan, planLaunch, storeSurfaces } from './store-sync.ts';
+export type { LaunchPlanDependencies } from './store-sync.ts';

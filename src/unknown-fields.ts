@@ -53,3 +53,19 @@ export function pickString(fields: Record<string, unknown>, name: string): strin
 
   return candidate;
 }
+
+export function requireString(
+  fields: Record<string, unknown>,
+  name: string,
+  label: string,
+): string {
+  const candidate = pickString(fields, name);
+
+  const hasFieldString = candidate != null;
+
+  if (!hasFieldString) {
+    throw new Error(`${label} is required.`);
+  }
+
+  return candidate;
+}

@@ -3,7 +3,11 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { requireFields, pickString } from './unknown-fields.ts';
+import {
+  parseSubmissionDetails,
+  type SubmissionDetailsSettings,
+} from './apple/submission-details.ts';
+import { requireFields, requireString } from './unknown-fields.ts';
 
 export type Platform = 'ios' | 'android';
 
@@ -17,6 +21,7 @@ export interface IosAppSettings {
   scheme: string;
   projectPath: string;
   releaseType?: AppReleaseType;
+  submissionDetails?: SubmissionDetailsSettings;
 }
 
 export interface AndroidAppSettings {
@@ -105,6 +110,13 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
 
   if (hasReleaseType) {
     iosApp.releaseType = releaseType;
+  }
+
+  const submissionDetails = parseSubmissionDetails(fields['submissionDetails']);
+  const hasSubmissionDetails = submissionDetails != null;
+
+  if (hasSubmissionDetails) {
+    iosApp.submissionDetails = submissionDetails;
   }
 
   return iosApp;
@@ -218,18 +230,6 @@ function parseRolloutFraction(candidate: unknown): number | null {
   return candidate;
 }
 
-function requireString(fields: Record<string, unknown>, name: string, label: string): string {
-  const candidate = pickString(fields, name);
-
-  const hasFieldString = candidate != null;
-
-  if (!hasFieldString) {
-    throw new Error(`${label} is required.`);
-  }
-
-  return candidate;
-}
-
 function requireWholeNumber(candidate: unknown, fieldName: string): number {
   const isWholeNumberAboveZero =
     typeof candidate == 'number' && Number.isInteger(candidate) && candidate >= 1;
@@ -269,6 +269,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
 
     if (hasReleaseType) {
       lines.push(`    releaseType: ${JSON.stringify(releaseType)},`);
+    }
+
+    const submissionDetails = iosApp.submissionDetails;
+    const hasSubmissionDetails = submissionDetails != null;
+
+    if (hasSubmissionDetails) {
+      lines.push(`    submissionDetails: ${JSON.stringify(submissionDetails)},`);
     }
 
     lines.push('  },');

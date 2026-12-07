@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { runCli } from './main.ts';
 
-test('runCli prints the four-command help', async function help(): Promise<void> {
+test('runCli prints the command help', async function help(): Promise<void> {
   const lines: string[] = [];
   await runCli(['--help'], {
     out(message) {
@@ -20,6 +20,20 @@ test('runCli prints the four-command help', async function help(): Promise<void>
   assert.match(lines[0] ?? '', /--json/);
   assert.match(lines[0] ?? '', /--live/);
   assert.match(lines[0] ?? '', /--readiness/);
+  assert.match(lines[0] ?? '', /plan/);
+  assert.match(lines[0] ?? '', /sync/);
+});
+
+test('runCli rejects --dry-run outside ship and sync', async function badDryRun(): Promise<void> {
+  await assert.rejects(function parseBadDryRun() {
+    return runCli(['plan', '--dry-run']);
+  }, /--dry-run is only available for ship and sync/);
+});
+
+test('runCli rejects --yes on a read-only command', async function badYes(): Promise<void> {
+  await assert.rejects(function parseBadYes() {
+    return runCli(['plan', '--yes']);
+  }, /--yes is only available for ship, rollout, and sync/);
 });
 
 test('runCli rejects an invalid platform with a usage error', async function invalidPlatform(): Promise<void> {

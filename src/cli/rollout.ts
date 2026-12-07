@@ -1,3 +1,4 @@
+import { confirmChange } from '../confirm-change.ts';
 import { loadLaunchSettings } from '../launch-settings.ts';
 import { getLiveStatus, type LiveStatus } from '../live-status.ts';
 import {
@@ -64,17 +65,10 @@ export async function runRolloutCommand(request: RolloutCommandRequest): Promise
     throw new Error('--platform is required for rollout changes.');
   }
 
-  const isConfirmationSkipped = request.yes;
-
-  if (!isConfirmationSkipped) {
-    const isApproved = await request.ui.confirm(
-      `Change the ${platform} rollout (${rolloutAction})?`,
-    );
-
-    if (!isApproved) {
-      throw new Error('Cancelled.');
-    }
-  }
+  await confirmChange(
+    { yes: request.yes, confirmation: request.ui },
+    `Change the ${platform} rollout (${rolloutAction})?`,
+  );
 
   const rolloutDependencies: RolloutDependencies = {};
   const versionCode = request.versionCode;

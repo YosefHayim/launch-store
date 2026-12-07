@@ -634,7 +634,7 @@ export function pickCreatedResource(document: AppleDocument): AppleResource {
   return created;
 }
 
-function pickSingleResource(document: AppleDocument): AppleResource | null {
+export function pickSingleResource(document: AppleDocument): AppleResource | null {
   const resourceFields = pickFields(document.data);
   const hasNoResource = resourceFields == null;
 
@@ -662,7 +662,7 @@ function createEmptyAppleLiveStatus(appId: string): AppleLiveStatus {
   };
 }
 
-function isMissingResource(error: unknown): boolean {
+export function isMissingResource(error: unknown): boolean {
   return error instanceof Error && error.message.includes('(404)');
 }
 

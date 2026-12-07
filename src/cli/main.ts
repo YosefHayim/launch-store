@@ -12,6 +12,7 @@ import { runInitCommand } from './init.ts';
 import { type RolloutAction, runRolloutCommand } from './rollout.ts';
 import { runShipCommand } from './ship.ts';
 import { runStatusCommand } from './status.ts';
+import { runSyncCommand } from './sync.ts';
 import { createCliUi, type CliUi } from './ui.ts';
 
 export interface CliDependencies {
@@ -38,7 +39,7 @@ interface Flags {
   dryRun: boolean;
 }
 
-type Command = 'init' | 'doctor' | 'ship' | 'status' | 'rollout';
+type Command = 'init' | 'doctor' | 'ship' | 'status' | 'rollout' | 'plan' | 'sync';
 
 export async function runCli(
   argv: readonly string[],
@@ -137,6 +138,27 @@ export async function runCli(
       });
 
       return;
+    case 'plan':
+    case 'sync': {
+      // sync --dry-run stops after the plan, the same as launch plan.
+      const isPlanOnly = command == 'plan' || flags.dryRun;
+      let syncCommand: 'plan' | 'sync' = 'sync';
+
+      if (isPlanOnly) {
+        syncCommand = 'plan';
+      }
+
+      await runSyncCommand({
+        ui,
+        out,
+        command: syncCommand,
+        yes: flags.yes,
+        isAgentReportRequested: flags.isAgentReportRequested,
+        settingsPath: flags.settingsPath,
+      });
+
+      return;
+    }
   }
 }
 
@@ -147,6 +169,8 @@ function isCommand(token: string): token is Command {
     case 'ship':
     case 'status':
     case 'rollout':
+    case 'plan':
+    case 'sync':
       return true;
     default:
       return false;
@@ -252,7 +276,12 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
   const isStatusCommand = command == 'status';
   const isShipCommand = command == 'ship';
   const isRolloutCommand = command == 'rollout';
-  const canPrintAgentReport = command == 'doctor' || isStatusCommand || isRolloutCommand;
+  const isPlanCommand = command == 'plan';
+  const isSyncCommand = command == 'sync';
+  const canPrintAgentReport =
+    command == 'doctor' || isStatusCommand || isRolloutCommand || isPlanCommand || isSyncCommand;
+  const canPreviewDryRun = isShipCommand || isSyncCommand;
+  const canSkipConfirmation = isShipCommand || isRolloutCommand || isSyncCommand;
   const canPickPlatform = isShipCommand || isRolloutCommand;
   const hasPlatform = flags.platform != null;
   const hasVersionCode = flags.versionCode != null;
@@ -288,10 +317,10 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     throw usageError('--platform is only available for ship and rollout.');
   }
 
-  const isDryRunUnavailable = flags.dryRun && !isShipCommand;
+  const isDryRunUnavailable = flags.dryRun && !canPreviewDryRun;
 
   if (isDryRunUnavailable) {
-    throw usageError('--dry-run is only available for ship.');
+    throw usageError('--dry-run is only available for ship and sync.');
   }
 
   const isVersionCodeUnavailable = hasVersionCode && !isRolloutCommand;
@@ -300,10 +329,10 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     throw usageError('--version-code is only available for rollout.');
   }
 
-  const isYesUnavailable = flags.yes && !canPickPlatform;
+  const isYesUnavailable = flags.yes && !canSkipConfirmation;
 
   if (isYesUnavailable) {
-    throw usageError('--yes is only available for ship and rollout.');
+    throw usageError('--yes is only available for ship, rollout, and sync.');
   }
 
   const isPlatformMissingForChange = isRolloutChange && !hasPlatform;
@@ -331,6 +360,8 @@ Commands:
   doctor          Check tools, credentials, and App Store prerequisites
   ship            Build, sign, upload, and submit for review
   status          Show the last ship
+  plan            Show what sync would change in the stores (read-only)
+  sync            Apply launch.config.ts store settings after one confirmation
   rollout status  Read live phased-release or Play track state
   rollout hold    Pause an Apple phased release or halt a Play rollout
   rollout resume  Resume a paused or halted rollout
@@ -339,11 +370,11 @@ Commands:
 Flags:
   --config <path>       Use another launch.config.ts
   --platform ios|android Ship or roll out one platform
-  -y, --yes             Skip confirmation prompts (ship, rollout)
-  --json                Machine-readable output (doctor, status, rollout)
+  -y, --yes             Skip confirmation prompts (ship, rollout, sync)
+  --json                Machine-readable output (doctor, status, rollout, plan, sync)
   --live                Read live store state (status only)
   --readiness           List remaining manual blockers (status only)
-  --dry-run             Preview ship steps without store changes (ship only)
+  --dry-run             Preview without store changes (ship, sync)
   --version-code <n>    Target one Play release (rollout only)
 
 One-time UI: create an ASC API key, create the App Store app record, accept agreements/tax/banking.

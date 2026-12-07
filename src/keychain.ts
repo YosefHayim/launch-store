@@ -151,6 +151,22 @@ async function findGoogleServiceAccountKey(
   return getKeychainSecret(runner, `google:${packageName}`);
 }
 
+/** The App Review demo account password, from LAUNCH_APPLE_DEMO_ACCOUNT_PASSWORD or the keychain. */
+export async function loadDemoAccountPassword(
+  bundleId: string,
+  runner: KeychainRunner = macosKeychainRunner,
+  environment: NodeJS.ProcessEnv = process.env,
+): Promise<string | null> {
+  const environmentPassword = environment['LAUNCH_APPLE_DEMO_ACCOUNT_PASSWORD'];
+  const hasEnvironmentPassword = environmentPassword != null && environmentPassword.length > 0;
+
+  if (hasEnvironmentPassword) {
+    return environmentPassword;
+  }
+
+  return getKeychainSecret(runner, `apple:demo-account-password:${bundleId}`);
+}
+
 export async function getKeychainSecret(
   runner: KeychainRunner,
   account: string,

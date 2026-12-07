@@ -10,6 +10,7 @@ import type { SigningAssets } from './apple/signing.ts';
 import { uploadIpa, waitForBuild, type IpaUploadDependencies } from './apple/upload.ts';
 import { compileAndroid, compileIos } from './build.ts';
 import { childProcessRunner } from './command-runner.ts';
+import { confirmChange, type ChangeConfirmation } from './confirm-change.ts';
 import type { CommandRunner } from './command-runner.ts';
 import { runDoctor, type DoctorCheck } from './doctor.ts';
 import { createPlayClient, releaseToPlay, type PlayEditClient } from './google-play.ts';
@@ -33,15 +34,11 @@ export interface ShipReport {
   details: string[];
 }
 
-export interface ShipConfirmation {
-  confirm(message: string): Promise<boolean>;
-}
-
 export interface ShipDependencies {
   runner?: CommandRunner;
   secrets?: KeychainRunner;
   yes?: boolean;
-  confirmation?: ShipConfirmation;
+  confirmation?: ChangeConfirmation;
   appleCredentials?: AppleCredentials;
   appleClient?: AppleReleaseClient;
   loadServiceAccountKey?: (packageName: string) => Promise<string>;
@@ -170,7 +167,10 @@ export async function ship(shipRequest: ShipRequest): Promise<ShipReport[]> {
   let signing: SigningAssets | undefined;
 
   await requirePassingChecks(shipRequest.settings, dependencies);
-  await confirmShip(dependencies, 'Build and submit this release?');
+  await confirmChange(
+    { yes: dependencies.yes == true, confirmation: dependencies.confirmation },
+    'Build and submit this release?',
+  );
 
   // Each release must finish before the next one starts.
   for (const platform of shipRequest.platforms) {
@@ -336,25 +336,4 @@ async function shipAndroid(
       `Track ${app.track}`,
     ],
   };
-}
-
-async function confirmShip(dependencies: ShipDependencies, message: string): Promise<void> {
-  const isAlreadyConfirmed = dependencies.yes == true;
-
-  if (isAlreadyConfirmed) {
-    return;
-  }
-
-  const confirmation = dependencies.confirmation;
-  const hasNoConfirmation = confirmation == null;
-
-  if (hasNoConfirmation) {
-    throw new Error('Confirmation is required. Pass --yes or inject a confirmation handler.');
-  }
-
-  const isApproved = await confirmation.confirm(message);
-
-  if (!isApproved) {
-    throw new Error('Cancelled.');
-  }
 }

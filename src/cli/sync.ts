@@ -1,0 +1,109 @@
+// launch plan shows what launch sync would change in the stores; launch sync applies it.
+
+import { loadLaunchSettings, type LaunchSettings } from '../launch-settings.ts';
+import type { SurfacePlan } from '../store-surface.ts';
+import { applyLaunchPlan, planLaunch, type LaunchPlanDependencies } from '../store-sync.ts';
+import { type CliUi, printAgentReport } from './ui.ts';
+
+export type SyncCommand = 'plan' | 'sync';
+
+export interface SyncCommandRequest {
+  ui: CliUi;
+  out?: (message: string) => void;
+  command: SyncCommand;
+  yes: boolean;
+  isAgentReportRequested?: boolean;
+  settings?: LaunchSettings;
+  settingsPath?: string | undefined;
+  dependencies?: LaunchPlanDependencies;
+}
+
+export async function runSyncCommand(request: SyncCommandRequest): Promise<void> {
+  const settings = request.settings ?? (await loadLaunchSettings(request.settingsPath));
+  const out = request.out ?? console.log;
+  const isAgentReportRequested = request.isAgentReportRequested == true;
+  const surfacePlans = await planLaunch(settings, request.dependencies);
+  const isPlanOnly = request.command == 'plan';
+
+  if (!isAgentReportRequested) {
+    printSurfacePlans(request.ui, request.command, surfacePlans);
+  }
+
+  const isPlanReportRequested = isPlanOnly && isAgentReportRequested;
+
+  if (isPlanReportRequested) {
+    printAgentReport(out, 'plan', { surfacePlans: listReportedPlans(surfacePlans) });
+
+    return;
+  }
+
+  if (isPlanOnly) {
+    request.ui.outro('Dry run: no store changes were made.');
+
+    return;
+  }
+
+  const appliedPlans = await applyLaunchPlan(surfacePlans, {
+    yes: request.yes,
+    confirmation: request.ui,
+  });
+
+  if (isAgentReportRequested) {
+    printAgentReport(out, 'sync', {
+      surfacePlans: listReportedPlans(surfacePlans),
+      applied: listReportedPlans(appliedPlans),
+    });
+
+    return;
+  }
+
+  const hasNoAppliedPlans = appliedPlans.length == 0;
+
+  if (hasNoAppliedPlans) {
+    request.ui.outro('No store changes needed.');
+
+    return;
+  }
+
+  request.ui.outro('Store updated.');
+}
+
+/** Drops applyChanges, which is not part of the report. */
+function listReportedPlans(
+  surfacePlans: readonly SurfacePlan[],
+): Omit<SurfacePlan, 'applyChanges'>[] {
+  return surfacePlans.map(function pickReportedPlan(surfacePlan) {
+    return {
+      surface: surfacePlan.surface,
+      store: surfacePlan.store,
+      changes: surfacePlan.changes,
+      manualBlockers: surfacePlan.manualBlockers,
+    };
+  });
+}
+
+function printSurfacePlans(
+  ui: CliUi,
+  command: SyncCommand,
+  surfacePlans: readonly SurfacePlan[],
+): void {
+  ui.intro(`launch ${command}`);
+
+  for (const surfacePlan of surfacePlans) {
+    const hasNoChanges = surfacePlan.changes.length == 0;
+
+    if (hasNoChanges) {
+      ui.step(`${surfacePlan.store} ${surfacePlan.surface}: up to date`);
+    }
+
+    for (const change of surfacePlan.changes) {
+      ui.step(
+        `${surfacePlan.store} ${surfacePlan.surface} ${change.field}: ${String(change.live)} → ${String(change.planned)}`,
+      );
+    }
+
+    for (const blocker of surfacePlan.manualBlockers) {
+      ui.warn(`${blocker.code}: ${blocker.label} — ${blocker.detail} (${blocker.source})`);
+    }
+  }
+}
