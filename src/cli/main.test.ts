@@ -18,6 +18,7 @@ test('runCli prints the command help', async function help(): Promise<void> {
   assert.ok(helpText.includes('init'));
   assert.ok(helpText.includes('doctor'));
   assert.ok(helpText.includes('ship'));
+  assert.ok(helpText.includes('release'));
   assert.ok(helpText.includes('status'));
   assert.ok(helpText.includes('--json'));
   assert.ok(helpText.includes('--live'));
@@ -40,7 +41,7 @@ test('runCli rejects --yes on a read-only command', async function badYes(): Pro
     function parseBadYes() {
       return runCli(['plan', '--yes']);
     },
-    { message: '--yes is only available for ship, rollout, and sync.' },
+    { message: '--yes is only available for ship, release, rollout, and sync.' },
   );
 });
 

@@ -10,7 +10,7 @@ import { ship } from '#src/release/ship';
 import type { CommandRunner } from '#src/command-runner';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 
-test('ship builds, uploads, attaches the build, and submits iOS', async function shipIos(): Promise<void> {
+test('ship builds and uploads iOS to TestFlight without submitting for review', async function shipIos(): Promise<void> {
   const projectPath = await mkdtemp(join(tmpdir(), 'launch-ship-'));
   await mkdir(join(projectPath, 'ios', 'Demo.xcodeproj'), { recursive: true });
   await mkdir(join(projectPath, '.launch'), { recursive: true });
@@ -164,8 +164,8 @@ test('ship builds, uploads, attaches the build, and submits iOS', async function
 
   assert.equal(shipReports.length, 1);
   // Only iOS shipped, so the first result is the iOS result.
-  assert.equal(shipReports[0]?.submitted, true);
-  assert.equal(reviewed, true);
+  assert.equal(shipReports[0]?.submitted, false);
+  assert.equal(reviewed, false);
 });
 
 test('ship asks once and stops before side effects when approval is declined', async function decline(): Promise<void> {

@@ -8,9 +8,17 @@ import { androidpublisher, auth } from '@googleapis/androidpublisher';
 import type { AndroidAppSettings } from '#src/settings/launch-settings';
 import { parseDocument, requireFields, pickString } from '#src/unknown-fields';
 
+/** ship always lands a new bundle here first; release promotes it to the configured track. */
+export const PLAY_INTERNAL_TRACK = 'internal';
+
 export interface PlayReleaseRequest {
   app: AndroidAppSettings;
   aabPath: string;
+}
+
+export interface PlayPromotionRequest {
+  app: AndroidAppSettings;
+  versionCode: string;
 }
 
 export interface PlayReleaseNotes {
@@ -264,6 +272,8 @@ function parsePlayReleases(candidate: unknown): PlayRelease[] {
 }
 
 /**
+ * Uploads the bundle and releases it to the internal track at 100%.
+ *
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/insert
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.bundles/upload
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/update
@@ -288,10 +298,12 @@ export async function releaseToPlay(
   await client.edits.tracks.update({
     packageName: releaseRequest.app.packageName,
     editId,
-    track: releaseRequest.app.track,
+    track: PLAY_INTERNAL_TRACK,
     requestBody: {
-      track: releaseRequest.app.track,
-      releases: createTrackReleases(releaseRequest.app, versionCode),
+      track: PLAY_INTERNAL_TRACK,
+      releases: [
+        createPlayRelease(String(versionCode), releaseRequest.app.releaseNotes, undefined),
+      ],
     },
   });
 
@@ -306,19 +318,67 @@ export async function releaseToPlay(
   return String(versionCode);
 }
 
-function createTrackReleases(app: AndroidAppSettings, versionCode: number): PlayRelease[] {
-  const release: PlayRelease = {
-    versionCodes: [String(versionCode)],
-    status: pickReleaseStatus(app),
-  };
-  const rolloutFraction = app.rolloutFraction;
-  const hasRolloutFraction = rolloutFraction != null;
+/**
+ * Moves a version code that ship put on the internal track to the configured track,
+ * at the configured rollout fraction.
+ *
+ * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/get
+ * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/update
+ * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/commit
+ */
+export async function promotePlayRelease(
+  client: PlayEditClient,
+  promotionRequest: PlayPromotionRequest,
+): Promise<PlayTrackStatus> {
+  const app = promotionRequest.app;
+  const versionCode = promotionRequest.versionCode;
+  const edit = await client.edits.insert({ packageName: app.packageName });
+  const editId = requireEditId(edit);
+  const internalTrack = await getTrackInEdit(client, app.packageName, editId, PLAY_INTERNAL_TRACK);
+  const hasVersionOnInternalTrack = internalTrack.releases.some(function hasVersionCode(release) {
+    return release.versionCodes.includes(versionCode);
+  });
 
-  if (hasRolloutFraction) {
+  if (!hasVersionOnInternalTrack) {
+    throw new Error(
+      `Version code ${versionCode} is not on the internal track. Run launch ship --platform android first.`,
+    );
+  }
+
+  const releases = [createPlayRelease(versionCode, app.releaseNotes, app.rolloutFraction)];
+
+  await client.edits.tracks.update({
+    packageName: app.packageName,
+    editId,
+    track: app.track,
+    requestBody: { track: app.track, releases },
+  });
+  await client.edits.validate({ packageName: app.packageName, editId });
+  await client.edits.commit({
+    packageName: app.packageName,
+    editId,
+    changesInReviewBehavior: 'ERROR_IF_IN_REVIEW',
+  });
+
+  return { track: app.track, releases };
+}
+
+function createPlayRelease(
+  versionCode: string,
+  releaseNotes: Record<string, string> | undefined,
+  rolloutFraction: number | undefined,
+): PlayRelease {
+  const release: PlayRelease = {
+    versionCodes: [versionCode],
+    status: 'completed',
+  };
+  const isStagedRollout = rolloutFraction != null;
+
+  if (isStagedRollout) {
+    release.status = 'inProgress';
     release.userFraction = rolloutFraction;
   }
 
-  const releaseNotes = app.releaseNotes;
   const hasReleaseNotes = releaseNotes != null;
 
   if (hasReleaseNotes) {
@@ -330,17 +390,7 @@ function createTrackReleases(app: AndroidAppSettings, versionCode: number): Play
     });
   }
 
-  return [release];
-}
-
-function pickReleaseStatus(app: AndroidAppSettings): string {
-  const isStagedRollout = app.rolloutFraction != null;
-
-  if (isStagedRollout) {
-    return 'inProgress';
-  }
-
-  return 'completed';
+  return release;
 }
 
 function parsePlayRelease(candidate: unknown): PlayRelease | null {

@@ -12,10 +12,13 @@ export {
 export {
   createPlayClient,
   getPlayTrack,
+  PLAY_INTERNAL_TRACK,
+  promotePlayRelease,
   releaseToPlay,
   setPlayRollout,
 } from '#src/google-play/play-releases';
 export type {
+  PlayPromotionRequest,
   PlayRolloutRequest,
   PlayRolloutStatus,
   PlayTrackStatus,
@@ -41,6 +44,8 @@ export {
   saveLaunchHistory,
 } from '#src/release/launch-history';
 export { planShip, ship } from '#src/release/ship';
+export { releaseApp } from '#src/release/release';
+export type { AppRelease, ReleaseDependencies } from '#src/release/release';
 export type {
   AndroidAppSettings,
   IosAppSettings,

@@ -1,4 +1,5 @@
-// The one release flow. Every step is visible here.
+// launch ship: build, sign, and upload. iOS stops once the build is processed and in
+// TestFlight; Android stops on the Play internal track. launch release publishes.
 
 import {
   createAppleClient,
@@ -15,6 +16,7 @@ import type { CommandRunner } from '#src/command-runner';
 import { runDoctor, type DoctorCheck } from '#src/preflight/doctor';
 import {
   createPlayClient,
+  PLAY_INTERNAL_TRACK,
   releaseToPlay,
   type PlayEditClient,
 } from '#src/google-play/play-releases';
@@ -130,8 +132,8 @@ function listIosShipSteps(iosApp: IosAppSettings | undefined): ShipPlanStep[] {
     },
     {
       platform: 'ios',
-      step: 'Submit for review',
-      detail: `Attach the build to ${iosApp.version} and submit (${iosApp.releaseType ?? 'afterApproval'}).`,
+      step: 'Wait for processing',
+      detail: 'Wait until App Store Connect processes the build; it then shows in TestFlight.',
     },
   ];
 }
@@ -148,20 +150,10 @@ function listAndroidShipSteps(androidApp: AndroidAppSettings | undefined): ShipP
     {
       platform: 'android',
       step: 'Upload bundle',
-      detail: `Release on track ${androidApp.track} at ${describeRolloutPercent(androidApp.rolloutFraction)}.`,
+      detail: `Upload version code ${String(androidApp.versionCode)} to the ${PLAY_INTERNAL_TRACK} track.`,
     },
     { platform: 'android', step: 'Commit release', detail: 'Validate and commit the Play edit.' },
   ];
-}
-
-function describeRolloutPercent(fraction: number | undefined): string {
-  const isFullRollout = fraction == null;
-
-  if (isFullRollout) {
-    return '100%';
-  }
-
-  return `${String(fraction * 100)}%`;
 }
 
 export async function ship(shipRequest: ShipRequest): Promise<ShipReport[]> {
@@ -173,7 +165,7 @@ export async function ship(shipRequest: ShipRequest): Promise<ShipReport[]> {
   await requirePassingChecks(shipRequest.settings, dependencies);
   await confirmChange(
     { yes: dependencies.yes == true, confirmation: dependencies.confirmation },
-    'Build and submit this release?',
+    'Build and upload this release?',
   );
 
   // Each release must finish before the next one starts.
@@ -265,28 +257,18 @@ async function shipIos(
     app.buildNumber,
     dependencies.upload,
   );
-  const versionId = await client.ensureVersion(
-    appleApp.id,
-    app.version,
-    build.id,
-    app.releaseType ?? 'afterApproval',
-  );
-
-  await client.submitForReview(appleApp.id, versionId);
-
   return {
     signing,
     shipReport: {
       platform: 'ios',
       artifact: ipaPath,
       uploaded: true,
-      submitted: true,
+      submitted: false,
       details: [
         `Bundle ID ${app.bundleId} ready`,
         `Certificate ${signing.certificateName}`,
         `Profile ${signing.profileName}`,
-        `Build ${String(app.buildNumber)} processed`,
-        `Review submission ${versionId}`,
+        `Build ${String(app.buildNumber)} processed (${build.id}), in TestFlight`,
       ],
     },
   };
@@ -333,11 +315,11 @@ async function shipAndroid(
     platform: 'android',
     artifact: aabPath,
     uploaded: true,
-    submitted: true,
+    submitted: false,
     details: [
       `Package ${app.packageName} ready`,
       `Version code ${versionCode}`,
-      `Track ${app.track}`,
+      `Track ${PLAY_INTERNAL_TRACK}`,
     ],
   };
 }

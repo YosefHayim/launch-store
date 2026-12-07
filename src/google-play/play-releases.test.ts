@@ -6,18 +6,20 @@ import test from 'node:test';
 
 import {
   getPlayTrack,
+  promotePlayRelease,
   releaseToPlay,
   setPlayRollout,
   type PlayEditClient,
   type PlayRelease,
 } from '#src/google-play/play-releases';
 
-test('releaseToPlay validates, uploads, and commits a completed release', async function release(): Promise<void> {
+test('releaseToPlay uploads to the internal track, validates, and commits', async function release(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-play-'));
   const aabPath = join(directory, 'app.aab');
   await writeFile(aabPath, 'aab');
   const calls: string[] = [];
   let capturedRelease: PlayRelease | null = null;
+  let updatedTrack = '';
   let reviewBehavior = '';
   const client: PlayEditClient = {
     edits: {
@@ -43,6 +45,7 @@ test('releaseToPlay validates, uploads, and commits a completed release', async 
         },
         async update(trackUpdate) {
           calls.push('update');
+          updatedTrack = trackUpdate.track;
           // This flow sends exactly one release in the track update.
           capturedRelease = trackUpdate.requestBody.releases[0] ?? null;
         },
@@ -67,11 +70,12 @@ test('releaseToPlay validates, uploads, and commits a completed release', async 
 
   assert.equal(versionCode, '12');
   assert.deepEqual(calls, ['insert', 'upload', 'update', 'validate', 'commit']);
+  assert.equal(updatedTrack, 'internal');
   assert.deepEqual(capturedRelease, { versionCodes: ['12'], status: 'completed' });
   assert.equal(reviewBehavior, 'ERROR_IF_IN_REVIEW');
 });
 
-test('releaseToPlay sends release notes and a staged rollout fraction', async function staged(): Promise<void> {
+test('releaseToPlay sends release notes and ignores the rollout fraction on internal', async function internalNotes(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-play-rollout-'));
   const aabPath = join(directory, 'app.aab');
   await writeFile(aabPath, 'aab');
@@ -116,8 +120,7 @@ test('releaseToPlay sends release notes and a staged rollout fraction', async fu
   assert.equal(versionCode, '13');
   assert.deepEqual(capturedRelease, {
     versionCodes: ['13'],
-    status: 'inProgress',
-    userFraction: 0.1,
+    status: 'completed',
     releaseNotes: [{ language: 'en-US', text: 'Faster startup.' }],
   });
 });
@@ -261,4 +264,108 @@ test('setPlayRollout resumes a halted staged release at its fraction', async fun
   assert.deepEqual(fixture.updated, [
     { versionCodes: ['12'], status: 'inProgress', userFraction: 0.1 },
   ]);
+});
+
+function promotionClient(internalReleases: PlayRelease[]): {
+  client: PlayEditClient;
+  calls: string[];
+  trackUpdates: { track: string; releases: PlayRelease[] }[];
+} {
+  const calls: string[] = [];
+  const trackUpdates: { track: string; releases: PlayRelease[] }[] = [];
+
+  return {
+    calls,
+    trackUpdates,
+    client: {
+      edits: {
+        async insert() {
+          calls.push('insert');
+
+          return { data: { id: 'promote-edit' } };
+        },
+        async validate() {
+          calls.push('validate');
+        },
+        bundles: {
+          async upload() {
+            return { data: {} };
+          },
+        },
+        tracks: {
+          async get(trackLookup) {
+            calls.push(`get ${trackLookup.track}`);
+
+            return { data: { track: trackLookup.track, releases: internalReleases } };
+          },
+          async update(trackUpdate) {
+            calls.push(`update ${trackUpdate.track}`);
+            trackUpdates.push({
+              track: trackUpdate.track,
+              releases: trackUpdate.requestBody.releases,
+            });
+          },
+        },
+        async commit() {
+          calls.push('commit');
+        },
+      },
+    },
+  };
+}
+
+const promotedApp = {
+  name: 'Demo',
+  packageName: 'com.demo.app',
+  version: '1.1.0',
+  versionCode: 13,
+  track: 'production',
+  projectPath: '.',
+  releaseNotes: { 'en-US': 'Faster startup.' },
+  rolloutFraction: 0.1,
+};
+
+test('promotePlayRelease moves an internal build to the staged track and commits', async function promote(): Promise<void> {
+  const fixture = promotionClient([{ versionCodes: ['13'], status: 'completed' }]);
+  const trackStatus = await promotePlayRelease(fixture.client, {
+    app: promotedApp,
+    versionCode: '13',
+  });
+
+  assert.deepEqual(fixture.calls, [
+    'insert',
+    'get internal',
+    'update production',
+    'validate',
+    'commit',
+  ]);
+  assert.deepEqual(fixture.trackUpdates, [
+    {
+      track: 'production',
+      releases: [
+        {
+          versionCodes: ['13'],
+          status: 'inProgress',
+          userFraction: 0.1,
+          releaseNotes: [{ language: 'en-US', text: 'Faster startup.' }],
+        },
+      ],
+    },
+  ]);
+  assert.equal(trackStatus.track, 'production');
+});
+
+test('promotePlayRelease refuses a version code that is not on internal', async function missingInternal(): Promise<void> {
+  const fixture = promotionClient([{ versionCodes: ['12'], status: 'completed' }]);
+
+  await assert.rejects(
+    function promoteMissingBuild() {
+      return promotePlayRelease(fixture.client, { app: promotedApp, versionCode: '13' });
+    },
+    {
+      message:
+        'Version code 13 is not on the internal track. Run launch ship --platform android first.',
+    },
+  );
+  assert.deepEqual(fixture.calls, ['insert', 'get internal']);
 });

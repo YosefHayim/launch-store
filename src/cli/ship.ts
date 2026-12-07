@@ -54,20 +54,13 @@ export async function runShipCommand(request: ShipCommandRequest): Promise<void>
     });
   });
 
-  const hasShippedIos = shipReports.some(function isIosShip(shipReport) {
-    return shipReport.platform == 'ios';
-  });
-
-  if (hasShippedIos) {
-    request.ui.outro('Shipped. Open App Store Connect to see review status.');
-
-    return;
-  }
-
-  request.ui.outro('Shipped. Open Google Play Console to see release status.');
+  request.ui.outro('Uploaded for testing. Run launch release when you are ready to publish.');
 }
 
-function pickPlatforms(settings: LaunchSettings, requested: Platform | undefined): Platform[] {
+export function pickPlatforms(
+  settings: LaunchSettings,
+  requested: Platform | undefined,
+): Platform[] {
   const hasRequestedPlatform = requested != null;
 
   if (hasRequestedPlatform) {
