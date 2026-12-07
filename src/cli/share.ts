@@ -1,0 +1,71 @@
+import { access } from 'node:fs/promises';
+
+import { childProcessRunner } from '#src/command-runner';
+import { confirmChange } from '#src/confirm-change';
+import { createPlayAppSharingClient, uploadSharedBundle } from '#src/google-play/play-app-sharing';
+import { loadGoogleCredentials } from '#src/keychain';
+import { compileAndroid } from '#src/release/compile-app';
+import {
+  loadLaunchSettings,
+  requireAndroidApp,
+  type AndroidAppSettings,
+} from '#src/settings/launch-settings';
+import { type CliUi, printAgentReport } from '#src/cli/ui';
+
+export interface ShareCommandRequest {
+  ui: CliUi;
+  out?: (message: string) => void;
+  settingsPath?: string | undefined;
+  aabPath?: string | undefined;
+  yes: boolean;
+  isAgentReportRequested?: boolean;
+}
+
+/** Builds the release AAB, or takes --aab, and uploads it to Play internal app sharing. */
+export async function runShareCommand(request: ShareCommandRequest): Promise<void> {
+  const settings = await loadLaunchSettings(request.settingsPath);
+  const androidApp = requireAndroidApp(settings);
+  const out = request.out ?? console.log;
+  const isAgentReportRequested = request.isAgentReportRequested == true;
+
+  if (!isAgentReportRequested) {
+    request.ui.intro('launch share');
+  }
+
+  const aabPath = await getAabToShare(request.aabPath, androidApp);
+
+  // Checked here so a missing --aab fails before the confirmation prompt.
+  await access(aabPath);
+  await confirmChange(
+    { yes: request.yes, confirmation: request.ui },
+    `Upload ${aabPath} to Play internal app sharing for ${androidApp.packageName}?`,
+  );
+
+  const serviceAccountKey = await loadGoogleCredentials(androidApp.packageName);
+  const sharedBundle = await uploadSharedBundle(createPlayAppSharingClient(serviceAccountKey), {
+    packageName: androidApp.packageName,
+    aabPath,
+  });
+
+  if (isAgentReportRequested) {
+    printAgentReport(out, 'share', { sharedBundle });
+
+    return;
+  }
+
+  request.ui.note(sharedBundle.downloadUrl, 'Install link');
+  request.ui.outro('Shared. Testers open the link on a device signed in to an allowed account.');
+}
+
+async function getAabToShare(
+  requestedAabPath: string | undefined,
+  androidApp: AndroidAppSettings,
+): Promise<string> {
+  const hasRequestedAab = requestedAabPath != null;
+
+  if (hasRequestedAab) {
+    return requestedAabPath;
+  }
+
+  return compileAndroid(androidApp, childProcessRunner);
+}

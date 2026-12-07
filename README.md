@@ -10,6 +10,7 @@ This is a full rebuild on `rebuild/minimal-apple-cli`. It is not merged yet.
 launch init     # write launch.config.ts, save credentials in the macOS keychain
 launch doctor   # check tools, credentials, and store prerequisites
 launch ship     # build, sign, and upload to TestFlight and the Play internal track
+launch share    # upload an AAB to Play internal app sharing and print its install link
 launch release  # submit the iOS build for review; promote the Play build to its track
 launch status   # show the last ship
 launch rollout status   # read live phased-release or Play track state
@@ -30,6 +31,7 @@ launch ship --platform ios
 launch ship --platform android
 launch ship --dry-run          # read-only plan; no builds, uploads, or store changes
 launch ship --yes              # non-interactive / CI
+launch share --aab app/build/outputs/bundle/release/app-release.aab --yes --json
 launch release --platform ios --yes
 launch release --platform android --version-code 12 --json
 launch release --platform android --version-code 12 --from-track beta --yes
@@ -59,6 +61,8 @@ Three one-time Apple steps cannot be automated away with an App Store Connect AP
 After that, `launch ship` automates bundle ID creation, signing certificate creation, App Store provisioning profile creation, Xcode build/export, IPA upload, and the build-processing wait. `launch release` then handles version creation/attachment, release timing, and App Review submission. By default iOS versions are set to release automatically after approval; set `ios.releaseType` to `'manual'` to hold the approved version, then run `launch release --platform ios` again to release it (`appStoreVersionReleaseRequests`).
 
 Android needs a Play service account with Android Publisher access. `init` stores it in the macOS keychain. `launch ship` opens a Play edit, uploads the AAB to the internal track, validates the edit, and commits it. `launch release` promotes that version code to the configured track, from `internal` or the track named by `--from-track`; when the configured track is `internal`, it changes nothing. Play release notes, staged rollouts, and a safe “error if changes are already in review” commit policy are config-driven.
+
+`launch share` builds the release AAB (or takes `--aab`) and uploads it with `internalappsharingartifacts.uploadbundle`. It needs no edit, track, or review, and prints the install link, SHA-256, and signing certificate fingerprint. Apple has no API for an instant install link; TestFlight is the way there.
 
 `launch rollout` covers post-release control that the APIs support: Apple phased-release scheduling, hold, and resume use the documented phased-release endpoints; Play hold and resume use `edits.tracks.update` plus validate and commit. Play has no public endpoint to schedule a future rollout, so `rollout schedule --platform android` returns the exact `PLAY_ROLLOUT_SCHEDULE` manual blocker with its source URL instead of pretending to automate it.
 

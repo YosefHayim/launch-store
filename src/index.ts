@@ -98,6 +98,15 @@ export {
   playTestersSurface,
 } from '#src/google-play/play-testers';
 export type { PlayTesters, PlayTestersClient } from '#src/google-play/play-testers';
+export {
+  createPlayAppSharingClient,
+  uploadSharedBundle,
+} from '#src/google-play/play-app-sharing';
+export type {
+  PlayAppSharingClient,
+  SharedBundle,
+  SharedBundleUpload,
+} from '#src/google-play/play-app-sharing';
 export { confirmChange } from '#src/confirm-change';
 export type { ChangeApproval, ChangeConfirmation } from '#src/confirm-change';
 export { loadDemoAccountPassword } from '#src/keychain';

@@ -41,7 +41,7 @@ test('runCli rejects --yes on a read-only command', async function badYes(): Pro
     function parseBadYes() {
       return runCli(['plan', '--yes']);
     },
-    { message: '--yes is only available for ship, release, rollout, and sync.' },
+    { message: '--yes is only available for ship, share, release, rollout, and sync.' },
   );
 });
 
@@ -105,5 +105,23 @@ test('runCli lists complete among the rollout actions', async function badRollou
       return runCli(['rollout', 'finish']);
     },
     { message: 'rollout needs status, hold, resume, complete, or schedule.' },
+  );
+});
+
+test('runCli rejects --aab outside share', async function badAab(): Promise<void> {
+  await assert.rejects(
+    function parseBadAab() {
+      return runCli(['ship', '--aab', 'app.aab']);
+    },
+    { message: '--aab is only available for share.' },
+  );
+});
+
+test('runCli rejects --aab without a path', async function missingAab(): Promise<void> {
+  await assert.rejects(
+    function parseMissingAab() {
+      return runCli(['share', '--aab']);
+    },
+    { message: '--aab needs a path.' },
   );
 });

@@ -11,6 +11,7 @@ import { runDoctorCommand } from '#src/cli/doctor';
 import { runInitCommand } from '#src/cli/init';
 import { runReleaseCommand } from '#src/cli/release';
 import { type RolloutAction, runRolloutCommand } from '#src/cli/rollout';
+import { runShareCommand } from '#src/cli/share';
 import { runShipCommand } from '#src/cli/ship';
 import { runStatusCommand } from '#src/cli/status';
 import { runSyncCommand } from '#src/cli/sync';
@@ -34,6 +35,7 @@ interface Flags {
   platform?: Platform;
   versionCode?: string;
   fromTrack?: string;
+  aabPath?: string;
   yes: boolean;
   isAgentReportRequested: boolean;
   live: boolean;
@@ -41,7 +43,16 @@ interface Flags {
   dryRun: boolean;
 }
 
-type Command = 'init' | 'doctor' | 'ship' | 'release' | 'status' | 'rollout' | 'plan' | 'sync';
+type Command =
+  | 'init'
+  | 'doctor'
+  | 'ship'
+  | 'share'
+  | 'release'
+  | 'status'
+  | 'rollout'
+  | 'plan'
+  | 'sync';
 
 export async function runCli(
   argv: readonly string[],
@@ -129,6 +140,17 @@ export async function runCli(
       });
 
       return;
+    case 'share':
+      await runShareCommand({
+        ui,
+        out,
+        yes: flags.yes,
+        isAgentReportRequested: flags.isAgentReportRequested,
+        settingsPath: flags.settingsPath,
+        aabPath: flags.aabPath,
+      });
+
+      return;
     case 'release':
       await runReleaseCommand({
         ui,
@@ -182,6 +204,7 @@ function isCommand(token: string): token is Command {
     case 'init':
     case 'doctor':
     case 'ship':
+    case 'share':
     case 'release':
     case 'status':
     case 'rollout':
@@ -291,6 +314,17 @@ function parseFlags(flagTokens: readonly string[]): Flags {
         index += 2;
         break;
       }
+      case '--aab': {
+        const isAabPathMissing = nextToken == null || nextToken.startsWith('--');
+
+        if (isAabPathMissing) {
+          throw usageError('--aab needs a path.');
+        }
+
+        flags.aabPath = nextToken;
+        index += 2;
+        break;
+      }
       default:
         throw usageError(`Unknown flag ${String(flag)}.`);
     }
@@ -302,12 +336,14 @@ function parseFlags(flagTokens: readonly string[]): Flags {
 function validateFlags(command: Command, rolloutAction: RolloutAction | null, flags: Flags): void {
   const isStatusCommand = command == 'status';
   const isShipCommand = command == 'ship';
+  const isShareCommand = command == 'share';
   const isReleaseCommand = command == 'release';
   const isRolloutCommand = command == 'rollout';
   const isPlanCommand = command == 'plan';
   const isSyncCommand = command == 'sync';
   const canPrintAgentReport =
     command == 'doctor' ||
+    isShareCommand ||
     isReleaseCommand ||
     isStatusCommand ||
     isRolloutCommand ||
@@ -315,7 +351,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     isSyncCommand;
   const canPreviewDryRun = isShipCommand || isSyncCommand;
   const canSkipConfirmation =
-    isShipCommand || isReleaseCommand || isRolloutCommand || isSyncCommand;
+    isShipCommand || isShareCommand || isReleaseCommand || isRolloutCommand || isSyncCommand;
   const canPickPlatform = isShipCommand || isReleaseCommand || isRolloutCommand;
   const canPickVersionCode = isReleaseCommand || isRolloutCommand;
   const hasPlatform = flags.platform != null;
@@ -370,10 +406,16 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     throw usageError('--from-track is only available for release.');
   }
 
+  const isAabUnavailable = flags.aabPath != null && !isShareCommand;
+
+  if (isAabUnavailable) {
+    throw usageError('--aab is only available for share.');
+  }
+
   const isYesUnavailable = flags.yes && !canSkipConfirmation;
 
   if (isYesUnavailable) {
-    throw usageError('--yes is only available for ship, release, rollout, and sync.');
+    throw usageError('--yes is only available for ship, share, release, rollout, and sync.');
   }
 
   const isPlatformMissingForChange = isRolloutChange && !hasPlatform;
@@ -400,6 +442,7 @@ Commands:
   init            Write launch.config.ts and save store credentials
   doctor          Check tools, credentials, and App Store prerequisites
   ship            Build, sign, and upload to TestFlight and the Play internal track
+  share           Upload an AAB to Play internal app sharing and print its install link
   release         Submit the iOS build for review; promote the Play build to its track
   status          Show the last ship
   plan            Show what sync would change in the stores (read-only)
@@ -413,13 +456,14 @@ Commands:
 Flags:
   --config <path>       Use another launch.config.ts
   --platform ios|android Ship, release, or roll out one platform
-  -y, --yes             Skip confirmation prompts (ship, release, rollout, sync)
-  --json                Machine-readable output (doctor, release, status, rollout, plan, sync)
+  -y, --yes             Skip confirmation prompts (ship, share, release, rollout, sync)
+  --json                Machine-readable output (doctor, share, release, status, rollout, plan, sync)
   --live                Read live store state (status only)
   --readiness           List remaining manual blockers (status only)
   --dry-run             Preview without store changes (ship, sync)
   --version-code <n>    Target one Play release (release, rollout)
   --from-track <name>   Promote from this Play track, not internal (release)
+  --aab <path>          Share this AAB instead of building one (share)
 
 One-time UI: create an ASC API key, create the App Store app record, accept agreements/tax/banking.
 `;
