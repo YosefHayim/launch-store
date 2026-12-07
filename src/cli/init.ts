@@ -4,7 +4,7 @@ import { readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 
 import { createLaunchSettingsFileCode } from '../launch-settings.ts';
-import { saveAppleCredentials, saveGoogleCredentials, systemSecretRunner } from '../keychain.ts';
+import { saveAppleCredentials, saveGoogleCredentials, macosKeychainRunner } from '../keychain.ts';
 import type {
   AndroidAppSettings,
   AppReleaseType,
@@ -85,7 +85,7 @@ async function askIos(ui: CliUi, name: string, projectPath: string): Promise<Ios
   const privateKeyAnswer = await ui.password('.p8 path or private key contents');
   const privateKey = await loadPathOrPastedSecret(privateKeyAnswer);
 
-  await saveAppleCredentials({ keyId, issuerId, privateKey }, systemSecretRunner);
+  await saveAppleCredentials({ keyId, issuerId, privateKey }, macosKeychainRunner);
 
   ui.step('Apple key saved in the macOS keychain.');
 
@@ -116,7 +116,7 @@ async function askAndroid(
   const serviceAccountAnswer = await ui.password('service account JSON path or contents');
   const serviceAccountKey = await loadPathOrPastedSecret(serviceAccountAnswer);
 
-  await saveGoogleCredentials(packageName, serviceAccountKey, systemSecretRunner);
+  await saveGoogleCredentials(packageName, serviceAccountKey, macosKeychainRunner);
 
   ui.step('Play service account saved in the macOS keychain.');
 

@@ -20,13 +20,13 @@ export interface CommandRunner {
   ): Promise<CommandStreams>;
 }
 
-export function commandError(command: string, code: number | null, stderr: string): Error {
+export function createCommandError(command: string, code: number | null, stderr: string): Error {
   return Object.assign(new Error(`${command} exited ${String(code)}. ${stderr.trim()}`), {
     exitCode: code,
   });
 }
 
-export function commandExitCode(error: unknown): number | null {
+export function pickCommandExitCode(error: unknown): number | null {
   const hasExitCodeField = error instanceof Error && 'exitCode' in error;
 
   if (!hasExitCodeField) {
@@ -43,7 +43,7 @@ export function commandExitCode(error: unknown): number | null {
   return exitCode;
 }
 
-export const systemRunner: CommandRunner = {
+export const childProcessRunner: CommandRunner = {
   async run(command, commandArguments, runSettings) {
     return new Promise<CommandStreams>(function settle(resolve, reject) {
       const child = spawn(command, [...commandArguments], {
@@ -70,7 +70,7 @@ export const systemRunner: CommandRunner = {
         const isSuccessfulExit = code == 0;
 
         if (!isSuccessfulExit) {
-          reject(commandError(command, code, stderr));
+          reject(createCommandError(command, code, stderr));
 
           return;
         }

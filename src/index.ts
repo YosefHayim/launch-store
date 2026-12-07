@@ -27,7 +27,7 @@ export {
   saveGoogleCredentials,
 } from './keychain.ts';
 export { getLiveStatus } from './live-status.ts';
-export type { LiveDependencies, LiveStatus } from './live-status.ts';
+export type { LiveStatusDependencies, LiveStatus } from './live-status.ts';
 export {
   listManualBlockers,
   PLAY_ROLLOUT_SCHEDULE,
@@ -53,7 +53,7 @@ export type { ShipReport } from './ship.ts';
 export type { SigningAssets } from './apple/signing.ts';
 export type { DoctorCheck, DoctorDependencies } from './doctor.ts';
 export type {
-  PlanDependencies,
+  ShipPlanDependencies,
   ShipDependencies,
   ShipRequest,
   ShipPlan,

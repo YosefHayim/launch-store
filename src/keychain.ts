@@ -4,21 +4,21 @@
 // visible in the process list. That is the same trade-off the previous CLI
 // made; use env vars on shared machines.
 
-import { commandExitCode, systemRunner } from './command-runner.ts';
+import { pickCommandExitCode, childProcessRunner } from './command-runner.ts';
 import type { AppleCredentials } from './apple/client.ts';
 import { parseDocument, requireFields, pickString } from './unknown-fields.ts';
 
 const SERVICE = 'launch';
 const KEYCHAIN_SECRET_MISSING_EXIT_CODE = 44;
 
-export interface SecretRunner {
+export interface KeychainRunner {
   run(
     command: string,
     commandArguments: readonly string[],
   ): Promise<{ stdout: string; stderr: string }>;
 }
 
-export const systemSecretRunner: SecretRunner = {
+export const macosKeychainRunner: KeychainRunner = {
   run(command, commandArguments) {
     const isMacOs = process.platform == 'darwin';
 
@@ -26,12 +26,12 @@ export const systemSecretRunner: SecretRunner = {
       throw new Error('The keychain needs macOS. Use the LAUNCH_* environment variables instead.');
     }
 
-    return systemRunner.run(command, commandArguments);
+    return childProcessRunner.run(command, commandArguments);
   },
 };
 
 export async function loadAppleCredentials(
-  runner: SecretRunner = systemSecretRunner,
+  runner: KeychainRunner = macosKeychainRunner,
   environment: NodeJS.ProcessEnv = process.env,
 ): Promise<AppleCredentials> {
   const environmentCredentials = pickEnvironmentAppleCredentials(environment);
@@ -57,14 +57,14 @@ export async function loadAppleCredentials(
 
 export async function saveAppleCredentials(
   credentials: AppleCredentials,
-  runner: SecretRunner = systemSecretRunner,
+  runner: KeychainRunner = macosKeychainRunner,
 ): Promise<void> {
   await saveKeychainSecret(runner, 'apple', JSON.stringify(credentials));
 }
 
 export async function loadGoogleCredentials(
   packageName: string,
-  runner: SecretRunner = systemSecretRunner,
+  runner: KeychainRunner = macosKeychainRunner,
   environment: NodeJS.ProcessEnv = process.env,
 ): Promise<string> {
   const serviceAccountKey = await findGoogleServiceAccountKey(packageName, runner, environment);
@@ -85,7 +85,7 @@ export async function loadGoogleCredentials(
 export async function saveGoogleCredentials(
   packageName: string,
   serviceAccountKey: string,
-  runner: SecretRunner = systemSecretRunner,
+  runner: KeychainRunner = macosKeychainRunner,
 ): Promise<void> {
   requireFields(parseDocument(serviceAccountKey, 'Play service account'), 'Play service account');
   await saveKeychainSecret(runner, `google:${packageName}`, serviceAccountKey);
@@ -136,7 +136,7 @@ function parseAppleCredentials(savedCredentials: string): AppleCredentials {
 
 async function findGoogleServiceAccountKey(
   packageName: string,
-  runner: SecretRunner,
+  runner: KeychainRunner,
   environment: NodeJS.ProcessEnv,
 ): Promise<string | null> {
   const environmentServiceAccountKey = environment['LAUNCH_GOOGLE_SERVICE_ACCOUNT'];
@@ -152,7 +152,7 @@ async function findGoogleServiceAccountKey(
 }
 
 export async function getKeychainSecret(
-  runner: SecretRunner,
+  runner: KeychainRunner,
   account: string,
 ): Promise<string | null> {
   try {
@@ -167,7 +167,7 @@ export async function getKeychainSecret(
 
     return decodeSecret(securityCommand.stdout);
   } catch (error) {
-    const isSecretMissing = commandExitCode(error) == KEYCHAIN_SECRET_MISSING_EXIT_CODE;
+    const isSecretMissing = pickCommandExitCode(error) == KEYCHAIN_SECRET_MISSING_EXIT_CODE;
 
     if (isSecretMissing) {
       return null;
@@ -178,7 +178,7 @@ export async function getKeychainSecret(
 }
 
 export async function saveKeychainSecret(
-  runner: SecretRunner,
+  runner: KeychainRunner,
   account: string,
   secret: string,
 ): Promise<void> {

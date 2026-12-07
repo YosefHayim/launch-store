@@ -37,7 +37,7 @@ export interface IpaUploadRequest {
   ipaPath: string;
 }
 
-export interface UploadDependencies {
+export interface IpaUploadDependencies {
   fetchImpl?: typeof fetch;
   sleep?: (milliseconds: number) => Promise<void>;
   pollAttempts?: number;
@@ -57,7 +57,7 @@ export interface ProcessedBuild {
 export async function uploadIpa(
   client: AppleUploadClient,
   uploadRequest: IpaUploadRequest,
-  dependencies: UploadDependencies = {},
+  dependencies: IpaUploadDependencies = {},
 ): Promise<void> {
   const created = await client.request('POST', '/buildUploads', {
     data: {
@@ -125,7 +125,7 @@ export async function waitForBuild(
   appId: string,
   version: string,
   buildNumber: number,
-  dependencies: UploadDependencies = {},
+  dependencies: IpaUploadDependencies = {},
 ): Promise<ProcessedBuild> {
   const attempts = dependencies.pollAttempts ?? BUILD_POLL_ATTEMPTS;
   const interval = dependencies.pollIntervalMilliseconds ?? BUILD_POLL_INTERVAL_MILLISECONDS;

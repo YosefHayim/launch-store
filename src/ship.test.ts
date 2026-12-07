@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import type { AppleDocument, AppleReleaseClient } from './apple/client.ts';
-import type { SecretRunner } from './keychain.ts';
+import type { KeychainRunner } from './keychain.ts';
 import { ship } from './ship.ts';
 import type { CommandRunner } from './command-runner.ts';
 import type { LaunchSettings } from './launch-settings.ts';
@@ -120,7 +120,7 @@ test('ship builds, uploads, attaches the build, and submits iOS', async function
       return { stdout: '', stderr: '' };
     },
   };
-  const secrets: SecretRunner = {
+  const secrets: KeychainRunner = {
     async run(command, commandArguments) {
       assert.equal(command, 'security');
       // The first arg selects the keychain action.

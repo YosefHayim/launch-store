@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import type { SecretRunner } from '../keychain.ts';
+import type { KeychainRunner } from '../keychain.ts';
 import type { CommandRunner } from '../command-runner.ts';
 import { ensureSigning, type SigningClient } from './signing.ts';
 
@@ -43,7 +43,7 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
     },
   };
   const savedSecrets = new Map<string, string>();
-  const secrets: SecretRunner = {
+  const secrets: KeychainRunner = {
     async run(command, commandArguments) {
       assert.equal(command, 'security');
 

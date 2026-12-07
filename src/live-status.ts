@@ -15,7 +15,7 @@ export interface LiveStatus {
   android: PlayTrackStatus | null;
 }
 
-export interface LiveDependencies {
+export interface LiveStatusDependencies {
   appleCredentials?: AppleCredentials;
   appleFetch?: typeof fetch;
   loadServiceAccountKey?: (packageName: string) => Promise<string>;
@@ -24,7 +24,7 @@ export interface LiveDependencies {
 
 export async function getLiveStatus(
   settings: LaunchSettings,
-  dependencies: LiveDependencies = {},
+  dependencies: LiveStatusDependencies = {},
 ): Promise<LiveStatus> {
   let ios: AppleLiveStatus | null = null;
   let android: PlayTrackStatus | null = null;
@@ -48,7 +48,7 @@ export async function getLiveStatus(
 async function getAppleLiveStatus(
   bundleId: string,
   version: string,
-  dependencies: LiveDependencies,
+  dependencies: LiveStatusDependencies,
 ): Promise<AppleLiveStatus> {
   const client = await createAppleClient(dependencies.appleCredentials, dependencies.appleFetch);
   const app = await client.findApp(bundleId);
@@ -59,7 +59,7 @@ async function getAppleLiveStatus(
 async function getPlayLiveStatus(
   packageName: string,
   track: string,
-  dependencies: LiveDependencies,
+  dependencies: LiveStatusDependencies,
 ): Promise<PlayTrackStatus> {
   const loadServiceAccountKey = dependencies.loadServiceAccountKey ?? loadGoogleCredentials;
   const serviceAccountKey = await loadServiceAccountKey(packageName);

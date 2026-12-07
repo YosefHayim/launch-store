@@ -7,13 +7,13 @@ import {
 } from './apple/client.ts';
 import { ensureSigning, hasStoredIdentity } from './apple/signing.ts';
 import type { SigningAssets } from './apple/signing.ts';
-import { uploadIpa, waitForBuild, type UploadDependencies } from './apple/upload.ts';
+import { uploadIpa, waitForBuild, type IpaUploadDependencies } from './apple/upload.ts';
 import { compileAndroid, compileIos } from './build.ts';
-import { systemRunner } from './command-runner.ts';
+import { childProcessRunner } from './command-runner.ts';
 import type { CommandRunner } from './command-runner.ts';
 import { runDoctor, type DoctorCheck } from './doctor.ts';
 import { createPlayClient, releaseToPlay, type PlayEditClient } from './google-play.ts';
-import { loadGoogleCredentials, systemSecretRunner, type SecretRunner } from './keychain.ts';
+import { loadGoogleCredentials, macosKeychainRunner, type KeychainRunner } from './keychain.ts';
 import { loadLaunchHistory, saveLastShip } from './launch-history.ts';
 import { requireAndroidApp, requireIosApp } from './launch-settings.ts';
 import type {
@@ -39,14 +39,14 @@ export interface ShipConfirmation {
 
 export interface ShipDependencies {
   runner?: CommandRunner;
-  secrets?: SecretRunner;
+  secrets?: KeychainRunner;
   yes?: boolean;
   confirmation?: ShipConfirmation;
   appleCredentials?: AppleCredentials;
   appleClient?: AppleReleaseClient;
   loadServiceAccountKey?: (packageName: string) => Promise<string>;
   createPlayEditClient?: (serviceAccountKey: string) => PlayEditClient;
-  upload?: UploadDependencies;
+  upload?: IpaUploadDependencies;
   doctor?: (settings: LaunchSettings) => Promise<DoctorCheck[]>;
 }
 
@@ -70,7 +70,7 @@ export interface ShipPlan {
   manualBlockers: ManualBlocker[];
 }
 
-export interface PlanDependencies {
+export interface ShipPlanDependencies {
   doctor?: (settings: LaunchSettings) => Promise<DoctorCheck[]>;
   liveReader?: (settings: LaunchSettings) => Promise<LiveStatus>;
 }
@@ -84,7 +84,7 @@ interface ShippedIosRelease {
 export async function planShip(
   settings: LaunchSettings,
   platforms: readonly Platform[],
-  dependencies: PlanDependencies = {},
+  dependencies: ShipPlanDependencies = {},
 ): Promise<ShipPlan> {
   const runChecks = dependencies.doctor ?? runDoctor;
   const checks = await runChecks(settings);
@@ -165,7 +165,7 @@ function describeRolloutPercent(fraction: number | undefined): string {
 
 export async function ship(shipRequest: ShipRequest): Promise<ShipReport[]> {
   const dependencies = shipRequest.dependencies ?? {};
-  const runner = dependencies.runner ?? systemRunner;
+  const runner = dependencies.runner ?? childProcessRunner;
   const shipReports: ShipReport[] = [];
   let signing: SigningAssets | undefined;
 
@@ -232,7 +232,7 @@ async function shipIos(
   const client =
     dependencies.appleClient ?? (await createAppleClient(dependencies.appleCredentials));
   const appleApp = await client.findApp(app.bundleId);
-  const secrets = dependencies.secrets ?? systemSecretRunner;
+  const secrets = dependencies.secrets ?? macosKeychainRunner;
   const signingToReuse = await pickSigningToReuse(app.projectPath, secrets, existingSigning);
   const signing = await ensureSigning(
     client,
@@ -291,7 +291,7 @@ async function shipIos(
 /** Reuses the signing saved by the last ship when its identity is still in the keychain. */
 async function pickSigningToReuse(
   projectPath: string,
-  secrets: SecretRunner,
+  secrets: KeychainRunner,
   existingSigning: SigningAssets | undefined,
 ): Promise<SigningAssets | undefined> {
   const launchHistory = await loadLaunchHistory(projectPath);

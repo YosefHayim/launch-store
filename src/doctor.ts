@@ -4,18 +4,18 @@ import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { createAppleClient, type AppleClient, type AppleCredentials } from './apple/client.ts';
-import { systemRunner } from './command-runner.ts';
+import { childProcessRunner } from './command-runner.ts';
 import type { CommandRunner } from './command-runner.ts';
 import { loadAppleCredentials, loadGoogleCredentials } from './keychain.ts';
 import type { LaunchSettings } from './launch-settings.ts';
 import { pickErrorMessage, parseDocument, requireFields, pickString } from './unknown-fields.ts';
 
-export type CheckStatus = 'ok' | 'warn' | 'fail';
+export type DoctorCheckStatus = 'ok' | 'warn' | 'fail';
 
 export interface DoctorCheck {
   code: string;
   label: string;
-  status: CheckStatus;
+  status: DoctorCheckStatus;
   detail: string;
   manual?: boolean;
   url?: string;
@@ -39,7 +39,7 @@ export async function runDoctor(
   dependencies: DoctorDependencies = {},
 ): Promise<DoctorCheck[]> {
   const checks: DoctorCheck[] = [];
-  const runner = dependencies.runner ?? systemRunner;
+  const runner = dependencies.runner ?? childProcessRunner;
   const iosApp = settings.ios;
   const hasIosApp = iosApp != null;
 

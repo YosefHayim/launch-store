@@ -5,7 +5,7 @@ import {
   loadAppleCredentials,
   getKeychainSecret,
   saveKeychainSecret,
-  type SecretRunner,
+  type KeychainRunner,
 } from './keychain.ts';
 
 test('loadAppleCredentials uses complete environment variables', async function loadFromEnvironmentVariables(): Promise<void> {
@@ -31,7 +31,7 @@ test('loadAppleCredentials uses complete environment variables', async function 
 
 test('injected secret runners work without a macOS keychain', async function injected(): Promise<void> {
   const encoded = Buffer.from('secret', 'utf8').toString('base64');
-  const runner: SecretRunner = {
+  const runner: KeychainRunner = {
     async run(command, commandArguments) {
       assert.equal(command, 'security');
 

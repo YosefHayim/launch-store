@@ -8,9 +8,9 @@ import { join } from 'node:path';
 
 import {
   getKeychainSecret,
-  systemSecretRunner,
+  macosKeychainRunner,
   saveKeychainSecret,
-  type SecretRunner,
+  type KeychainRunner,
 } from '../keychain.ts';
 import type { CommandRunner } from '../command-runner.ts';
 import type { ProvisioningProfileRequest } from './client.ts';
@@ -47,7 +47,7 @@ export interface SigningTarget {
 
 export interface SigningDependencies {
   runner: CommandRunner;
-  secrets?: SecretRunner;
+  secrets?: KeychainRunner;
   homeDirectory?: string;
 }
 
@@ -67,7 +67,7 @@ export async function ensureSigning(
     return existing;
   }
 
-  const secrets = dependencies.secrets ?? systemSecretRunner;
+  const secrets = dependencies.secrets ?? macosKeychainRunner;
   const identityAccount = `ios:${signingTarget.bundleId}:identity`;
   const certificateName = `${signingTarget.appName} Launch Distribution`;
   const profileName = `${signingTarget.appName} Launch App Store`;
@@ -180,7 +180,7 @@ export async function ensureSigning(
 
 export async function hasStoredIdentity(
   account: string,
-  secrets: SecretRunner = systemSecretRunner,
+  secrets: KeychainRunner = macosKeychainRunner,
 ): Promise<boolean> {
   const storedIdentity = await getKeychainSecret(secrets, account);
   const hasIdentity = storedIdentity != null && storedIdentity.length > 0;
