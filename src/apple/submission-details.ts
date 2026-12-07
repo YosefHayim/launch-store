@@ -166,7 +166,7 @@ export interface SubmissionDetailsSettings {
 
 type CategoryIdsBySlot = { [slot in CategorySlot]: string | null };
 
-interface AppInfoSnapshot {
+export interface AppInfoSnapshot {
   id: string;
   isEditable: boolean;
   ageRatingDeclarationId: string | null;
@@ -234,7 +234,7 @@ async function planSubmissionDetails(
   );
   const versionChanges = listVersionChanges(editableVersion, iosApp.version);
   const changes = [...versionChanges, ...ageRatingChanges, ...categoryChanges, ...reviewChanges];
-  const manualBlockers = listSubmissionBlockers(
+  const manualBlockers = listVersionEditBlockers(
     editableVersion,
     appInfo,
     iosApp.version,
@@ -691,7 +691,10 @@ function hideSecret(secret: string | null): string | null {
   return HIDDEN_SECRET;
 }
 
-function listVersionChanges(editableVersion: AppleResource | null, version: string): StoreChange[] {
+export function listVersionChanges(
+  editableVersion: AppleResource | null,
+  version: string,
+): StoreChange[] {
   const hasNoVersion = editableVersion == null;
 
   if (hasNoVersion) {
@@ -701,7 +704,7 @@ function listVersionChanges(editableVersion: AppleResource | null, version: stri
   return [];
 }
 
-function listSubmissionBlockers(
+export function listVersionEditBlockers(
   editableVersion: AppleResource | null,
   appInfo: AppInfoSnapshot,
   version: string,
@@ -740,7 +743,7 @@ function listSubmissionBlockers(
         code: 'APPLE_VERSION_LOCKED',
         store: 'apple',
         label: 'The version is locked',
-        detail: `Version ${version} is ${String(versionState)}. Submission details can change only while the version is being prepared or after a rejection.`,
+        detail: `Version ${version} is ${String(versionState)}. Store details can change only while the version is being prepared or after a rejection.`,
         url: 'https://appstoreconnect.apple.com/apps',
         source: 'https://developer.apple.com/documentation/appstoreconnectapi/appstoreversionstate',
       },
@@ -751,7 +754,7 @@ function listSubmissionBlockers(
 }
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-appinfos */
-async function getAppInfoSnapshot(
+export async function getAppInfoSnapshot(
   client: AppleReleaseClient,
   appId: string,
 ): Promise<AppInfoSnapshot> {
@@ -902,7 +905,7 @@ async function findReviewDetail(
   }
 }
 
-async function getVersionIdToEdit(
+export async function getVersionIdToEdit(
   client: AppleReleaseClient,
   appId: string,
   editableVersion: AppleResource | null,
@@ -929,7 +932,7 @@ async function getVersionIdToEdit(
   );
 }
 
-function requireEditableAppInfo(appInfo: AppInfoSnapshot): void {
+export function requireEditableAppInfo(appInfo: AppInfoSnapshot): void {
   if (!appInfo.isEditable) {
     throw new Error(
       'App Store Connect has no editable app info. Create a new version, then run launch sync again.',

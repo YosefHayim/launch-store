@@ -21,6 +21,9 @@ const storeAccess: StoreAccess = {
   async loadDemoAccountPassword() {
     return null;
   },
+  async getPlayStoreListingClient() {
+    throw new Error('Play is not used in this test.');
+  },
 };
 
 function createFakeSurface(): FakeSurface {

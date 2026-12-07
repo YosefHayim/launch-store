@@ -7,6 +7,8 @@ import {
   parseSubmissionDetails,
   type SubmissionDetailsSettings,
 } from '#src/apple/submission-details';
+import { parseAppleStoreListing, type AppleStoreListing } from '#src/apple/store-listing';
+import { parsePlayStoreListing, type PlayStoreListing } from '#src/google-play/play-store-listing';
 import { requireFields, requireString } from '#src/unknown-fields';
 
 export type Platform = 'ios' | 'android';
@@ -22,6 +24,7 @@ export interface IosAppSettings {
   projectPath: string;
   releaseType?: AppReleaseType;
   submissionDetails?: SubmissionDetailsSettings;
+  listing?: AppleStoreListing;
 }
 
 export interface AndroidAppSettings {
@@ -33,6 +36,7 @@ export interface AndroidAppSettings {
   projectPath: string;
   releaseNotes?: Record<string, string>;
   rolloutFraction?: number;
+  listing?: PlayStoreListing;
 }
 
 export interface LaunchSettings {
@@ -119,6 +123,13 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
     iosApp.submissionDetails = submissionDetails;
   }
 
+  const storeListing = parseAppleStoreListing(fields['listing']);
+  const hasStoreListing = storeListing != null;
+
+  if (hasStoreListing) {
+    iosApp.listing = storeListing;
+  }
+
   return iosApp;
 }
 
@@ -150,6 +161,13 @@ function parseAndroidAppSettings(candidate: unknown): AndroidAppSettings | null 
 
   if (hasRolloutFraction) {
     androidApp.rolloutFraction = rolloutFraction;
+  }
+
+  const storeListing = parsePlayStoreListing(fields['listing']);
+  const hasStoreListing = storeListing != null;
+
+  if (hasStoreListing) {
+    androidApp.listing = storeListing;
   }
 
   return androidApp;
@@ -278,6 +296,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
       lines.push(`    submissionDetails: ${JSON.stringify(submissionDetails)},`);
     }
 
+    const iosStoreListing = iosApp.listing;
+    const hasIosStoreListing = iosStoreListing != null;
+
+    if (hasIosStoreListing) {
+      lines.push(`    listing: ${JSON.stringify(iosStoreListing)},`);
+    }
+
     lines.push('  },');
   }
 
@@ -307,6 +332,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
 
     if (hasRolloutFraction) {
       lines.push(`    rolloutFraction: ${rolloutFraction},`);
+    }
+
+    const androidStoreListing = androidApp.listing;
+    const hasAndroidStoreListing = androidStoreListing != null;
+
+    if (hasAndroidStoreListing) {
+      lines.push(`    listing: ${JSON.stringify(androidStoreListing)},`);
     }
 
     lines.push('  },');

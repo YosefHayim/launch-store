@@ -125,3 +125,35 @@ test('createLaunchSettingsFileCode includes the Android version code', function 
   assert.ok(settingsFileCode.includes('versionCode: 7'));
   assert.ok(settingsFileCode.includes('defineConfig'));
 });
+
+test('createLaunchSettingsFileCode keeps the store listing of both apps', function createListingSettingsFileCode(): void {
+  const settingsFileCode = createLaunchSettingsFileCode(
+    defineConfig({
+      name: 'Demo',
+      projectPath: '.',
+      ios: {
+        name: 'Demo',
+        bundleId: 'com.demo.app',
+        version: '1.0.0',
+        buildNumber: 1,
+        scheme: 'Demo',
+        projectPath: '.',
+        listing: { 'en-US': { appInfo: { subtitle: 'Calm puzzles' } } },
+      },
+      android: {
+        name: 'Demo',
+        packageName: 'com.demo.app',
+        version: '1.0.0',
+        versionCode: 7,
+        track: 'internal',
+        projectPath: '.',
+        listing: { 'en-US': { title: 'Demo Puzzle' } },
+      },
+    }),
+  );
+
+  assert.ok(
+    settingsFileCode.includes('listing: {"en-US":{"appInfo":{"subtitle":"Calm puzzles"}}},'),
+  );
+  assert.ok(settingsFileCode.includes('listing: {"en-US":{"title":"Demo Puzzle"}},'));
+});

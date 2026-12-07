@@ -72,6 +72,23 @@ export type {
   ReviewContact,
   SubmissionDetailsSettings,
 } from '#src/apple/submission-details';
+export { appleStoreListingSurface, parseAppleStoreListing } from '#src/apple/store-listing';
+export type {
+  AppInfoListing,
+  AppleLocaleListing,
+  AppleStoreListing,
+  AppStoreVersionListing,
+} from '#src/apple/store-listing';
+export {
+  createPlayStoreListingClient,
+  parsePlayStoreListing,
+  playStoreListingSurface,
+} from '#src/google-play/play-store-listing';
+export type {
+  PlayListing,
+  PlayStoreListing,
+  PlayStoreListingClient,
+} from '#src/google-play/play-store-listing';
 export { confirmChange } from '#src/confirm-change';
 export type { ChangeApproval, ChangeConfirmation } from '#src/confirm-change';
 export { loadDemoAccountPassword } from '#src/keychain';

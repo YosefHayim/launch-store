@@ -69,3 +69,37 @@ export function requireString(
 
   return candidate;
 }
+
+/** Reads an object whose only fields are the allowed names, each a non-empty string. */
+export function requireStringFields<FieldName extends string>(
+  candidate: unknown,
+  allowedFields: readonly FieldName[],
+  label: string,
+): Partial<Record<FieldName, string>> {
+  const fields = requireFields(candidate, label);
+  const allowedNames: readonly string[] = allowedFields;
+  const filteringUnknownNames = Object.keys(fields).filter(function isUnknownName(name) {
+    return !allowedNames.includes(name);
+  });
+  const hasUnknownNames = filteringUnknownNames.length > 0;
+
+  if (hasUnknownNames) {
+    throw new Error(
+      `${label} has unknown fields: ${filteringUnknownNames.join(', ')}. Use ${allowedNames.join(', ')}.`,
+    );
+  }
+
+  const stringFields: Partial<Record<FieldName, string>> = {};
+
+  for (const fieldName of allowedFields) {
+    const isMissing = fields[fieldName] == null;
+
+    if (isMissing) {
+      continue;
+    }
+
+    stringFields[fieldName] = requireString(fields, fieldName, `${label}.${fieldName}`);
+  }
+
+  return stringFields;
+}

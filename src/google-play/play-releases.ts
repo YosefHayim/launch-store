@@ -3,7 +3,7 @@
 import { createReadStream } from 'node:fs';
 import type { ReadStream } from 'node:fs';
 
-import { androidpublisher, auth } from '@googleapis/androidpublisher';
+import { androidpublisher, auth, type androidpublisher_v3 } from '@googleapis/androidpublisher';
 
 import type { AndroidAppSettings } from '#src/settings/launch-settings';
 import { parseDocument, requireFields, pickString } from '#src/unknown-fields';
@@ -93,13 +93,21 @@ export interface PlayEditClient {
   };
 }
 
-export function createPlayClient(serviceAccountKey: string): PlayEditClient {
+/** The official Android Publisher SDK, signed in with the Play service account. */
+export function createAndroidPublisher(
+  serviceAccountKey: string,
+): androidpublisher_v3.Androidpublisher {
   const credentials = parseServiceAccountKey(serviceAccountKey);
   const googleAuth = new auth.GoogleAuth({
     credentials,
     scopes: ['https://www.googleapis.com/auth/androidpublisher'],
   });
-  const client = androidpublisher({ version: 'v3', auth: googleAuth });
+
+  return androidpublisher({ version: 'v3', auth: googleAuth });
+}
+
+export function createPlayClient(serviceAccountKey: string): PlayEditClient {
+  const client = createAndroidPublisher(serviceAccountKey);
 
   // Adapt overloaded SDK methods to the one call shape this CLI uses.
   return {
@@ -225,7 +233,7 @@ function pickNextPlayStatus(
   return 'completed';
 }
 
-function requireEditId(edit: { data: { id?: string | null } }): string {
+export function requireEditId(edit: { data: { id?: string | null } }): string {
   const editId = edit.data.id;
   const hasNoEditId = editId == null;
 

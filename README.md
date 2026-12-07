@@ -16,6 +16,8 @@ launch rollout status   # read live phased-release or Play track state
 launch rollout hold     # pause an Apple phased release or halt a Play rollout
 launch rollout resume   # resume a paused or halted rollout
 launch rollout schedule # start Apple's seven-day phased release
+launch plan     # read-only diff of store details against launch.config.ts
+launch sync     # apply that diff (store listing text, review details)
 ```
 
 `ship` takes a release from source to testers: TestFlight on iOS, the internal track on Android. `release` publishes that same build: it submits the processed iOS build for App Review and promotes the Play version code from internal to the configured track.
@@ -42,7 +44,7 @@ launch rollout schedule --platform ios --yes
 
 `--json` emits `{ "schemaVersion": 1, ... }`. Exit codes are `0` for success, `1` for runtime or preflight failure, and `2` for usage errors. `--live` opens a transient Play edit for the read but never validates or commits it.
 
-`rollout` is the first added workflow root. Still to add one workflow family at a time: `testflight`, `listing`, and `catalog`. There is no root per store endpoint.
+`rollout` is the first added workflow root. `plan` and `sync` keep store details in line with `launch.config.ts`: Apple review details and store listing text (app name, subtitle, description, keywords, what's new, URLs per locale), and Play listing text (title, short and full description, video per language). Apple listing changes apply only while the app and version can still be edited; Play changes go into one edit committed with `ERROR_IF_IN_REVIEW`. Still to add one workflow family at a time: `testflight` and `catalog`. There is no root per store endpoint.
 
 ## What still needs the store UI
 
@@ -76,6 +78,12 @@ export default defineConfig({
     scheme: 'Demo',
     projectPath: '.',
     releaseType: 'afterApproval',
+    listing: {
+      'en-US': {
+        appInfo: { name: 'Demo', subtitle: 'Calm puzzles' },
+        appStoreVersion: { description: 'A calm puzzle game.', keywords: 'puzzle,calm' },
+      },
+    },
   },
   android: {
     name: 'Demo',
@@ -86,11 +94,14 @@ export default defineConfig({
     projectPath: '.',
     releaseNotes: { 'en-US': 'Faster startup.' },
     rolloutFraction: 0.1,
+    listing: {
+      'en-US': { title: 'Demo', shortDescription: 'Calm puzzles', fullDescription: 'A calm puzzle game.' },
+    },
   },
 });
 ```
 
-`releaseType`, `releaseNotes`, and `rolloutFraction` are optional. Omit `rolloutFraction` for a full rollout; omit `releaseNotes` if the listing already has them.
+`releaseType`, `releaseNotes`, `rolloutFraction`, and `listing` are optional. `listing` sets only the fields you write; fields you leave out keep their store value. Adding a new Apple locale needs its `appInfo.name`. Omit `rolloutFraction` for a full rollout; omit `releaseNotes` if the listing already has them.
 
 Node 24 executes this TypeScript file directly. There is no `jiti`, `tsx`, or schema runtime.
 
@@ -148,7 +159,7 @@ Included:
 
 Not included:
 
-- Game Center, subscriptions, offers, reports, screenshots, MCP, cloud builds, EAS migration, provider registry
+- Game Center, subscriptions, offers, reports, screenshots (coming next), MCP, cloud builds, EAS migration, provider registry
 - Backwards compatibility with the old 60-command CLI
 - Windows/Linux keychain support; use environment variables there
 

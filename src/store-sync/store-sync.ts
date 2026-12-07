@@ -1,8 +1,10 @@
 // launch plan and launch sync: compare every store surface with launch.config.ts,
 // then apply the differences after one confirmation.
 
+import { appleStoreListingSurface } from '#src/apple/store-listing';
 import { submissionDetailsSurface } from '#src/apple/submission-details';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
+import { playStoreListingSurface } from '#src/google-play/play-store-listing';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import {
   createStoreAccess,
@@ -11,7 +13,11 @@ import {
   type SurfacePlan,
 } from '#src/store-sync/store-surface';
 
-export const storeSurfaces: StoreSurface[] = [submissionDetailsSurface];
+export const storeSurfaces: StoreSurface[] = [
+  submissionDetailsSurface,
+  appleStoreListingSurface,
+  playStoreListingSurface,
+];
 
 export interface LaunchPlanDependencies {
   storeAccess?: StoreAccess;

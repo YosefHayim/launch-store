@@ -7,7 +7,16 @@ import {
   type AppleCredentials,
   type AppleReleaseClient,
 } from '#src/apple/client';
-import { loadDemoAccountPassword, macosKeychainRunner, type KeychainRunner } from '#src/keychain';
+import {
+  createPlayStoreListingClient,
+  type PlayStoreListingClient,
+} from '#src/google-play/play-store-listing';
+import {
+  loadDemoAccountPassword,
+  loadGoogleCredentials,
+  macosKeychainRunner,
+  type KeychainRunner,
+} from '#src/keychain';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { ManualBlocker } from '#src/preflight/manual-blockers';
 
@@ -32,6 +41,7 @@ export interface SurfacePlan {
 export interface StoreAccess {
   getAppleClient(): Promise<AppleReleaseClient>;
   loadDemoAccountPassword(bundleId: string): Promise<string | null>;
+  getPlayStoreListingClient(packageName: string): Promise<PlayStoreListingClient>;
 }
 
 export interface StoreSurface {
@@ -69,6 +79,11 @@ export function createStoreAccess(dependencies: StoreAccessDependencies = {}): S
     },
     loadDemoAccountPassword(bundleId) {
       return loadDemoAccountPassword(bundleId, secrets);
+    },
+    async getPlayStoreListingClient(packageName) {
+      const serviceAccountKey = await loadGoogleCredentials(packageName, secrets);
+
+      return createPlayStoreListingClient(serviceAccountKey);
     },
   };
 }

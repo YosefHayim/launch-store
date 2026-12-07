@@ -175,6 +175,9 @@ function createFakeStoreAccess(
     async loadDemoAccountPassword() {
       return demoAccountPassword;
     },
+    async getPlayStoreListingClient() {
+      throw new Error('Play is not used in this test.');
+    },
   };
 }
 
