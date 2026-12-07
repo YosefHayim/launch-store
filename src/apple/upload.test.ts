@@ -21,36 +21,34 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
       const isUploadCreation = method == 'POST' && path == '/buildUploads';
 
       if (isUploadCreation) {
-        return { data: [{ id: 'build-upload', attributes: {} }] };
+        return { data: { id: 'build-upload', attributes: {} } };
       }
 
       const isFileReservation = method == 'POST' && path == '/buildUploadFiles';
 
       if (isFileReservation) {
         return {
-          data: [
-            {
-              id: 'build-file',
-              attributes: {
-                uploadOperations: [
-                  {
-                    url: 'https://upload.example/one',
-                    method: 'PUT',
-                    offset: 0,
-                    length: 5,
-                    requestHeaders: [{ name: 'x-part', value: 'one' }],
-                  },
-                  {
-                    url: 'https://upload.example/two',
-                    method: 'PUT',
-                    offset: 5,
-                    length: 6,
-                    requestHeaders: [],
-                  },
-                ],
-              },
+          data: {
+            id: 'build-file',
+            attributes: {
+              uploadOperations: [
+                {
+                  url: 'https://upload.example/one',
+                  method: 'PUT',
+                  offset: 0,
+                  length: 5,
+                  requestHeaders: [{ name: 'x-part', value: 'one' }],
+                },
+                {
+                  url: 'https://upload.example/two',
+                  method: 'PUT',
+                  offset: 5,
+                  length: 6,
+                  requestHeaders: [],
+                },
+              ],
             },
-          ],
+          },
         };
       }
 

@@ -150,7 +150,7 @@ test('ensureVersion creates a version and attaches the processed build', async f
       const isVersionCreation = method == 'POST' && url.endsWith('/appStoreVersions');
 
       if (isVersionCreation) {
-        return createDocumentReply({ data: [{ id: 'version-1', attributes: {} }] });
+        return createDocumentReply({ data: { id: 'version-1', attributes: {} } });
       }
 
       return new Response(null, { status: 204 });
@@ -220,7 +220,7 @@ test('submitForReview creates a submission and submits it', async function submi
       const isReviewSubmissionCreation = url.endsWith('/reviewSubmissions');
 
       if (isReviewSubmissionCreation) {
-        return createDocumentReply({ data: [{ id: 'submission-1', attributes: {} }] });
+        return createDocumentReply({ data: { id: 'submission-1', attributes: {} } });
       }
 
       return new Response(null, { status: 204 });
@@ -254,7 +254,7 @@ test('phased release endpoints post, patch, and read documented shapes', async f
 
       if (isPhasedReleaseCreation) {
         return createDocumentReply({
-          data: [{ id: 'phased-1', attributes: { phasedReleaseState: 'INACTIVE' } }],
+          data: { id: 'phased-1', attributes: { phasedReleaseState: 'INACTIVE' } },
         });
       }
 

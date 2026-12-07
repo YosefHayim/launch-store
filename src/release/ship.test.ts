@@ -38,25 +38,23 @@ test('ship builds and uploads iOS to TestFlight without submitting for review', 
     async request(_method: string, path: string): Promise<AppleDocument> {
       switch (path) {
         case '/buildUploads':
-          return { data: [{ id: 'upload-1', attributes: {} }] };
+          return { data: { id: 'upload-1', attributes: {} } };
         case '/buildUploadFiles':
           return {
-            data: [
-              {
-                id: 'file-1',
-                attributes: {
-                  uploadOperations: [
-                    {
-                      url: 'https://upload.example/ipa',
-                      method: 'PUT',
-                      offset: 0,
-                      length: 3,
-                      requestHeaders: [],
-                    },
-                  ],
-                },
+            data: {
+              id: 'file-1',
+              attributes: {
+                uploadOperations: [
+                  {
+                    url: 'https://upload.example/ipa',
+                    method: 'PUT',
+                    offset: 0,
+                    length: 3,
+                    requestHeaders: [],
+                  },
+                ],
               },
-            ],
+            },
           };
         default:
           return { data: [] };

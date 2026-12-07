@@ -622,9 +622,10 @@ export function pickResources(document: AppleDocument): AppleResource[] {
   return listed.map(parseResource);
 }
 
+/** @see https://jsonapi.org/format/#crud-creating-responses-201 */
 export function pickCreatedResource(document: AppleDocument): AppleResource {
-  // Create responses put the new resource first in the JSON:API data array.
-  const created = pickResources(document)[0];
+  // A create response holds the new resource as the single JSON:API data object.
+  const created = pickSingleResource(document);
   const hasCreatedResource = created != null;
 
   if (!hasCreatedResource) {
