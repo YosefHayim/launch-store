@@ -5,6 +5,7 @@ import { appleScreenshotsSurface } from '#src/apple/app-screenshots';
 import { appleTestersSurface } from '#src/apple/beta-testers';
 import { appleInAppPurchasesSurface } from '#src/apple/in-app-purchases';
 import { appleSubscriptionsSurface } from '#src/apple/subscriptions';
+import { appleOfferCodesSurface } from '#src/apple/offer-codes';
 import { appleAppPriceSurface } from '#src/apple/prices';
 import { appleCountriesSurface } from '#src/apple/app-availability';
 import { appleAccessibilitySurface } from '#src/apple/accessibility-declarations';
@@ -35,6 +36,7 @@ export const storeSurfaces: StoreSurface[] = [
   appleTestersSurface,
   appleInAppPurchasesSurface,
   appleSubscriptionsSurface,
+  appleOfferCodesSurface,
   appleAppPriceSurface,
   appleCountriesSurface,
   appleAccessibilitySurface,

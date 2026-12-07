@@ -100,13 +100,19 @@ export type {
   InAppPurchaseType,
 } from '#src/apple/in-app-purchases';
 export { appleSubscriptionsSurface, parseAppleSubscriptionGroups } from '#src/apple/subscriptions';
+export { appleOfferCodesSurface } from '#src/apple/offer-codes';
 export type {
   AppleSubscription,
   AppleSubscriptionGroup,
   AppleSubscriptionGroups,
+  CustomOfferCode,
   IntroductoryOffer,
   IntroductoryOfferDuration,
   IntroductoryOfferMode,
+  OfferCodeCustomerEligibility,
+  OfferCodeEligibility,
+  SubscriptionOfferCode,
+  SubscriptionOfferCodes,
   SubscriptionGroupLocalization,
   SubscriptionLocalization,
   SubscriptionPeriod,

@@ -2,7 +2,8 @@
 // reference name, the group's display names and its subscriptions, each with a
 // period, localizations, one base price, and an optional introductory offer. Launch
 // creates what is missing and updates names and prices. It never deletes anything,
-// and it never edits an introductory offer, because Apple does not allow that.
+// and it never edits an introductory offer, because Apple does not allow that. Offer
+// codes are read here with their subscription and synced by offer-codes.ts.
 
 import {
   findIncludedCustomerPrice,
@@ -42,9 +43,26 @@ const SUBSCRIPTION_FIELDS = [
   'localizations',
   'price',
   'introductoryOffer',
+  'offerCodes',
 ] as const;
 const LOCALIZATION_FIELDS = ['name', 'description'] as const;
 const OFFER_FIELDS = ['mode', 'duration', 'periods', 'amount'] as const;
+const OFFER_CODE_FIELDS = [
+  'customerEligibilities',
+  'offerEligibility',
+  'mode',
+  'duration',
+  'periods',
+  'amount',
+  'customCodes',
+] as const;
+const CUSTOM_CODE_FIELDS = ['count', 'expires'] as const;
+
+/** @see https://developer.apple.com/documentation/appstoreconnectapi/subscriptioncustomereligibility */
+const CUSTOMER_ELIGIBILITIES = ['NEW', 'EXISTING', 'EXPIRED'] as const;
+
+/** @see https://developer.apple.com/documentation/appstoreconnectapi/subscriptionoffereligibility */
+const OFFER_CODE_ELIGIBILITIES = ['STACK_WITH_INTRO_OFFERS', 'REPLACE_INTRO_OFFERS'] as const;
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/subscription/attributes-data.dictionary */
 const SUBSCRIPTION_PERIODS = [
@@ -80,6 +98,8 @@ const PRICE_POINTS_PAGE_SIZE = 8000;
 export type SubscriptionPeriod = (typeof SUBSCRIPTION_PERIODS)[number];
 export type IntroductoryOfferMode = (typeof OFFER_MODES)[number];
 export type IntroductoryOfferDuration = (typeof OFFER_DURATIONS)[number];
+export type OfferCodeCustomerEligibility = (typeof CUSTOMER_ELIGIBILITIES)[number];
+export type OfferCodeEligibility = (typeof OFFER_CODE_ELIGIBILITIES)[number];
 
 /** The group name buyers see in one locale. */
 export interface SubscriptionGroupLocalization {
@@ -100,12 +120,32 @@ export interface IntroductoryOffer {
   amount: string | null;
 }
 
+/** A code buyers type to redeem an offer; expires is a YYYY-MM-DD date, or null for no end. */
+export interface CustomOfferCode {
+  count: number;
+  expires: string | null;
+}
+
+/**
+ * An offer buyers redeem with a code: the terms of an introductory offer, who may redeem
+ * it, and the custom codes that redeem it.
+ */
+export interface SubscriptionOfferCode extends IntroductoryOffer {
+  customerEligibilities: OfferCodeCustomerEligibility[];
+  offerEligibility: OfferCodeEligibility;
+  customCodes: Record<string, CustomOfferCode> | null;
+}
+
+/** Offer codes per offer name. */
+export type SubscriptionOfferCodes = Record<string, SubscriptionOfferCode>;
+
 export interface AppleSubscription {
   referenceName: string;
   period: SubscriptionPeriod;
   localizations: Record<string, SubscriptionLocalization>;
   price: ApplePrice;
   introductoryOffer: IntroductoryOffer | null;
+  offerCodes?: SubscriptionOfferCodes;
 }
 
 export interface AppleSubscriptionGroup {
@@ -128,8 +168,8 @@ interface LiveSubscriptionSummary {
   period: string | null;
 }
 
-/** The terms of an introductory offer as App Store Connect has them. */
-interface OfferTerms {
+/** The terms of an introductory offer or offer code as App Store Connect has them. */
+export interface OfferTerms {
   mode: string | null;
   duration: string | null;
   periods: number | null;
@@ -170,7 +210,7 @@ interface GroupUpsert {
 }
 
 /** One territory's price point that equals the base price. */
-interface EqualPricePoint {
+export interface EqualPricePoint {
   territory: string;
   pricePointId: string;
 }
@@ -270,8 +310,21 @@ function parseSubscription(candidate: unknown, label: string): AppleSubscription
     subscriptionFields['introductoryOffer'],
     `${label}.introductoryOffer`,
   );
+  const subscription: AppleSubscription = {
+    referenceName,
+    period,
+    localizations,
+    price,
+    introductoryOffer,
+  };
+  const offerCodes = parseOfferCodes(subscriptionFields['offerCodes'], `${label}.offerCodes`);
+  const hasOfferCodes = offerCodes != null;
 
-  return { referenceName, period, localizations, price, introductoryOffer };
+  if (hasOfferCodes) {
+    subscription.offerCodes = offerCodes;
+  }
+
+  return subscription;
 }
 
 function parseIntroductoryOffer(candidate: unknown, label: string): IntroductoryOffer | null {
@@ -282,6 +335,12 @@ function parseIntroductoryOffer(candidate: unknown, label: string): Introductory
   }
 
   const offerFields = requireKnownFields(candidate, OFFER_FIELDS, label);
+
+  return parseOfferTerms(offerFields, label);
+}
+
+/** The mode, duration, period count and amount that introductory offers and offer codes share. */
+function parseOfferTerms(offerFields: Record<string, unknown>, label: string): IntroductoryOffer {
   const mode = requireChoice(offerFields['mode'], OFFER_MODES, `${label}.mode`);
   const duration = requireChoice(offerFields['duration'], OFFER_DURATIONS, `${label}.duration`);
   const periods = offerFields['periods'];
@@ -305,6 +364,104 @@ function parseIntroductoryOffer(candidate: unknown, label: string): Introductory
   }
 
   return { mode, duration, periods: Number(periods), amount };
+}
+
+function parseOfferCodes(candidate: unknown, label: string): SubscriptionOfferCodes | null {
+  const isMissing = candidate == null;
+
+  if (isMissing) {
+    return null;
+  }
+
+  const offerCodesByName = requireFields(candidate, label);
+  const offerCodes: SubscriptionOfferCodes = {};
+
+  for (const [offerName, offerCodeCandidate] of Object.entries(offerCodesByName)) {
+    const offerCodeLabel = `${label}.${offerName}`;
+    const offerCodeFields = requireKnownFields(
+      offerCodeCandidate,
+      OFFER_CODE_FIELDS,
+      offerCodeLabel,
+    );
+    const eligibilitiesLabel = `${offerCodeLabel}.customerEligibilities`;
+    const eligibilityCandidates = offerCodeFields['customerEligibilities'];
+    const hasEligibilities =
+      Array.isArray(eligibilityCandidates) && eligibilityCandidates.length > 0;
+
+    if (!hasEligibilities) {
+      throw new Error(`${eligibilitiesLabel} must list NEW, EXISTING, or EXPIRED buyers.`);
+    }
+
+    const customerEligibilities = eligibilityCandidates.map(function requireCustomerEligibility(
+      eligibilityCandidate: unknown,
+    ) {
+      return requireChoice(eligibilityCandidate, CUSTOMER_ELIGIBILITIES, eligibilitiesLabel);
+    });
+    const offerEligibility = requireChoice(
+      offerCodeFields['offerEligibility'],
+      OFFER_CODE_ELIGIBILITIES,
+      `${offerCodeLabel}.offerEligibility`,
+    );
+
+    offerCodes[offerName] = {
+      ...parseOfferTerms(offerCodeFields, offerCodeLabel),
+      customerEligibilities,
+      offerEligibility,
+      customCodes: parseCustomOfferCodes(
+        offerCodeFields['customCodes'],
+        `${offerCodeLabel}.customCodes`,
+      ),
+    };
+  }
+
+  return offerCodes;
+}
+
+function parseCustomOfferCodes(
+  candidate: unknown,
+  label: string,
+): Record<string, CustomOfferCode> | null {
+  const isMissing = candidate == null;
+
+  if (isMissing) {
+    return null;
+  }
+
+  const customCodesByCode = requireFields(candidate, label);
+  const customCodes: Record<string, CustomOfferCode> = {};
+
+  for (const [customCode, customCodeCandidate] of Object.entries(customCodesByCode)) {
+    const customCodeLabel = `${label}.${customCode}`;
+    const customCodeFields = requireKnownFields(
+      customCodeCandidate,
+      CUSTOM_CODE_FIELDS,
+      customCodeLabel,
+    );
+    const count = customCodeFields['count'];
+    const isWholeCount = Number.isInteger(count) && Number(count) > 0;
+
+    if (!isWholeCount) {
+      throw new Error(`${customCodeLabel}.count must be a whole number above 0.`);
+    }
+
+    let expires: string | null = null;
+    const hasExpires = customCodeFields['expires'] != null;
+
+    if (hasExpires) {
+      expires = requireString(customCodeFields, 'expires', `${customCodeLabel}.expires`);
+    }
+
+    // A calendar date such as 2027-01-31.
+    const isCalendarDate = expires == null || /^\d{4}-\d{2}-\d{2}$/.test(expires);
+
+    if (!isCalendarDate) {
+      throw new Error(`${customCodeLabel}.expires must be a date such as 2027-01-31.`);
+    }
+
+    customCodes[customCode] = { count: Number(count), expires };
+  }
+
+  return customCodes;
 }
 
 function requirePriceAmount(fields: Record<string, unknown>, label: string): string {
@@ -762,7 +919,7 @@ function listSubscriptionChanges(
 }
 
 /** Offer terms as one line, such as "FREE_TRIAL ONE_WEEK x1" or "PAY_AS_YOU_GO ONE_MONTH x3 at 0.99". */
-function createOfferTermsLabel(offerTerms: OfferTerms | null): string {
+export function createOfferTermsLabel(offerTerms: OfferTerms | null): string {
   const hasNoOfferTerms = offerTerms == null;
 
   if (hasNoOfferTerms) {
@@ -1009,7 +1166,7 @@ async function listNewOfferPrices(
  * Apple sells at fixed price tiers, so the amount must equal one tier of the territory.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-subscriptions-_id_-pricepoints
  */
-async function findPricePointId(
+export async function findPricePointId(
   client: AppleReleaseClient,
   subscriptionId: string,
   label: string,
@@ -1041,7 +1198,7 @@ async function findPricePointId(
  * The base price point and the price points Apple sets as equal in every other territory.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-subscriptionpricepoints-_id_-equalizations
  */
-async function listEqualPricePoints(
+export async function listEqualPricePoints(
   client: AppleReleaseClient,
   baseTerritory: string,
   basePricePointId: string,
