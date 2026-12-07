@@ -47,7 +47,7 @@ export interface ApplePhasedRelease {
   state: string | null;
 }
 
-export type PhasedReleaseChange = 'PAUSED' | 'ACTIVE';
+export type PhasedReleaseChange = 'PAUSED' | 'ACTIVE' | 'COMPLETE';
 
 export interface AppleClientDependencies {
   fetchImpl?: typeof fetch;

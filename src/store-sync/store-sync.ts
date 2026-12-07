@@ -6,6 +6,7 @@ import { appleStoreListingSurface } from '#src/apple/store-listing';
 import { submissionDetailsSurface } from '#src/apple/submission-details';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
 import { playStoreImagesSurface } from '#src/google-play/play-store-images';
+import { playDataSafetySurface } from '#src/google-play/play-data-safety';
 import { playStoreListingSurface } from '#src/google-play/play-store-listing';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import {
@@ -21,6 +22,7 @@ export const storeSurfaces: StoreSurface[] = [
   appleScreenshotsSurface,
   playStoreListingSurface,
   playStoreImagesSurface,
+  playDataSafetySurface,
 ];
 
 export interface LaunchPlanDependencies {

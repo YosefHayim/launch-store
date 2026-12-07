@@ -26,7 +26,7 @@ import {
 import { pickUploadOperations, putUploadParts } from '#src/apple/upload';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import {
-  getImageFileHash,
+  getFileHash,
   listImageGroupChanges,
   parseImageFilesByLanguage,
   type ImageFilesByLanguage,
@@ -209,7 +209,7 @@ function listPlannedScreenshotGroups(
       const filePaths = configuredPaths.map(function resolveFromProject(configuredPath) {
         return resolve(projectPath, configuredPath);
       });
-      const imageHashes = await Promise.all(filePaths.map(getImageFileHash));
+      const imageHashes = await Promise.all(filePaths.map(getFileHash));
 
       return { locale, placementGroup, filePaths, imageHashes };
     });

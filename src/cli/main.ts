@@ -33,6 +33,7 @@ interface Flags {
   settingsPath?: string;
   platform?: Platform;
   versionCode?: string;
+  fromTrack?: string;
   yes: boolean;
   isAgentReportRequested: boolean;
   live: boolean;
@@ -137,6 +138,7 @@ export async function runCli(
         settingsPath: flags.settingsPath,
         platform: flags.platform,
         versionCode: flags.versionCode,
+        fromTrack: flags.fromTrack,
       });
 
       return;
@@ -196,10 +198,11 @@ function parseRolloutAction(actionToken: string | undefined): RolloutAction {
     case 'status':
     case 'hold':
     case 'resume':
+    case 'complete':
     case 'schedule':
       return actionToken;
     default:
-      throw usageError('rollout needs status, hold, resume, or schedule.');
+      throw usageError('rollout needs status, hold, resume, complete, or schedule.');
   }
 }
 
@@ -277,6 +280,17 @@ function parseFlags(flagTokens: readonly string[]): Flags {
         index += 2;
         break;
       }
+      case '--from-track': {
+        const isTrackMissing = nextToken == null || nextToken.startsWith('--');
+
+        if (isTrackMissing) {
+          throw usageError('--from-track needs a Play track name.');
+        }
+
+        flags.fromTrack = nextToken;
+        index += 2;
+        break;
+      }
       default:
         throw usageError(`Unknown flag ${String(flag)}.`);
     }
@@ -350,6 +364,12 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     throw usageError('--version-code is only available for release and rollout.');
   }
 
+  const isFromTrackUnavailable = flags.fromTrack != null && !isReleaseCommand;
+
+  if (isFromTrackUnavailable) {
+    throw usageError('--from-track is only available for release.');
+  }
+
   const isYesUnavailable = flags.yes && !canSkipConfirmation;
 
   if (isYesUnavailable) {
@@ -387,6 +407,7 @@ Commands:
   rollout status  Read live phased-release or Play track state
   rollout hold    Pause an Apple phased release or halt a Play rollout
   rollout resume  Resume a paused or halted rollout
+  rollout complete Release to all users now
   rollout schedule Start Apple's seven-day phased release (Play: manual blocker)
 
 Flags:
@@ -398,6 +419,7 @@ Flags:
   --readiness           List remaining manual blockers (status only)
   --dry-run             Preview without store changes (ship, sync)
   --version-code <n>    Target one Play release (release, rollout)
+  --from-track <name>   Promote from this Play track, not internal (release)
 
 One-time UI: create an ASC API key, create the App Store app record, accept agreements/tax/banking.
 `;

@@ -10,6 +10,7 @@ export interface ReleaseCommandRequest {
   settingsPath?: string | undefined;
   platform?: Platform | undefined;
   versionCode?: string | undefined;
+  fromTrack?: string | undefined;
   yes: boolean;
   isAgentReportRequested?: boolean;
 }
@@ -25,6 +26,13 @@ export async function runReleaseCommand(request: ReleaseCommandRequest): Promise
 
   if (hasVersionCode) {
     releaseDependencies.playVersionCode = versionCode;
+  }
+
+  const fromTrack = request.fromTrack;
+  const hasFromTrack = fromTrack != null;
+
+  if (hasFromTrack) {
+    releaseDependencies.playFromTrack = fromTrack;
   }
 
   if (!isAgentReportRequested) {

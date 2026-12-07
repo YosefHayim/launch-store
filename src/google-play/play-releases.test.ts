@@ -330,6 +330,7 @@ test('promotePlayRelease moves an internal build to the staged track and commits
   const trackStatus = await promotePlayRelease(fixture.client, {
     app: promotedApp,
     versionCode: '13',
+    fromTrack: 'internal',
   });
 
   assert.deepEqual(fixture.calls, [
@@ -360,7 +361,11 @@ test('promotePlayRelease refuses a version code that is not on internal', async 
 
   await assert.rejects(
     function promoteMissingBuild() {
-      return promotePlayRelease(fixture.client, { app: promotedApp, versionCode: '13' });
+      return promotePlayRelease(fixture.client, {
+        app: promotedApp,
+        versionCode: '13',
+        fromTrack: 'internal',
+      });
     },
     {
       message:
@@ -368,4 +373,36 @@ test('promotePlayRelease refuses a version code that is not on internal', async 
     },
   );
   assert.deepEqual(fixture.calls, ['insert', 'get internal']);
+});
+
+test('promotePlayRelease promotes from the chosen source track', async function promoteFromBeta(): Promise<void> {
+  const fixture = promotionClient([{ versionCodes: ['13'], status: 'completed' }]);
+  await promotePlayRelease(fixture.client, {
+    app: promotedApp,
+    versionCode: '13',
+    fromTrack: 'beta',
+  });
+
+  assert.deepEqual(fixture.calls, [
+    'insert',
+    'get beta',
+    'update production',
+    'validate',
+    'commit',
+  ]);
+});
+
+test('promotePlayRelease names the source track when the version code is missing', async function missingBeta(): Promise<void> {
+  const fixture = promotionClient([{ versionCodes: ['12'], status: 'completed' }]);
+
+  await assert.rejects(
+    function promoteMissingBetaBuild() {
+      return promotePlayRelease(fixture.client, {
+        app: promotedApp,
+        versionCode: '13',
+        fromTrack: 'beta',
+      });
+    },
+    { message: 'Version code 13 is not on the beta track.' },
+  );
 });

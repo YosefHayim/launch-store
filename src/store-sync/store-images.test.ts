@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  getShortImageHash,
+  getShortFileHash,
   listImageGroupChanges,
   parseImageFilesByLanguage,
 } from '#src/store-sync/store-images';
@@ -81,8 +81,8 @@ test('an image group changes when any live image differs in place', function lis
     [
       {
         field: 'en-US.phoneScreenshots',
-        live: `${getShortImageHash(TABLET_HASH)}, ${getShortImageHash(PHONE_HASH)}`,
-        planned: `${getShortImageHash(PHONE_HASH)}, ${getShortImageHash(TABLET_HASH)}`,
+        live: `${getShortFileHash(TABLET_HASH)}, ${getShortFileHash(PHONE_HASH)}`,
+        planned: `${getShortFileHash(PHONE_HASH)}, ${getShortFileHash(TABLET_HASH)}`,
       },
     ],
   );

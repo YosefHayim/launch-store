@@ -41,6 +41,8 @@ export interface AndroidAppSettings {
   rolloutFraction?: number;
   listing?: PlayStoreListing;
   images?: PlayStoreImages;
+  /** Path to the Data safety CSV exported from Play Console, from the top-level projectPath. */
+  dataSafety?: string;
 }
 
 export interface LaunchSettings {
@@ -186,6 +188,12 @@ function parseAndroidAppSettings(candidate: unknown): AndroidAppSettings | null 
 
   if (hasStoreImages) {
     androidApp.images = storeImages;
+  }
+
+  const hasDataSafety = fields['dataSafety'] != null;
+
+  if (hasDataSafety) {
+    androidApp.dataSafety = requireString(fields, 'dataSafety', 'android.dataSafety');
   }
 
   return androidApp;
@@ -371,6 +379,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
 
     if (hasAndroidStoreImages) {
       lines.push(`    images: ${JSON.stringify(androidStoreImages)},`);
+    }
+
+    const androidDataSafety = androidApp.dataSafety;
+    const hasAndroidDataSafety = androidDataSafety != null;
+
+    if (hasAndroidDataSafety) {
+      lines.push(`    dataSafety: ${JSON.stringify(androidDataSafety)},`);
     }
 
     lines.push('  },');

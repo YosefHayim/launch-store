@@ -3,6 +3,7 @@
 
 import {
   createAppleClient,
+  pickAttribute,
   type AppleCredentials,
   type AppleReleaseClient,
 } from '#src/apple/client';
@@ -35,6 +36,8 @@ export interface ReleaseDependencies {
   createPlayEditClient?: (serviceAccountKey: string) => PlayEditClient;
   /** Play version code to promote; the settings file's versionCode when absent. */
   playVersionCode?: string;
+  /** Play track the version code is promoted from; internal when absent. */
+  playFromTrack?: string;
 }
 
 export async function releaseApp(
@@ -63,6 +66,16 @@ async function releaseIos(
   const client =
     dependencies.appleClient ?? (await createAppleClient(dependencies.appleCredentials));
   const appleApp = await client.findApp(app.bundleId);
+  const editableVersion = await client.findEditableVersion(appleApp.id, app.version);
+  const isWaitingForDeveloperRelease =
+    editableVersion != null &&
+    pickAttribute(editableVersion, 'versionString') == app.version &&
+    pickAttribute(editableVersion, 'appStoreState') == 'PENDING_DEVELOPER_RELEASE';
+
+  if (isWaitingForDeveloperRelease) {
+    return releaseApprovedIosVersion(client, app, editableVersion.id, approval);
+  }
+
   // findBuild returns only builds App Store Connect finished processing.
   const build = await client.findBuild(appleApp.id, app.version, app.buildNumber);
   const hasNoProcessedBuild = build == null;
@@ -95,19 +108,48 @@ async function releaseIos(
   };
 }
 
+/**
+ * Releases a version that App Review approved with releaseType 'manual'.
+ *
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appstoreversionreleaserequests
+ */
+async function releaseApprovedIosVersion(
+  client: AppleReleaseClient,
+  app: IosAppSettings,
+  versionId: string,
+  approval: ChangeApproval,
+): Promise<AppRelease> {
+  await confirmChange(approval, `Release ${app.name} ${app.version} to the App Store now?`);
+  await client.request('POST', '/appStoreVersionReleaseRequests', {
+    data: {
+      type: 'appStoreVersionReleaseRequests',
+      relationships: {
+        appStoreVersion: { data: { type: 'appStoreVersions', id: versionId } },
+      },
+    },
+  });
+
+  return {
+    platform: 'ios',
+    released: true,
+    details: [`Version ${app.version}`, 'Released to the App Store after approval'],
+  };
+}
+
 async function releaseAndroid(
   app: AndroidAppSettings,
   approval: ChangeApproval,
   dependencies: ReleaseDependencies,
 ): Promise<AppRelease> {
   const versionCode = dependencies.playVersionCode ?? String(app.versionCode);
-  const isInternalTrackTarget = app.track == PLAY_INTERNAL_TRACK;
+  const fromTrack = dependencies.playFromTrack ?? PLAY_INTERNAL_TRACK;
+  const isAlreadyOnTargetTrack = app.track == fromTrack;
 
-  if (isInternalTrackTarget) {
+  if (isAlreadyOnTargetTrack) {
     return {
       platform: 'android',
       released: false,
-      details: [`Track ${PLAY_INTERNAL_TRACK} already has version code ${versionCode} from ship.`],
+      details: [`Track ${fromTrack} already has version code ${versionCode}.`],
     };
   }
 
@@ -115,14 +157,18 @@ async function releaseAndroid(
 
   await confirmChange(
     approval,
-    `Promote ${app.packageName} version code ${versionCode} from ${PLAY_INTERNAL_TRACK} to ${app.track} at ${rolloutPercent}?`,
+    `Promote ${app.packageName} version code ${versionCode} from ${fromTrack} to ${app.track} at ${rolloutPercent}?`,
   );
 
   const loadServiceAccountKey = dependencies.loadServiceAccountKey ?? loadGoogleCredentials;
   const serviceAccountKey = await loadServiceAccountKey(app.packageName);
   const createPlayEditClient = dependencies.createPlayEditClient ?? createPlayClient;
 
-  await promotePlayRelease(createPlayEditClient(serviceAccountKey), { app, versionCode });
+  await promotePlayRelease(createPlayEditClient(serviceAccountKey), {
+    app,
+    versionCode,
+    fromTrack,
+  });
 
   return {
     platform: 'android',

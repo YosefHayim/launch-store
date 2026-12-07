@@ -99,13 +99,13 @@ function parseImageFileList(candidate: unknown, groupLabel: string, imageLimit: 
 }
 
 /** The sha256 hex digest of the file, which the stores also report for each image. */
-export async function getImageFileHash(filePath: string): Promise<string> {
+export async function getFileHash(filePath: string): Promise<string> {
   const imageBytes = await readFile(filePath);
 
   return createHash('sha256').update(imageBytes).digest('hex');
 }
 
-export function getShortImageHash(imageHash: string): string {
+export function getShortFileHash(imageHash: string): string {
   return `sha256:${imageHash.slice(0, SHORT_HASH_LENGTH)}`;
 }
 
@@ -147,7 +147,7 @@ function describeImageList(imageNames: readonly string[]): string | null {
       const isFullHash = imageName.length == SHA256_HEX_LENGTH;
 
       if (isFullHash) {
-        return getShortImageHash(imageName);
+        return getShortFileHash(imageName);
       }
 
       return imageName;

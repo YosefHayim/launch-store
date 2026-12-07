@@ -10,6 +10,10 @@ import {
   type AppleReleaseClient,
 } from '#src/apple/client';
 import {
+  createPlayDataSafetyClient,
+  type PlayDataSafetyClient,
+} from '#src/google-play/play-data-safety';
+import {
   createPlayStoreImagesClient,
   type PlayStoreImagesClient,
 } from '#src/google-play/play-store-images';
@@ -49,6 +53,7 @@ export interface StoreAccess {
   loadDemoAccountPassword(bundleId: string): Promise<string | null>;
   getPlayStoreListingClient(packageName: string): Promise<PlayStoreListingClient>;
   getPlayStoreImagesClient(packageName: string): Promise<PlayStoreImagesClient>;
+  getPlayDataSafetyClient(packageName: string): Promise<PlayDataSafetyClient>;
   appleUploads: AppleUploadAccess;
 }
 
@@ -105,6 +110,11 @@ export function createStoreAccess(dependencies: StoreAccessDependencies = {}): S
       const serviceAccountKey = await loadGoogleCredentials(packageName, secrets);
 
       return createPlayStoreImagesClient(serviceAccountKey);
+    },
+    async getPlayDataSafetyClient(packageName) {
+      const serviceAccountKey = await loadGoogleCredentials(packageName, secrets);
+
+      return createPlayDataSafetyClient(serviceAccountKey);
     },
     appleUploads: {
       uploadFetch: dependencies.uploadFetch ?? fetch,

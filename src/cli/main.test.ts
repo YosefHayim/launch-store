@@ -80,3 +80,30 @@ test('runCli rejects conflicting status modes', async function badStatusModes():
     { message: 'Use --live or --readiness, not both.' },
   );
 });
+
+test('runCli rejects --from-track outside release', async function badFromTrack(): Promise<void> {
+  await assert.rejects(
+    function parseBadFromTrack() {
+      return runCli(['plan', '--from-track', 'beta']);
+    },
+    { message: '--from-track is only available for release.' },
+  );
+});
+
+test('runCli rejects --from-track without a track name', async function missingFromTrack(): Promise<void> {
+  await assert.rejects(
+    function parseMissingFromTrack() {
+      return runCli(['release', '--from-track']);
+    },
+    { message: '--from-track needs a Play track name.' },
+  );
+});
+
+test('runCli lists complete among the rollout actions', async function badRolloutAction(): Promise<void> {
+  await assert.rejects(
+    function parseBadRolloutAction() {
+      return runCli(['rollout', 'finish']);
+    },
+    { message: 'rollout needs status, hold, resume, complete, or schedule.' },
+  );
+});

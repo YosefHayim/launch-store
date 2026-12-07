@@ -150,6 +150,32 @@ test('release ios makes no store change when the confirmation is declined', asyn
   assert.deepEqual(appleCalls, ['findBuild']);
 });
 
+test('release ios releases a version that waits for the developer after approval', async function releaseApproved(): Promise<void> {
+  const appleRequests: string[] = [];
+  const appleClient: AppleReleaseClient = {
+    ...createAppleClientFake(true, []),
+    async findEditableVersion() {
+      return {
+        id: 'version-1',
+        attributes: { versionString: '1.0.0', appStoreState: 'PENDING_DEVELOPER_RELEASE' },
+      };
+    },
+    async request(method, path) {
+      appleRequests.push(`${method} ${path}`);
+
+      return { data: { id: 'release-request-1', type: 'appStoreVersionReleaseRequests' } };
+    },
+  };
+  const appRelease = await releaseApp(iosSettings, 'ios', { yes: true }, { appleClient });
+
+  assert.deepEqual(appleRequests, ['POST /appStoreVersionReleaseRequests']);
+  assert.deepEqual(appRelease, {
+    platform: 'ios',
+    released: true,
+    details: ['Version 1.0.0', 'Released to the App Store after approval'],
+  });
+});
+
 function createAndroidSettings(track: string): LaunchSettings {
   return {
     name: 'Demo',
@@ -181,7 +207,7 @@ test('release android on the internal track changes nothing', async function int
   assert.deepEqual(appRelease, {
     platform: 'android',
     released: false,
-    details: ['Track internal already has version code 7 from ship.'],
+    details: ['Track internal already has version code 7.'],
   });
 });
 
@@ -237,4 +263,49 @@ test('release android promotes the chosen version code to the configured track',
     released: true,
     details: ['Version code 9', 'Track production at 20%'],
   });
+});
+
+test('release android promotes from the track given with --from-track', async function promoteFromBeta(): Promise<void> {
+  const readTracks: string[] = [];
+  const playClient: PlayEditClient = {
+    edits: {
+      async insert() {
+        return { data: { id: 'edit-1' } };
+      },
+      async validate() {},
+      bundles: {
+        async upload() {
+          return { data: {} };
+        },
+      },
+      tracks: {
+        async get(trackLookup) {
+          readTracks.push(trackLookup.track);
+
+          return {
+            data: { track: 'beta', releases: [{ versionCodes: ['7'], status: 'completed' }] },
+          };
+        },
+        async update() {},
+      },
+      async commit() {},
+    },
+  };
+  const appRelease = await releaseApp(
+    createAndroidSettings('production'),
+    'android',
+    { yes: true },
+    {
+      playFromTrack: 'beta',
+      async loadServiceAccountKey() {
+        return 'service-account-key';
+      },
+      createPlayEditClient() {
+        return playClient;
+      },
+    },
+  );
+
+  assert.deepEqual(readTracks, ['beta']);
+  assert.equal(appRelease.released, true);
 });

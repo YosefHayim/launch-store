@@ -189,3 +189,44 @@ test('createLaunchSettingsFileCode keeps the store images of both apps', functio
   );
   assert.ok(settingsFileCode.includes('images: {"en-US":{"icon":["icon.png"]}},'));
 });
+
+test('createLaunchSettingsFileCode keeps the Play data safety CSV path', function createDataSafetySettingsFileCode(): void {
+  const settingsFileCode = createLaunchSettingsFileCode(
+    defineConfig({
+      name: 'Demo',
+      projectPath: '.',
+      android: {
+        name: 'Demo',
+        packageName: 'com.demo.app',
+        version: '1.0.0',
+        versionCode: 7,
+        track: 'internal',
+        projectPath: '.',
+        dataSafety: 'store/data-safety.csv',
+      },
+    }),
+  );
+
+  assert.ok(settingsFileCode.includes('dataSafety: "store/data-safety.csv",'));
+});
+
+test('defineConfig rejects a Play data safety path that is not text', function rejectDataSafetyPath(): void {
+  assert.throws(
+    function defineBadDataSafety() {
+      return defineConfig({
+        name: 'Demo',
+        projectPath: '.',
+        android: {
+          name: 'Demo',
+          packageName: 'com.demo.app',
+          version: '1.0.0',
+          versionCode: 7,
+          track: 'internal',
+          projectPath: '.',
+          dataSafety: 42 as unknown as string,
+        },
+      });
+    },
+    { message: 'android.dataSafety is required.' },
+  );
+});

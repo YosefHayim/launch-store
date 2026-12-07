@@ -12,7 +12,7 @@ import {
 } from '#src/google-play/play-store-images';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
-import { getShortImageHash } from '#src/store-sync/store-images';
+import { getShortFileHash } from '#src/store-sync/store-images';
 
 interface FakePlayStore {
   client: PlayStoreImagesClient;
@@ -125,8 +125,8 @@ test('play store images plan compares each image type by hash without committing
   assert.deepEqual(surfacePlan.changes, [
     {
       field: 'en-US.phoneScreenshots',
-      live: getShortImageHash(getTextHash(FIRST_SCREENSHOT)),
-      planned: `${getShortImageHash(getTextHash(FIRST_SCREENSHOT))}, ${getShortImageHash(getTextHash(SECOND_SCREENSHOT))}`,
+      live: getShortFileHash(getTextHash(FIRST_SCREENSHOT)),
+      planned: `${getShortFileHash(getTextHash(FIRST_SCREENSHOT))}, ${getShortFileHash(getTextHash(SECOND_SCREENSHOT))}`,
     },
   ]);
   assert.deepEqual(playStore.calls, [

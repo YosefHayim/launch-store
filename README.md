@@ -16,6 +16,7 @@ launch rollout status   # read live phased-release or Play track state
 launch rollout hold     # pause an Apple phased release or halt a Play rollout
 launch rollout resume   # resume a paused or halted rollout
 launch rollout schedule # start Apple's seven-day phased release
+launch rollout complete # release to every user now (Apple phased release or Play staged rollout)
 launch plan     # read-only diff of store details against launch.config.ts
 launch sync     # apply that diff (listing text, screenshots, review details)
 ```
@@ -31,6 +32,7 @@ launch ship --dry-run          # read-only plan; no builds, uploads, or store ch
 launch ship --yes              # non-interactive / CI
 launch release --platform ios --yes
 launch release --platform android --version-code 12 --json
+launch release --platform android --version-code 12 --from-track beta --yes
 launch doctor --config ./apps/demo/launch.config.ts
 launch doctor --json
 launch status --json
@@ -54,9 +56,9 @@ Three one-time Apple steps cannot be automated away with an App Store Connect AP
 2. Create the App Store app record and connect its bundle ID. There is no `POST /v1/apps`.
 3. Accept agreements, tax, and banking.
 
-After that, `launch ship` automates bundle ID creation, signing certificate creation, App Store provisioning profile creation, Xcode build/export, IPA upload, and the build-processing wait. `launch release` then handles version creation/attachment, release timing, and App Review submission. By default iOS versions are set to release automatically after approval; set `ios.releaseType` to `'manual'` if you want to press the final release button yourself.
+After that, `launch ship` automates bundle ID creation, signing certificate creation, App Store provisioning profile creation, Xcode build/export, IPA upload, and the build-processing wait. `launch release` then handles version creation/attachment, release timing, and App Review submission. By default iOS versions are set to release automatically after approval; set `ios.releaseType` to `'manual'` to hold the approved version, then run `launch release --platform ios` again to release it (`appStoreVersionReleaseRequests`).
 
-Android needs a Play service account with Android Publisher access. `init` stores it in the macOS keychain. `launch ship` opens a Play edit, uploads the AAB to the internal track, validates the edit, and commits it. `launch release` promotes that version code to the configured track; when the configured track is `internal`, it changes nothing. Play release notes, staged rollouts, and a safe “error if changes are already in review” commit policy are config-driven.
+Android needs a Play service account with Android Publisher access. `init` stores it in the macOS keychain. `launch ship` opens a Play edit, uploads the AAB to the internal track, validates the edit, and commits it. `launch release` promotes that version code to the configured track, from `internal` or the track named by `--from-track`; when the configured track is `internal`, it changes nothing. Play release notes, staged rollouts, and a safe “error if changes are already in review” commit policy are config-driven.
 
 `launch rollout` covers post-release control that the APIs support: Apple phased-release scheduling, hold, and resume use the documented phased-release endpoints; Play hold and resume use `edits.tracks.update` plus validate and commit. Play has no public endpoint to schedule a future rollout, so `rollout schedule --platform android` returns the exact `PLAY_ROLLOUT_SCHEDULE` manual blocker with its source URL instead of pretending to automate it.
 
@@ -107,7 +109,7 @@ export default defineConfig({
 });
 ```
 
-`releaseType`, `releaseNotes`, `rolloutFraction`, `listing`, `screenshots`, and `images` are optional. Image paths are relative to the top-level `projectPath`, and their order is the store order. `screenshots` keys are Apple placement groups such as `APP_IPHONE_67`, up to 10 files each. `images` keys are Play image types: `phoneScreenshots`, `sevenInchScreenshots`, `tenInchScreenshots`, `tvScreenshots`, `wearScreenshots` (up to 8 each), `icon`, `featureGraphic`, and `tvBanner` (1 each), as PNG or JPEG. `listing` sets only the fields you write; fields you leave out keep their store value. Adding a new Apple locale needs its `appInfo.name`. Omit `rolloutFraction` for a full rollout; omit `releaseNotes` if the listing already has them.
+`releaseType`, `releaseNotes`, `rolloutFraction`, `listing`, `screenshots`, and `images` are optional. Image paths are relative to the top-level `projectPath`, and their order is the store order. `screenshots` keys are Apple placement groups such as `APP_IPHONE_67`, up to 10 files each. `images` keys are Play image types: `phoneScreenshots`, `sevenInchScreenshots`, `tenInchScreenshots`, `tvScreenshots`, `wearScreenshots` (up to 8 each), `icon`, `featureGraphic`, and `tvBanner` (1 each), as PNG or JPEG. `listing` sets only the fields you write; fields you leave out keep their store value. Adding a new Apple locale needs its `appInfo.name`. Omit `rolloutFraction` for a full rollout; omit `releaseNotes` if the listing already has them. `android.dataSafety` is the path of the Data safety CSV that Play Console exports; Play has no read endpoint for it, so every `plan` lists the upload and `sync` sends it again, which is safe. Apple app privacy answers have no API and stay in App Store Connect.
 
 Node 24 executes this TypeScript file directly. There is no `jiti`, `tsx`, or schema runtime.
 

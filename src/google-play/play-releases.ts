@@ -19,6 +19,7 @@ export interface PlayReleaseRequest {
 export interface PlayPromotionRequest {
   app: AndroidAppSettings;
   versionCode: string;
+  fromTrack: string;
 }
 
 export interface PlayReleaseNotes {
@@ -190,6 +191,15 @@ export async function setPlayRollout(
   const releases = current.releases.map(function changeStatus(release) {
     const isTargetRelease = release == target;
 
+    const isCompletedRelease = desiredStatus == 'completed';
+
+    // A completed release serves every user, so Play rejects a userFraction on it.
+    if (isTargetRelease && isCompletedRelease) {
+      const { userFraction: _stagedFraction, ...fullRelease } = release;
+
+      return { ...fullRelease, status: desiredStatus };
+    }
+
     if (isTargetRelease) {
       return { ...release, status: desiredStatus };
     }
@@ -342,15 +352,14 @@ export async function promotePlayRelease(
   const versionCode = promotionRequest.versionCode;
   const edit = await client.edits.insert({ packageName: app.packageName });
   const editId = requireEditId(edit);
-  const internalTrack = await getTrackInEdit(client, app.packageName, editId, PLAY_INTERNAL_TRACK);
-  const hasVersionOnInternalTrack = internalTrack.releases.some(function hasVersionCode(release) {
+  const fromTrack = promotionRequest.fromTrack;
+  const sourceTrack = await getTrackInEdit(client, app.packageName, editId, fromTrack);
+  const hasVersionOnSourceTrack = sourceTrack.releases.some(function hasVersionCode(release) {
     return release.versionCodes.includes(versionCode);
   });
 
-  if (!hasVersionOnInternalTrack) {
-    throw new Error(
-      `Version code ${versionCode} is not on the internal track. Run launch ship --platform android first.`,
-    );
+  if (!hasVersionOnSourceTrack) {
+    throw new Error(describeMissingPromotion(versionCode, fromTrack));
   }
 
   const releases = [createPlayRelease(versionCode, app.releaseNotes, app.rolloutFraction)];
@@ -369,6 +378,16 @@ export async function promotePlayRelease(
   });
 
   return { track: app.track, releases };
+}
+
+function describeMissingPromotion(versionCode: string, fromTrack: string): string {
+  const isInternalSource = fromTrack == PLAY_INTERNAL_TRACK;
+
+  if (isInternalSource) {
+    return `Version code ${versionCode} is not on the internal track. Run launch ship --platform android first.`;
+  }
+
+  return `Version code ${versionCode} is not on the ${fromTrack} track.`;
 }
 
 function createPlayRelease(

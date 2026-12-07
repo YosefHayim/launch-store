@@ -1,4 +1,4 @@
-// Rollout control: hold, resume, or schedule the current release on one store.
+// Rollout control: hold, resume, complete, or schedule the current release on one store.
 
 import {
   createAppleClient,
@@ -6,6 +6,7 @@ import {
   type AppleCredentials,
   type ApplePhasedRelease,
   type AppleReleaseClient,
+  type PhasedReleaseChange,
 } from '#src/apple/client';
 import {
   createPlayClient,
@@ -25,7 +26,7 @@ import type {
   Platform,
 } from '#src/settings/launch-settings';
 
-export type RolloutChangeAction = 'hold' | 'resume' | 'schedule';
+export type RolloutChangeAction = 'hold' | 'resume' | 'complete' | 'schedule';
 
 export interface RolloutChange {
   platform: Platform;
@@ -131,12 +132,15 @@ async function scheduleIosPhasedRelease(
   );
 }
 
-function pickPhasedReleaseTarget(action: 'hold' | 'resume'): 'PAUSED' | 'ACTIVE' {
+/** @see https://developer.apple.com/documentation/appstoreconnectapi/phasedreleasestate */
+function pickPhasedReleaseTarget(action: 'hold' | 'resume' | 'complete'): PhasedReleaseChange {
   switch (action) {
     case 'hold':
       return 'PAUSED';
     case 'resume':
       return 'ACTIVE';
+    case 'complete':
+      return 'COMPLETE';
   }
 }
 
@@ -190,12 +194,14 @@ async function changeAndroidRollout(
   );
 }
 
-function pickPlayRolloutStatus(action: 'hold' | 'resume'): PlayRolloutStatus {
+function pickPlayRolloutStatus(action: 'hold' | 'resume' | 'complete'): PlayRolloutStatus {
   switch (action) {
     case 'hold':
       return 'halted';
     case 'resume':
       return 'resume';
+    case 'complete':
+      return 'completed';
   }
 }
 

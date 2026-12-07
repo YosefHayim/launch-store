@@ -1,6 +1,7 @@
 // A StoreAccess for tests: each store client a test does not hand in fails loudly.
 
 import type { AppleReleaseClient } from '#src/apple/client';
+import type { PlayDataSafetyClient } from '#src/google-play/play-data-safety';
 import type { PlayStoreImagesClient } from '#src/google-play/play-store-images';
 import type { PlayStoreListingClient } from '#src/google-play/play-store-listing';
 import type { StoreAccess } from '#src/store-sync/store-surface';
@@ -10,6 +11,7 @@ export interface FakeStoreClients {
   demoAccountPassword?: string;
   playStoreListingClient?: PlayStoreListingClient;
   playStoreImagesClient?: PlayStoreImagesClient;
+  playDataSafetyClient?: PlayDataSafetyClient;
   uploadFetch?: typeof fetch;
 }
 
@@ -47,6 +49,16 @@ export function createFakeStoreAccess(storeClients: FakeStoreClients = {}): Stor
       }
 
       return playStoreImagesClient;
+    },
+    async getPlayDataSafetyClient() {
+      const playDataSafetyClient = storeClients.playDataSafetyClient;
+      const hasNoPlayDataSafetyClient = playDataSafetyClient == null;
+
+      if (hasNoPlayDataSafetyClient) {
+        throw new Error('Play data safety is not used in this test.');
+      }
+
+      return playDataSafetyClient;
     },
     appleUploads: {
       uploadFetch: pickUploadFetch(storeClients),

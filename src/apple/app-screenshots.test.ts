@@ -9,7 +9,7 @@ import { appleScreenshotsSurface, parseAppleScreenshots } from '#src/apple/app-s
 import type { AppleDocument, AppleReleaseClient } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
-import { getShortImageHash } from '#src/store-sync/store-images';
+import { getShortFileHash } from '#src/store-sync/store-images';
 
 interface SentRequest {
   method: string;
@@ -254,7 +254,7 @@ test('apple screenshots plan compares each placement group by file hash', async 
     {
       field: 'en-US.APP_IPHONE_67',
       live: 'old.png',
-      planned: `${getShortImageHash(screenshotProject.firstHash)}, ${getShortImageHash(screenshotProject.secondHash)}`,
+      planned: `${getShortFileHash(screenshotProject.firstHash)}, ${getShortFileHash(screenshotProject.secondHash)}`,
     },
   ]);
   assert.deepEqual(appleStore.sentRequests, []);

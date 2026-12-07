@@ -8,7 +8,7 @@ import type {
   AppleReleaseClient,
   AppleResource,
 } from '#src/apple/client';
-import type { PlayEditClient } from '#src/google-play/play-releases';
+import type { PlayEditClient, PlayRelease } from '#src/google-play/play-releases';
 import { changeRollout } from '#src/release/rollout';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 
@@ -69,6 +69,57 @@ test('changeRollout pauses an active Apple phased release', async function holdI
   assert.equal(change.changed, true);
   assert.deepEqual(change.manualBlockers, []);
   assert.deepEqual(calls, ['pause:PAUSED']);
+});
+
+test('changeRollout completes an Apple phased release', async function completeIos(): Promise<void> {
+  const calls: string[] = [];
+  const client = appleClient({ id: 'phased-1', state: 'ACTIVE' }, calls);
+  const change = await changeRollout(settings, 'complete', 'ios', { appleClient: client });
+
+  assert.equal(change.changed, true);
+  assert.deepEqual(calls, ['pause:COMPLETE']);
+});
+
+test('changeRollout completes the staged Play release without a user fraction', async function completeAndroid(): Promise<void> {
+  const updatedReleases: PlayRelease[] = [];
+  const client: PlayEditClient = {
+    edits: {
+      async insert() {
+        return { data: { id: 'edit-1' } };
+      },
+      async validate() {},
+      bundles: {
+        async upload() {
+          return { data: {} };
+        },
+      },
+      tracks: {
+        async get() {
+          return {
+            data: {
+              track: 'production',
+              releases: [{ versionCodes: ['12'], status: 'inProgress', userFraction: 0.05 }],
+            },
+          };
+        },
+        async update(trackUpdate) {
+          updatedReleases.push(...trackUpdate.requestBody.releases);
+        },
+      },
+      async commit() {},
+    },
+  };
+  const change = await changeRollout(settings, 'complete', 'android', {
+    async loadServiceAccountKey() {
+      return '{}';
+    },
+    createPlayEditClient() {
+      return client;
+    },
+  });
+
+  assert.deepEqual(updatedReleases, [{ versionCodes: ['12'], status: 'completed' }]);
+  assert.equal(change.changed, true);
 });
 
 test('changeRollout reports Play scheduling as an exact manual blocker', async function scheduleAndroid(): Promise<void> {
