@@ -12,8 +12,10 @@ import type {
 } from '#src/store-sync/store-surface';
 import { pickFields, pickString, requireFields, requireString } from '#src/unknown-fields';
 import {
+  findIncludedResource,
   isMissingResource,
   pickAttribute,
+  pickRelationshipId,
   pickSingleResource,
   type AppleDocument,
   type AppleReleaseClient,
@@ -834,46 +836,6 @@ function isAppInfoEditable(appInfoFields: Record<string, unknown>): boolean {
   const appInfoAttributes = pickFields(appInfoFields['attributes']);
 
   return isAllowedChoice(appInfoAttributes?.['state'], EDITABLE_APP_INFO_STATES);
-}
-
-/** Relationship ids appear only for relationships named in the include parameter. */
-function pickRelationshipId(
-  resourceFields: Record<string, unknown>,
-  relationshipName: string,
-): string | null {
-  const relationships = pickFields(resourceFields['relationships']);
-  const relationship = pickFields(relationships?.[relationshipName]);
-  const linkedResource = pickFields(relationship?.['data']);
-  const hasNoLinkedResource = linkedResource == null;
-
-  if (hasNoLinkedResource) {
-    return null;
-  }
-
-  return pickString(linkedResource, 'id');
-}
-
-function findIncludedResource(
-  document: AppleDocument,
-  resourceType: string,
-  resourceId: string | null,
-): Record<string, unknown> | null {
-  const includedList: unknown = document.included;
-  const hasIncludedList = Array.isArray(includedList);
-
-  if (!hasIncludedList) {
-    return null;
-  }
-
-  const includedResource: unknown = includedList.find(function isWantedResource(
-    candidate: unknown,
-  ) {
-    const resourceFields = pickFields(candidate);
-
-    return resourceFields?.['type'] == resourceType && resourceFields['id'] == resourceId;
-  });
-
-  return pickFields(includedResource);
 }
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversions-_id_-appstorereviewdetail */

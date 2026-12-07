@@ -2,11 +2,17 @@
 // in line with launch.config.ts. Each surface compares the store with the settings
 // file and returns the changes it would make.
 
+import { setTimeout } from 'node:timers/promises';
+
 import {
   createAppleClient,
   type AppleCredentials,
   type AppleReleaseClient,
 } from '#src/apple/client';
+import {
+  createPlayStoreImagesClient,
+  type PlayStoreImagesClient,
+} from '#src/google-play/play-store-images';
 import {
   createPlayStoreListingClient,
   type PlayStoreListingClient,
@@ -42,6 +48,14 @@ export interface StoreAccess {
   getAppleClient(): Promise<AppleReleaseClient>;
   loadDemoAccountPassword(bundleId: string): Promise<string | null>;
   getPlayStoreListingClient(packageName: string): Promise<PlayStoreListingClient>;
+  getPlayStoreImagesClient(packageName: string): Promise<PlayStoreImagesClient>;
+  appleUploads: AppleUploadAccess;
+}
+
+/** What uploading files to App Store Connect needs besides the API client. */
+export interface AppleUploadAccess {
+  uploadFetch: typeof fetch;
+  waitBeforeNextPoll(milliseconds: number): Promise<void>;
 }
 
 export interface StoreSurface {
@@ -55,6 +69,8 @@ export interface StoreAccessDependencies {
   appleCredentials?: AppleCredentials;
   appleFetch?: typeof fetch;
   secrets?: KeychainRunner;
+  uploadFetch?: typeof fetch;
+  waitBeforeNextPoll?: (milliseconds: number) => Promise<void>;
 }
 
 export function createStoreAccess(dependencies: StoreAccessDependencies = {}): StoreAccess {
@@ -85,5 +101,18 @@ export function createStoreAccess(dependencies: StoreAccessDependencies = {}): S
 
       return createPlayStoreListingClient(serviceAccountKey);
     },
+    async getPlayStoreImagesClient(packageName) {
+      const serviceAccountKey = await loadGoogleCredentials(packageName, secrets);
+
+      return createPlayStoreImagesClient(serviceAccountKey);
+    },
+    appleUploads: {
+      uploadFetch: dependencies.uploadFetch ?? fetch,
+      waitBeforeNextPoll: dependencies.waitBeforeNextPoll ?? waitMilliseconds,
+    },
   };
+}
+
+async function waitMilliseconds(milliseconds: number): Promise<void> {
+  await setTimeout(milliseconds);
 }

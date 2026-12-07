@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import type { AppleDocument, AppleReleaseClient, AppleResource } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
-import type { StoreAccess } from '#src/store-sync/store-surface';
+import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { parseSubmissionDetails, submissionDetailsSurface } from '#src/apple/submission-details';
 
 interface SentRequest {
@@ -164,23 +164,6 @@ function createFakeAppleStore(storeSetup: AppleStoreSetup): FakeAppleStore {
   return { client, sentRequests, createdVersions };
 }
 
-function createFakeStoreAccess(
-  client: AppleReleaseClient,
-  demoAccountPassword: string | null,
-): StoreAccess {
-  return {
-    async getAppleClient() {
-      return client;
-    },
-    async loadDemoAccountPassword() {
-      return demoAccountPassword;
-    },
-    async getPlayStoreListingClient() {
-      throw new Error('Play is not used in this test.');
-    },
-  };
-}
-
 test('submission details plan lists only the fields that differ and hides the demo password', async function planSubmissionDetailChanges(): Promise<void> {
   const appleStore = createFakeAppleStore({
     editableVersion: preparingVersion,
@@ -189,7 +172,10 @@ test('submission details plan lists only the fields that differ and hides the de
   });
   const surfacePlan = await submissionDetailsSurface.planChanges(
     settings,
-    createFakeStoreAccess(appleStore.client, 'secret-password'),
+    createFakeStoreAccess({
+      appleClient: appleStore.client,
+      demoAccountPassword: 'secret-password',
+    }),
   );
 
   assert.ok(surfacePlan != null);
@@ -233,7 +219,10 @@ test('submission details apply patches the age rating and categories and creates
   });
   const surfacePlan = await submissionDetailsSurface.planChanges(
     settings,
-    createFakeStoreAccess(appleStore.client, 'secret-password'),
+    createFakeStoreAccess({
+      appleClient: appleStore.client,
+      demoAccountPassword: 'secret-password',
+    }),
   );
 
   assert.ok(surfacePlan != null);
@@ -277,7 +266,10 @@ test('submission details apply patches an existing review detail', async functio
   });
   const surfacePlan = await submissionDetailsSurface.planChanges(
     settings,
-    createFakeStoreAccess(appleStore.client, 'secret-password'),
+    createFakeStoreAccess({
+      appleClient: appleStore.client,
+      demoAccountPassword: 'secret-password',
+    }),
   );
 
   assert.ok(surfacePlan != null);
@@ -305,7 +297,10 @@ test('submission details create the version first when none is open', async func
   });
   const surfacePlan = await submissionDetailsSurface.planChanges(
     settings,
-    createFakeStoreAccess(appleStore.client, 'secret-password'),
+    createFakeStoreAccess({
+      appleClient: appleStore.client,
+      demoAccountPassword: 'secret-password',
+    }),
   );
 
   assert.ok(surfacePlan != null);
@@ -335,7 +330,10 @@ test('submission details block changes while another version is open', async fun
   });
   const surfacePlan = await submissionDetailsSurface.planChanges(
     settings,
-    createFakeStoreAccess(appleStore.client, 'secret-password'),
+    createFakeStoreAccess({
+      appleClient: appleStore.client,
+      demoAccountPassword: 'secret-password',
+    }),
   );
 
   assert.ok(surfacePlan != null);
@@ -356,7 +354,7 @@ test('submission details plan is null when the settings declare none', async fun
   const settingsWithoutDetails: LaunchSettings = { name: 'Demo', projectPath: '.' };
   const surfacePlan = await submissionDetailsSurface.planChanges(
     settingsWithoutDetails,
-    createFakeStoreAccess(appleStore.client, null),
+    createFakeStoreAccess({ appleClient: appleStore.client }),
   );
 
   assert.equal(surfacePlan, null);
@@ -373,7 +371,7 @@ test('submission details fail when the required demo password is missing', async
     function planWithoutPassword() {
       return submissionDetailsSurface.planChanges(
         settings,
-        createFakeStoreAccess(appleStore.client, null),
+        createFakeStoreAccess({ appleClient: appleStore.client }),
       );
     },
     {

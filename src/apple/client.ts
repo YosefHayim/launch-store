@@ -663,6 +663,46 @@ function createEmptyAppleLiveStatus(appId: string): AppleLiveStatus {
   };
 }
 
+/** Relationship ids appear only for relationships named in the include parameter. */
+export function pickRelationshipId(
+  resourceFields: Record<string, unknown>,
+  relationshipName: string,
+): string | null {
+  const relationships = pickFields(resourceFields['relationships']);
+  const relationship = pickFields(relationships?.[relationshipName]);
+  const linkedResource = pickFields(relationship?.['data']);
+  const hasNoLinkedResource = linkedResource == null;
+
+  if (hasNoLinkedResource) {
+    return null;
+  }
+
+  return pickString(linkedResource, 'id');
+}
+
+export function findIncludedResource(
+  document: AppleDocument,
+  resourceType: string,
+  resourceId: string | null,
+): Record<string, unknown> | null {
+  const includedList: unknown = document.included;
+  const hasIncludedList = Array.isArray(includedList);
+
+  if (!hasIncludedList) {
+    return null;
+  }
+
+  const includedResource: unknown = includedList.find(function isWantedResource(
+    candidate: unknown,
+  ) {
+    const resourceFields = pickFields(candidate);
+
+    return resourceFields?.['type'] == resourceType && resourceFields['id'] == resourceId;
+  });
+
+  return pickFields(includedResource);
+}
+
 export function isMissingResource(error: unknown): boolean {
   return error instanceof Error && error.message.includes('(404)');
 }

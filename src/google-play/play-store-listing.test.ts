@@ -7,7 +7,7 @@ import {
   type PlayStoreListingClient,
 } from '#src/google-play/play-store-listing';
 import type { LaunchSettings } from '#src/settings/launch-settings';
-import type { StoreAccess } from '#src/store-sync/store-surface';
+import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 
 const listingSettings: LaunchSettings = {
   name: 'Demo',
@@ -70,25 +70,11 @@ function createFakePlayStore(): { client: PlayStoreListingClient; calls: string[
   return { client, calls };
 }
 
-function createFakeStoreAccess(client: PlayStoreListingClient): StoreAccess {
-  return {
-    async getAppleClient() {
-      throw new Error('Apple is not used in this test.');
-    },
-    async loadDemoAccountPassword() {
-      return null;
-    },
-    async getPlayStoreListingClient() {
-      return client;
-    },
-  };
-}
-
 test('play store listing plan lists the language fields that differ without committing', async function planPlayListingChanges(): Promise<void> {
   const playStore = createFakePlayStore();
   const surfacePlan = await playStoreListingSurface.planChanges(
     listingSettings,
-    createFakeStoreAccess(playStore.client),
+    createFakeStoreAccess({ playStoreListingClient: playStore.client }),
   );
 
   assert.ok(surfacePlan != null);
@@ -105,7 +91,7 @@ test('play store listing apply updates each changed language in one committed ed
   const playStore = createFakePlayStore();
   const surfacePlan = await playStoreListingSurface.planChanges(
     listingSettings,
-    createFakeStoreAccess(playStore.client),
+    createFakeStoreAccess({ playStoreListingClient: playStore.client }),
   );
 
   assert.ok(surfacePlan != null);

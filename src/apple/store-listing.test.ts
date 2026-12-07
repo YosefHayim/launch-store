@@ -4,7 +4,7 @@ import test from 'node:test';
 import type { AppleDocument, AppleReleaseClient, AppleResource } from '#src/apple/client';
 import { appleStoreListingSurface, parseAppleStoreListing } from '#src/apple/store-listing';
 import type { LaunchSettings } from '#src/settings/launch-settings';
-import type { StoreAccess } from '#src/store-sync/store-surface';
+import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 
 interface SentRequest {
   method: string;
@@ -154,25 +154,11 @@ function createFakeAppleStore(): FakeAppleStore {
   return { client, sentRequests };
 }
 
-function createFakeStoreAccess(client: AppleReleaseClient): StoreAccess {
-  return {
-    async getAppleClient() {
-      return client;
-    },
-    async loadDemoAccountPassword() {
-      return null;
-    },
-    async getPlayStoreListingClient() {
-      throw new Error('Play is not used in this test.');
-    },
-  };
-}
-
 test('apple store listing plan lists the locale fields that differ', async function planAppleListingChanges(): Promise<void> {
   const appleStore = createFakeAppleStore();
   const surfacePlan = await appleStoreListingSurface.planChanges(
     listingSettings,
-    createFakeStoreAccess(appleStore.client),
+    createFakeStoreAccess({ appleClient: appleStore.client }),
   );
 
   assert.ok(surfacePlan != null);
@@ -189,7 +175,7 @@ test('apple store listing apply patches live localizations and creates new ones'
   const appleStore = createFakeAppleStore();
   const surfacePlan = await appleStoreListingSurface.planChanges(
     listingSettings,
-    createFakeStoreAccess(appleStore.client),
+    createFakeStoreAccess({ appleClient: appleStore.client }),
   );
 
   assert.ok(surfacePlan != null);
@@ -239,7 +225,7 @@ test('apple store listing needs a name to add an app info locale', async functio
   await assert.rejects(
     appleStoreListingSurface.planChanges(
       settingsWithoutName,
-      createFakeStoreAccess(appleStore.client),
+      createFakeStoreAccess({ appleClient: appleStore.client }),
     ),
     { message: 'ios.listing.fr.appInfo.name is required to add the fr localization.' },
   );

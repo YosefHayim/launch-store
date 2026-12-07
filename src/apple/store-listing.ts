@@ -249,7 +249,7 @@ function listAppInfoLocalizations(
 }
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversions-_id_-appstoreversionlocalizations */
-async function listVersionLocalizations(
+export async function listVersionLocalizations(
   client: AppleReleaseClient,
   versionId: string | null,
 ): Promise<Map<string, AppleResource>> {

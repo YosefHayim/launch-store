@@ -157,3 +157,35 @@ test('createLaunchSettingsFileCode keeps the store listing of both apps', functi
   );
   assert.ok(settingsFileCode.includes('listing: {"en-US":{"title":"Demo Puzzle"}},'));
 });
+
+test('createLaunchSettingsFileCode keeps the store images of both apps', function createImageSettingsFileCode(): void {
+  const settingsFileCode = createLaunchSettingsFileCode(
+    defineConfig({
+      name: 'Demo',
+      projectPath: '.',
+      ios: {
+        name: 'Demo',
+        bundleId: 'com.demo.app',
+        version: '1.0.0',
+        buildNumber: 1,
+        scheme: 'Demo',
+        projectPath: '.',
+        screenshots: { 'en-US': { APP_IPHONE_67: ['shots/home.png'] } },
+      },
+      android: {
+        name: 'Demo',
+        packageName: 'com.demo.app',
+        version: '1.0.0',
+        versionCode: 7,
+        track: 'internal',
+        projectPath: '.',
+        images: { 'en-US': { icon: ['icon.png'] } },
+      },
+    }),
+  );
+
+  assert.ok(
+    settingsFileCode.includes('screenshots: {"en-US":{"APP_IPHONE_67":["shots/home.png"]}},'),
+  );
+  assert.ok(settingsFileCode.includes('images: {"en-US":{"icon":["icon.png"]}},'));
+});

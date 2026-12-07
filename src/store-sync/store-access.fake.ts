@@ -1,0 +1,71 @@
+// A StoreAccess for tests: each store client a test does not hand in fails loudly.
+
+import type { AppleReleaseClient } from '#src/apple/client';
+import type { PlayStoreImagesClient } from '#src/google-play/play-store-images';
+import type { PlayStoreListingClient } from '#src/google-play/play-store-listing';
+import type { StoreAccess } from '#src/store-sync/store-surface';
+
+export interface FakeStoreClients {
+  appleClient?: AppleReleaseClient;
+  demoAccountPassword?: string;
+  playStoreListingClient?: PlayStoreListingClient;
+  playStoreImagesClient?: PlayStoreImagesClient;
+  uploadFetch?: typeof fetch;
+}
+
+export function createFakeStoreAccess(storeClients: FakeStoreClients = {}): StoreAccess {
+  return {
+    async getAppleClient() {
+      const appleClient = storeClients.appleClient;
+      const hasNoAppleClient = appleClient == null;
+
+      if (hasNoAppleClient) {
+        throw new Error('App Store Connect is not used in this test.');
+      }
+
+      return appleClient;
+    },
+    async loadDemoAccountPassword() {
+      return storeClients.demoAccountPassword ?? null;
+    },
+    async getPlayStoreListingClient() {
+      const playStoreListingClient = storeClients.playStoreListingClient;
+      const hasNoPlayStoreListingClient = playStoreListingClient == null;
+
+      if (hasNoPlayStoreListingClient) {
+        throw new Error('The Play listing is not used in this test.');
+      }
+
+      return playStoreListingClient;
+    },
+    async getPlayStoreImagesClient() {
+      const playStoreImagesClient = storeClients.playStoreImagesClient;
+      const hasNoPlayStoreImagesClient = playStoreImagesClient == null;
+
+      if (hasNoPlayStoreImagesClient) {
+        throw new Error('Play images are not used in this test.');
+      }
+
+      return playStoreImagesClient;
+    },
+    appleUploads: {
+      uploadFetch: pickUploadFetch(storeClients),
+      async waitBeforeNextPoll() {},
+    },
+  };
+}
+
+function pickUploadFetch(storeClients: FakeStoreClients): typeof fetch {
+  const uploadFetch = storeClients.uploadFetch;
+  const hasUploadFetch = uploadFetch != null;
+
+  if (hasUploadFetch) {
+    return uploadFetch;
+  }
+
+  return rejectUnexpectedUpload;
+}
+
+async function rejectUnexpectedUpload(): Promise<Response> {
+  throw new Error('No upload is expected in this test.');
+}

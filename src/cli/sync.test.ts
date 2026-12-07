@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { LaunchSettings } from '#src/settings/launch-settings';
-import type { StoreAccess, StoreSurface } from '#src/store-sync/store-surface';
+import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
+import type { StoreSurface } from '#src/store-sync/store-surface';
 import { parseDocument, requireFields } from '#src/unknown-fields';
 import { runSyncCommand } from '#src/cli/sync';
 import type { CliUi } from '#src/cli/ui';
@@ -14,17 +15,7 @@ interface FakeSurface {
 
 const settings: LaunchSettings = { name: 'Demo', projectPath: '.' };
 
-const storeAccess: StoreAccess = {
-  async getAppleClient() {
-    throw new Error('the fake surface must not reach App Store Connect.');
-  },
-  async loadDemoAccountPassword() {
-    return null;
-  },
-  async getPlayStoreListingClient() {
-    throw new Error('Play is not used in this test.');
-  },
-};
+const storeAccess = createFakeStoreAccess();
 
 function createFakeSurface(): FakeSurface {
   let applied = 0;

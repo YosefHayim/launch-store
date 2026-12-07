@@ -1,4 +1,5 @@
-// Uploads one IPA to App Store Connect using the parts Apple reserves.
+// Uploads files to App Store Connect using the parts Apple reserves: one IPA per
+// build, and the parts of any other reserved file such as a screenshot.
 
 import { createHash } from 'node:crypto';
 import { open, readFile, stat } from 'node:fs/promises';
@@ -14,7 +15,7 @@ const BUILD_POLL_INTERVAL_MILLISECONDS = 5000;
 // Apple throttles upload parts, so at most this many go up together.
 const UPLOAD_PARTS_PER_BATCH = 4;
 
-interface UploadOperation {
+export interface UploadOperation {
   url: string;
   method: string;
   offset: number;
@@ -98,7 +99,7 @@ export async function uploadIpa(
 
   const uploadFetch = dependencies.fetchImpl ?? fetch;
 
-  await putAllChunks(operations, uploadRequest.ipaPath, fileSize, uploadFetch);
+  await putUploadParts(operations, uploadRequest.ipaPath, fileSize, uploadFetch);
 
   const checksum = createHash('md5')
     .update(await readFile(uploadRequest.ipaPath))
@@ -154,9 +155,9 @@ export async function waitForBuild(
   throw new Error('Timed out waiting for App Store Connect to process the build.');
 }
 
-async function putAllChunks(
+export async function putUploadParts(
   operations: readonly UploadOperation[],
-  ipaPath: string,
+  filePath: string,
   fileSize: number,
   fetchImpl: typeof fetch,
 ): Promise<void> {
@@ -167,7 +168,7 @@ async function putAllChunks(
     // biome-ignore lint/performance/noAwaitInLoops: upload batches are intentionally sequential.
     await Promise.all(
       batch.map(function put(operation) {
-        return putChunk(operation, ipaPath, fileSize, fetchImpl);
+        return putChunk(operation, filePath, fileSize, fetchImpl);
       }),
     );
   }
@@ -175,7 +176,7 @@ async function putAllChunks(
 
 async function putChunk(
   operation: UploadOperation,
-  ipaPath: string,
+  filePath: string,
   fileSize: number,
   fetchImpl: typeof fetch,
 ): Promise<void> {
@@ -187,7 +188,7 @@ async function putChunk(
     length = fileSize - operation.offset;
   }
 
-  const chunk = await readFileRange(ipaPath, operation.offset, length);
+  const chunk = await readFileRange(filePath, operation.offset, length);
   let partUploadReply: Response;
 
   try {
@@ -197,14 +198,14 @@ async function putChunk(
       body: chunk,
     });
   } catch (error) {
-    throw new Error(`Could not upload a build part to ${operation.url}.`, { cause: error });
+    throw new Error(`Could not upload a file part to ${operation.url}.`, { cause: error });
   }
 
   const isUploadAccepted = partUploadReply.ok;
 
   if (!isUploadAccepted) {
     throw new Error(
-      `App Store Connect build part upload failed (${String(partUploadReply.status)}).`,
+      `App Store Connect file part upload failed (${String(partUploadReply.status)}).`,
     );
   }
 }
@@ -222,7 +223,7 @@ async function readFileRange(filePath: string, offset: number, length: number): 
   return chunk;
 }
 
-function pickUploadOperations(resource: AppleResource): UploadOperation[] {
+export function pickUploadOperations(resource: AppleResource): UploadOperation[] {
   const candidate = resource.attributes?.['uploadOperations'];
   const hasUploadOperations = Array.isArray(candidate);
 

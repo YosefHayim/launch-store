@@ -7,7 +7,9 @@ import {
   parseSubmissionDetails,
   type SubmissionDetailsSettings,
 } from '#src/apple/submission-details';
+import { parseAppleScreenshots, type AppleScreenshots } from '#src/apple/app-screenshots';
 import { parseAppleStoreListing, type AppleStoreListing } from '#src/apple/store-listing';
+import { parsePlayStoreImages, type PlayStoreImages } from '#src/google-play/play-store-images';
 import { parsePlayStoreListing, type PlayStoreListing } from '#src/google-play/play-store-listing';
 import { requireFields, requireString } from '#src/unknown-fields';
 
@@ -25,6 +27,7 @@ export interface IosAppSettings {
   releaseType?: AppReleaseType;
   submissionDetails?: SubmissionDetailsSettings;
   listing?: AppleStoreListing;
+  screenshots?: AppleScreenshots;
 }
 
 export interface AndroidAppSettings {
@@ -37,6 +40,7 @@ export interface AndroidAppSettings {
   releaseNotes?: Record<string, string>;
   rolloutFraction?: number;
   listing?: PlayStoreListing;
+  images?: PlayStoreImages;
 }
 
 export interface LaunchSettings {
@@ -130,6 +134,13 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
     iosApp.listing = storeListing;
   }
 
+  const screenshots = parseAppleScreenshots(fields['screenshots']);
+  const hasScreenshots = screenshots != null;
+
+  if (hasScreenshots) {
+    iosApp.screenshots = screenshots;
+  }
+
   return iosApp;
 }
 
@@ -168,6 +179,13 @@ function parseAndroidAppSettings(candidate: unknown): AndroidAppSettings | null 
 
   if (hasStoreListing) {
     androidApp.listing = storeListing;
+  }
+
+  const storeImages = parsePlayStoreImages(fields['images']);
+  const hasStoreImages = storeImages != null;
+
+  if (hasStoreImages) {
+    androidApp.images = storeImages;
   }
 
   return androidApp;
@@ -303,6 +321,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
       lines.push(`    listing: ${JSON.stringify(iosStoreListing)},`);
     }
 
+    const iosScreenshots = iosApp.screenshots;
+    const hasIosScreenshots = iosScreenshots != null;
+
+    if (hasIosScreenshots) {
+      lines.push(`    screenshots: ${JSON.stringify(iosScreenshots)},`);
+    }
+
     lines.push('  },');
   }
 
@@ -339,6 +364,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
 
     if (hasAndroidStoreListing) {
       lines.push(`    listing: ${JSON.stringify(androidStoreListing)},`);
+    }
+
+    const androidStoreImages = androidApp.images;
+    const hasAndroidStoreImages = androidStoreImages != null;
+
+    if (hasAndroidStoreImages) {
+      lines.push(`    images: ${JSON.stringify(androidStoreImages)},`);
     }
 
     lines.push('  },');

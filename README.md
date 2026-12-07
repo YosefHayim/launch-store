@@ -17,7 +17,7 @@ launch rollout hold     # pause an Apple phased release or halt a Play rollout
 launch rollout resume   # resume a paused or halted rollout
 launch rollout schedule # start Apple's seven-day phased release
 launch plan     # read-only diff of store details against launch.config.ts
-launch sync     # apply that diff (store listing text, review details)
+launch sync     # apply that diff (listing text, screenshots, review details)
 ```
 
 `ship` takes a release from source to testers: TestFlight on iOS, the internal track on Android. `release` publishes that same build: it submits the processed iOS build for App Review and promotes the Play version code from internal to the configured track.
@@ -44,7 +44,7 @@ launch rollout schedule --platform ios --yes
 
 `--json` emits `{ "schemaVersion": 1, ... }`. Exit codes are `0` for success, `1` for runtime or preflight failure, and `2` for usage errors. `--live` opens a transient Play edit for the read but never validates or commits it.
 
-`rollout` is the first added workflow root. `plan` and `sync` keep store details in line with `launch.config.ts`: Apple review details and store listing text (app name, subtitle, description, keywords, what's new, URLs per locale), and Play listing text (title, short and full description, video per language). Apple listing changes apply only while the app and version can still be edited; Play changes go into one edit committed with `ERROR_IF_IN_REVIEW`. Still to add one workflow family at a time: `testflight` and `catalog`. There is no root per store endpoint.
+`rollout` is the first added workflow root. `plan` and `sync` keep store details in line with `launch.config.ts`: Apple review details and store listing text (app name, subtitle, description, keywords, what's new, URLs per locale), Apple screenshots per locale and placement group, Play listing text (title, short and full description, video per language), and Play images per language and image type. Images are compared by SHA-256, so an unchanged group is never uploaded again. Apple listing and screenshot changes apply only while the app and version can still be edited; Play changes go into one edit committed with `ERROR_IF_IN_REVIEW`. Still to add one workflow family at a time: `testflight` and `catalog`. There is no root per store endpoint.
 
 ## What still needs the store UI
 
@@ -84,6 +84,9 @@ export default defineConfig({
         appStoreVersion: { description: 'A calm puzzle game.', keywords: 'puzzle,calm' },
       },
     },
+    screenshots: {
+      'en-US': { APP_IPHONE_67: ['store/ios/home.png', 'store/ios/level.png'] },
+    },
   },
   android: {
     name: 'Demo',
@@ -97,11 +100,14 @@ export default defineConfig({
     listing: {
       'en-US': { title: 'Demo', shortDescription: 'Calm puzzles', fullDescription: 'A calm puzzle game.' },
     },
+    images: {
+      'en-US': { icon: ['store/android/icon.png'], phoneScreenshots: ['store/android/home.png'] },
+    },
   },
 });
 ```
 
-`releaseType`, `releaseNotes`, `rolloutFraction`, and `listing` are optional. `listing` sets only the fields you write; fields you leave out keep their store value. Adding a new Apple locale needs its `appInfo.name`. Omit `rolloutFraction` for a full rollout; omit `releaseNotes` if the listing already has them.
+`releaseType`, `releaseNotes`, `rolloutFraction`, `listing`, `screenshots`, and `images` are optional. Image paths are relative to the top-level `projectPath`, and their order is the store order. `screenshots` keys are Apple placement groups such as `APP_IPHONE_67`, up to 10 files each. `images` keys are Play image types: `phoneScreenshots`, `sevenInchScreenshots`, `tenInchScreenshots`, `tvScreenshots`, `wearScreenshots` (up to 8 each), `icon`, `featureGraphic`, and `tvBanner` (1 each), as PNG or JPEG. `listing` sets only the fields you write; fields you leave out keep their store value. Adding a new Apple locale needs its `appInfo.name`. Omit `rolloutFraction` for a full rollout; omit `releaseNotes` if the listing already has them.
 
 Node 24 executes this TypeScript file directly. There is no `jiti`, `tsx`, or schema runtime.
 
@@ -159,7 +165,7 @@ Included:
 
 Not included:
 
-- Game Center, subscriptions, offers, reports, screenshots (coming next), MCP, cloud builds, EAS migration, provider registry
+- Game Center, subscriptions, offers, reports, MCP, cloud builds, EAS migration, provider registry
 - Backwards compatibility with the old 60-command CLI
 - Windows/Linux keychain support; use environment variables there
 
