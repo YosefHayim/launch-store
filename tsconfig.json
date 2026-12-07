@@ -3,17 +3,8 @@
     "target": "ES2022",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "lib": ["ES2022"],
-    "baseUrl": ".",
+    "lib": ["ES2023"],
     "types": ["node"],
-    "paths": {
-      "@apple/*": ["src/apple/*"],
-      "@cli/*": ["src/cli/*"],
-      "@core/*": ["src/core/*"],
-      "@google/*": ["src/google/*"],
-      "@providers/*": ["src/providers/*"],
-      "@testkit/*": ["src/testkit/*"]
-    },
     "outDir": "dist",
     "rootDir": "src",
 
@@ -34,6 +25,7 @@
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
+    "customConditions": ["development"],
     "skipLibCheck": true,
     "declaration": true,
     "sourceMap": true

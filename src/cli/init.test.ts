@@ -1,0 +1,523 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, it } from 'node:test';
+
+import {
+  type AppStoreApp,
+  createAppIdSuggestion,
+  createPackageNameSuggestion,
+  runInitCommand,
+} from '#src/cli/init';
+import type { CliUi, FindAnswerProblem } from '#src/cli/ui';
+import { getKeychainSecret, parseAppleCredentials, saveKeychainSecret } from '#src/keychain';
+import { createMemoryKeychain } from '#src/keychain.fake';
+import { loadLaunchSettings } from '#src/settings/launch-settings';
+
+describe('createAppIdSuggestion', function describeAppIdSuggestion() {
+  it('reverses the domain and adds the app name', function suggestFromDomain() {
+    assert.equal(createAppIdSuggestion('acme.com', 'Cal Friend AI'), 'com.acme.calfriendai');
+  });
+
+  it('drops the web address, www, and characters the stores reject', function cleanDomain() {
+    assert.equal(
+      createAppIdSuggestion('https://www.Acme-Labs.co.uk/about', 'Demo_App!'),
+      'uk.co.acmelabs.demoapp',
+    );
+  });
+
+  it('starts each part with a letter', function startPartsWithLetters() {
+    assert.equal(createAppIdSuggestion('42labs.io', '3D Viewer'), 'io.labs.dviewer');
+  });
+
+  it('names the app part app when the app name has no letters', function useAppForDigitsOnly() {
+    assert.equal(createAppIdSuggestion('acme.com', '2048'), 'com.acme.app');
+  });
+
+  it('rejects a domain with no letters', function rejectEmptyDomain() {
+    assert.throws(
+      function suggestWithoutDomain() {
+        return createAppIdSuggestion('---', 'Demo');
+      },
+      { message: '--- has no letters to use in an app ID. Enter a domain such as acme.com.' },
+    );
+  });
+});
+
+interface ScriptedAnswers {
+  [questionStart: string]: string | string[] | boolean | null;
+}
+
+/** Answers each question by the start of its message, runs the question's check, and keeps what it printed. */
+interface ScriptedUi {
+  ui: CliUi;
+  printedSteps: string[];
+  printedWarnings: string[];
+  askedQuestions: string[];
+}
+
+/** The answer that takes the question's suggested answer, like pressing Enter. */
+const SUGGESTED_ANSWER = 'take the suggested answer';
+
+function createScriptedUi(answers: ScriptedAnswers): ScriptedUi {
+  const printedSteps: string[] = [];
+  const printedWarnings: string[] = [];
+  const askedQuestions: string[] = [];
+
+  function findAnswer(message: string): string | string[] | boolean | null {
+    askedQuestions.push(message);
+
+    const answerStart = Object.keys(answers).find(function isAnswerFor(questionStart) {
+      return message.startsWith(questionStart);
+    });
+    const hasNoAnswer = answerStart == null;
+
+    if (hasNoAnswer) {
+      throw new Error(`No scripted answer for: ${message}`);
+    }
+
+    return answers[answerStart] ?? null;
+  }
+
+  function findTypedAnswer(
+    message: string,
+    suggestedAnswer: string | null | undefined,
+  ): string | null {
+    const answer = findAnswer(message);
+    const isSuggestionTaken = answer == SUGGESTED_ANSWER;
+
+    if (isSuggestionTaken) {
+      return suggestedAnswer ?? null;
+    }
+
+    const isTypedAnswer = typeof answer == 'string' || answer == null;
+
+    if (!isTypedAnswer) {
+      throw new Error(`The answer for ${message} is not typed text.`);
+    }
+
+    return answer;
+  }
+
+  function checkAnswer(answer: string, findAnswerProblem: FindAnswerProblem | undefined): void {
+    const problem = findAnswerProblem?.(answer) ?? null;
+    const hasProblem = problem != null;
+
+    if (hasProblem) {
+      throw new Error(problem);
+    }
+  }
+
+  const ui: CliUi = {
+    intro() {},
+    outro() {},
+    step(message) {
+      printedSteps.push(message);
+    },
+    warn(message) {
+      printedWarnings.push(message);
+    },
+    error() {},
+    note() {},
+    async askQuestion(message, suggestedAnswer, findAnswerProblem) {
+      const answer = findTypedAnswer(message, suggestedAnswer);
+      const isAnswerMissing = answer == null;
+
+      if (isAnswerMissing) {
+        throw new Error(`${message} needs an answer.`);
+      }
+
+      checkAnswer(answer, findAnswerProblem);
+
+      return answer;
+    },
+    async askOptionalQuestion(message, suggestedAnswer, findAnswerProblem) {
+      const answer = findTypedAnswer(message, suggestedAnswer);
+      const isAnswerSkipped = answer == null || answer.length == 0;
+
+      if (isAnswerSkipped) {
+        return null;
+      }
+
+      checkAnswer(answer, findAnswerProblem);
+
+      return answer;
+    },
+    async askFilePath(message, findFileProblem) {
+      const filePath = findTypedAnswer(message, null);
+      const isPathMissing = filePath == null;
+
+      if (isPathMissing) {
+        throw new Error(`${message} needs a path.`);
+      }
+
+      const problem = await findFileProblem(filePath);
+      const hasProblem = problem != null;
+
+      if (hasProblem) {
+        throw new Error(problem);
+      }
+
+      return filePath;
+    },
+    async select(message, _choices, chosenValue) {
+      const answer = findTypedAnswer(message, chosenValue);
+      const isAnswerMissing = answer == null;
+
+      if (isAnswerMissing) {
+        throw new Error(`${message} needs a choice.`);
+      }
+
+      return answer;
+    },
+    async chooseMany(message) {
+      const answer = findAnswer(message);
+      const isList = Array.isArray(answer);
+
+      if (!isList) {
+        throw new Error(`The answer for ${message} is not a list.`);
+      }
+
+      return answer;
+    },
+    async confirm(message) {
+      const answer = findAnswer(message);
+      const isYesOrNo = typeof answer == 'boolean';
+
+      if (!isYesOrNo) {
+        throw new Error(`The answer for ${message} is not yes or no.`);
+      }
+
+      return answer;
+    },
+    async waitFor(_message, load) {
+      return load();
+    },
+  };
+
+  return { ui, printedSteps, printedWarnings, askedQuestions };
+}
+
+const FAKE_PRIVATE_KEY = '-----BEGIN PRIVATE KEY-----\nnot-a-real-key\n-----END PRIVATE KEY-----\n';
+const FAKE_SERVICE_ACCOUNT = JSON.stringify({
+  type: 'service_account',
+  client_email: 'uploader@demo.iam.gserviceaccount.com',
+  private_key: '-----BEGIN PRIVATE KEY-----\nnot-a-real-key\n-----END PRIVATE KEY-----\n',
+});
+
+interface InitProject {
+  projectFolder: string;
+  appleKeyPath: string;
+  playKeyPath: string;
+}
+
+/** A project folder with an app.json and the two key files init asks for. */
+async function createInitProject(): Promise<InitProject> {
+  const projectFolder = await mkdtemp(join(tmpdir(), 'launch-init-'));
+  const appleKeyPath = join(projectFolder, 'AuthKey_ABC123XYZ9.p8');
+  const playKeyPath = join(projectFolder, 'play-service-account.json');
+
+  await writeFile(
+    join(projectFolder, 'app.json'),
+    JSON.stringify({
+      expo: { name: 'Demo', version: '2.0.0', ios: { bundleIdentifier: 'com.old.demo' } },
+    }),
+  );
+  await writeFile(appleKeyPath, FAKE_PRIVATE_KEY);
+  await writeFile(playKeyPath, FAKE_SERVICE_ACCOUNT);
+
+  return { projectFolder, appleKeyPath, playKeyPath };
+}
+
+async function listDemoApps(): Promise<AppStoreApp[]> {
+  return [{ name: 'Demo', bundleId: 'com.acme.demo' }];
+}
+
+function createFirstRunAnswers(initProject: InitProject): ScriptedAnswers {
+  return {
+    'Which platforms': 'both',
+    'Project root': SUGGESTED_ANSWER,
+    'Project name': SUGGESTED_ANSWER,
+    'Path to the App Store Connect API key': initProject.appleKeyPath,
+    'Key ID': SUGGESTED_ANSWER,
+    'Issuer ID': 'issuer-1',
+    'Which App Store Connect app': 'com.acme.demo',
+    'iOS version': SUGGESTED_ANSWER,
+    'iOS build number': SUGGESTED_ANSWER,
+    'Xcode scheme': SUGGESTED_ANSWER,
+    'Release after App Store approval': SUGGESTED_ANSWER,
+    'Android package name': SUGGESTED_ANSWER,
+    'Android version name': SUGGESTED_ANSWER,
+    'Android version code': SUGGESTED_ANSWER,
+    'Play track': SUGGESTED_ANSWER,
+    'Release notes for en-US': '',
+    'Staged rollout fraction': '',
+    'Path to the Play service account key': initProject.playKeyPath,
+  };
+}
+
+describe('runInitCommand', function describeInitCommand() {
+  it('writes the config and saves both keys on the first run', async function runFirstInit() {
+    const initProject = await createInitProject();
+    const scriptedUi = createScriptedUi(createFirstRunAnswers(initProject));
+    const memoryKeychain = createMemoryKeychain();
+
+    const settings = await runInitCommand({
+      ui: scriptedUi.ui,
+      cwd: initProject.projectFolder,
+      keychainRunner: memoryKeychain.keychainRunner,
+      listAppleApps: listDemoApps,
+    });
+
+    assert.equal(settings.ios?.bundleId, 'com.acme.demo');
+    assert.equal(settings.ios?.version, '2.0.0');
+    assert.equal(settings.android?.packageName, 'com.acme.demo');
+    assert.equal(settings.android?.releaseNotes, undefined);
+    assert.equal(settings.android?.rolloutFraction, undefined);
+
+    const savedSettings = await loadLaunchSettings(
+      join(initProject.projectFolder, 'launch.config.ts'),
+    );
+
+    assert.deepEqual(savedSettings, settings);
+    assert.deepEqual(
+      parseAppleCredentials(
+        (await getKeychainSecret(memoryKeychain.keychainRunner, 'apple')) ?? '',
+      ),
+      {
+        keyId: 'ABC123XYZ9',
+        issuerId: 'issuer-1',
+        privateKey: FAKE_PRIVATE_KEY,
+      },
+    );
+    assert.equal(
+      await getKeychainSecret(memoryKeychain.keychainRunner, 'google:com.acme.demo'),
+      FAKE_SERVICE_ACCOUNT,
+    );
+  });
+
+  it('says where each key is saved without printing the key', async function printKeyPlaces() {
+    const initProject = await createInitProject();
+    const scriptedUi = createScriptedUi(createFirstRunAnswers(initProject));
+
+    await runInitCommand({
+      ui: scriptedUi.ui,
+      cwd: initProject.projectFolder,
+      keychainRunner: createMemoryKeychain().keychainRunner,
+      listAppleApps: listDemoApps,
+    });
+
+    const printedLines = [...scriptedUi.printedSteps, ...scriptedUi.printedWarnings].join('\n');
+
+    assert.match(printedLines, /security find-generic-password -s launch -a apple/);
+    assert.match(
+      printedLines,
+      /security find-generic-password -s launch -a google:com\.acme\.demo/,
+    );
+    assert.doesNotMatch(printedLines, /not-a-real-key/);
+    assert.match(printedLines, /app\.json has ios\.bundleIdentifier com\.old\.demo/);
+  });
+
+  it('asks only about the release when the re-run picks it', async function changeAndroidReleaseOnly() {
+    const initProject = await createInitProject();
+    const memoryKeychain = createMemoryKeychain();
+    const firstRunAnswers = createFirstRunAnswers(initProject);
+
+    firstRunAnswers['Release notes for en-US'] = 'First notes';
+
+    const firstSettings = await runInitCommand({
+      ui: createScriptedUi(firstRunAnswers).ui,
+      cwd: initProject.projectFolder,
+      keychainRunner: memoryKeychain.keychainRunner,
+      listAppleApps: listDemoApps,
+    });
+    const reRunUi = createScriptedUi({
+      'launch.config.ts exists': ['androidRelease'],
+      'Android version name': '2.1.0',
+      'Android version code': '7',
+      'Play track': 'internal',
+      'Release notes for en-US': '',
+      'Staged rollout fraction': '0.2',
+    });
+
+    const settings = await runInitCommand({
+      ui: reRunUi.ui,
+      cwd: initProject.projectFolder,
+      keychainRunner: memoryKeychain.keychainRunner,
+      listAppleApps: listDemoApps,
+    });
+
+    assert.deepEqual(settings.ios, firstSettings.ios);
+    assert.equal(settings.android?.version, '2.1.0');
+    assert.equal(settings.android?.versionCode, 7);
+    assert.equal(settings.android?.track, 'internal');
+    assert.equal(settings.android?.releaseNotes, undefined);
+    assert.equal(settings.android?.rolloutFraction, 0.2);
+    assert.equal(reRunUi.askedQuestions.length, 6);
+  });
+
+  it('leaves the config alone when the re-run picks nothing', async function changeNothing() {
+    const initProject = await createInitProject();
+    const memoryKeychain = createMemoryKeychain();
+
+    const firstSettings = await runInitCommand({
+      ui: createScriptedUi(createFirstRunAnswers(initProject)).ui,
+      cwd: initProject.projectFolder,
+      keychainRunner: memoryKeychain.keychainRunner,
+      listAppleApps: listDemoApps,
+    });
+    const settings = await runInitCommand({
+      ui: createScriptedUi({ 'launch.config.ts exists': [] }).ui,
+      cwd: initProject.projectFolder,
+      keychainRunner: memoryKeychain.keychainRunner,
+      listAppleApps: listDemoApps,
+    });
+
+    assert.deepEqual(settings, firstSettings);
+  });
+
+  it('asks for the .p8 file again when the saved Apple key holds a path', async function replaceBrokenAppleKey() {
+    const initProject = await createInitProject();
+    const memoryKeychain = createMemoryKeychain();
+
+    await saveKeychainSecret(
+      memoryKeychain.keychainRunner,
+      'apple',
+      JSON.stringify({
+        keyId: 'OLD',
+        issuerId: 'issuer-0',
+        privateKey: '~/Downloads/AuthKey_OLD.p8',
+      }),
+    );
+
+    const scriptedUi = createScriptedUi(createFirstRunAnswers(initProject));
+
+    await runInitCommand({
+      ui: scriptedUi.ui,
+      cwd: initProject.projectFolder,
+      keychainRunner: memoryKeychain.keychainRunner,
+      listAppleApps: listDemoApps,
+    });
+
+    assert.ok(
+      scriptedUi.printedWarnings.some(function isBrokenKeyWarning(warning) {
+        return warning.startsWith('The saved Apple key has no .p8 private key');
+      }),
+    );
+    assert.equal(
+      parseAppleCredentials((await getKeychainSecret(memoryKeychain.keychainRunner, 'apple')) ?? '')
+        .privateKey,
+      FAKE_PRIVATE_KEY,
+    );
+  });
+
+  it('rejects a key path that is not a .p8 private key', async function rejectWrongKeyFile() {
+    const initProject = await createInitProject();
+    const firstRunAnswers = createFirstRunAnswers(initProject);
+
+    firstRunAnswers['Path to the App Store Connect API key'] = initProject.playKeyPath;
+
+    await assert.rejects(
+      runInitCommand({
+        ui: createScriptedUi(firstRunAnswers).ui,
+        cwd: initProject.projectFolder,
+        keychainRunner: createMemoryKeychain().keychainRunner,
+        listAppleApps: listDemoApps,
+      }),
+      { message: /That file is not a \.p8 private key/ },
+    );
+  });
+
+  it('refuses a key path that is a folder, a named pipe, or a file over 64 KB', async function rejectNonKeyFiles() {
+    const initProject = await createInitProject();
+    const namedPipePath = join(initProject.projectFolder, 'AuthKey_PIPE.p8');
+    const bigKeyPath = join(initProject.projectFolder, 'AuthKey_BIG.p8');
+
+    execFileSync('mkfifo', [namedPipePath]);
+    await writeFile(bigKeyPath, FAKE_PRIVATE_KEY + 'A'.repeat(64 * 1024));
+
+    for (const refusedPath of [initProject.projectFolder, namedPipePath, bigKeyPath]) {
+      const firstRunAnswers = createFirstRunAnswers(initProject);
+
+      firstRunAnswers['Path to the App Store Connect API key'] = refusedPath;
+
+      // biome-ignore lint/performance/noAwaitInLoops: one refused path at a time names the path that failed.
+      await assert.rejects(
+        runInitCommand({
+          ui: createScriptedUi(firstRunAnswers).ui,
+          cwd: initProject.projectFolder,
+          keychainRunner: createMemoryKeychain().keychainRunner,
+          listAppleApps: listDemoApps,
+        }),
+        { message: /No readable key file at that path/ },
+      );
+    }
+  });
+
+  it('checks the key file again when it changes after the prompt accepted it', async function rejectSwappedKeyFile() {
+    const initProject = await createInitProject();
+    const scriptedUi = createScriptedUi(createFirstRunAnswers(initProject)).ui;
+    const memoryKeychain = createMemoryKeychain();
+    const acceptingUi: CliUi = {
+      ...scriptedUi,
+      async askFilePath(message, findFileProblem) {
+        const filePath = await scriptedUi.askFilePath(message, findFileProblem);
+
+        await writeFile(filePath, FAKE_SERVICE_ACCOUNT);
+
+        return filePath;
+      },
+    };
+
+    await assert.rejects(
+      runInitCommand({
+        ui: acceptingUi,
+        cwd: initProject.projectFolder,
+        keychainRunner: memoryKeychain.keychainRunner,
+        listAppleApps: listDemoApps,
+      }),
+      { message: /That file is not a \.p8 private key/ },
+    );
+    assert.equal(await getKeychainSecret(memoryKeychain.keychainRunner, 'apple'), null);
+  });
+
+  it('types a new bundle ID with a domain suggestion when no apps are listed', async function typeNewBundleId() {
+    const initProject = await createInitProject();
+    const firstRunAnswers = createFirstRunAnswers(initProject);
+
+    await writeFile(
+      join(initProject.projectFolder, 'app.json'),
+      JSON.stringify({ expo: { name: 'Demo' } }),
+    );
+    delete firstRunAnswers['Which App Store Connect app'];
+    firstRunAnswers['Your domain'] = 'acme.io';
+    firstRunAnswers['iOS bundle ID'] = SUGGESTED_ANSWER;
+
+    const settings = await runInitCommand({
+      ui: createScriptedUi(firstRunAnswers).ui,
+      cwd: initProject.projectFolder,
+      keychainRunner: createMemoryKeychain().keychainRunner,
+      async listAppleApps() {
+        return [];
+      },
+    });
+
+    assert.equal(settings.ios?.bundleId, 'io.acme.demo');
+    assert.equal(settings.android?.packageName, 'io.acme.demo');
+  });
+});
+
+describe('createPackageNameSuggestion', function describePackageNameSuggestion() {
+  it('drops the hyphens a package name may not hold', function dropHyphens() {
+    assert.equal(
+      createPackageNameSuggestion('com.jts-calfriend-ai.appname'),
+      'com.jtscalfriendai.appname',
+    );
+  });
+
+  it('gives null when fewer than two parts are left', function rejectShortBundleId() {
+    assert.equal(createPackageNameSuggestion('123.demo'), null);
+  });
+});

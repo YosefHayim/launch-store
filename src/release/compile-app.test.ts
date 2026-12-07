@@ -1,0 +1,342 @@
+import assert from 'node:assert/strict';
+import { access, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import { compileAndroid, compileIos, findAndroidMappingFile } from '#src/release/compile-app';
+import type { CommandRunner } from '#src/command-runner';
+import type { AndroidAppSettings, IosAppSettings } from '#src/settings/launch-settings';
+
+const signing = {
+  bundleIdId: 'bundle-1',
+  certificateId: 'cert-1',
+  certificateName: 'Demo Distribution',
+  profileName: 'Demo App Store',
+  teamId: 'TEAM1',
+  identityAccount: 'ios:com.demo.app:identity',
+};
+
+/** A fake xcodebuild and plutil: the archive gets an app, and plutil answers from plistKeys. */
+function createXcodeRunner(commands: string[][], plistKeys: Record<string, string>): CommandRunner {
+  return {
+    async run(command, commandArguments) {
+      commands.push([command, ...commandArguments]);
+
+      const isPlistRead = command == 'plutil' && commandArguments[0] == '-extract';
+
+      if (isPlistRead) {
+        return { stdout: plistKeys[commandArguments[1] ?? ''] ?? '', stderr: '' };
+      }
+
+      const isArchive = commandArguments.includes('archive');
+
+      if (isArchive) {
+        // The archive path follows the -archivePath flag name.
+        const archivePath = commandArguments[commandArguments.indexOf('-archivePath') + 1] ?? '';
+        await mkdir(join(archivePath, 'Products', 'Applications', 'Demo.app'), { recursive: true });
+      }
+
+      const isIpaExport = commandArguments.includes('-exportArchive');
+
+      if (isIpaExport) {
+        // The output path follows the -exportPath flag name.
+        const exportPath = commandArguments[commandArguments.indexOf('-exportPath') + 1] ?? '';
+        await writeFile(join(exportPath, 'Demo.ipa'), 'ipa');
+      }
+
+      return { stdout: '', stderr: '' };
+    },
+  };
+}
+
+async function createIosProject(prefix: string): Promise<string> {
+  const projectPath = await mkdtemp(join(tmpdir(), prefix));
+
+  await mkdir(join(projectPath, 'ios', 'Demo.xcodeproj'), { recursive: true });
+
+  return projectPath;
+}
+
+function createIosApp(projectPath: string): IosAppSettings {
+  return {
+    name: 'Demo',
+    bundleId: 'com.demo.app',
+    version: '1.2.0',
+    buildNumber: 1,
+    scheme: 'Demo',
+    projectPath,
+  };
+}
+
+test('compileIos archives with the build number, exports, and returns the IPA', async function buildIos(): Promise<void> {
+  const projectPath = await createIosProject('launch-ios-');
+  const commands: string[][] = [];
+  const runner = createXcodeRunner(commands, { CFBundleVersion: '7' });
+  const ipaPath = await compileIos(createIosApp(projectPath), 7, signing, runner);
+  const archiveCommand = commands.find(function isArchive(command) {
+    return command.includes('archive');
+  });
+  const exportCommand = commands.find(function isExport(command) {
+    return command.includes('-exportOptionsPlist');
+  });
+  // The plist path follows the -exportOptionsPlist flag name.
+  const plistPath = exportCommand?.[exportCommand.indexOf('-exportOptionsPlist') + 1] ?? '';
+
+  assert.ok(ipaPath.endsWith('Demo.ipa'));
+  assert.equal(commands[0]?.[2], 'Demo.xcodeproj');
+  assert.ok(archiveCommand?.includes('MARKETING_VERSION=1.2.0'));
+  assert.ok(archiveCommand?.includes('CURRENT_PROJECT_VERSION=7'));
+  assert.ok((await readFile(plistPath, 'utf8')).includes('<string>TEAM1</string>'));
+});
+
+test('compileIos writes the numbers into an Info.plist that does not refer to build settings', async function stampPlist(): Promise<void> {
+  const projectPath = await createIosProject('launch-ios-plist-');
+  const plistPath = join(projectPath, 'ios', 'Demo', 'Info.plist');
+  const commands: string[][] = [];
+  const runner = createXcodeRunner(commands, {
+    CFBundleShortVersionString: '$(MARKETING_VERSION)',
+    CFBundleVersion: '7',
+  });
+
+  await mkdir(join(projectPath, 'ios', 'Demo'), { recursive: true });
+  await writeFile(plistPath, '<plist/>');
+  await compileIos(createIosApp(projectPath), 7, signing, runner);
+
+  const filteringPlistReplacements = commands.filter(function isPlistReplacement(command) {
+    return command[1] == '-replace';
+  });
+
+  assert.deepEqual(filteringPlistReplacements, [
+    ['plutil', '-replace', 'CFBundleVersion', '-string', '7', plistPath],
+  ]);
+});
+
+test('compileIos fails before export when the archive has another build number', async function archiveMismatch(): Promise<void> {
+  const projectPath = await createIosProject('launch-ios-mismatch-');
+  const commands: string[][] = [];
+  const runner = createXcodeRunner(commands, { CFBundleVersion: '1' });
+
+  await assert.rejects(compileIos(createIosApp(projectPath), 7, signing, runner), {
+    message: /archive has build number 1, not 7/,
+  });
+
+  const hasExported = commands.some(function isExport(command) {
+    return command.includes('-exportArchive');
+  });
+
+  assert.equal(hasExported, false);
+});
+
+const GROOVY_DEFAULT_CONFIG = `android {
+    defaultConfig {
+        applicationId 'com.demo.app'
+        versionCode 1
+        versionName "1.0.0"
+    }
+}
+`;
+
+async function createAndroidProject(
+  prefix: string,
+  gradleFile: string,
+  gradleScript: string,
+): Promise<string> {
+  const projectPath = await mkdtemp(join(tmpdir(), prefix));
+  const appDirectory = join(projectPath, 'android', 'app');
+
+  await mkdir(join(appDirectory, 'build', 'outputs', 'bundle', 'release'), { recursive: true });
+  await writeFile(join(appDirectory, gradleFile), gradleScript);
+
+  return projectPath;
+}
+
+function createAndroidApp(projectPath: string): AndroidAppSettings {
+  return {
+    name: 'Demo',
+    packageName: 'com.demo.app',
+    version: '1.2.0',
+    versionCode: 1,
+    track: 'internal',
+    projectPath,
+  };
+}
+
+const gradleRunner: CommandRunner = {
+  async run(_command, _commandArguments, runSettings) {
+    const bundleFolder = join(
+      runSettings?.cwd ?? '',
+      'app',
+      'build',
+      'outputs',
+      'bundle',
+      'release',
+    );
+
+    await writeFile(join(bundleFolder, 'app-release.aab'), 'aab');
+
+    return { stdout: '', stderr: '' };
+  },
+};
+
+test('compileAndroid stamps a Groovy build.gradle before the build', async function stampGroovy(): Promise<void> {
+  const projectPath = await createAndroidProject(
+    'launch-groovy-',
+    'build.gradle',
+    GROOVY_DEFAULT_CONFIG,
+  );
+
+  await compileAndroid(createAndroidApp(projectPath), 42, gradleRunner);
+
+  const stampedScript = await readFile(join(projectPath, 'android', 'app', 'build.gradle'), 'utf8');
+
+  assert.ok(stampedScript.includes('        versionCode 42\n'));
+  assert.ok(stampedScript.includes('        versionName "1.2.0"\n'));
+  assert.ok(stampedScript.includes("applicationId 'com.demo.app'"));
+});
+
+test('compileAndroid stamps a Kotlin build.gradle.kts', async function stampKotlin(): Promise<void> {
+  const kotlinScript =
+    'android {\n  defaultConfig {\n    versionCode = 3\n    versionName = "0.9"\n  }\n}\n';
+  const projectPath = await createAndroidProject('launch-kts-', 'build.gradle.kts', kotlinScript);
+
+  await compileAndroid(createAndroidApp(projectPath), 42, gradleRunner);
+
+  const stampedScript = await readFile(
+    join(projectPath, 'android', 'app', 'build.gradle.kts'),
+    'utf8',
+  );
+
+  assert.equal(
+    stampedScript,
+    'android {\n  defaultConfig {\n    versionCode = 42\n    versionName = "1.2.0"\n  }\n}\n',
+  );
+});
+
+test('compileAndroid fails before Gradle when build.gradle has no version lines', async function missingVersionLines(): Promise<void> {
+  const projectPath = await createAndroidProject(
+    'launch-no-version-',
+    'build.gradle',
+    'android {}\n',
+  );
+  let hasRunGradle = false;
+  const runner: CommandRunner = {
+    async run() {
+      hasRunGradle = true;
+
+      return { stdout: '', stderr: '' };
+    },
+  };
+
+  await assert.rejects(compileAndroid(createAndroidApp(projectPath), 42, runner), {
+    message: /needs written versionCode and versionName lines/,
+  });
+  assert.equal(hasRunGradle, false);
+});
+
+test('compileAndroid runs Gradle and returns the AAB', async function buildAndroid(): Promise<void> {
+  const projectPath = await createAndroidProject(
+    'launch-android-',
+    'build.gradle',
+    GROOVY_DEFAULT_CONFIG,
+  );
+  const ipaFolder = join(projectPath, 'android', 'app', 'build', 'outputs', 'bundle', 'release');
+  const runner: CommandRunner = {
+    async run(command, commandArguments, runSettings) {
+      assert.equal(command, './gradlew');
+      assert.deepEqual(commandArguments, ['bundleRelease']);
+      assert.equal(runSettings?.cwd, join(projectPath, 'android'));
+      await writeFile(join(ipaFolder, 'app-release.aab'), 'aab');
+
+      return { stdout: '', stderr: '' };
+    },
+  };
+  const aabPath = await compileAndroid(createAndroidApp(projectPath), 1, runner);
+
+  assert.ok(aabPath.endsWith('app-release.aab'));
+});
+
+test('findAndroidMappingFile returns the R8 mapping file when the build made one', async function findMapping(): Promise<void> {
+  const projectPath = await mkdtemp(join(tmpdir(), 'launch-mapping-'));
+  const mappingFolder = join(
+    projectPath,
+    'android',
+    'app',
+    'build',
+    'outputs',
+    'mapping',
+    'release',
+  );
+  await mkdir(mappingFolder, { recursive: true });
+  await writeFile(join(mappingFolder, 'mapping.txt'), 'com.demo.Main -> a:');
+  const app = {
+    name: 'Demo',
+    packageName: 'com.demo.app',
+    version: '1.0.0',
+    versionCode: 1,
+    track: 'internal',
+    projectPath,
+  };
+
+  assert.equal(await findAndroidMappingFile(app), join(mappingFolder, 'mapping.txt'));
+});
+
+test('findAndroidMappingFile returns null when minifying is off', async function missingMapping(): Promise<void> {
+  const projectPath = await mkdtemp(join(tmpdir(), 'launch-no-mapping-'));
+  const app = {
+    name: 'Demo',
+    packageName: 'com.demo.app',
+    version: '1.0.0',
+    versionCode: 1,
+    track: 'internal',
+    projectPath,
+  };
+
+  assert.equal(await findAndroidMappingFile(app), null);
+});
+
+test('compileAndroid signs with the upload keystore and keeps its passwords off the command line', async function buildSignedAndroid(): Promise<void> {
+  const projectPath = await createAndroidProject(
+    'launch-android-',
+    'build.gradle',
+    GROOVY_DEFAULT_CONFIG,
+  );
+  const bundleFolder = join(projectPath, 'android', 'app', 'build', 'outputs', 'bundle', 'release');
+  const gradleCalls: { commandArguments: readonly string[]; environment: NodeJS.ProcessEnv }[] = [];
+  let keystorePath = '';
+  let keystoreDuringBuild = '';
+
+  const runner: CommandRunner = {
+    async run(_command, commandArguments, runSettings) {
+      gradleCalls.push({ commandArguments, environment: runSettings?.environment ?? {} });
+      // The keystore path follows the store.file property name.
+      keystorePath =
+        commandArguments[1]?.replace('-Pandroid.injected.signing.store.file=', '') ?? '';
+      keystoreDuringBuild = await readFile(keystorePath, 'utf8');
+      await writeFile(join(bundleFolder, 'app-release.aab'), 'aab');
+
+      return { stdout: '', stderr: '' };
+    },
+  };
+
+  await compileAndroid(createAndroidApp(projectPath), 1, runner, {
+    keystore: Buffer.from('keystore-file').toString('base64'),
+    storePassword: 'store-password',
+    keyAlias: 'upload',
+    keyPassword: 'key-password',
+  });
+
+  const gradleCall = gradleCalls[0];
+
+  assert.deepEqual(gradleCall?.commandArguments, [
+    'bundleRelease',
+    `-Pandroid.injected.signing.store.file=${keystorePath}`,
+    '-Pandroid.injected.signing.key.alias=upload',
+  ]);
+  assert.deepEqual(gradleCall?.environment, {
+    'ORG_GRADLE_PROJECT_android.injected.signing.store.password': 'store-password',
+    'ORG_GRADLE_PROJECT_android.injected.signing.key.password': 'key-password',
+  });
+  assert.equal(keystoreDuringBuild, 'keystore-file');
+  await assert.rejects(access(keystorePath), { code: 'ENOENT' });
+});

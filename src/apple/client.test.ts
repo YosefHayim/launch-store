@@ -1,0 +1,333 @@
+import assert from 'node:assert/strict';
+import test, { mock } from 'node:test';
+
+import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import { parseDocument, requireFields } from '#src/unknown-fields';
+import { AppleClient, signAppleToken } from '#src/apple/client';
+
+const credentials = createTestAppleCredentials();
+
+test('signAppleToken creates an ES256 JWT with the Apple audience', function signToken(): void {
+  const token = signAppleToken(credentials);
+  // A JWT is three base64url parts: header, claims, signature.
+  const parts = token.split('.');
+  const headerSegment = Buffer.from(parts[0] ?? '', 'base64url').toString('utf8');
+  const claimsSegment = Buffer.from(parts[1] ?? '', 'base64url').toString('utf8');
+  const header = requireFields(parseDocument(headerSegment, 'JWT header'), 'JWT header');
+  const tokenClaims = requireFields(parseDocument(claimsSegment, 'JWT claims'), 'JWT claims');
+
+  assert.equal(parts.length, 3);
+  assert.equal(header['alg'], 'ES256');
+  assert.equal(header['kid'], 'KEY');
+  assert.equal(tokenClaims['iss'], 'ISSUER');
+  assert.equal(tokenClaims['aud'], 'appstoreconnect-v1');
+  assert.ok(parts[2] != null && parts[2].length > 0);
+});
+
+test('request retries a transient App Store Connect failure', async function retryRequest(): Promise<void> {
+  const urls: string[] = [];
+  let attempt = 0;
+  const client = new AppleClient(credentials, {
+    async fetchImpl(requestTarget: Parameters<typeof fetch>[0]): Promise<Response> {
+      urls.push(String(requestTarget));
+      attempt += 1;
+
+      const isFirstAttempt = attempt == 1;
+
+      if (isFirstAttempt) {
+        return createAppleReply({ errors: [{ detail: 'try again' }] }, 503);
+      }
+
+      return createAppleReply({ data: [{ id: 'app-1', attributes: { name: 'Demo' } }] });
+    },
+    sleep: async function noSleep(): Promise<void> {},
+    maxRetries: 1,
+  });
+  const app = await client.findApp('com.demo.app');
+
+  assert.equal(app.id, 'app-1');
+  assert.equal(urls.length, 2);
+});
+
+test('request throws a plain error with the store status and detail', async function requestFailure(): Promise<void> {
+  const client = new AppleClient(credentials, {
+    async fetchImpl(): Promise<Response> {
+      return createAppleReply({ errors: [{ detail: 'Forbidden resource' }] }, 403);
+    },
+  });
+
+  await assert.rejects(
+    function readForbidden() {
+      return client.findApp('com.demo.app');
+    },
+    {
+      message:
+        'App Store Connect GET /apps?filter[bundleId]=com.demo.app&limit=1&fields[apps]=name,bundleId failed (403): Forbidden resource',
+    },
+  );
+});
+
+test('findBuild asks for the app version and the exact build number', async function findExactBuild(): Promise<void> {
+  const appleFetch = mock.fn<typeof fetch>(async function replyWithBuild() {
+    return createAppleReply({
+      data: [
+        { type: 'builds', id: 'build-7', attributes: { version: '7', processingState: 'VALID' } },
+      ],
+    });
+  });
+  const client = new AppleClient(credentials, { fetchImpl: appleFetch, maxRetries: 0 });
+  const build = await client.findBuild('app-1', '1.2.0', 7);
+  const buildsUrl = new URL(String(appleFetch.mock.calls[0]?.arguments[0]));
+
+  assert.equal(build?.id, 'build-7');
+  assert.equal(buildsUrl.searchParams.get('filter[preReleaseVersion.version]'), '1.2.0');
+  assert.equal(buildsUrl.searchParams.get('filter[version]'), '7');
+  assert.equal(buildsUrl.searchParams.get('filter[processingState]'), 'VALID');
+});
+
+test('findBuild without a build number asks for the newest processed build', async function findNewestBuild(): Promise<void> {
+  const appleFetch = mock.fn<typeof fetch>(async function replyWithBuild() {
+    return createAppleReply({
+      data: [
+        { type: 'builds', id: 'build-9', attributes: { version: '9', processingState: 'VALID' } },
+      ],
+    });
+  });
+  const client = new AppleClient(credentials, { fetchImpl: appleFetch, maxRetries: 0 });
+  const build = await client.findBuild('app-1', '1.2.0', null);
+  const buildsUrl = new URL(String(appleFetch.mock.calls[0]?.arguments[0]));
+
+  assert.equal(build?.id, 'build-9');
+  assert.equal(buildsUrl.searchParams.get('filter[version]'), null);
+  assert.equal(buildsUrl.searchParams.get('sort'), '-uploadedDate');
+  assert.equal(buildsUrl.searchParams.get('filter[processingState]'), 'VALID');
+});
+
+test('getStoreStatus returns live version, build, review, and phased-release state', async function liveStoreStatus(): Promise<void> {
+  const client = new AppleClient(credentials, {
+    async fetchImpl(requestTarget: Parameters<typeof fetch>[0]): Promise<Response> {
+      const url = String(requestTarget);
+
+      const isVersionList = url.includes('/appStoreVersions?');
+
+      if (isVersionList) {
+        return createAppleReply({
+          data: [
+            {
+              id: 'version-1',
+              attributes: {
+                versionString: '1.2.0',
+                appStoreState: 'WAITING_FOR_REVIEW',
+                releaseType: 'AFTER_APPROVAL',
+              },
+            },
+          ],
+        });
+      }
+
+      const isBuildLookup = url.includes('/appStoreVersions/version-1/build?');
+
+      if (isBuildLookup) {
+        return createAppleReply({
+          data: { id: 'build-7', attributes: { version: '7', processingState: 'VALID' } },
+        });
+      }
+
+      const isReviewSubmissionList = url.includes('/reviewSubmissions?');
+
+      if (isReviewSubmissionList) {
+        return createAppleReply({
+          data: [{ id: 'submission-1', attributes: { state: 'InReview' } }],
+        });
+      }
+
+      return createAppleReply({
+        data: {
+          id: 'phased-1',
+          attributes: { phasedReleaseState: 'INACTIVE' },
+        },
+      });
+    },
+  });
+  const storeStatus = await client.getStoreStatus('app-1', '1.2.0');
+
+  assert.deepEqual(storeStatus, {
+    appId: 'app-1',
+    version: '1.2.0',
+    appStoreState: 'WAITING_FOR_REVIEW',
+    releaseType: 'AFTER_APPROVAL',
+    buildNumber: '7',
+    buildProcessingState: 'VALID',
+    reviewState: 'InReview',
+    phasedReleaseState: 'INACTIVE',
+  });
+});
+
+test('ensureVersion creates a version and attaches the processed build', async function ensureVersion(): Promise<void> {
+  const calls: { method: string; url: string; sentDocument: string | null }[] = [];
+  const client = new AppleClient(credentials, {
+    async fetchImpl(
+      requestTarget: Parameters<typeof fetch>[0],
+      init?: RequestInit,
+    ): Promise<Response> {
+      const url = String(requestTarget);
+      const method = init?.method ?? 'GET';
+      const sentDocument = pickSentDocument(init);
+
+      calls.push({ method, url, sentDocument });
+
+      const isVersionList = url.includes('/appStoreVersions?');
+
+      if (isVersionList) {
+        return createAppleReply({ data: [] });
+      }
+
+      const isVersionCreation = method == 'POST' && url.endsWith('/appStoreVersions');
+
+      if (isVersionCreation) {
+        return createAppleReply({ data: { id: 'version-1', attributes: {} } });
+      }
+
+      return new Response(null, { status: 204 });
+    },
+  });
+  const versionId = await client.ensureVersion('app-1', '1.0.0', 'build-1');
+
+  assert.equal(versionId, 'version-1');
+  assert.ok(
+    calls.some(function versionAttached(call) {
+      return call.method == 'PATCH' && call.url.endsWith('/appStoreVersions/version-1');
+    }),
+  );
+  assert.ok(
+    calls.some(function releaseScheduled(call) {
+      return call.sentDocument?.includes('"releaseType":"AFTER_APPROVAL"') == true;
+    }),
+  );
+});
+
+test('ensureVersion honors a manual release type', async function manualRelease(): Promise<void> {
+  const calls: { method: string; sentDocument: string | null }[] = [];
+  const client = new AppleClient(credentials, {
+    async fetchImpl(
+      requestTarget: Parameters<typeof fetch>[0],
+      init?: RequestInit,
+    ): Promise<Response> {
+      const url = String(requestTarget);
+      const method = init?.method ?? 'GET';
+      const sentDocument = pickSentDocument(init);
+
+      calls.push({ method, sentDocument });
+
+      const isVersionList = url.includes('/appStoreVersions?');
+
+      if (isVersionList) {
+        return createAppleReply({
+          data: [{ id: 'version-9', attributes: { versionString: '1.0.0' } }],
+        });
+      }
+
+      return new Response(null, { status: 204 });
+    },
+  });
+  const versionId = await client.ensureVersion('app-1', '1.0.0', 'build-1', 'manual');
+
+  assert.equal(versionId, 'version-9');
+  assert.ok(
+    calls.some(function releaseKeptManual(call) {
+      return (
+        call.method == 'PATCH' && call.sentDocument?.includes('"releaseType":"MANUAL"') == true
+      );
+    }),
+  );
+});
+
+test('submitForReview creates a submission and submits it', async function submit(): Promise<void> {
+  const methods: string[] = [];
+  const client = new AppleClient(credentials, {
+    async fetchImpl(
+      requestTarget: Parameters<typeof fetch>[0],
+      init?: RequestInit,
+    ): Promise<Response> {
+      methods.push(init?.method ?? 'GET');
+      const url = String(requestTarget);
+
+      const isReviewSubmissionCreation = url.endsWith('/reviewSubmissions');
+
+      if (isReviewSubmissionCreation) {
+        return createAppleReply({ data: { id: 'submission-1', attributes: {} } });
+      }
+
+      return new Response(null, { status: 204 });
+    },
+  });
+  const submissionId = await client.submitForReview('app-1', 'version-1');
+
+  assert.equal(submissionId, 'submission-1');
+  assert.deepEqual(methods, ['POST', 'POST', 'PATCH']);
+});
+
+test('phased release endpoints post, patch, and read documented shapes', async function phasedRelease(): Promise<void> {
+  const calls: { method: string; sentFields: Record<string, unknown> | null }[] = [];
+  const client = new AppleClient(credentials, {
+    async fetchImpl(
+      _requestTarget: Parameters<typeof fetch>[0],
+      init?: RequestInit,
+    ): Promise<Response> {
+      const method = init?.method ?? 'GET';
+      const sentDocument = pickSentDocument(init);
+      let sentFields: Record<string, unknown> | null = null;
+      const hasSentDocument = sentDocument != null;
+
+      if (hasSentDocument) {
+        sentFields = requireFields(parseDocument(sentDocument, 'phased request'), 'phased request');
+      }
+
+      calls.push({ method, sentFields });
+
+      const isPhasedReleaseCreation = method == 'POST';
+
+      if (isPhasedReleaseCreation) {
+        return createAppleReply({
+          data: { id: 'phased-1', attributes: { phasedReleaseState: 'INACTIVE' } },
+        });
+      }
+
+      return createAppleReply({
+        data: { id: 'phased-1', attributes: { phasedReleaseState: 'PAUSED' } },
+      });
+    },
+  });
+  const started = await client.createPhasedRelease('version-1');
+  const paused = await client.updatePhasedRelease('phased-1', 'PAUSED');
+  const read = await client.getPhasedRelease('version-1');
+  const posted = requireFields(calls[0]?.sentFields?.['data'], 'posted data');
+  const relationships = requireFields(posted['relationships'], 'relationships');
+  const relatedVersion = requireFields(
+    requireFields(relationships['appStoreVersion'], 'appStoreVersion')['data'],
+    'relationship data',
+  );
+  const patched = requireFields(calls[1]?.sentFields?.['data'], 'patched data');
+
+  assert.deepEqual(started, { id: 'phased-1', state: 'INACTIVE' });
+  assert.deepEqual(paused, { id: 'phased-1', state: 'PAUSED' });
+  assert.deepEqual(read, { id: 'phased-1', state: 'PAUSED' });
+  assert.equal(posted['type'], 'appStoreVersionPhasedReleases');
+  assert.equal(relatedVersion['id'], 'version-1');
+  assert.equal(relatedVersion['type'], 'appStoreVersions');
+  assert.equal(patched['id'], 'phased-1');
+  assert.deepEqual(requireFields(patched['attributes'], 'attributes'), {
+    phasedReleaseState: 'PAUSED',
+  });
+});
+
+function pickSentDocument(init: RequestInit | undefined): string | null {
+  const sentDocument = init?.body;
+  const hasSentDocument = sentDocument != null;
+
+  if (!hasSentDocument) {
+    return null;
+  }
+
+  return String(sentDocument);
+}

@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
+
+import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import { AppleClient } from '#src/apple/client';
+import type { LaunchSettings } from '#src/settings/launch-settings';
+import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
+import { parseDocument, requireFields } from '#src/unknown-fields';
+import { runTestFlightCommand } from '#src/cli/testflight';
+import { createQuietUi } from '#src/cli/ui.fake';
+
+const settings: LaunchSettings = {
+  name: 'Demo',
+  projectPath: '/unused',
+  ios: {
+    name: 'Demo',
+    bundleId: 'com.demo.app',
+    version: '1.2.0',
+    buildNumber: 7,
+    scheme: 'Demo',
+    projectPath: 'ios/Demo.xcodeproj',
+    testflight: { whatToTest: { 'en-US': 'Try paying with a card.' } },
+  },
+};
+
+describe('runTestFlightCommand', function describeTestFlightCommand() {
+  let liveBuilds: unknown[];
+  let appleFetch: ReturnType<typeof mock.fn<typeof fetch>>;
+  let client: AppleClient;
+  let agentMessages: string[];
+
+  beforeEach(function createAppleClient() {
+    liveBuilds = [
+      { type: 'builds', id: 'build-7', attributes: { version: '7', processingState: 'VALID' } },
+    ];
+    agentMessages = [];
+    appleFetch = mock.fn<typeof fetch>(
+      async function replyLikeAppStoreConnect(requestTarget, init) {
+        const url = new URL(String(requestTarget));
+        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
+
+        switch (route) {
+          case 'GET /v1/apps':
+            return createAppleReply({
+              data: [
+                {
+                  type: 'apps',
+                  id: 'app-1',
+                  attributes: { name: 'Demo', bundleId: 'com.demo.app' },
+                },
+              ],
+            });
+          case 'GET /v1/builds':
+            return createAppleReply({ data: liveBuilds });
+          case 'GET /v1/betaAppReviewSubmissions':
+            return createAppleReply({
+              data: [
+                {
+                  type: 'betaAppReviewSubmissions',
+                  id: 'review-1',
+                  attributes: {
+                    betaReviewState: 'IN_REVIEW',
+                    submittedDate: '2026-12-06T09:00:00Z',
+                  },
+                },
+              ],
+            });
+          case 'GET /v1/builds/build-7/betaBuildLocalizations':
+            return createAppleReply({
+              data: [
+                {
+                  type: 'betaBuildLocalizations',
+                  id: 'localization-en',
+                  attributes: { locale: 'en-US', whatsNew: 'Try paying with a card.' },
+                },
+              ],
+            });
+          default:
+            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
+        }
+      },
+    );
+    client = new AppleClient(createTestAppleCredentials(), {
+      fetchImpl: appleFetch,
+      maxRetries: 0,
+    });
+  });
+
+  afterEach(function resetMocks() {
+    mock.reset();
+  });
+
+  function collectAgentMessage(message: string): void {
+    agentMessages.push(message);
+  }
+
+  function pickAgentReport(): Record<string, unknown> {
+    return requireFields(
+      parseDocument(agentMessages[0] ?? '', 'testflight json'),
+      'testflight json',
+    );
+  }
+
+  function listSentMethods(): string[] {
+    return appleFetch.mock.calls.map(function pickMethod(call) {
+      return call.arguments[1]?.method ?? 'GET';
+    });
+  }
+
+  it('status reports beta review and what to test for agents', async function reportStatus() {
+    await runTestFlightCommand({
+      ui: createQuietUi(false),
+      out: collectAgentMessage,
+      testflightTask: { action: 'status' },
+      yes: false,
+      isAgentReportRequested: true,
+      settings,
+      storeAccess: createFakeStoreAccess({ appleClient: client }),
+    });
+
+    assert.deepEqual(pickAgentReport(), {
+      schemaVersion: 1,
+      command: 'testflight',
+      testflightStatus: {
+        buildId: 'build-7',
+        betaReviewState: 'IN_REVIEW',
+        submittedAt: '2026-12-06T09:00:00Z',
+        whatToTest: { 'en-US': 'Try paying with a card.' },
+      },
+    });
+  });
+
+  it('submit changes nothing when the user declines', async function declineSubmit() {
+    await assert.rejects(
+      function submitDeclined() {
+        return runTestFlightCommand({
+          ui: createQuietUi(false),
+          out: collectAgentMessage,
+          testflightTask: { action: 'submit' },
+          yes: false,
+          settings,
+          storeAccess: createFakeStoreAccess({ appleClient: client }),
+        });
+      },
+      { message: 'Cancelled.' },
+    );
+    assert.deepEqual(listSentMethods(), ['GET', 'GET']);
+  });
+
+  it('submit asks for a processed build first', async function rejectMissingBuild() {
+    liveBuilds = [];
+
+    await assert.rejects(
+      function submitWithoutBuild() {
+        return runTestFlightCommand({
+          ui: createQuietUi(true),
+          out: collectAgentMessage,
+          testflightTask: { action: 'submit' },
+          yes: true,
+          settings,
+          storeAccess: createFakeStoreAccess({ appleClient: client }),
+        });
+      },
+      {
+        message:
+          'No processed build for version 1.2.0 in App Store Connect. Run launch upload --platform ios first.',
+      },
+    );
+    assert.deepEqual(listSentMethods(), ['GET', 'GET']);
+  });
+});

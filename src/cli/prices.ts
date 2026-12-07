@@ -1,0 +1,138 @@
+import { findAppPricePointId, listEqualizedAppPrices } from '#src/apple/prices';
+import {
+  createMoney,
+  describeMoney,
+  listConvertedRegionPrices,
+  requireOtherRegionsPrice,
+} from '#src/google-play/play-catalog';
+import {
+  loadLaunchSettings,
+  requireAndroidApp,
+  requireIosApp,
+  type LaunchSettings,
+  type Platform,
+} from '#src/settings/launch-settings';
+import { createStoreAccess, type StoreAccess } from '#src/store-sync/store-surface';
+import { type CliUi, printAgentReport } from '#src/cli/ui';
+
+/** A price such as 0.99 with the territory (USA) on iOS or the currency (USD) on Android. */
+export interface BasePrice {
+  amount: string;
+  priceCode: string;
+}
+
+export interface PricesCommandRequest {
+  ui: CliUi;
+  out?: (message: string) => void;
+  settingsPath?: string | undefined;
+  platform: Platform;
+  basePrice: BasePrice;
+  isAgentReportRequested?: boolean;
+}
+
+/** One region and what a buyer there pays, such as { region: 'GBR', price: '0.99 GBP' }. */
+interface RegionPrice {
+  region: string;
+  price: string;
+}
+
+/** Lists what the base price becomes in every other region. It changes nothing in the stores. */
+export async function runPricesCommand(request: PricesCommandRequest): Promise<void> {
+  const settings = await loadLaunchSettings(request.settingsPath);
+  const out = request.out ?? console.log;
+  const isAgentReportRequested = request.isAgentReportRequested == true;
+
+  if (!isAgentReportRequested) {
+    request.ui.intro('launch prices');
+  }
+
+  const storeAccess = createStoreAccess();
+  let regionPrices: RegionPrice[] = [];
+
+  switch (request.platform) {
+    case 'ios':
+      regionPrices = await listAppleRegionPrices(settings, storeAccess, request.basePrice);
+      break;
+    case 'android':
+      regionPrices = await listPlayRegionPrices(settings, storeAccess, request.basePrice);
+      break;
+  }
+
+  if (isAgentReportRequested) {
+    printAgentReport(out, 'prices', { platform: request.platform, regionPrices });
+
+    return;
+  }
+
+  const regionPriceLines = regionPrices.map(function describeRegionPrice(regionPrice) {
+    return `${regionPrice.region}  ${regionPrice.price}`;
+  });
+
+  request.ui.note(
+    regionPriceLines.join('\n'),
+    `${request.basePrice.amount} ${request.basePrice.priceCode}`,
+  );
+  request.ui.outro('Read only. Set the price in launch.config.ts and run launch sync.');
+}
+
+/**
+ * Apple's fixed price in every territory for the tier that equals the base price.
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v3-apppricepoints-_id_-equalizations
+ */
+async function listAppleRegionPrices(
+  settings: LaunchSettings,
+  storeAccess: StoreAccess,
+  basePrice: BasePrice,
+): Promise<RegionPrice[]> {
+  const iosApp = requireIosApp(settings);
+  const client = await storeAccess.getAppleClient();
+  const appleApp = await client.findApp(iosApp.bundleId);
+  const pricePointId = await findAppPricePointId(client, appleApp.id, {
+    territory: basePrice.priceCode,
+    amount: basePrice.amount,
+  });
+  const equalizedPrices = await listEqualizedAppPrices(client, pricePointId);
+
+  return equalizedPrices.map(function describeEqualizedPrice(equalizedPrice) {
+    let price = equalizedPrice.customerPrice;
+    const hasCurrency = equalizedPrice.currency != null;
+
+    if (hasCurrency) {
+      price = `${equalizedPrice.customerPrice} ${equalizedPrice.currency}`;
+    }
+
+    return { region: equalizedPrice.territory, price };
+  });
+}
+
+/**
+ * Play's converted price in every region, then the price for regions Play adds later.
+ * @see https://developers.google.com/android-publisher/api-ref/rest/v3/monetization/convertRegionPrices
+ */
+async function listPlayRegionPrices(
+  settings: LaunchSettings,
+  storeAccess: StoreAccess,
+  basePrice: BasePrice,
+): Promise<RegionPrice[]> {
+  const androidApp = requireAndroidApp(settings);
+  const client = await storeAccess.getPlaySubscriptionsClient(androidApp.packageName);
+  const priceConversion = await client.monetization.convertRegionPrices({
+    packageName: androidApp.packageName,
+    requestBody: {
+      price: createMoney({ currency: basePrice.priceCode, amount: basePrice.amount }, 'price'),
+    },
+  });
+  const regionPrices = listConvertedRegionPrices(priceConversion.data).map(
+    function describeConvertedPrice(convertedPrice) {
+      return { region: convertedPrice.regionCode, price: describeMoney(convertedPrice.price) };
+    },
+  );
+  const otherRegionsPrice = requireOtherRegionsPrice(priceConversion.data, 'price');
+
+  regionPrices.push({
+    region: 'new regions',
+    price: `${describeMoney(otherRegionsPrice.usdPrice)} or ${describeMoney(otherRegionsPrice.eurPrice)}`,
+  });
+
+  return regionPrices;
+}
