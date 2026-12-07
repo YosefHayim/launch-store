@@ -6,8 +6,10 @@ import { setTimeout } from 'node:timers/promises';
 
 import {
   createAppleClient,
+  type AppleClient,
   type AppleCredentials,
   type AppleReleaseClient,
+  type AppleReportsClient,
 } from '#src/apple/client';
 import {
   createPlayDataSafetyClient,
@@ -68,6 +70,7 @@ export interface SurfacePlan {
 /** Store clients and secrets, created only when a surface needs them. */
 export interface StoreAccess {
   getAppleClient(): Promise<AppleReleaseClient>;
+  getAppleReportsClient(): Promise<AppleReportsClient>;
   loadDemoAccountPassword(bundleId: string): Promise<string | null>;
   getPlayStoreListingClient(packageName: string): Promise<PlayStoreListingClient>;
   getPlayStoreImagesClient(packageName: string): Promise<PlayStoreImagesClient>;
@@ -118,24 +121,25 @@ export interface StoreAccessDependencies {
 
 export function createStoreAccess(dependencies: StoreAccessDependencies = {}): StoreAccess {
   const secrets = dependencies.secrets ?? macosKeychainRunner;
-  let appleClientLoading: Promise<AppleReleaseClient> | undefined;
+  let appleClientLoading: Promise<AppleClient> | undefined;
+
+  // One App Store Connect client serves the JSON API and the report downloads.
+  function loadAppleClient(): Promise<AppleClient> {
+    const startedAppleClientLoading = appleClientLoading;
+    const hasStartedAppleClientLoading = startedAppleClientLoading != null;
+
+    if (hasStartedAppleClientLoading) {
+      return startedAppleClientLoading;
+    }
+
+    appleClientLoading = createAppleClient(dependencies.appleCredentials, dependencies.appleFetch);
+
+    return appleClientLoading;
+  }
 
   return {
-    getAppleClient() {
-      const startedAppleClientLoading = appleClientLoading;
-      const hasStartedAppleClientLoading = startedAppleClientLoading != null;
-
-      if (hasStartedAppleClientLoading) {
-        return startedAppleClientLoading;
-      }
-
-      appleClientLoading = createAppleClient(
-        dependencies.appleCredentials,
-        dependencies.appleFetch,
-      );
-
-      return appleClientLoading;
-    },
+    getAppleClient: loadAppleClient,
+    getAppleReportsClient: loadAppleClient,
     loadDemoAccountPassword(bundleId) {
       return loadDemoAccountPassword(bundleId, secrets);
     },

@@ -1,5 +1,5 @@
 export { AppleClient, createAppleClient, signAppleToken } from '#src/apple/client';
-export type { AppleLiveStatus, ApplePhasedRelease } from '#src/apple/client';
+export type { AppleLiveStatus, ApplePhasedRelease, AppleReportsClient } from '#src/apple/client';
 export { runDoctor } from '#src/preflight/doctor';
 export { ensureSigning } from '#src/apple/signing';
 export { uploadIpa, waitForBuild } from '#src/apple/upload';
@@ -207,6 +207,14 @@ export type {
   TestFlightStatus,
   TestFlightSubmission,
 } from '#src/apple/testflight';
+export { listSandboxTesters, listTeamMembers } from '#src/apple/team-accounts';
+export type { SandboxTester, TeamMember, TeamMemberAccess } from '#src/apple/team-accounts';
+export {
+  findSalesReportFrequency,
+  getFinanceReport,
+  getSalesReport,
+} from '#src/apple/app-store-reports';
+export type { AppStoreReport, SalesReportFrequency } from '#src/apple/app-store-reports';
 export {
   createPlayReviewsClient,
   getPlayReview,

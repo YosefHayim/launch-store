@@ -1,6 +1,6 @@
 // A StoreAccess for tests: each store client a test does not hand in fails loudly.
 
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleReleaseClient, AppleReportsClient } from '#src/apple/client';
 import type { PlayDataSafetyClient } from '#src/google-play/play-data-safety';
 import type { PlayStoreImagesClient } from '#src/google-play/play-store-images';
 import type { PlayStoreListingClient } from '#src/google-play/play-store-listing';
@@ -13,6 +13,7 @@ import type { StoreAccess } from '#src/store-sync/store-surface';
 
 export interface FakeStoreClients {
   appleClient?: AppleReleaseClient;
+  appleReportsClient?: AppleReportsClient;
   demoAccountPassword?: string;
   playStoreListingClient?: PlayStoreListingClient;
   playStoreImagesClient?: PlayStoreImagesClient;
@@ -36,6 +37,16 @@ export function createFakeStoreAccess(storeClients: FakeStoreClients = {}): Stor
       }
 
       return appleClient;
+    },
+    async getAppleReportsClient() {
+      const appleReportsClient = storeClients.appleReportsClient;
+      const hasNoAppleReportsClient = appleReportsClient == null;
+
+      if (hasNoAppleReportsClient) {
+        throw new Error('App Store Connect reports are not used in this test.');
+      }
+
+      return appleReportsClient;
     },
     async loadDemoAccountPassword() {
       return storeClients.demoAccountPassword ?? null;

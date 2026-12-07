@@ -86,6 +86,36 @@ test('runCli asks crash-log for a feedback ID', async function missingFeedbackId
   );
 });
 
+test('runCli asks for a team action', async function badTeamAction(): Promise<void> {
+  await assert.rejects(
+    function runUnknownTeamAction() {
+      return runCli(['team', '--json']);
+    },
+    { message: 'team needs users or sandbox-testers.' },
+  );
+});
+
+test('runCli asks reports for a date', async function missingReportDate(): Promise<void> {
+  await assert.rejects(
+    function runSalesWithoutDate() {
+      return runCli(['reports', 'sales', '--json']);
+    },
+    { message: 'reports sales needs a day (YYYY-MM-DD), month (YYYY-MM), or year (YYYY).' },
+  );
+});
+
+test('runCli keeps team read only', async function teamRejectsYes(): Promise<void> {
+  await assert.rejects(
+    function runTeamWithYes() {
+      return runCli(['team', 'users', '--yes']);
+    },
+    {
+      message:
+        '--yes is only available for ship, share, release, reviews, rollout, sync, snapshot, and testflight.',
+    },
+  );
+});
+
 test('runCli rejects an invalid platform with a usage error', async function invalidPlatform(): Promise<void> {
   await assert.rejects(
     function parseBadPlatform() {

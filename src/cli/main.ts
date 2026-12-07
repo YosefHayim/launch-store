@@ -20,6 +20,8 @@ import { runReleaseCommand } from '#src/cli/release';
 import { type ReviewsTask, runReviewsCommand } from '#src/cli/reviews';
 import { runSnapshotCommand, type SnapshotTask } from '#src/cli/snapshot';
 import { runTestFlightCommand, type TestFlightTask } from '#src/cli/testflight';
+import { runTeamCommand, type TeamTask } from '#src/cli/team';
+import { runReportsCommand, type ReportsTask } from '#src/cli/reports';
 import { type RolloutAction, runRolloutCommand } from '#src/cli/rollout';
 import { runShareCommand } from '#src/cli/share';
 import { runShipCommand } from '#src/cli/ship';
@@ -66,7 +68,9 @@ type Command =
   | 'plan'
   | 'sync'
   | 'snapshot'
-  | 'testflight';
+  | 'testflight'
+  | 'team'
+  | 'reports';
 
 export async function runCli(
   argv: readonly string[],
@@ -225,6 +229,45 @@ export async function runCli(
     return;
   }
 
+  const isTeamCommand = command == 'team';
+
+  if (isTeamCommand) {
+    // team takes one action word before its flags.
+    const teamTask = parseTeamTask(argv[1]);
+    const flags = parseFlags(argv.slice(2));
+
+    validateFlags(command, null, flags);
+
+    await runTeamCommand({
+      ui,
+      out,
+      teamTask,
+      isAgentReportRequested: flags.isAgentReportRequested,
+    });
+
+    return;
+  }
+
+  const isReportsCommand = command == 'reports';
+
+  if (isReportsCommand) {
+    // reports takes an action word, then the report date, before its flags.
+    const reportsTask = parseReportsTask(argv.slice(1));
+    const flags = parseFlags(argv.slice(3));
+
+    validateFlags(command, null, flags);
+
+    await runReportsCommand({
+      ui,
+      out,
+      reportsTask,
+      isAgentReportRequested: flags.isAgentReportRequested,
+      settingsPath: flags.settingsPath,
+    });
+
+    return;
+  }
+
   const flags = parseFlags(argv.slice(1));
 
   validateFlags(command, null, flags);
@@ -327,6 +370,8 @@ function isCommand(token: string): token is Command {
     case 'sync':
     case 'snapshot':
     case 'testflight':
+    case 'team':
+    case 'reports':
       return true;
     default:
       return false;
@@ -423,6 +468,40 @@ function parseTestFlightTask(taskTokens: readonly string[]): TestFlightTask {
       return { action, feedbackId };
     default:
       throw usageError('testflight needs status, submit, feedback, or crash-log.');
+  }
+}
+
+function parseTeamTask(action: string | undefined): TeamTask {
+  switch (action) {
+    case 'users':
+    case 'sandbox-testers':
+      return { action };
+    default:
+      throw usageError('team needs users or sandbox-testers.');
+  }
+}
+
+function parseReportsTask(taskTokens: readonly string[]): ReportsTask {
+  const [action, reportDate] = taskTokens;
+  const isReportDateMissing = reportDate == null || reportDate.startsWith('--');
+
+  switch (action) {
+    case 'sales':
+      if (isReportDateMissing) {
+        throw usageError(
+          'reports sales needs a day (YYYY-MM-DD), month (YYYY-MM), or year (YYYY).',
+        );
+      }
+
+      return { action, reportDate };
+    case 'finance':
+      if (isReportDateMissing) {
+        throw usageError('reports finance needs an Apple fiscal month (YYYY-MM).');
+      }
+
+      return { action, reportDate };
+    default:
+      throw usageError('reports needs sales or finance.');
   }
 }
 
@@ -580,6 +659,8 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
   const isSyncCommand = command == 'sync';
   const isSnapshotCommand = command == 'snapshot';
   const isTestFlightCommand = command == 'testflight';
+  const isTeamCommand = command == 'team';
+  const isReportsCommand = command == 'reports';
   const canPrintAgentReport =
     command == 'doctor' ||
     isShareCommand ||
@@ -591,7 +672,9 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     isPlanCommand ||
     isSyncCommand ||
     isSnapshotCommand ||
-    isTestFlightCommand;
+    isTestFlightCommand ||
+    isTeamCommand ||
+    isReportsCommand;
   const canPreviewDryRun = isShipCommand || isSyncCommand;
   const canSkipConfirmation =
     isShipCommand ||
@@ -713,6 +796,10 @@ Commands:
   testflight submit   Set what to test, add the build to groups, and send it to beta review
   testflight feedback List the newest tester screenshots and crash reports
   testflight crash-log <id> Show the crash log of one feedback
+  team users      List App Store Connect team members and their roles
+  team sandbox-testers  List sandbox Apple Accounts for in-app purchase tests
+  reports sales <YYYY-MM-DD|YYYY-MM|YYYY>  Download a sales summary (needs ios.vendorNumber)
+  reports finance <YYYY-MM>  Download the finance report for an Apple fiscal month
   rollout status  Read live phased-release or Play track state
   rollout hold    Pause an Apple phased release or halt a Play rollout
   rollout resume  Resume a paused or halted rollout
@@ -723,7 +810,7 @@ Flags:
   --config <path>       Use another launch.config.ts
   --platform ios|android Ship, price, release, review, or roll out one platform
   -y, --yes             Skip confirmation prompts (ship, share, release, reviews, rollout, sync, snapshot, testflight)
-  --json                Machine-readable output (doctor, share, prices, release, reviews, status, rollout, plan, sync, snapshot, testflight)
+  --json                Machine-readable output (doctor, share, prices, release, reviews, status, rollout, plan, sync, snapshot, testflight, team, reports)
   --live                Read live store state (status only)
   --readiness           List remaining manual blockers (status only)
   --dry-run             Preview without store changes (ship, sync)

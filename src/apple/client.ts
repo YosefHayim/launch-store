@@ -2,6 +2,7 @@
 
 import { createSign } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
+import { gunzipSync } from 'node:zlib';
 
 import { loadAppleCredentials } from '#src/keychain';
 import type { AppReleaseType } from '#src/settings/launch-settings';
@@ -60,6 +61,11 @@ export interface ProvisioningProfileRequest {
   name: string;
   bundleIdId: string;
   certificateId: string;
+}
+
+/** Downloads the gzip sales and finance reports, which are files rather than JSON documents. */
+export interface AppleReportsClient {
+  getReport(path: string): Promise<string>;
 }
 
 export interface AppleReleaseClient {
@@ -137,7 +143,7 @@ interface StoredToken {
   expiresAtMilliseconds: number;
 }
 
-export class AppleClient implements AppleReleaseClient {
+export class AppleClient implements AppleReleaseClient, AppleReportsClient {
   private readonly credentials: AppleCredentials;
   private readonly fetchImpl: typeof fetch;
   private readonly sleep: (milliseconds: number) => Promise<void>;
@@ -171,7 +177,34 @@ export class AppleClient implements AppleReleaseClient {
       init.body = JSON.stringify(document);
     }
 
-    return this.send(0, method, path, init);
+    const appleReply = await this.sendWithRetries(0, method, path, init);
+    const hasNoDocument = appleReply.status == 204;
+
+    if (hasNoDocument) {
+      return {};
+    }
+
+    return parseAppleDocument(await appleReply.text());
+  }
+
+  /**
+   * A sales or finance report. Apple sends each report as a gzip file of tab-separated lines.
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-salesreports
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-financereports
+   */
+  async getReport(path: string): Promise<string> {
+    const token = await this.getBearerToken();
+    const init: RequestInit = {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/a-gzip, application/json',
+      },
+    };
+    const appleReply = await this.sendWithRetries(0, 'GET', path, init);
+    const zippedReport = Buffer.from(await appleReply.arrayBuffer());
+
+    return gunzipSync(zippedReport).toString('utf8');
   }
 
   /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps */
@@ -520,12 +553,12 @@ export class AppleClient implements AppleReleaseClient {
     return token;
   }
 
-  private async send(
+  private async sendWithRetries(
     attempt: number,
     method: string,
     pathOrUrl: string,
     init: RequestInit,
-  ): Promise<AppleDocument> {
+  ): Promise<Response> {
     let url = `${APPLE_API}${pathOrUrl}`;
     const isFullUrl = pathOrUrl.startsWith('http');
 
@@ -553,19 +586,13 @@ export class AppleClient implements AppleReleaseClient {
       if (canRetry) {
         await this.sleep(pickRetryDelay(appleReply.headers, attempt));
 
-        return this.send(attempt + 1, method, pathOrUrl, init);
+        return this.sendWithRetries(attempt + 1, method, pathOrUrl, init);
       }
 
       throw new Error(describeAppleFailure(method, pathOrUrl, status, detail));
     }
 
-    const hasNoDocument = appleReply.status == 204;
-
-    if (hasNoDocument) {
-      return {};
-    }
-
-    return parseAppleDocument(await appleReply.text());
+    return appleReply;
   }
 }
 

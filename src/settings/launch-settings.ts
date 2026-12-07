@@ -58,6 +58,8 @@ export interface IosAppSettings {
   price?: ApplePrice;
   /** Territory codes such as USA where the app is on sale; off sale everywhere else. */
   countries?: string[];
+  /** Vendor number for sales and finance reports, from App Store Connect Payments and Financial Reports. */
+  vendorNumber?: string;
 }
 
 export interface AndroidAppSettings {
@@ -221,6 +223,12 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
 
   if (hasAppleCountries) {
     iosApp.countries = appleCountries;
+  }
+
+  const hasVendorNumber = fields['vendorNumber'] != null;
+
+  if (hasVendorNumber) {
+    iosApp.vendorNumber = requireString(fields, 'vendorNumber', 'ios.vendorNumber');
   }
 
   return iosApp;
