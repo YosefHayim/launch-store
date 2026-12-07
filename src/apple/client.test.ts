@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
 import { parseDocument, requireFields } from '#src/unknown-fields';
@@ -65,6 +65,24 @@ test('request throws a plain error with the store status and detail', async func
         'App Store Connect GET /apps?filter[bundleId]=com.demo.app&limit=1&fields[apps]=name,bundleId failed (403): Forbidden resource',
     },
   );
+});
+
+test('findBuild asks for the app version and the exact build number', async function findExactBuild(): Promise<void> {
+  const appleFetch = mock.fn<typeof fetch>(async function replyWithBuild() {
+    return createAppleReply({
+      data: [
+        { type: 'builds', id: 'build-7', attributes: { version: '7', processingState: 'VALID' } },
+      ],
+    });
+  });
+  const client = new AppleClient(credentials, { fetchImpl: appleFetch, maxRetries: 0 });
+  const build = await client.findBuild('app-1', '1.2.0', 7);
+  const buildsUrl = new URL(String(appleFetch.mock.calls[0]?.arguments[0]));
+
+  assert.equal(build?.id, 'build-7');
+  assert.equal(buildsUrl.searchParams.get('filter[preReleaseVersion.version]'), '1.2.0');
+  assert.equal(buildsUrl.searchParams.get('filter[version]'), '7');
+  assert.equal(buildsUrl.searchParams.get('filter[processingState]'), 'VALID');
 });
 
 test('getStoreStatus returns live version, build, review, and phased-release state', async function liveStoreStatus(): Promise<void> {

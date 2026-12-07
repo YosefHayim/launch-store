@@ -334,23 +334,20 @@ export class AppleClient implements AppleReleaseClient {
     return versionId;
   }
 
-  /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds */
+  /**
+   * The processed build with this app version and this exact build number. A build's own
+   * version attribute is its build number; the app version lives on its preReleaseVersion.
+   * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds
+   */
   async findBuild(
     appId: string,
     version: string,
     buildNumber: number,
   ): Promise<AppleResource | null> {
-    const path = `/builds?filter[app]=${appId}&filter[version]=${encodeURIComponent(version)}&filter[processingState]=VALID&limit=50&sort=-createdDate&fields[builds]=version,processingState`;
+    const path = `/builds?filter[app]=${appId}&filter[preReleaseVersion.version]=${encodeURIComponent(version)}&filter[version]=${String(buildNumber)}&filter[processingState]=VALID&limit=1&fields[builds]=version,processingState`;
     const builds = pickResources(await this.request('GET', path));
 
-    // Prefer the exact build number; ASC sorts newest first, so index 0 is the newest fallback.
-    return (
-      builds.find(function buildNumberMatches(resource) {
-        return pickAttribute(resource, 'version') == String(buildNumber);
-      }) ??
-      builds[0] ??
-      null
-    );
+    return builds[0] ?? null;
   }
 
   /**
