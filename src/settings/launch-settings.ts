@@ -25,6 +25,7 @@ import {
   type AppleCustomProductPages,
 } from '#src/apple/custom-product-pages';
 import { parseAppleAppClip, type AppleAppClip } from '#src/apple/app-clips';
+import { parseAppleGameCenter, type AppleGameCenter } from '#src/apple/game-center';
 import {
   parseAppleSubscriptionGroups,
   type AppleSubscriptionGroups,
@@ -84,6 +85,8 @@ export interface IosAppSettings {
   customProductPages?: AppleCustomProductPages;
   /** The default App Clip card: its action and subtitle per locale. */
   appClip?: AppleAppClip;
+  /** Game Center achievements and leaderboards by vendor identifier, each with its text per locale. */
+  gameCenter?: AppleGameCenter;
 }
 
 export interface AndroidAppSettings {
@@ -295,6 +298,13 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
 
   if (hasAppleAppClip) {
     iosApp.appClip = appleAppClip;
+  }
+
+  const appleGameCenter = parseAppleGameCenter(fields['gameCenter']);
+  const hasAppleGameCenter = appleGameCenter != null;
+
+  if (hasAppleGameCenter) {
+    iosApp.gameCenter = appleGameCenter;
   }
 
   return iosApp;
@@ -593,6 +603,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
 
     if (hasIosAppClip) {
       lines.push(`    appClip: ${JSON.stringify(iosAppClip)},`);
+    }
+
+    const iosGameCenter = iosApp.gameCenter;
+    const hasIosGameCenter = iosGameCenter != null;
+
+    if (hasIosGameCenter) {
+      lines.push(`    gameCenter: ${JSON.stringify(iosGameCenter)},`);
     }
 
     lines.push('  },');

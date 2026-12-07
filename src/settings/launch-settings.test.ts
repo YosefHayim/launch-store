@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import type { AppleAppClip } from '#src/apple/app-clips';
+import type { AppleGameCenter } from '#src/apple/game-center';
 import {
   defineConfig,
   loadLaunchSettings,
@@ -593,6 +594,43 @@ test('createLaunchSettingsFileCode keeps the App Clip card', function createAppC
   );
 
   assert.ok(settingsFileCode.includes(`appClip: ${JSON.stringify(plannedAppClip)},`));
+});
+
+test('createLaunchSettingsFileCode keeps the Game Center achievements and leaderboards', function createGameCenterSettingsFileCode(): void {
+  const plannedGameCenter: AppleGameCenter = {
+    achievements: {
+      'first-win': {
+        referenceName: 'First win',
+        points: 10,
+        showBeforeEarned: true,
+        repeatable: false,
+        localizations: {
+          'en-US': {
+            name: 'First win',
+            beforeEarnedDescription: 'Win one game.',
+            afterEarnedDescription: 'You won your first game.',
+          },
+        },
+      },
+    },
+  };
+  const settingsFileCode = createLaunchSettingsFileCode(
+    defineConfig({
+      name: 'Demo',
+      projectPath: '.',
+      ios: {
+        name: 'Demo',
+        bundleId: 'com.demo.app',
+        version: '1.0.0',
+        buildNumber: 1,
+        scheme: 'Demo',
+        projectPath: '.',
+        gameCenter: plannedGameCenter,
+      },
+    }),
+  );
+
+  assert.ok(settingsFileCode.includes(`gameCenter: ${JSON.stringify(plannedGameCenter)},`));
 });
 
 test('defineConfig rejects Play testers that are not lists', function rejectPlayTestersSettings(): void {

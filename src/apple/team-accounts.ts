@@ -2,6 +2,7 @@
 // that buy in-app purchases in test builds. Both lists are read only.
 
 import {
+  APPLE_API_V2,
   pickAttribute,
   pickNextPageUrl,
   pickResources,
@@ -65,7 +66,7 @@ export async function listSandboxTesters(client: TeamAccountsClient): Promise<Sa
   // Sandbox testers live under version 2 of the API, so the first page is a full URL.
   const sandboxAccounts = await listAllPages(
     client,
-    `https://api.appstoreconnect.apple.com/v2/sandboxTesters?limit=${ACCOUNTS_PAGE_SIZE}`,
+    `${APPLE_API_V2}/sandboxTesters?limit=${ACCOUNTS_PAGE_SIZE}`,
   );
 
   return sandboxAccounts.map(function pickSandboxTester(sandboxAccount) {

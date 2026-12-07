@@ -4,6 +4,7 @@
 // schedule from the base territory. It never deletes a product or a localization.
 
 import {
+  APPLE_API_V2,
   findIncludedCustomerPrice,
   isMissingResource,
   listDocumentResources,
@@ -38,9 +39,6 @@ const IN_APP_PURCHASE_TYPES = [
   'NON_CONSUMABLE',
   'NON_RENEWING_SUBSCRIPTION',
 ] as const;
-
-/** The in-app purchase endpoints that create and read products live under /v2. */
-const APPLE_API_V2 = 'https://api.appstoreconnect.apple.com/v2';
 
 /** The product and localization list endpoints allow at most 200 per page. */
 const LIST_PAGE_SIZE = 200;

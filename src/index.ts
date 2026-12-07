@@ -166,6 +166,17 @@ export type {
   AppClipLocalizations,
   AppleAppClip,
 } from '#src/apple/app-clips';
+export { appleGameCenterSurface, parseAppleGameCenter } from '#src/apple/game-center';
+export type {
+  AppleGameCenter,
+  GameCenterAchievement,
+  GameCenterAchievementLocalization,
+  GameCenterLeaderboard,
+  GameCenterLeaderboardFormatter,
+  GameCenterLeaderboardLocalization,
+  GameCenterScoreSortType,
+  GameCenterSubmissionType,
+} from '#src/apple/game-center';
 export {
   createPlayCountriesClient,
   parsePlayCountries,

@@ -3,6 +3,7 @@
 // every other one, and stays off sale in territories Apple adds later.
 
 import {
+  APPLE_API_V2,
   isMissingResource,
   listDocumentResources,
   pickNextPageUrl,
@@ -21,9 +22,6 @@ import type {
 import { pickFields, pickString, requireStringList } from '#src/unknown-fields';
 
 const APPLE_COUNTRIES_LABEL = 'ios.countries';
-
-/** The app availability endpoints live under /v2. */
-const APPLE_API_V2 = 'https://api.appstoreconnect.apple.com/v2';
 
 /** The territory and territory availability lists allow at most 200 per page. */
 const LIST_PAGE_SIZE = 200;

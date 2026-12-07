@@ -15,6 +15,9 @@ export interface AppleCredentials {
 }
 
 const APPLE_API = 'https://api.appstoreconnect.apple.com/v1';
+
+/** The newer endpoints, such as in-app purchases and Game Center, live under /v2. */
+export const APPLE_API_V2 = 'https://api.appstoreconnect.apple.com/v2';
 const APPLE_AUDIENCE = 'appstoreconnect-v1';
 const APPLE_API_MEDIA_TYPE = 'application/vnd.api+json';
 const TOKEN_LIFETIME_SECONDS = 20 * 60;
