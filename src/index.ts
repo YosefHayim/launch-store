@@ -138,6 +138,17 @@ export { appleWalletIdsSurface, parseAppleWalletIds } from '#src/apple/wallet-id
 export type { AppleWalletIds, WalletIdNames } from '#src/apple/wallet-ids';
 export { appleEuDistributionSurface, parseAppleEuDistribution } from '#src/apple/eu-distribution';
 export type { AppleEuDistribution, DistributionDomainNames } from '#src/apple/eu-distribution';
+export { appleAppEventsSurface, parseAppleAppEvents } from '#src/apple/app-events';
+export type {
+  AppEventBadge,
+  AppEventLocalization,
+  AppEventLocalizations,
+  AppEventPriority,
+  AppEventPurpose,
+  AppEventSchedule,
+  AppleAppEvent,
+  AppleAppEvents,
+} from '#src/apple/app-events';
 export {
   createPlayCountriesClient,
   parsePlayCountries,

@@ -495,6 +495,52 @@ test('createLaunchSettingsFileCode keeps the EU distribution settings', function
   );
 });
 
+test('createLaunchSettingsFileCode keeps the in-app events', function createAppEventsSettingsFileCode(): void {
+  const summerSchedule = {
+    territories: ['USA'],
+    publishStart: '2027-06-01T09:00:00Z',
+    eventStart: '2027-06-02T09:00:00Z',
+    eventEnd: '2027-06-09T09:00:00Z',
+  };
+  const englishCard = {
+    name: 'Summer Cup',
+    shortDescription: 'Play',
+    longDescription: 'Win prizes.',
+  };
+  const settingsFileCode = createLaunchSettingsFileCode(
+    defineConfig({
+      name: 'Demo',
+      projectPath: '.',
+      ios: {
+        name: 'Demo',
+        bundleId: 'com.demo.app',
+        version: '1.0.0',
+        buildNumber: 1,
+        scheme: 'Demo',
+        projectPath: '.',
+        appEvents: {
+          'summer-cup': {
+            badge: 'COMPETITION',
+            purpose: 'ATTRACT_NEW_USERS',
+            territorySchedules: [summerSchedule],
+            localizations: { 'en-US': englishCard },
+          },
+        },
+      },
+    }),
+  );
+  const plannedAppEvents = {
+    'summer-cup': {
+      badge: 'COMPETITION',
+      purpose: 'ATTRACT_NEW_USERS',
+      territorySchedules: [summerSchedule],
+      localizations: { 'en-US': englishCard },
+    },
+  };
+
+  assert.ok(settingsFileCode.includes(`appEvents: ${JSON.stringify(plannedAppEvents)},`));
+});
+
 test('defineConfig rejects Play testers that are not lists', function rejectPlayTestersSettings(): void {
   assert.throws(
     function defineBadPlayTesters() {

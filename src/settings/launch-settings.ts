@@ -19,6 +19,7 @@ import {
 } from '#src/apple/accessibility-declarations';
 import { parseAppleWalletIds, type AppleWalletIds } from '#src/apple/wallet-ids';
 import { parseAppleEuDistribution, type AppleEuDistribution } from '#src/apple/eu-distribution';
+import { parseAppleAppEvents, type AppleAppEvents } from '#src/apple/app-events';
 import {
   parseAppleSubscriptionGroups,
   type AppleSubscriptionGroups,
@@ -72,6 +73,8 @@ export interface IosAppSettings {
   walletIds?: AppleWalletIds;
   /** EU alternative distribution: web distribution domains, the public key, and the marketplace catalog URL. */
   euDistribution?: AppleEuDistribution;
+  /** In-app events by reference name, each with its badge, schedules, and event card text per locale. */
+  appEvents?: AppleAppEvents;
 }
 
 export interface AndroidAppSettings {
@@ -262,6 +265,13 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
 
   if (hasAppleEuDistribution) {
     iosApp.euDistribution = appleEuDistribution;
+  }
+
+  const appleAppEvents = parseAppleAppEvents(fields['appEvents']);
+  const hasAppleAppEvents = appleAppEvents != null;
+
+  if (hasAppleAppEvents) {
+    iosApp.appEvents = appleAppEvents;
   }
 
   return iosApp;
@@ -539,6 +549,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
 
     if (hasIosEuDistribution) {
       lines.push(`    euDistribution: ${JSON.stringify(iosEuDistribution)},`);
+    }
+
+    const iosAppEvents = iosApp.appEvents;
+    const hasIosAppEvents = iosAppEvents != null;
+
+    if (hasIosAppEvents) {
+      lines.push(`    appEvents: ${JSON.stringify(iosAppEvents)},`);
     }
 
     lines.push('  },');
