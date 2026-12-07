@@ -471,6 +471,30 @@ test('createLaunchSettingsFileCode keeps the Wallet IDs', function createWalletI
   );
 });
 
+test('createLaunchSettingsFileCode keeps the EU distribution settings', function createEuDistributionSettingsFileCode(): void {
+  const settingsFileCode = createLaunchSettingsFileCode(
+    defineConfig({
+      name: 'Demo',
+      projectPath: '.',
+      ios: {
+        name: 'Demo',
+        bundleId: 'com.demo.app',
+        version: '1.0.0',
+        buildNumber: 1,
+        scheme: 'Demo',
+        projectPath: '.',
+        euDistribution: { catalogUrl: 'https://apps.demo.com/catalog.json' },
+      },
+    }),
+  );
+
+  assert.ok(
+    settingsFileCode.includes(
+      'euDistribution: {"catalogUrl":"https://apps.demo.com/catalog.json"},',
+    ),
+  );
+});
+
 test('defineConfig rejects Play testers that are not lists', function rejectPlayTestersSettings(): void {
   assert.throws(
     function defineBadPlayTesters() {

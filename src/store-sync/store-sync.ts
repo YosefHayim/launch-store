@@ -9,6 +9,7 @@ import { appleAppPriceSurface } from '#src/apple/prices';
 import { appleCountriesSurface } from '#src/apple/app-availability';
 import { appleAccessibilitySurface } from '#src/apple/accessibility-declarations';
 import { appleWalletIdsSurface } from '#src/apple/wallet-ids';
+import { appleEuDistributionSurface } from '#src/apple/eu-distribution';
 import { appleStoreListingSurface } from '#src/apple/store-listing';
 import { submissionDetailsSurface } from '#src/apple/submission-details';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
@@ -38,6 +39,7 @@ export const storeSurfaces: StoreSurface[] = [
   appleCountriesSurface,
   appleAccessibilitySurface,
   appleWalletIdsSurface,
+  appleEuDistributionSurface,
   playStoreListingSurface,
   playStoreImagesSurface,
   playDataSafetySurface,

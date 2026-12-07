@@ -130,6 +130,8 @@ export type {
 } from '#src/apple/accessibility-declarations';
 export { appleWalletIdsSurface, parseAppleWalletIds } from '#src/apple/wallet-ids';
 export type { AppleWalletIds, WalletIdNames } from '#src/apple/wallet-ids';
+export { appleEuDistributionSurface, parseAppleEuDistribution } from '#src/apple/eu-distribution';
+export type { AppleEuDistribution, DistributionDomainNames } from '#src/apple/eu-distribution';
 export {
   createPlayCountriesClient,
   parsePlayCountries,

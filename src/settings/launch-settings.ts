@@ -18,6 +18,7 @@ import {
   type AppleAccessibility,
 } from '#src/apple/accessibility-declarations';
 import { parseAppleWalletIds, type AppleWalletIds } from '#src/apple/wallet-ids';
+import { parseAppleEuDistribution, type AppleEuDistribution } from '#src/apple/eu-distribution';
 import {
   parseAppleSubscriptionGroups,
   type AppleSubscriptionGroups,
@@ -69,6 +70,8 @@ export interface IosAppSettings {
   accessibility?: AppleAccessibility;
   /** Apple Pay merchant IDs and Wallet pass type IDs, each identifier with its description. */
   walletIds?: AppleWalletIds;
+  /** EU alternative distribution: web distribution domains, the public key, and the marketplace catalog URL. */
+  euDistribution?: AppleEuDistribution;
 }
 
 export interface AndroidAppSettings {
@@ -252,6 +255,13 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
 
   if (hasAppleWalletIds) {
     iosApp.walletIds = appleWalletIds;
+  }
+
+  const appleEuDistribution = parseAppleEuDistribution(fields['euDistribution']);
+  const hasAppleEuDistribution = appleEuDistribution != null;
+
+  if (hasAppleEuDistribution) {
+    iosApp.euDistribution = appleEuDistribution;
   }
 
   return iosApp;
@@ -522,6 +532,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
 
     if (hasIosWalletIds) {
       lines.push(`    walletIds: ${JSON.stringify(iosWalletIds)},`);
+    }
+
+    const iosEuDistribution = iosApp.euDistribution;
+    const hasIosEuDistribution = iosEuDistribution != null;
+
+    if (hasIosEuDistribution) {
+      lines.push(`    euDistribution: ${JSON.stringify(iosEuDistribution)},`);
     }
 
     lines.push('  },');
