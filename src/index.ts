@@ -125,12 +125,22 @@ export {
   playOneTimeProductsSurface,
 } from '#src/google-play/play-one-time-products';
 export type {
-  OneTimeProductListing,
-  OneTimeProductPrice,
   PlayOneTimeProduct,
   PlayOneTimeProducts,
   PlayOneTimeProductsClient,
 } from '#src/google-play/play-one-time-products';
+export type { PlayPrice, PlayProductListing } from '#src/google-play/play-catalog';
+export {
+  createPlaySubscriptionsClient,
+  parsePlaySubscriptions,
+  playSubscriptionsSurface,
+} from '#src/google-play/play-subscriptions';
+export type {
+  PlayBasePlan,
+  PlaySubscription,
+  PlaySubscriptions,
+  PlaySubscriptionsClient,
+} from '#src/google-play/play-subscriptions';
 export {
   createPlayAppSharingClient,
   uploadSharedBundle,

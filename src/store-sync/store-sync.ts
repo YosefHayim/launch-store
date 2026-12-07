@@ -13,6 +13,7 @@ import { playDataSafetySurface } from '#src/google-play/play-data-safety';
 import { playStoreListingSurface } from '#src/google-play/play-store-listing';
 import { playTestersSurface } from '#src/google-play/play-testers';
 import { playOneTimeProductsSurface } from '#src/google-play/play-one-time-products';
+import { playSubscriptionsSurface } from '#src/google-play/play-subscriptions';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import {
   createStoreAccess,
@@ -33,6 +34,7 @@ export const storeSurfaces: StoreSurface[] = [
   playDataSafetySurface,
   playTestersSurface,
   playOneTimeProductsSurface,
+  playSubscriptionsSurface,
 ];
 
 export interface LaunchPlanDependencies {

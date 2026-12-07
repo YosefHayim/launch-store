@@ -22,6 +22,10 @@ import {
   type PlayOneTimeProducts,
 } from '#src/google-play/play-one-time-products';
 import { parsePlayStoreListing, type PlayStoreListing } from '#src/google-play/play-store-listing';
+import {
+  parsePlaySubscriptions,
+  type PlaySubscriptions,
+} from '#src/google-play/play-subscriptions';
 import { requireFields, requireString } from '#src/unknown-fields';
 
 export type Platform = 'ios' | 'android';
@@ -63,6 +67,8 @@ export interface AndroidAppSettings {
   testers?: PlayTesters;
   /** One-time products per product ID, with listings per language and one price. */
   oneTimeProducts?: PlayOneTimeProducts;
+  /** Subscriptions per product ID, with listings per language and auto-renewing base plans. */
+  subscriptions?: PlaySubscriptions;
 }
 
 export interface LaunchSettings {
@@ -249,6 +255,13 @@ function parseAndroidAppSettings(candidate: unknown): AndroidAppSettings | null 
 
   if (hasOneTimeProducts) {
     androidApp.oneTimeProducts = oneTimeProducts;
+  }
+
+  const subscriptions = parsePlaySubscriptions(fields['subscriptions']);
+  const hasSubscriptions = subscriptions != null;
+
+  if (hasSubscriptions) {
+    androidApp.subscriptions = subscriptions;
   }
 
   return androidApp;
@@ -476,6 +489,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
 
     if (hasAndroidOneTimeProducts) {
       lines.push(`    oneTimeProducts: ${JSON.stringify(androidOneTimeProducts)},`);
+    }
+
+    const androidSubscriptions = androidApp.subscriptions;
+    const hasAndroidSubscriptions = androidSubscriptions != null;
+
+    if (hasAndroidSubscriptions) {
+      lines.push(`    subscriptions: ${JSON.stringify(androidSubscriptions)},`);
     }
 
     lines.push('  },');

@@ -6,6 +6,7 @@ import type { PlayStoreImagesClient } from '#src/google-play/play-store-images';
 import type { PlayStoreListingClient } from '#src/google-play/play-store-listing';
 import type { PlayTestersClient } from '#src/google-play/play-testers';
 import type { PlayOneTimeProductsClient } from '#src/google-play/play-one-time-products';
+import type { PlaySubscriptionsClient } from '#src/google-play/play-subscriptions';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 
 export interface FakeStoreClients {
@@ -16,6 +17,7 @@ export interface FakeStoreClients {
   playDataSafetyClient?: PlayDataSafetyClient;
   playTestersClient?: PlayTestersClient;
   playOneTimeProductsClient?: PlayOneTimeProductsClient;
+  playSubscriptionsClient?: PlaySubscriptionsClient;
   uploadFetch?: typeof fetch;
 }
 
@@ -83,6 +85,16 @@ export function createFakeStoreAccess(storeClients: FakeStoreClients = {}): Stor
       }
 
       return playOneTimeProductsClient;
+    },
+    async getPlaySubscriptionsClient() {
+      const playSubscriptionsClient = storeClients.playSubscriptionsClient;
+      const hasNoPlaySubscriptionsClient = playSubscriptionsClient == null;
+
+      if (hasNoPlaySubscriptionsClient) {
+        throw new Error('Play subscriptions are not used in this test.');
+      }
+
+      return playSubscriptionsClient;
     },
     appleUploads: {
       uploadFetch: pickUploadFetch(storeClients),

@@ -240,6 +240,41 @@ test('createLaunchSettingsFileCode keeps the testers of both apps', function cre
   assert.ok(settingsFileCode.includes('testers: {"internal":["team@googlegroups.com"]},'));
 });
 
+test('createLaunchSettingsFileCode keeps the Play subscriptions', function createSubscriptionsSettingsFileCode(): void {
+  const settingsFileCode = createLaunchSettingsFileCode(
+    defineConfig({
+      name: 'Demo',
+      projectPath: '.',
+      android: {
+        name: 'Demo',
+        packageName: 'com.demo.app',
+        version: '1.0.0',
+        versionCode: 7,
+        track: 'internal',
+        projectPath: '.',
+        subscriptions: {
+          premium: {
+            listings: { 'en-US': { title: 'Premium', description: 'Every feature.' } },
+            basePlans: {
+              monthly: {
+                period: 'P1M',
+                price: { currency: 'USD', amount: '4.99' },
+                freeTrial: 'P1W',
+              },
+            },
+          },
+        },
+      },
+    }),
+  );
+
+  assert.ok(
+    settingsFileCode.includes(
+      'subscriptions: {"premium":{"listings":{"en-US":{"title":"Premium","description":"Every feature."}},"basePlans":{"monthly":{"period":"P1M","price":{"currency":"USD","amount":"4.99"},"freeTrial":"P1W"}}}},',
+    ),
+  );
+});
+
 test('createLaunchSettingsFileCode keeps the Play one-time products', function createOneTimeProductsSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
