@@ -13,6 +13,7 @@ import { appleWalletIdsSurface } from '#src/apple/wallet-ids';
 import { appleEuDistributionSurface } from '#src/apple/eu-distribution';
 import { appleAppEventsSurface } from '#src/apple/app-events';
 import { appleCustomProductPagesSurface } from '#src/apple/custom-product-pages';
+import { appleAppClipSurface } from '#src/apple/app-clips';
 import { appleStoreListingSurface } from '#src/apple/store-listing';
 import { submissionDetailsSurface } from '#src/apple/submission-details';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
@@ -46,6 +47,7 @@ export const storeSurfaces: StoreSurface[] = [
   appleEuDistributionSurface,
   appleAppEventsSurface,
   appleCustomProductPagesSurface,
+  appleAppClipSurface,
   playStoreListingSurface,
   playStoreImagesSurface,
   playDataSafetySurface,

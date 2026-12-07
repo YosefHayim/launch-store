@@ -24,6 +24,7 @@ import {
   parseAppleCustomProductPages,
   type AppleCustomProductPages,
 } from '#src/apple/custom-product-pages';
+import { parseAppleAppClip, type AppleAppClip } from '#src/apple/app-clips';
 import {
   parseAppleSubscriptionGroups,
   type AppleSubscriptionGroups,
@@ -81,6 +82,8 @@ export interface IosAppSettings {
   appEvents?: AppleAppEvents;
   /** Custom product pages by name, each with its deep link, visibility, and promotional text per locale. */
   customProductPages?: AppleCustomProductPages;
+  /** The default App Clip card: its action and subtitle per locale. */
+  appClip?: AppleAppClip;
 }
 
 export interface AndroidAppSettings {
@@ -285,6 +288,13 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
 
   if (hasAppleCustomProductPages) {
     iosApp.customProductPages = appleCustomProductPages;
+  }
+
+  const appleAppClip = parseAppleAppClip(fields['appClip']);
+  const hasAppleAppClip = appleAppClip != null;
+
+  if (hasAppleAppClip) {
+    iosApp.appClip = appleAppClip;
   }
 
   return iosApp;
@@ -576,6 +586,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
 
     if (hasIosCustomProductPages) {
       lines.push(`    customProductPages: ${JSON.stringify(iosCustomProductPages)},`);
+    }
+
+    const iosAppClip = iosApp.appClip;
+    const hasIosAppClip = iosAppClip != null;
+
+    if (hasIosAppClip) {
+      lines.push(`    appClip: ${JSON.stringify(iosAppClip)},`);
     }
 
     lines.push('  },');

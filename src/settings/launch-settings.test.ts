@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
+import type { AppleAppClip } from '#src/apple/app-clips';
 import {
   defineConfig,
   loadLaunchSettings,
@@ -568,6 +569,30 @@ test('createLaunchSettingsFileCode keeps the custom product pages', function cre
   assert.ok(
     settingsFileCode.includes(`customProductPages: ${JSON.stringify(plannedCustomProductPages)},`),
   );
+});
+
+test('createLaunchSettingsFileCode keeps the App Clip card', function createAppClipSettingsFileCode(): void {
+  const plannedAppClip: AppleAppClip = {
+    localizations: { 'en-US': { subtitle: 'Order a coffee in seconds.' } },
+    action: 'OPEN',
+  };
+  const settingsFileCode = createLaunchSettingsFileCode(
+    defineConfig({
+      name: 'Demo',
+      projectPath: '.',
+      ios: {
+        name: 'Demo',
+        bundleId: 'com.demo.app',
+        version: '1.0.0',
+        buildNumber: 1,
+        scheme: 'Demo',
+        projectPath: '.',
+        appClip: plannedAppClip,
+      },
+    }),
+  );
+
+  assert.ok(settingsFileCode.includes(`appClip: ${JSON.stringify(plannedAppClip)},`));
 });
 
 test('defineConfig rejects Play testers that are not lists', function rejectPlayTestersSettings(): void {

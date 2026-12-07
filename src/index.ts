@@ -159,6 +159,13 @@ export type {
   CustomProductPageLocalization,
   CustomProductPageLocalizations,
 } from '#src/apple/custom-product-pages';
+export { appleAppClipSurface, parseAppleAppClip } from '#src/apple/app-clips';
+export type {
+  AppClipAction,
+  AppClipLocalization,
+  AppClipLocalizations,
+  AppleAppClip,
+} from '#src/apple/app-clips';
 export {
   createPlayCountriesClient,
   parsePlayCountries,
