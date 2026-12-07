@@ -106,7 +106,7 @@ export async function loadLaunchSettings(settingsPath?: string): Promise<LaunchS
   return parseLaunchSettings(candidate);
 }
 
-function parseLaunchSettings(candidate: unknown): LaunchSettings {
+export function parseLaunchSettings(candidate: unknown): LaunchSettings {
   const fields = requireFields(candidate, 'launch.config.ts');
   const name = requireString(fields, 'name', 'name');
   const projectPath = requireString(fields, 'projectPath', 'projectPath');

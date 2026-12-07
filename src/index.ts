@@ -167,6 +167,7 @@ export type { ChangeApproval, ChangeConfirmation } from '#src/confirm-change';
 export { loadDemoAccountPassword } from '#src/keychain';
 export { createStoreAccess } from '#src/store-sync/store-surface';
 export type {
+  CapturedStoreSettings,
   StoreAccess,
   StoreAccessDependencies,
   StoreChange,
@@ -174,7 +175,23 @@ export type {
   StoreSurface,
   SurfacePlan,
 } from '#src/store-sync/store-surface';
-export { applyLaunchPlan, planLaunch, storeSurfaces } from '#src/store-sync/store-sync';
+export {
+  applyLaunchPlan,
+  approveLaunchPlan,
+  planLaunch,
+  storeSurfaces,
+} from '#src/store-sync/store-sync';
+export {
+  listStoreSnapshots,
+  planSnapshotRestore,
+  saveStoreSnapshot,
+} from '#src/store-sync/store-snapshots';
+export type {
+  SnapshotRestorePlan,
+  SnapshotStores,
+  StoreSnapshotSummary,
+  SurfaceIdentity,
+} from '#src/store-sync/store-snapshots';
 export type { LaunchPlanDependencies } from '#src/store-sync/store-sync';
 export { getAppleReview, listAppleReviews, replyToAppleReview } from '#src/apple/customer-reviews';
 export {

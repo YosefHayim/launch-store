@@ -69,8 +69,11 @@ export async function planLaunch(
   return filteringDeclaredPlans;
 }
 
-/** Applies every plan that has changes. Returns the plans it applied. */
-export async function applyLaunchPlan(
+/**
+ * Keeps the plans that have changes and asks once before any store write.
+ * Throws when a changed plan still has manual blockers.
+ */
+export async function approveLaunchPlan(
   surfacePlans: readonly SurfacePlan[],
   approval: ChangeApproval,
 ): Promise<SurfacePlan[]> {
@@ -109,11 +112,14 @@ export async function applyLaunchPlan(
 
   await confirmChange(approval, `Apply ${String(countingStoreChanges)} store changes?`);
 
+  return filteringChangedPlans;
+}
+
+/** Writes approved plans to the stores, one surface at a time. */
+export async function applyLaunchPlan(approvedPlans: readonly SurfacePlan[]): Promise<void> {
   // Surfaces apply one at a time so a failure stops before the next store write.
-  for (const surfacePlan of filteringChangedPlans) {
+  for (const surfacePlan of approvedPlans) {
     // biome-ignore lint/performance/noAwaitInLoops: store writes are intentionally sequential.
     await surfacePlan.applyChanges();
   }
-
-  return filteringChangedPlans;
 }

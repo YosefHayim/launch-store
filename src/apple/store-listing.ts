@@ -4,6 +4,7 @@
 
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
+  CapturedStoreSettings,
   StoreAccess,
   StoreChange,
   StoreSurface,
@@ -118,6 +119,7 @@ export const appleStoreListingSurface: StoreSurface = {
   name: 'storeListing',
   store: 'apple',
   planChanges: planAppleStoreListing,
+  captureLiveSettings: captureAppleStoreListing,
 };
 
 async function planAppleStoreListing(
@@ -209,6 +211,63 @@ async function planAppleStoreListing(
     manualBlockers,
     applyChanges,
   };
+}
+
+/** Reads every live locale of the app info and of the version being prepared. */
+async function captureAppleStoreListing(
+  settings: LaunchSettings,
+  storeAccess: StoreAccess,
+): Promise<CapturedStoreSettings> {
+  const iosApp = settings.ios;
+  const hasNoIosApp = iosApp == null;
+
+  if (hasNoIosApp) {
+    throw new Error('launch.config.ts has no ios app, so there is no App Store listing to save.');
+  }
+
+  const client = await storeAccess.getAppleClient();
+  const appleApp = await client.findApp(iosApp.bundleId);
+  const [appInfo, editableVersion] = await Promise.all([
+    getAppInfoSnapshot(client, appleApp.id),
+    client.findEditableVersion(appleApp.id, iosApp.version),
+  ]);
+  const [appInfoLocalizations, versionLocalizations] = await Promise.all([
+    listAppInfoLocalizations(client, appInfo.id),
+    listVersionLocalizations(client, editableVersion?.id ?? null),
+  ]);
+  const storeListing: AppleStoreListing = {};
+
+  for (const [locale, localization] of appInfoLocalizations) {
+    storeListing[locale] = { appInfo: pickListingFields(localization, APP_INFO_LISTING_FIELDS) };
+  }
+
+  for (const [locale, localization] of versionLocalizations) {
+    storeListing[locale] = {
+      ...storeListing[locale],
+      appStoreVersion: pickListingFields(localization, VERSION_LISTING_FIELDS),
+    };
+  }
+
+  return { ios: { listing: storeListing } };
+}
+
+/** The listing fields a localization has text for; empty fields stay out. */
+function pickListingFields<ListingField extends string>(
+  localization: AppleResource,
+  listingFieldNames: readonly ListingField[],
+): Partial<Record<ListingField, string>> {
+  const listingFields: Partial<Record<ListingField, string>> = {};
+
+  for (const listingFieldName of listingFieldNames) {
+    const liveField = pickAttribute(localization, listingFieldName);
+    const hasLiveField = liveField != null;
+
+    if (hasLiveField) {
+      listingFields[listingFieldName] = liveField;
+    }
+  }
+
+  return listingFields;
 }
 
 function listPlannedAppInfoListings(storeListing: AppleStoreListing): PlannedLocaleListing[] {

@@ -43,7 +43,28 @@ test('runCli rejects --yes on a read-only command', async function badYes(): Pro
     function parseBadYes() {
       return runCli(['plan', '--yes']);
     },
-    { message: '--yes is only available for ship, share, release, reviews, rollout, and sync.' },
+    {
+      message:
+        '--yes is only available for ship, share, release, reviews, rollout, sync, and snapshot.',
+    },
+  );
+});
+
+test('runCli asks for a snapshot action', async function badSnapshotAction(): Promise<void> {
+  await assert.rejects(
+    function parseBadSnapshotAction() {
+      return runCli(['snapshot', 'undo']);
+    },
+    { message: 'snapshot needs list, diff, or restore.' },
+  );
+});
+
+test('runCli asks restore for a snapshot ID', async function missingSnapshotId(): Promise<void> {
+  await assert.rejects(
+    function parseMissingSnapshotId() {
+      return runCli(['snapshot', 'restore', '--yes']);
+    },
+    { message: 'snapshot restore needs a snapshot ID from launch snapshot list.' },
   );
 });
 

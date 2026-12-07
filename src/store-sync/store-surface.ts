@@ -41,7 +41,11 @@ import {
   macosKeychainRunner,
   type KeychainRunner,
 } from '#src/keychain';
-import type { LaunchSettings } from '#src/settings/launch-settings';
+import type {
+  AndroidAppSettings,
+  IosAppSettings,
+  LaunchSettings,
+} from '#src/settings/launch-settings';
 import type { ManualBlocker } from '#src/preflight/manual-blockers';
 
 export type StoreName = ManualBlocker['store'];
@@ -82,11 +86,26 @@ export interface AppleUploadAccess {
   waitBeforeNextPoll(milliseconds: number): Promise<void>;
 }
 
+/** What the stores hold now, in launch.config.ts shape, so a later sync can put it back. */
+export interface CapturedStoreSettings {
+  ios?: Partial<IosAppSettings>;
+  android?: Partial<AndroidAppSettings>;
+}
+
 export interface StoreSurface {
   name: string;
   store: StoreName;
   /** Returns null when the settings file does not declare this surface. */
   planChanges(settings: LaunchSettings, storeAccess: StoreAccess): Promise<SurfacePlan | null>;
+  /**
+   * Reads back everything this surface writes, including locales and products the
+   * settings file does not declare. Fields the store has no text for are left out.
+   * Surfaces without it are restored by hand.
+   */
+  captureLiveSettings?(
+    settings: LaunchSettings,
+    storeAccess: StoreAccess,
+  ): Promise<CapturedStoreSettings>;
 }
 
 export interface StoreAccessDependencies {

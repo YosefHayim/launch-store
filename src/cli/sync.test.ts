@@ -1,47 +1,17 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, it, mock, type Mock } from 'node:test';
 
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
-import type { StoreSurface } from '#src/store-sync/store-surface';
+import type { StoreSurface, SurfacePlan } from '#src/store-sync/store-surface';
 import { parseDocument, requireFields } from '#src/unknown-fields';
 import { runSyncCommand } from '#src/cli/sync';
 import type { CliUi } from '#src/cli/ui';
 
-interface FakeSurface {
-  surface: StoreSurface;
-  appliedCount(): number;
-}
-
-const settings: LaunchSettings = { name: 'Demo', projectPath: '.' };
-
 const storeAccess = createFakeStoreAccess();
-
-function createFakeSurface(): FakeSurface {
-  let applied = 0;
-  const surface: StoreSurface = {
-    name: 'fakeSurface',
-    store: 'apple',
-    async planChanges() {
-      return {
-        surface: 'fakeSurface',
-        store: 'apple',
-        changes: [{ field: 'notes', live: 'Old notes.', planned: 'New notes.' }],
-        manualBlockers: [],
-        async applyChanges() {
-          applied += 1;
-        },
-      };
-    },
-  };
-
-  return {
-    surface,
-    appliedCount() {
-      return applied;
-    },
-  };
-}
 
 function createQuietUi(confirmAnswer: boolean): CliUi {
   return {
@@ -52,13 +22,13 @@ function createQuietUi(confirmAnswer: boolean): CliUi {
     error() {},
     note() {},
     async askQuestion() {
-      throw new Error('sync must not ask questions.');
+      throw new Error('This command must not ask questions.');
     },
     async password() {
-      throw new Error('sync must not ask for a password.');
+      throw new Error('This command must not ask for a password.');
     },
     async select() {
-      throw new Error('sync must not ask the user to pick.');
+      throw new Error('This command must not ask the user to pick.');
     },
     async confirm() {
       return confirmAnswer;
@@ -66,75 +36,104 @@ function createQuietUi(confirmAnswer: boolean): CliUi {
   };
 }
 
-test('plan --json reports the changes without applying them', async function reportPlanOnly(): Promise<void> {
-  const fakeSurface = createFakeSurface();
-  const messages: string[] = [];
+describe('runSyncCommand', function describeSyncCommand() {
+  let settings: LaunchSettings;
+  let applyNotes: Mock<SurfacePlan['applyChanges']>;
+  let notesSurface: StoreSurface;
+  let agentMessages: string[];
 
-  await runSyncCommand({
-    ui: createQuietUi(true),
-    out(message) {
-      messages.push(message);
-    },
-    command: 'plan',
-    yes: false,
-    isAgentReportRequested: true,
-    settings,
-    dependencies: { storeAccess, surfaces: [fakeSurface.surface] },
-  });
-
-  const planReport = requireFields(parseDocument(messages[0] ?? '', 'plan json'), 'plan json');
-
-  assert.equal(planReport['schemaVersion'], 1);
-  assert.equal(planReport['command'], 'plan');
-  assert.deepEqual(planReport['surfacePlans'], [
-    {
-      surface: 'fakeSurface',
+  beforeEach(async function createProject() {
+    settings = { name: 'Demo', projectPath: await mkdtemp(join(tmpdir(), 'launch-sync-')) };
+    applyNotes = mock.fn(async function applyNewNotes() {});
+    notesSurface = {
+      name: 'notes',
       store: 'apple',
-      changes: [{ field: 'notes', live: 'Old notes.', planned: 'New notes.' }],
-      manualBlockers: [],
-    },
-  ]);
-  assert.equal(fakeSurface.appliedCount(), 0);
-});
-
-test('sync stops with Cancelled. when the change is declined', async function declineSync(): Promise<void> {
-  const fakeSurface = createFakeSurface();
-
-  await assert.rejects(
-    function runDeclinedSync() {
-      return runSyncCommand({
-        ui: createQuietUi(false),
-        command: 'sync',
-        yes: false,
-        settings,
-        dependencies: { storeAccess, surfaces: [fakeSurface.surface] },
-      });
-    },
-    { message: 'Cancelled.' },
-  );
-  assert.equal(fakeSurface.appliedCount(), 0);
-});
-
-test('sync --yes applies the changes and reports them', async function applySync(): Promise<void> {
-  const fakeSurface = createFakeSurface();
-  const messages: string[] = [];
-
-  await runSyncCommand({
-    ui: createQuietUi(false),
-    out(message) {
-      messages.push(message);
-    },
-    command: 'sync',
-    yes: true,
-    isAgentReportRequested: true,
-    settings,
-    dependencies: { storeAccess, surfaces: [fakeSurface.surface] },
+      async planChanges() {
+        return {
+          surface: 'notes',
+          store: 'apple',
+          changes: [{ field: 'notes', live: 'Old notes.', planned: 'New notes.' }],
+          manualBlockers: [],
+          applyChanges: applyNotes,
+        };
+      },
+    };
+    agentMessages = [];
   });
 
-  const syncReport = requireFields(parseDocument(messages[0] ?? '', 'sync json'), 'sync json');
+  afterEach(async function deleteProject() {
+    mock.reset();
+    await rm(settings.projectPath, { recursive: true, force: true });
+  });
 
-  assert.equal(syncReport['command'], 'sync');
-  assert.ok(Array.isArray(syncReport['applied']));
-  assert.equal(syncReport['applied'].length, 1);
-  assert.equal(fakeSurface.appliedCount(), 1);
+  function pickAgentReport(): Record<string, unknown> {
+    return requireFields(parseDocument(agentMessages[0] ?? '', 'sync json'), 'sync json');
+  }
+
+  function recordAgentMessage(message: string): void {
+    agentMessages.push(message);
+  }
+
+  it('plan --json reports the changes without applying them', async function reportPlanOnly() {
+    await runSyncCommand({
+      ui: createQuietUi(true),
+      out: recordAgentMessage,
+      command: 'plan',
+      yes: false,
+      isAgentReportRequested: true,
+      settings,
+      dependencies: { storeAccess, surfaces: [notesSurface] },
+    });
+
+    const planReport = pickAgentReport();
+
+    assert.equal(planReport['schemaVersion'], 1);
+    assert.equal(planReport['command'], 'plan');
+    assert.deepEqual(planReport['surfacePlans'], [
+      {
+        surface: 'notes',
+        store: 'apple',
+        changes: [{ field: 'notes', live: 'Old notes.', planned: 'New notes.' }],
+        manualBlockers: [],
+      },
+    ]);
+    assert.equal(applyNotes.mock.callCount(), 0);
+  });
+
+  it('sync stops with Cancelled. when the change is declined', async function declineSync() {
+    await assert.rejects(
+      function runDeclinedSync() {
+        return runSyncCommand({
+          ui: createQuietUi(false),
+          command: 'sync',
+          yes: false,
+          settings,
+          dependencies: { storeAccess, surfaces: [notesSurface] },
+        });
+      },
+      { message: 'Cancelled.' },
+    );
+    assert.equal(applyNotes.mock.callCount(), 0);
+  });
+
+  it('sync --yes saves a snapshot, applies the changes, and reports both', async function applySync() {
+    await runSyncCommand({
+      ui: createQuietUi(false),
+      out: recordAgentMessage,
+      command: 'sync',
+      yes: true,
+      isAgentReportRequested: true,
+      settings,
+      dependencies: { storeAccess, surfaces: [notesSurface] },
+    });
+
+    const syncReport = pickAgentReport();
+    const snapshot = requireFields(syncReport['snapshot'], 'snapshot');
+
+    assert.equal(syncReport['command'], 'sync');
+    assert.ok(Array.isArray(syncReport['applied']));
+    assert.equal(syncReport['applied'].length, 1);
+    assert.deepEqual(snapshot['uncapturedSurfaces'], [{ store: 'apple', surface: 'notes' }]);
+    assert.equal(applyNotes.mock.callCount(), 1);
+  });
 });

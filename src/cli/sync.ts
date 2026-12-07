@@ -1,10 +1,13 @@
 // launch plan shows what launch sync would change in the stores; launch sync applies it.
 
 import { loadLaunchSettings, type LaunchSettings } from '#src/settings/launch-settings';
-import type { SurfacePlan } from '#src/store-sync/store-surface';
+import { saveStoreSnapshot } from '#src/store-sync/store-snapshots';
+import { createStoreAccess, type SurfacePlan } from '#src/store-sync/store-surface';
 import {
   applyLaunchPlan,
+  approveLaunchPlan,
   planLaunch,
+  storeSurfaces,
   type LaunchPlanDependencies,
 } from '#src/store-sync/store-sync';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
@@ -26,7 +29,11 @@ export async function runSyncCommand(request: SyncCommandRequest): Promise<void>
   const settings = request.settings ?? (await loadLaunchSettings(request.settingsPath));
   const out = request.out ?? console.log;
   const isAgentReportRequested = request.isAgentReportRequested == true;
-  const surfacePlans = await planLaunch(settings, request.dependencies);
+  const snapshotStores = {
+    storeAccess: request.dependencies?.storeAccess ?? createStoreAccess(),
+    surfaces: request.dependencies?.surfaces ?? storeSurfaces,
+  };
+  const surfacePlans = await planLaunch(settings, snapshotStores);
   const isPlanOnly = request.command == 'plan';
 
   if (!isAgentReportRequested) {
@@ -47,33 +54,51 @@ export async function runSyncCommand(request: SyncCommandRequest): Promise<void>
     return;
   }
 
-  const appliedPlans = await applyLaunchPlan(surfacePlans, {
+  const approvedPlans = await approveLaunchPlan(surfacePlans, {
     yes: request.yes,
     confirmation: request.ui,
   });
+  const hasNoApprovedPlans = approvedPlans.length == 0;
+  const isEmptySyncReportRequested = hasNoApprovedPlans && isAgentReportRequested;
 
-  if (isAgentReportRequested) {
+  if (isEmptySyncReportRequested) {
     printAgentReport(out, 'sync', {
       surfacePlans: listReportedPlans(surfacePlans),
-      applied: listReportedPlans(appliedPlans),
+      applied: [],
+      snapshot: null,
     });
 
     return;
   }
 
-  const hasNoAppliedPlans = appliedPlans.length == 0;
-
-  if (hasNoAppliedPlans) {
+  if (hasNoApprovedPlans) {
     request.ui.outro('No store changes needed.');
 
     return;
   }
 
-  request.ui.outro('Store updated.');
+  // The snapshot is saved after approval, so a cancelled sync leaves none behind.
+  const snapshot = await saveStoreSnapshot(settings, approvedPlans, snapshotStores);
+
+  await applyLaunchPlan(approvedPlans);
+
+  if (isAgentReportRequested) {
+    printAgentReport(out, 'sync', {
+      surfacePlans: listReportedPlans(surfacePlans),
+      applied: listReportedPlans(approvedPlans),
+      snapshot,
+    });
+
+    return;
+  }
+
+  request.ui.outro(
+    `Store updated. Undo with launch snapshot restore ${snapshot.id} (saved in .launch/snapshots).`,
+  );
 }
 
 /** Drops applyChanges, which is not part of the report. */
-function listReportedPlans(
+export function listReportedPlans(
   surfacePlans: readonly SurfacePlan[],
 ): Omit<SurfacePlan, 'applyChanges'>[] {
   return surfacePlans.map(function pickReportedPlan(surfacePlan) {
@@ -86,9 +111,10 @@ function listReportedPlans(
   });
 }
 
-function printSurfacePlans(
+/** Prints each surface's changes and blockers under a launch <command> heading. */
+export function printSurfacePlans(
   ui: CliUi,
-  command: SyncCommand,
+  command: string,
   surfacePlans: readonly SurfacePlan[],
 ): void {
   ui.intro(`launch ${command}`);

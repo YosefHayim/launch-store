@@ -18,6 +18,7 @@ import { runInitCommand } from '#src/cli/init';
 import { type BasePrice, runPricesCommand } from '#src/cli/prices';
 import { runReleaseCommand } from '#src/cli/release';
 import { type ReviewsTask, runReviewsCommand } from '#src/cli/reviews';
+import { runSnapshotCommand, type SnapshotTask } from '#src/cli/snapshot';
 import { type RolloutAction, runRolloutCommand } from '#src/cli/rollout';
 import { runShareCommand } from '#src/cli/share';
 import { runShipCommand } from '#src/cli/ship';
@@ -62,7 +63,8 @@ type Command =
   | 'status'
   | 'rollout'
   | 'plan'
-  | 'sync';
+  | 'sync'
+  | 'snapshot';
 
 export async function runCli(
   argv: readonly string[],
@@ -179,6 +181,27 @@ export async function runCli(
     return;
   }
 
+  const isSnapshotCommand = command == 'snapshot';
+
+  if (isSnapshotCommand) {
+    // snapshot takes an action word, then the snapshot ID, before its flags.
+    const snapshotTask = parseSnapshotTask(argv.slice(1));
+    const flags = parseFlags(argv.slice(1 + countSnapshotTaskTokens(snapshotTask)));
+
+    validateFlags(command, null, flags);
+
+    await runSnapshotCommand({
+      ui,
+      out,
+      snapshotTask,
+      yes: flags.yes,
+      isAgentReportRequested: flags.isAgentReportRequested,
+      settingsPath: flags.settingsPath,
+    });
+
+    return;
+  }
+
   const flags = parseFlags(argv.slice(1));
 
   validateFlags(command, null, flags);
@@ -279,6 +302,7 @@ function isCommand(token: string): token is Command {
     case 'rollout':
     case 'plan':
     case 'sync':
+    case 'snapshot':
       return true;
     default:
       return false;
@@ -323,6 +347,36 @@ function parseReviewsTask(taskTokens: readonly string[]): ReviewsTask {
     }
     default:
       throw usageError('reviews needs list, get, or reply.');
+  }
+}
+
+function parseSnapshotTask(taskTokens: readonly string[]): SnapshotTask {
+  const [action, snapshotId] = taskTokens;
+  const isSnapshotIdMissing = snapshotId == null || snapshotId.startsWith('--');
+
+  switch (action) {
+    case 'list':
+      return { action };
+    case 'diff':
+    case 'restore':
+      if (isSnapshotIdMissing) {
+        throw usageError(`snapshot ${action} needs a snapshot ID from launch snapshot list.`);
+      }
+
+      return { action, snapshotId };
+    default:
+      throw usageError('snapshot needs list, diff, or restore.');
+  }
+}
+
+/** The action word plus the snapshot ID diff and restore take. */
+function countSnapshotTaskTokens(snapshotTask: SnapshotTask): number {
+  switch (snapshotTask.action) {
+    case 'list':
+      return 1;
+    case 'diff':
+    case 'restore':
+      return 2;
   }
 }
 
@@ -466,6 +520,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
   const isRolloutCommand = command == 'rollout';
   const isPlanCommand = command == 'plan';
   const isSyncCommand = command == 'sync';
+  const isSnapshotCommand = command == 'snapshot';
   const canPrintAgentReport =
     command == 'doctor' ||
     isShareCommand ||
@@ -475,7 +530,8 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     isStatusCommand ||
     isRolloutCommand ||
     isPlanCommand ||
-    isSyncCommand;
+    isSyncCommand ||
+    isSnapshotCommand;
   const canPreviewDryRun = isShipCommand || isSyncCommand;
   const canSkipConfirmation =
     isShipCommand ||
@@ -483,7 +539,8 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     isReleaseCommand ||
     isReviewsCommand ||
     isRolloutCommand ||
-    isSyncCommand;
+    isSyncCommand ||
+    isSnapshotCommand;
   const canPickPlatform =
     isShipCommand || isPricesCommand || isReleaseCommand || isReviewsCommand || isRolloutCommand;
   const canPickVersionCode = isReleaseCommand || isRolloutCommand;
@@ -551,7 +608,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
 
   if (isYesUnavailable) {
     throw usageError(
-      '--yes is only available for ship, share, release, reviews, rollout, and sync.',
+      '--yes is only available for ship, share, release, reviews, rollout, sync, and snapshot.',
     );
   }
 
@@ -588,6 +645,9 @@ Commands:
   status          Show the last ship
   plan            Show what sync would change in the stores (read-only)
   sync            Apply launch.config.ts store settings after one confirmation
+  snapshot list   List the store states sync saved before it wrote (.launch/snapshots)
+  snapshot diff <id>    Show what restoring a snapshot would change (read-only)
+  snapshot restore <id> Put a snapshot back after one confirmation
   rollout status  Read live phased-release or Play track state
   rollout hold    Pause an Apple phased release or halt a Play rollout
   rollout resume  Resume a paused or halted rollout
@@ -597,8 +657,8 @@ Commands:
 Flags:
   --config <path>       Use another launch.config.ts
   --platform ios|android Ship, price, release, review, or roll out one platform
-  -y, --yes             Skip confirmation prompts (ship, share, release, reviews, rollout, sync)
-  --json                Machine-readable output (doctor, share, prices, release, reviews, status, rollout, plan, sync)
+  -y, --yes             Skip confirmation prompts (ship, share, release, reviews, rollout, sync, snapshot)
+  --json                Machine-readable output (doctor, share, prices, release, reviews, status, rollout, plan, sync, snapshot)
   --live                Read live store state (status only)
   --readiness           List remaining manual blockers (status only)
   --dry-run             Preview without store changes (ship, sync)
