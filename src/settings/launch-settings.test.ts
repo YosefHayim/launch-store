@@ -269,6 +269,37 @@ test('createLaunchSettingsFileCode keeps the Play one-time products', function c
   );
 });
 
+test('createLaunchSettingsFileCode keeps the App Store in-app purchases', function createInAppPurchasesSettingsFileCode(): void {
+  const settingsFileCode = createLaunchSettingsFileCode(
+    defineConfig({
+      name: 'Demo',
+      projectPath: '.',
+      ios: {
+        name: 'Demo',
+        bundleId: 'com.demo.app',
+        version: '1.0.0',
+        buildNumber: 1,
+        scheme: 'Demo',
+        projectPath: '.',
+        inAppPurchases: {
+          coins_100: {
+            type: 'CONSUMABLE',
+            referenceName: '100 coins',
+            localizations: { 'en-US': { name: '100 coins', description: 'A bag of coins.' } },
+            price: { territory: 'USA', amount: '0.99' },
+          },
+        },
+      },
+    }),
+  );
+
+  assert.ok(
+    settingsFileCode.includes(
+      'inAppPurchases: {"coins_100":{"type":"CONSUMABLE","referenceName":"100 coins","localizations":{"en-US":{"name":"100 coins","description":"A bag of coins."}},"price":{"territory":"USA","amount":"0.99"}}},',
+    ),
+  );
+});
+
 test('defineConfig rejects Play testers that are not lists', function rejectPlayTestersSettings(): void {
   assert.throws(
     function defineBadPlayTesters() {

@@ -92,6 +92,14 @@ export type {
 } from '#src/google-play/play-store-listing';
 export { appleTestersSurface, parseAppleBetaTesters } from '#src/apple/beta-testers';
 export type { AppleBetaTesters } from '#src/apple/beta-testers';
+export { appleInAppPurchasesSurface, parseAppleInAppPurchases } from '#src/apple/in-app-purchases';
+export type {
+  AppleInAppPurchase,
+  AppleInAppPurchases,
+  InAppPurchaseLocalization,
+  InAppPurchasePrice,
+  InAppPurchaseType,
+} from '#src/apple/in-app-purchases';
 export {
   createPlayTestersClient,
   parsePlayTesters,

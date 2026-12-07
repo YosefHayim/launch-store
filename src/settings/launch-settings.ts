@@ -9,6 +9,7 @@ import {
 } from '#src/apple/submission-details';
 import { parseAppleScreenshots, type AppleScreenshots } from '#src/apple/app-screenshots';
 import { parseAppleBetaTesters, type AppleBetaTesters } from '#src/apple/beta-testers';
+import { parseAppleInAppPurchases, type AppleInAppPurchases } from '#src/apple/in-app-purchases';
 import { parseAppleStoreListing, type AppleStoreListing } from '#src/apple/store-listing';
 import { parsePlayStoreImages, type PlayStoreImages } from '#src/google-play/play-store-images';
 import { parsePlayTesters, type PlayTesters } from '#src/google-play/play-testers';
@@ -36,6 +37,8 @@ export interface IosAppSettings {
   screenshots?: AppleScreenshots;
   /** Tester emails per external TestFlight group name. */
   testers?: AppleBetaTesters;
+  /** In-app purchases per product ID, with localizations per locale and one base price. */
+  inAppPurchases?: AppleInAppPurchases;
 }
 
 export interface AndroidAppSettings {
@@ -160,6 +163,13 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
 
   if (hasBetaTesters) {
     iosApp.testers = betaTesters;
+  }
+
+  const inAppPurchases = parseAppleInAppPurchases(fields['inAppPurchases']);
+  const hasInAppPurchases = inAppPurchases != null;
+
+  if (hasInAppPurchases) {
+    iosApp.inAppPurchases = inAppPurchases;
   }
 
   return iosApp;
@@ -374,6 +384,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
 
     if (hasIosBetaTesters) {
       lines.push(`    testers: ${JSON.stringify(iosBetaTesters)},`);
+    }
+
+    const iosInAppPurchases = iosApp.inAppPurchases;
+    const hasIosInAppPurchases = iosInAppPurchases != null;
+
+    if (hasIosInAppPurchases) {
+      lines.push(`    inAppPurchases: ${JSON.stringify(iosInAppPurchases)},`);
     }
 
     lines.push('  },');
