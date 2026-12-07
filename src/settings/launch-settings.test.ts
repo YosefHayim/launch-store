@@ -541,6 +541,35 @@ test('createLaunchSettingsFileCode keeps the in-app events', function createAppE
   assert.ok(settingsFileCode.includes(`appEvents: ${JSON.stringify(plannedAppEvents)},`));
 });
 
+test('createLaunchSettingsFileCode keeps the custom product pages', function createCustomProductPagesSettingsFileCode(): void {
+  const plannedCustomProductPages = {
+    'winter-sale': {
+      localizations: { 'en-US': { promotionalText: 'Save on every winter plan.' } },
+      visible: true,
+      deepLink: 'demo://winter-sale',
+    },
+  };
+  const settingsFileCode = createLaunchSettingsFileCode(
+    defineConfig({
+      name: 'Demo',
+      projectPath: '.',
+      ios: {
+        name: 'Demo',
+        bundleId: 'com.demo.app',
+        version: '1.0.0',
+        buildNumber: 1,
+        scheme: 'Demo',
+        projectPath: '.',
+        customProductPages: plannedCustomProductPages,
+      },
+    }),
+  );
+
+  assert.ok(
+    settingsFileCode.includes(`customProductPages: ${JSON.stringify(plannedCustomProductPages)},`),
+  );
+});
+
 test('defineConfig rejects Play testers that are not lists', function rejectPlayTestersSettings(): void {
   assert.throws(
     function defineBadPlayTesters() {

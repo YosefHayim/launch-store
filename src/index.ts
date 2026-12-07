@@ -150,6 +150,16 @@ export type {
   AppleAppEvents,
 } from '#src/apple/app-events';
 export {
+  appleCustomProductPagesSurface,
+  parseAppleCustomProductPages,
+} from '#src/apple/custom-product-pages';
+export type {
+  AppleCustomProductPage,
+  AppleCustomProductPages,
+  CustomProductPageLocalization,
+  CustomProductPageLocalizations,
+} from '#src/apple/custom-product-pages';
+export {
   createPlayCountriesClient,
   parsePlayCountries,
   playCountriesSurface,

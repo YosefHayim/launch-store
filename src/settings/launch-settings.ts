@@ -21,6 +21,10 @@ import { parseAppleWalletIds, type AppleWalletIds } from '#src/apple/wallet-ids'
 import { parseAppleEuDistribution, type AppleEuDistribution } from '#src/apple/eu-distribution';
 import { parseAppleAppEvents, type AppleAppEvents } from '#src/apple/app-events';
 import {
+  parseAppleCustomProductPages,
+  type AppleCustomProductPages,
+} from '#src/apple/custom-product-pages';
+import {
   parseAppleSubscriptionGroups,
   type AppleSubscriptionGroups,
 } from '#src/apple/subscriptions';
@@ -75,6 +79,8 @@ export interface IosAppSettings {
   euDistribution?: AppleEuDistribution;
   /** In-app events by reference name, each with its badge, schedules, and event card text per locale. */
   appEvents?: AppleAppEvents;
+  /** Custom product pages by name, each with its deep link, visibility, and promotional text per locale. */
+  customProductPages?: AppleCustomProductPages;
 }
 
 export interface AndroidAppSettings {
@@ -272,6 +278,13 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
 
   if (hasAppleAppEvents) {
     iosApp.appEvents = appleAppEvents;
+  }
+
+  const appleCustomProductPages = parseAppleCustomProductPages(fields['customProductPages']);
+  const hasAppleCustomProductPages = appleCustomProductPages != null;
+
+  if (hasAppleCustomProductPages) {
+    iosApp.customProductPages = appleCustomProductPages;
   }
 
   return iosApp;
@@ -556,6 +569,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
 
     if (hasIosAppEvents) {
       lines.push(`    appEvents: ${JSON.stringify(iosAppEvents)},`);
+    }
+
+    const iosCustomProductPages = iosApp.customProductPages;
+    const hasIosCustomProductPages = iosCustomProductPages != null;
+
+    if (hasIosCustomProductPages) {
+      lines.push(`    customProductPages: ${JSON.stringify(iosCustomProductPages)},`);
     }
 
     lines.push('  },');
