@@ -300,6 +300,48 @@ test('createLaunchSettingsFileCode keeps the App Store in-app purchases', functi
   );
 });
 
+test('createLaunchSettingsFileCode keeps the App Store subscription groups', function createSubscriptionGroupsSettingsFileCode(): void {
+  const settingsFileCode = createLaunchSettingsFileCode(
+    defineConfig({
+      name: 'Demo',
+      projectPath: '.',
+      ios: {
+        name: 'Demo',
+        bundleId: 'com.demo.app',
+        version: '1.0.0',
+        buildNumber: 1,
+        scheme: 'Demo',
+        projectPath: '.',
+        subscriptionGroups: {
+          Premium: {
+            localizations: { 'en-US': { name: 'Premium' } },
+            subscriptions: {
+              monthly: {
+                referenceName: 'Monthly',
+                period: 'ONE_MONTH',
+                localizations: { 'en-US': { name: 'Monthly', description: 'Every month.' } },
+                price: { territory: 'USA', amount: '4.99' },
+                introductoryOffer: {
+                  mode: 'FREE_TRIAL',
+                  duration: 'ONE_WEEK',
+                  periods: 1,
+                  amount: null,
+                },
+              },
+            },
+          },
+        },
+      },
+    }),
+  );
+
+  assert.ok(
+    settingsFileCode.includes(
+      'subscriptionGroups: {"Premium":{"localizations":{"en-US":{"name":"Premium"}},"subscriptions":{"monthly":{"referenceName":"Monthly","period":"ONE_MONTH","localizations":{"en-US":{"name":"Monthly","description":"Every month."}},"price":{"territory":"USA","amount":"4.99"},"introductoryOffer":{"mode":"FREE_TRIAL","duration":"ONE_WEEK","periods":1,"amount":null}}}}},',
+    ),
+  );
+});
+
 test('defineConfig rejects Play testers that are not lists', function rejectPlayTestersSettings(): void {
   assert.throws(
     function defineBadPlayTesters() {

@@ -1,5 +1,7 @@
 // Parse unknown values at trust boundaries without type assertions.
 
+const DIGITS = '0123456789';
+
 export function parseDocument(serializedDocument: string, label: string): unknown {
   try {
     const parsedDocument: unknown = JSON.parse(serializedDocument);
@@ -99,14 +101,13 @@ export function requireStringLists(candidate: unknown, label: string): Record<st
   return stringLists;
 }
 
-/** Reads an object whose only fields are the allowed names, each a non-empty string. */
-export function requireStringFields<FieldName extends string>(
+/** Reads an object whose only fields are the allowed names. */
+export function requireKnownFields(
   candidate: unknown,
-  allowedFields: readonly FieldName[],
+  allowedNames: readonly string[],
   label: string,
-): Partial<Record<FieldName, string>> {
+): Record<string, unknown> {
   const fields = requireFields(candidate, label);
-  const allowedNames: readonly string[] = allowedFields;
   const filteringUnknownNames = Object.keys(fields).filter(function isUnknownName(name) {
     return !allowedNames.includes(name);
   });
@@ -118,6 +119,16 @@ export function requireStringFields<FieldName extends string>(
     );
   }
 
+  return fields;
+}
+
+/** Reads an object whose only fields are the allowed names, each a non-empty string. */
+export function requireStringFields<FieldName extends string>(
+  candidate: unknown,
+  allowedFields: readonly FieldName[],
+  label: string,
+): Partial<Record<FieldName, string>> {
+  const fields = requireKnownFields(candidate, allowedFields, label);
   const stringFields: Partial<Record<FieldName, string>> = {};
 
   for (const fieldName of allowedFields) {
@@ -131,4 +142,49 @@ export function requireStringFields<FieldName extends string>(
   }
 
   return stringFields;
+}
+
+export function requireChoice<Choice extends string>(
+  candidate: unknown,
+  allowedChoices: readonly Choice[],
+  label: string,
+): Choice {
+  const isAllowed = isAllowedChoice(candidate, allowedChoices);
+
+  if (!isAllowed) {
+    throw new Error(`${label} must be one of: ${allowedChoices.join(', ')}.`);
+  }
+
+  return candidate;
+}
+
+/** True when the candidate is one of the allowed choices. */
+export function isAllowedChoice<Choice extends string>(
+  candidate: unknown,
+  allowedChoices: readonly Choice[],
+): candidate is Choice {
+  return allowedChoices.some(function isSameChoice(allowedChoice) {
+    return allowedChoice == candidate;
+  });
+}
+
+/** True for digits with at most one decimal point, such as 0.99 or 5. */
+export function isPriceAmount(amount: string): boolean {
+  const amountParts = amount.split('.');
+  const hasTooManyParts = amountParts.length > 2;
+
+  if (hasTooManyParts) {
+    return false;
+  }
+
+  return amountParts.every(function isDigitsOnly(amountPart) {
+    const hasDigits = amountPart.length > 0;
+
+    return (
+      hasDigits &&
+      [...amountPart].every(function isDigit(character) {
+        return DIGITS.includes(character);
+      })
+    );
+  });
 }

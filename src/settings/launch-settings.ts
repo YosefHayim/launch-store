@@ -10,6 +10,10 @@ import {
 import { parseAppleScreenshots, type AppleScreenshots } from '#src/apple/app-screenshots';
 import { parseAppleBetaTesters, type AppleBetaTesters } from '#src/apple/beta-testers';
 import { parseAppleInAppPurchases, type AppleInAppPurchases } from '#src/apple/in-app-purchases';
+import {
+  parseAppleSubscriptionGroups,
+  type AppleSubscriptionGroups,
+} from '#src/apple/subscriptions';
 import { parseAppleStoreListing, type AppleStoreListing } from '#src/apple/store-listing';
 import { parsePlayStoreImages, type PlayStoreImages } from '#src/google-play/play-store-images';
 import { parsePlayTesters, type PlayTesters } from '#src/google-play/play-testers';
@@ -39,6 +43,7 @@ export interface IosAppSettings {
   testers?: AppleBetaTesters;
   /** In-app purchases per product ID, with localizations per locale and one base price. */
   inAppPurchases?: AppleInAppPurchases;
+  subscriptionGroups?: AppleSubscriptionGroups;
 }
 
 export interface AndroidAppSettings {
@@ -170,6 +175,13 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
 
   if (hasInAppPurchases) {
     iosApp.inAppPurchases = inAppPurchases;
+  }
+
+  const subscriptionGroups = parseAppleSubscriptionGroups(fields['subscriptionGroups']);
+  const hasSubscriptionGroups = subscriptionGroups != null;
+
+  if (hasSubscriptionGroups) {
+    iosApp.subscriptionGroups = subscriptionGroups;
   }
 
   return iosApp;
@@ -391,6 +403,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
 
     if (hasIosInAppPurchases) {
       lines.push(`    inAppPurchases: ${JSON.stringify(iosInAppPurchases)},`);
+    }
+
+    const iosSubscriptionGroups = iosApp.subscriptionGroups;
+    const hasIosSubscriptionGroups = iosSubscriptionGroups != null;
+
+    if (hasIosSubscriptionGroups) {
+      lines.push(`    subscriptionGroups: ${JSON.stringify(iosSubscriptionGroups)},`);
     }
 
     lines.push('  },');

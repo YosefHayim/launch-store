@@ -362,7 +362,7 @@ test('parseAppleInAppPurchases rejects an unknown product type', function reject
     },
     {
       message:
-        'ios.inAppPurchases.coins_100.type must be one of CONSUMABLE, NON_CONSUMABLE, NON_RENEWING_SUBSCRIPTION.',
+        'ios.inAppPurchases.coins_100.type must be one of: CONSUMABLE, NON_CONSUMABLE, NON_RENEWING_SUBSCRIPTION.',
     },
   );
 });

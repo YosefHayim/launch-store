@@ -4,14 +4,14 @@
 // schedule from the base territory. It never deletes a product or a localization.
 
 import {
-  findIncludedResource,
+  findIncludedCustomerPrice,
   isMissingResource,
+  listDocumentResources,
   pickAttribute,
   pickCreatedResource,
-  pickRelationshipId,
+  pickListedAttribute,
   pickResources,
   pickSingleResource,
-  type AppleDocument,
   type AppleReleaseClient,
 } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
@@ -22,9 +22,10 @@ import type {
   SurfacePlan,
 } from '#src/store-sync/store-surface';
 import {
-  pickFields,
-  pickString,
+  isPriceAmount,
+  requireChoice,
   requireFields,
+  requireKnownFields,
   requireString,
   requireStringFields,
 } from '#src/unknown-fields';
@@ -50,8 +51,6 @@ const PRICE_POINTS_PAGE_SIZE = 8000;
 
 /** The local id that links the new price to its schedule inside one request. */
 const NEW_PRICE_LOCAL_ID = '${basePrice}';
-
-const DIGITS = '0123456789';
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/inapppurchasetype */
 export type InAppPurchaseType = (typeof IN_APP_PURCHASE_TYPES)[number];
@@ -122,20 +121,8 @@ export function parseAppleInAppPurchases(candidate: unknown): AppleInAppPurchase
 }
 
 function parseInAppPurchase(candidate: unknown, label: string): AppleInAppPurchase {
-  const productFields = requireFields(candidate, label);
-  const allowedNames: readonly string[] = PRODUCT_FIELDS;
-  const filteringUnknownNames = Object.keys(productFields).filter(function isUnknownName(name) {
-    return !allowedNames.includes(name);
-  });
-  const hasUnknownNames = filteringUnknownNames.length > 0;
-
-  if (hasUnknownNames) {
-    throw new Error(
-      `${label} has unknown fields: ${filteringUnknownNames.join(', ')}. Use ${allowedNames.join(', ')}.`,
-    );
-  }
-
-  const type = requireInAppPurchaseType(productFields, `${label}.type`);
+  const productFields = requireKnownFields(candidate, PRODUCT_FIELDS, label);
+  const type = requireChoice(productFields['type'], IN_APP_PURCHASE_TYPES, `${label}.type`);
   const referenceName = requireString(productFields, 'referenceName', `${label}.referenceName`);
   const localizationsLabel = `${label}.localizations`;
   const localizationsByLocale = requireFields(productFields['localizations'], localizationsLabel);
@@ -172,44 +159,6 @@ function parseInAppPurchase(candidate: unknown, label: string): AppleInAppPurcha
   }
 
   return { type, referenceName, localizations, price };
-}
-
-function requireInAppPurchaseType(
-  productFields: Record<string, unknown>,
-  label: string,
-): InAppPurchaseType {
-  const typeName = requireString(productFields, 'type', label);
-  const knownType = IN_APP_PURCHASE_TYPES.find(function isNamedType(inAppPurchaseType) {
-    return inAppPurchaseType == typeName;
-  });
-  const isUnknownType = knownType == null;
-
-  if (isUnknownType) {
-    throw new Error(`${label} must be one of ${IN_APP_PURCHASE_TYPES.join(', ')}.`);
-  }
-
-  return knownType;
-}
-
-/** True for digits with at most one decimal point, such as 0.99 or 5. */
-function isPriceAmount(amount: string): boolean {
-  const amountParts = amount.split('.');
-  const hasTooManyParts = amountParts.length > 2;
-
-  if (hasTooManyParts) {
-    return false;
-  }
-
-  return amountParts.every(function isDigitsOnly(amountPart) {
-    const hasDigits = amountPart.length > 0;
-
-    return (
-      hasDigits &&
-      [...amountPart].every(function isDigit(character) {
-        return DIGITS.includes(character);
-      })
-    );
-  });
 }
 
 export const appleInAppPurchasesSurface: StoreSurface = {
@@ -399,9 +348,8 @@ async function getLivePrice(
   const today = new Date().toISOString().slice(0, 10);
   const currentPrice = listDocumentResources(pricesDocument).find(
     function isPriceInForce(priceFields) {
-      const priceAttributes = pickFields(priceFields['attributes']);
-      const startDate = pickDate(priceAttributes, 'startDate');
-      const endDate = pickDate(priceAttributes, 'endDate');
+      const startDate = pickListedAttribute(priceFields, 'startDate');
+      const endDate = pickListedAttribute(priceFields, 'endDate');
       const hasStarted = startDate == null || startDate <= today;
       const hasNotEnded = endDate == null || endDate > today;
 
@@ -414,16 +362,12 @@ async function getLivePrice(
     return null;
   }
 
-  const pricePointId = pickRelationshipId(currentPrice, 'inAppPurchasePricePoint');
-  const pricePoint = findIncludedResource(pricesDocument, 'inAppPurchasePricePoints', pricePointId);
-  const pricePointAttributes = pickFields(pricePoint?.['attributes']);
-  const hasNoPricePointAttributes = pricePointAttributes == null;
-
-  if (hasNoPricePointAttributes) {
-    return null;
-  }
-
-  return pickString(pricePointAttributes, 'customerPrice');
+  return findIncludedCustomerPrice(
+    pricesDocument,
+    currentPrice,
+    'inAppPurchasePricePoint',
+    'inAppPurchasePricePoints',
+  );
 }
 
 async function getPriceSchedule(
@@ -446,39 +390,6 @@ async function getPriceSchedule(
 
     throw error;
   }
-}
-
-function pickDate(attributes: Record<string, unknown> | null, name: string): string | null {
-  const hasNoAttributes = attributes == null;
-
-  if (hasNoAttributes) {
-    return null;
-  }
-
-  return pickString(attributes, name);
-}
-
-/** The resources of a list document with their relationships, which AppleResource leaves out. */
-function listDocumentResources(document: AppleDocument): Record<string, unknown>[] {
-  const listed: unknown = document.data;
-  const isResourceList = Array.isArray(listed);
-
-  if (!isResourceList) {
-    return [];
-  }
-
-  const resourceFieldsList: Record<string, unknown>[] = [];
-
-  for (const candidate of listed) {
-    const resourceFields = pickFields(candidate);
-    const hasResourceFields = resourceFields != null;
-
-    if (hasResourceFields) {
-      resourceFieldsList.push(resourceFields);
-    }
-  }
-
-  return resourceFieldsList;
 }
 
 function listProductChanges(

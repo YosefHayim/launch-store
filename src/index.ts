@@ -100,6 +100,19 @@ export type {
   InAppPurchasePrice,
   InAppPurchaseType,
 } from '#src/apple/in-app-purchases';
+export { appleSubscriptionsSurface, parseAppleSubscriptionGroups } from '#src/apple/subscriptions';
+export type {
+  AppleSubscription,
+  AppleSubscriptionGroup,
+  AppleSubscriptionGroups,
+  IntroductoryOffer,
+  IntroductoryOfferDuration,
+  IntroductoryOfferMode,
+  SubscriptionGroupLocalization,
+  SubscriptionLocalization,
+  SubscriptionPeriod,
+  SubscriptionPrice,
+} from '#src/apple/subscriptions';
 export {
   createPlayTestersClient,
   parsePlayTesters,

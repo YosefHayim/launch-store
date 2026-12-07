@@ -10,7 +10,14 @@ import type {
   StoreSurface,
   SurfacePlan,
 } from '#src/store-sync/store-surface';
-import { pickFields, pickString, requireFields, requireString } from '#src/unknown-fields';
+import {
+  pickFields,
+  isAllowedChoice,
+  pickString,
+  requireChoice,
+  requireFields,
+  requireString,
+} from '#src/unknown-fields';
 import {
   findIncludedResource,
   isMissingResource,
@@ -509,29 +516,6 @@ function requireWebAddress(candidate: unknown, label: string): string {
   }
 
   return candidate;
-}
-
-function requireChoice<Choice extends string>(
-  candidate: unknown,
-  allowedChoices: readonly Choice[],
-  label: string,
-): Choice {
-  const isAllowed = isAllowedChoice(candidate, allowedChoices);
-
-  if (!isAllowed) {
-    throw new Error(`${label} must be one of: ${allowedChoices.join(', ')}.`);
-  }
-
-  return candidate;
-}
-
-function isAllowedChoice<Choice extends string>(
-  candidate: unknown,
-  allowedChoices: readonly Choice[],
-): candidate is Choice {
-  return allowedChoices.some(function isSameChoice(allowedChoice) {
-    return allowedChoice == candidate;
-  });
 }
 
 async function loadRequiredDemoAccountPassword(

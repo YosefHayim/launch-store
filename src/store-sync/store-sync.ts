@@ -4,6 +4,7 @@
 import { appleScreenshotsSurface } from '#src/apple/app-screenshots';
 import { appleTestersSurface } from '#src/apple/beta-testers';
 import { appleInAppPurchasesSurface } from '#src/apple/in-app-purchases';
+import { appleSubscriptionsSurface } from '#src/apple/subscriptions';
 import { appleStoreListingSurface } from '#src/apple/store-listing';
 import { submissionDetailsSurface } from '#src/apple/submission-details';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
@@ -26,6 +27,7 @@ export const storeSurfaces: StoreSurface[] = [
   appleScreenshotsSurface,
   appleTestersSurface,
   appleInAppPurchasesSurface,
+  appleSubscriptionsSurface,
   playStoreListingSurface,
   playStoreImagesSurface,
   playDataSafetySurface,

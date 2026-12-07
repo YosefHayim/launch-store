@@ -703,6 +703,63 @@ export function findIncludedResource(
   return pickFields(includedResource);
 }
 
+/** The resources of a list document with their relationships, which AppleResource leaves out. */
+export function listDocumentResources(document: AppleDocument): Record<string, unknown>[] {
+  const listed: unknown = document.data;
+  const isResourceList = Array.isArray(listed);
+
+  if (!isResourceList) {
+    return [];
+  }
+
+  const resourceFieldsList: Record<string, unknown>[] = [];
+
+  for (const candidate of listed) {
+    const resourceFields = pickFields(candidate);
+    const hasResourceFields = resourceFields != null;
+
+    if (hasResourceFields) {
+      resourceFieldsList.push(resourceFields);
+    }
+  }
+
+  return resourceFieldsList;
+}
+
+/** A string attribute, such as startDate, of a resource from listDocumentResources, or null when it has none. */
+export function pickListedAttribute(
+  resourceFields: Record<string, unknown>,
+  name: string,
+): string | null {
+  const attributes = pickFields(resourceFields['attributes']);
+  const hasNoAttributes = attributes == null;
+
+  if (hasNoAttributes) {
+    return null;
+  }
+
+  return pickString(attributes, name);
+}
+
+/** The customer price of the price point a listed resource links to, read from the included list. */
+export function findIncludedCustomerPrice(
+  document: AppleDocument,
+  resourceFields: Record<string, unknown>,
+  relationshipName: string,
+  pricePointType: string,
+): string | null {
+  const pricePointId = pickRelationshipId(resourceFields, relationshipName);
+  const pricePoint = findIncludedResource(document, pricePointType, pricePointId);
+  const pricePointAttributes = pickFields(pricePoint?.['attributes']);
+  const hasNoPricePointAttributes = pricePointAttributes == null;
+
+  if (hasNoPricePointAttributes) {
+    return null;
+  }
+
+  return pickString(pricePointAttributes, 'customerPrice');
+}
+
 export function isMissingResource(error: unknown): boolean {
   return error instanceof Error && error.message.includes('(404)');
 }
