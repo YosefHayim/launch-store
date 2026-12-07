@@ -12,6 +12,10 @@ import { parseAppleBetaTesters, type AppleBetaTesters } from '#src/apple/beta-te
 import { parseAppleStoreListing, type AppleStoreListing } from '#src/apple/store-listing';
 import { parsePlayStoreImages, type PlayStoreImages } from '#src/google-play/play-store-images';
 import { parsePlayTesters, type PlayTesters } from '#src/google-play/play-testers';
+import {
+  parsePlayOneTimeProducts,
+  type PlayOneTimeProducts,
+} from '#src/google-play/play-one-time-products';
 import { parsePlayStoreListing, type PlayStoreListing } from '#src/google-play/play-store-listing';
 import { requireFields, requireString } from '#src/unknown-fields';
 
@@ -49,6 +53,8 @@ export interface AndroidAppSettings {
   dataSafety?: string;
   /** Google Group emails per testing track; the full set for each track listed. */
   testers?: PlayTesters;
+  /** One-time products per product ID, with listings per language and one price. */
+  oneTimeProducts?: PlayOneTimeProducts;
 }
 
 export interface LaunchSettings {
@@ -214,6 +220,13 @@ function parseAndroidAppSettings(candidate: unknown): AndroidAppSettings | null 
 
   if (hasPlayTesters) {
     androidApp.testers = playTesters;
+  }
+
+  const oneTimeProducts = parsePlayOneTimeProducts(fields['oneTimeProducts']);
+  const hasOneTimeProducts = oneTimeProducts != null;
+
+  if (hasOneTimeProducts) {
+    androidApp.oneTimeProducts = oneTimeProducts;
   }
 
   return androidApp;
@@ -420,6 +433,13 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
 
     if (hasAndroidTesters) {
       lines.push(`    testers: ${JSON.stringify(androidTesters)},`);
+    }
+
+    const androidOneTimeProducts = androidApp.oneTimeProducts;
+    const hasAndroidOneTimeProducts = androidOneTimeProducts != null;
+
+    if (hasAndroidOneTimeProducts) {
+      lines.push(`    oneTimeProducts: ${JSON.stringify(androidOneTimeProducts)},`);
     }
 
     lines.push('  },');

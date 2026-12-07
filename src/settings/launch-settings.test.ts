@@ -240,6 +240,35 @@ test('createLaunchSettingsFileCode keeps the testers of both apps', function cre
   assert.ok(settingsFileCode.includes('testers: {"internal":["team@googlegroups.com"]},'));
 });
 
+test('createLaunchSettingsFileCode keeps the Play one-time products', function createOneTimeProductsSettingsFileCode(): void {
+  const settingsFileCode = createLaunchSettingsFileCode(
+    defineConfig({
+      name: 'Demo',
+      projectPath: '.',
+      android: {
+        name: 'Demo',
+        packageName: 'com.demo.app',
+        version: '1.0.0',
+        versionCode: 7,
+        track: 'internal',
+        projectPath: '.',
+        oneTimeProducts: {
+          coins_100: {
+            listings: { 'en-US': { title: '100 coins', description: 'A bag of coins.' } },
+            price: { currency: 'USD', amount: '0.99' },
+          },
+        },
+      },
+    }),
+  );
+
+  assert.ok(
+    settingsFileCode.includes(
+      'oneTimeProducts: {"coins_100":{"listings":{"en-US":{"title":"100 coins","description":"A bag of coins."}},"price":{"currency":"USD","amount":"0.99"}}},',
+    ),
+  );
+});
+
 test('defineConfig rejects Play testers that are not lists', function rejectPlayTestersSettings(): void {
   assert.throws(
     function defineBadPlayTesters() {

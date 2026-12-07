@@ -19,6 +19,10 @@ import {
 } from '#src/google-play/play-store-images';
 import { createPlayTestersClient, type PlayTestersClient } from '#src/google-play/play-testers';
 import {
+  createPlayOneTimeProductsClient,
+  type PlayOneTimeProductsClient,
+} from '#src/google-play/play-one-time-products';
+import {
   createPlayStoreListingClient,
   type PlayStoreListingClient,
 } from '#src/google-play/play-store-listing';
@@ -56,6 +60,7 @@ export interface StoreAccess {
   getPlayStoreImagesClient(packageName: string): Promise<PlayStoreImagesClient>;
   getPlayDataSafetyClient(packageName: string): Promise<PlayDataSafetyClient>;
   getPlayTestersClient(packageName: string): Promise<PlayTestersClient>;
+  getPlayOneTimeProductsClient(packageName: string): Promise<PlayOneTimeProductsClient>;
   appleUploads: AppleUploadAccess;
 }
 
@@ -122,6 +127,11 @@ export function createStoreAccess(dependencies: StoreAccessDependencies = {}): S
       const serviceAccountKey = await loadGoogleCredentials(packageName, secrets);
 
       return createPlayTestersClient(serviceAccountKey);
+    },
+    async getPlayOneTimeProductsClient(packageName) {
+      const serviceAccountKey = await loadGoogleCredentials(packageName, secrets);
+
+      return createPlayOneTimeProductsClient(serviceAccountKey);
     },
     appleUploads: {
       uploadFetch: dependencies.uploadFetch ?? fetch,

@@ -5,6 +5,7 @@ import type { PlayDataSafetyClient } from '#src/google-play/play-data-safety';
 import type { PlayStoreImagesClient } from '#src/google-play/play-store-images';
 import type { PlayStoreListingClient } from '#src/google-play/play-store-listing';
 import type { PlayTestersClient } from '#src/google-play/play-testers';
+import type { PlayOneTimeProductsClient } from '#src/google-play/play-one-time-products';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 
 export interface FakeStoreClients {
@@ -14,6 +15,7 @@ export interface FakeStoreClients {
   playStoreImagesClient?: PlayStoreImagesClient;
   playDataSafetyClient?: PlayDataSafetyClient;
   playTestersClient?: PlayTestersClient;
+  playOneTimeProductsClient?: PlayOneTimeProductsClient;
   uploadFetch?: typeof fetch;
 }
 
@@ -71,6 +73,16 @@ export function createFakeStoreAccess(storeClients: FakeStoreClients = {}): Stor
       }
 
       return playTestersClient;
+    },
+    async getPlayOneTimeProductsClient() {
+      const playOneTimeProductsClient = storeClients.playOneTimeProductsClient;
+      const hasNoPlayOneTimeProductsClient = playOneTimeProductsClient == null;
+
+      if (hasNoPlayOneTimeProductsClient) {
+        throw new Error('Play one-time products are not used in this test.');
+      }
+
+      return playOneTimeProductsClient;
     },
     appleUploads: {
       uploadFetch: pickUploadFetch(storeClients),

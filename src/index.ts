@@ -99,6 +99,18 @@ export {
 } from '#src/google-play/play-testers';
 export type { PlayTesters, PlayTestersClient } from '#src/google-play/play-testers';
 export {
+  createPlayOneTimeProductsClient,
+  parsePlayOneTimeProducts,
+  playOneTimeProductsSurface,
+} from '#src/google-play/play-one-time-products';
+export type {
+  OneTimeProductListing,
+  OneTimeProductPrice,
+  PlayOneTimeProduct,
+  PlayOneTimeProducts,
+  PlayOneTimeProductsClient,
+} from '#src/google-play/play-one-time-products';
+export {
   createPlayAppSharingClient,
   uploadSharedBundle,
 } from '#src/google-play/play-app-sharing';
