@@ -37,6 +37,10 @@ launch team sandbox-testers  # sandbox Apple Accounts for in-app purchase tests
 launch reports sales <date>  # sales summary for a day, month, or year
 launch reports finance <YYYY-MM>  # finance report for one Apple fiscal month
 launch reports vitals        # daily Play crash and ANR rates for the last 28 days
+launch credentials certificates list|create|revoke <id>  # Apple distribution certificates
+launch credentials profiles list|create|delete <id>      # App Store provisioning profiles
+launch credentials devices list|register <name> <udid>|disable <id>  # Apple test devices
+launch credentials keystore status|create|import <file>  # Android upload keystore
 ```
 
 `ship` takes a release from source to testers: TestFlight on iOS, the internal track on Android. `release` publishes that same build: it submits the processed iOS build for App Review and promotes the Play version code from internal to the configured track.
@@ -69,6 +73,7 @@ launch testflight submit --yes --json
 launch testflight feedback --json
 launch team users --json
 launch reports sales 2026-11 --json
+launch credentials devices register "QA iPhone" 00008110-0012345678 --yes --json
 ```
 
 Play returns only production reviews with words written or changed in the last week, and a Play reply can have at most 350 characters.
@@ -195,6 +200,7 @@ Interactive runs store secrets in the macOS keychain:
 - `launch:apple` — Apple key ID, issuer ID, and `.p8` private key
 - `launch:google:<package>` — Play service account JSON
 - `launch:ios:<bundle>:identity` — generated signing identity
+- `launch:android:<package>:upload-keystore` — Android upload keystore with its passwords and alias
 
 For CI, use environment variables instead:
 
@@ -203,7 +209,13 @@ LAUNCH_APPLE_KEY_ID=...
 LAUNCH_APPLE_ISSUER_ID=...
 LAUNCH_APPLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----..."
 LAUNCH_GOOGLE_SERVICE_ACCOUNT='{"client_email":"...","private_key":"..."}'
+LAUNCH_ANDROID_UPLOAD_KEYSTORE="<base64 keystore>"
+LAUNCH_ANDROID_UPLOAD_KEYSTORE_PASSWORD=...
+LAUNCH_ANDROID_UPLOAD_KEY_ALIAS=upload
+LAUNCH_ANDROID_UPLOAD_KEY_PASSWORD=...   # optional; defaults to the keystore password
 ```
+
+`launch credentials` manages signing. `certificates create` makes a distribution certificate and an App Store profile and saves their IDs in `.launch`; `profiles create` makes a new profile for the saved certificate. `devices disable` is the only way to retire a device, since Apple cannot delete one. `keystore create` makes an Android upload key with `keytool` and `keystore import <file>` reads an existing one with `LAUNCH_ANDROID_UPLOAD_*` passwords; both refuse to replace a saved keystore, because a new upload key needs a reset in Play Console. `ship` and `share` sign the AAB with the saved keystore; Gradle gets its passwords through `ORG_GRADLE_PROJECT_` environment variables, never the command line. Passwords are never printed: `keystore status` shows only where the keystore is stored, its alias, and its SHA-256 fingerprint.
 
 Secrets are never written to `~/.launch`. Local state in `~/.launch/state.json` relative to `projectPath` contains only signing IDs and the last ship result.
 

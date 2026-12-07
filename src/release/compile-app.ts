@@ -1,11 +1,13 @@
 // The two build paths. No provider layer: xcodebuild or Gradle, then the artifact path.
 
-import { access, mkdir, readdir, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { AndroidAppSettings, IosAppSettings } from '#src/settings/launch-settings';
 import type { CommandRunner } from '#src/command-runner';
 import type { SigningAssets } from '#src/apple/signing';
+import type { UploadKeystore } from '#src/keychain';
 
 interface NativeProject {
   flag: '-workspace' | '-project';
@@ -85,13 +87,24 @@ export async function compileIos(
   return join(ipaFolder, ipa);
 }
 
+/**
+ * Runs Gradle's release bundle. With an upload keystore, Gradle signs with it through the
+ * injected signing properties instead of the project's own signing setup.
+ * @see https://docs.fastlane.tools/actions/gradle/
+ */
 export async function compileAndroid(
   app: AndroidAppSettings,
   runner: CommandRunner,
+  uploadKeystore: UploadKeystore | null = null,
 ): Promise<string> {
   const androidDirectory = join(app.projectPath, 'android');
+  const hasUploadKeystore = uploadKeystore != null;
 
-  await runner.run('./gradlew', ['bundleRelease'], { cwd: androidDirectory });
+  if (hasUploadKeystore) {
+    await runSignedGradleBundle(androidDirectory, uploadKeystore, runner);
+  } else {
+    await runner.run('./gradlew', ['bundleRelease'], { cwd: androidDirectory });
+  }
 
   const bundleFolder = join(androidDirectory, 'app', 'build', 'outputs', 'bundle', 'release');
   const files = await readdir(bundleFolder);
@@ -105,6 +118,42 @@ export async function compileAndroid(
   }
 
   return join(bundleFolder, aab);
+}
+
+/**
+ * Passes the passwords as ORG_GRADLE_PROJECT_ environment variables so they stay out of the
+ * process list; Gradle reads them as the same project properties as -P.
+ * @see https://docs.gradle.org/current/userguide/build_environment.html
+ */
+async function runSignedGradleBundle(
+  androidDirectory: string,
+  uploadKeystore: UploadKeystore,
+  runner: CommandRunner,
+): Promise<void> {
+  const keystoreFolder = await mkdtemp(join(tmpdir(), 'launch-keystore-'));
+  const keystorePath = join(keystoreFolder, 'upload.jks');
+
+  try {
+    await writeFile(keystorePath, Buffer.from(uploadKeystore.keystore, 'base64'), { mode: 0o600 });
+    await runner.run(
+      './gradlew',
+      [
+        'bundleRelease',
+        `-Pandroid.injected.signing.store.file=${keystorePath}`,
+        `-Pandroid.injected.signing.key.alias=${uploadKeystore.keyAlias}`,
+      ],
+      {
+        cwd: androidDirectory,
+        environment: {
+          'ORG_GRADLE_PROJECT_android.injected.signing.store.password':
+            uploadKeystore.storePassword,
+          'ORG_GRADLE_PROJECT_android.injected.signing.key.password': uploadKeystore.keyPassword,
+        },
+      },
+    );
+  } finally {
+    await rm(keystoreFolder, { recursive: true, force: true });
+  }
 }
 
 /**

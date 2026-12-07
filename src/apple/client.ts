@@ -803,6 +803,25 @@ export function pickNextPageUrl(document: AppleDocument): string | null {
   return pickString(pageLinks, 'next');
 }
 
+/** Every resource of a list, following the next link until the last page. */
+export async function listAllAppleResources(
+  client: Pick<AppleReleaseClient, 'request'>,
+  firstPageUrl: string,
+): Promise<AppleResource[]> {
+  const listedResources: AppleResource[] = [];
+  let pageUrl: string | null = firstPageUrl;
+
+  while (pageUrl != null) {
+    // biome-ignore lint/performance/noAwaitInLoops: each page needs the next link from the one before.
+    const pageDocument = await client.request('GET', pageUrl);
+
+    listedResources.push(...pickResources(pageDocument));
+    pageUrl = pickNextPageUrl(pageDocument);
+  }
+
+  return listedResources;
+}
+
 export function isMissingResource(error: unknown): boolean {
   return error instanceof Error && error.message.includes('(404)');
 }

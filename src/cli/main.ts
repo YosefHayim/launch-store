@@ -23,6 +23,7 @@ import { runAdoptCommand } from '#src/cli/adopt';
 import { runTestFlightCommand, type TestFlightTask } from '#src/cli/testflight';
 import { runTeamCommand, type TeamTask } from '#src/cli/team';
 import { runReportsCommand, type ReportsTask } from '#src/cli/reports';
+import { runCredentialsCommand, type CredentialsTask } from '#src/cli/credentials';
 import { type RolloutAction, runRolloutCommand } from '#src/cli/rollout';
 import { runShareCommand } from '#src/cli/share';
 import { runShipCommand } from '#src/cli/ship';
@@ -72,7 +73,8 @@ type Command =
   | 'adopt'
   | 'testflight'
   | 'team'
-  | 'reports';
+  | 'reports'
+  | 'credentials';
 
 export async function runCli(
   argv: readonly string[],
@@ -288,6 +290,27 @@ export async function runCli(
     return;
   }
 
+  const isCredentialsCommand = command == 'credentials';
+
+  if (isCredentialsCommand) {
+    // credentials takes a kind, an action, and the action's own words before its flags.
+    const credentialsTask = parseCredentialsTask(argv.slice(1));
+    const flags = parseFlags(argv.slice(1 + countCredentialsTaskTokens(credentialsTask)));
+
+    validateFlags(command, null, flags);
+
+    await runCredentialsCommand({
+      ui,
+      out,
+      credentialsTask,
+      yes: flags.yes,
+      isAgentReportRequested: flags.isAgentReportRequested,
+      settingsPath: flags.settingsPath,
+    });
+
+    return;
+  }
+
   const flags = parseFlags(argv.slice(1));
 
   validateFlags(command, null, flags);
@@ -393,6 +416,7 @@ function isCommand(token: string): token is Command {
     case 'testflight':
     case 'team':
     case 'reports':
+    case 'credentials':
       return true;
     default:
       return false;
@@ -525,6 +549,122 @@ function parseReportsTask(taskTokens: readonly string[]): ReportsTask {
       return { action };
     default:
       throw usageError('reports needs sales, finance, or vitals.');
+  }
+}
+
+function parseCredentialsTask(taskTokens: readonly string[]): CredentialsTask {
+  const [kind, action, firstWord, secondWord] = taskTokens;
+
+  switch (kind) {
+    case 'certificates':
+      switch (action) {
+        case 'list':
+        case 'create':
+          return { kind, action };
+        case 'revoke':
+          return {
+            kind,
+            action,
+            certificateId: requireTaskWord(
+              firstWord,
+              'credentials certificates revoke needs a certificate ID.',
+            ),
+          };
+        default:
+          throw usageError('credentials certificates needs list, create, or revoke.');
+      }
+    case 'profiles':
+      switch (action) {
+        case 'list':
+        case 'create':
+          return { kind, action };
+        case 'delete':
+          return {
+            kind,
+            action,
+            profileId: requireTaskWord(
+              firstWord,
+              'credentials profiles delete needs a profile ID.',
+            ),
+          };
+        default:
+          throw usageError('credentials profiles needs list, create, or delete.');
+      }
+    case 'devices':
+      switch (action) {
+        case 'list':
+          return { kind, action };
+        case 'register':
+          return {
+            kind,
+            action,
+            deviceRegistration: {
+              name: requireTaskWord(
+                firstWord,
+                'credentials devices register needs a name and a UDID.',
+              ),
+              udid: requireTaskWord(
+                secondWord,
+                'credentials devices register needs a name and a UDID.',
+              ),
+            },
+          };
+        case 'disable':
+          return {
+            kind,
+            action,
+            deviceId: requireTaskWord(firstWord, 'credentials devices disable needs a device ID.'),
+          };
+        default:
+          throw usageError('credentials devices needs list, register, or disable.');
+      }
+    case 'keystore':
+      switch (action) {
+        case 'status':
+        case 'create':
+          return { kind, action };
+        case 'import':
+          return {
+            kind,
+            action,
+            keystorePath: requireTaskWord(
+              firstWord,
+              'credentials keystore import needs a keystore file.',
+            ),
+          };
+        default:
+          throw usageError('credentials keystore needs status, create, or import.');
+      }
+    default:
+      throw usageError('credentials needs certificates, profiles, devices, or keystore.');
+  }
+}
+
+/** A word the task needs, such as an ID; a flag in its place means it is missing. */
+function requireTaskWord(taskWord: string | undefined, usageMessage: string): string {
+  const isTaskWordMissing = taskWord == null || taskWord.startsWith('--');
+
+  if (isTaskWordMissing) {
+    throw usageError(usageMessage);
+  }
+
+  return taskWord;
+}
+
+/** The kind and action words plus the words the action takes. */
+function countCredentialsTaskTokens(credentialsTask: CredentialsTask): number {
+  switch (credentialsTask.action) {
+    case 'list':
+    case 'create':
+    case 'status':
+      return 2;
+    case 'revoke':
+    case 'delete':
+    case 'disable':
+    case 'import':
+      return 3;
+    case 'register':
+      return 4;
   }
 }
 
@@ -696,6 +836,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
   const isTestFlightCommand = command == 'testflight';
   const isTeamCommand = command == 'team';
   const isReportsCommand = command == 'reports';
+  const isCredentialsCommand = command == 'credentials';
   const canPrintAgentReport =
     command == 'doctor' ||
     isShareCommand ||
@@ -710,7 +851,8 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     isAdoptCommand ||
     isTestFlightCommand ||
     isTeamCommand ||
-    isReportsCommand;
+    isReportsCommand ||
+    isCredentialsCommand;
   const canPreviewDryRun = isShipCommand || isSyncCommand;
   const canSkipConfirmation =
     isShipCommand ||
@@ -721,7 +863,8 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     isSyncCommand ||
     isSnapshotCommand ||
     isAdoptCommand ||
-    isTestFlightCommand;
+    isTestFlightCommand ||
+    isCredentialsCommand;
   const canPickPlatform =
     isShipCommand || isPricesCommand || isReleaseCommand || isReviewsCommand || isRolloutCommand;
   const canPickVersionCode = isReleaseCommand || isRolloutCommand;
@@ -789,7 +932,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
 
   if (isYesUnavailable) {
     throw usageError(
-      '--yes is only available for ship, share, release, reviews, rollout, sync, snapshot, adopt, and testflight.',
+      '--yes is only available for ship, share, release, reviews, rollout, sync, snapshot, adopt, testflight, and credentials.',
     );
   }
 
@@ -839,6 +982,15 @@ Commands:
   reports sales <YYYY-MM-DD|YYYY-MM|YYYY>  Download a sales summary (needs ios.vendorNumber)
   reports finance <YYYY-MM>  Download the finance report for an Apple fiscal month
   reports vitals        Daily Play crash and ANR rates for the last 28 days
+  credentials certificates list|create  List Apple certificates, or make a new one with its profile
+  credentials certificates revoke <id>  Revoke an Apple certificate
+  credentials profiles list|create      List profiles, or make a new App Store profile
+  credentials profiles delete <id>      Delete a provisioning profile
+  credentials devices list              List registered test devices
+  credentials devices register <name> <udid>  Register an iOS test device
+  credentials devices disable <id>      Disable a device (Apple has no delete)
+  credentials keystore status|create    Show or make the Play upload keystore (keychain)
+  credentials keystore import <file>    Save an existing upload keystore in the keychain
   rollout status  Read live phased-release or Play track state
   rollout hold    Pause an Apple phased release or halt a Play rollout
   rollout resume  Resume a paused or halted rollout
@@ -848,8 +1000,8 @@ Commands:
 Flags:
   --config <path>       Use another launch.config.ts
   --platform ios|android Ship, price, release, review, or roll out one platform
-  -y, --yes             Skip confirmation prompts (ship, share, release, reviews, rollout, sync, snapshot, adopt, testflight)
-  --json                Machine-readable output (doctor, share, prices, release, reviews, status, rollout, plan, sync, snapshot, adopt, testflight, team, reports)
+  -y, --yes             Skip confirmation prompts (ship, share, release, reviews, rollout, sync, snapshot, adopt, testflight, credentials)
+  --json                Machine-readable output (doctor, share, prices, release, reviews, status, rollout, plan, sync, snapshot, adopt, testflight, team, reports, credentials)
   --live                Read live store state (status only)
   --readiness           List remaining manual blockers (status only)
   --dry-run             Preview without store changes (ship, sync)

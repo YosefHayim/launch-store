@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -124,4 +124,59 @@ test('findAndroidMappingFile returns null when minifying is off', async function
   };
 
   assert.equal(await findAndroidMappingFile(app), null);
+});
+
+test('compileAndroid signs with the upload keystore and keeps its passwords off the command line', async function buildSignedAndroid(): Promise<void> {
+  const projectPath = await mkdtemp(join(tmpdir(), 'launch-android-'));
+  const bundleFolder = join(projectPath, 'android', 'app', 'build', 'outputs', 'bundle', 'release');
+  const gradleCalls: { commandArguments: readonly string[]; environment: NodeJS.ProcessEnv }[] = [];
+  let keystorePath = '';
+  let keystoreDuringBuild = '';
+
+  await mkdir(bundleFolder, { recursive: true });
+
+  const runner: CommandRunner = {
+    async run(_command, commandArguments, runSettings) {
+      gradleCalls.push({ commandArguments, environment: runSettings?.environment ?? {} });
+      // The keystore path follows the store.file property name.
+      keystorePath =
+        commandArguments[1]?.replace('-Pandroid.injected.signing.store.file=', '') ?? '';
+      keystoreDuringBuild = await readFile(keystorePath, 'utf8');
+      await writeFile(join(bundleFolder, 'app-release.aab'), 'aab');
+
+      return { stdout: '', stderr: '' };
+    },
+  };
+
+  await compileAndroid(
+    {
+      name: 'Demo',
+      packageName: 'com.demo.app',
+      version: '1.0.0',
+      versionCode: 1,
+      track: 'internal',
+      projectPath,
+    },
+    runner,
+    {
+      keystore: Buffer.from('keystore-file').toString('base64'),
+      storePassword: 'store-password',
+      keyAlias: 'upload',
+      keyPassword: 'key-password',
+    },
+  );
+
+  const gradleCall = gradleCalls[0];
+
+  assert.deepEqual(gradleCall?.commandArguments, [
+    'bundleRelease',
+    `-Pandroid.injected.signing.store.file=${keystorePath}`,
+    '-Pandroid.injected.signing.key.alias=upload',
+  ]);
+  assert.deepEqual(gradleCall?.environment, {
+    'ORG_GRADLE_PROJECT_android.injected.signing.store.password': 'store-password',
+    'ORG_GRADLE_PROJECT_android.injected.signing.key.password': 'key-password',
+  });
+  assert.equal(keystoreDuringBuild, 'keystore-file');
+  await assert.rejects(access(keystorePath), { code: 'ENOENT' });
 });

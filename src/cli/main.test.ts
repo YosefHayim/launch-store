@@ -27,6 +27,7 @@ test('runCli prints the command help', async function help(): Promise<void> {
   assert.ok(helpText.includes('sync'));
   assert.ok(helpText.includes('prices'));
   assert.ok(helpText.includes('reviews reply'));
+  assert.ok(helpText.includes('credentials keystore'));
 });
 
 test('runCli rejects --dry-run outside ship and sync', async function badDryRun(): Promise<void> {
@@ -45,7 +46,7 @@ test('runCli rejects --yes on a read-only command', async function badYes(): Pro
     },
     {
       message:
-        '--yes is only available for ship, share, release, reviews, rollout, sync, snapshot, adopt, and testflight.',
+        '--yes is only available for ship, share, release, reviews, rollout, sync, snapshot, adopt, testflight, and credentials.',
     },
   );
 });
@@ -111,7 +112,7 @@ test('runCli keeps team read only', async function teamRejectsYes(): Promise<voi
     },
     {
       message:
-        '--yes is only available for ship, share, release, reviews, rollout, sync, snapshot, adopt, and testflight.',
+        '--yes is only available for ship, share, release, reviews, rollout, sync, snapshot, adopt, testflight, and credentials.',
     },
   );
 });
@@ -239,5 +240,32 @@ test('runCli rejects reviews without a platform', async function missingReviewsP
       return runCli(['reviews', 'list']);
     },
     { message: 'reviews needs --platform ios or android.' },
+  );
+});
+
+test('runCli asks for a credentials kind', async function badCredentialsKind(): Promise<void> {
+  await assert.rejects(
+    function runCredentialsWithoutKind() {
+      return runCli(['credentials', '--json']);
+    },
+    { message: 'credentials needs certificates, profiles, devices, or keystore.' },
+  );
+});
+
+test('runCli asks devices register for a name and a UDID', async function missingDeviceUdid(): Promise<void> {
+  await assert.rejects(
+    function registerDeviceWithoutUdid() {
+      return runCli(['credentials', 'devices', 'register', 'Test iPhone']);
+    },
+    { message: 'credentials devices register needs a name and a UDID.' },
+  );
+});
+
+test('runCli asks keystore import for a file', async function missingKeystoreFile(): Promise<void> {
+  await assert.rejects(
+    function importKeystoreWithoutFile() {
+      return runCli(['credentials', 'keystore', 'import', '--yes']);
+    },
+    { message: 'credentials keystore import needs a keystore file.' },
   );
 });

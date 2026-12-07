@@ -3,9 +3,8 @@
 
 import {
   APPLE_API_V2,
+  listAllAppleResources,
   pickAttribute,
-  pickNextPageUrl,
-  pickResources,
   type AppleReleaseClient,
   type AppleResource,
 } from '#src/apple/client';
@@ -41,7 +40,7 @@ export interface SandboxTester {
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-users */
 export async function listTeamMembers(client: TeamAccountsClient): Promise<TeamMember[]> {
-  const users = await listAllPages(
+  const users = await listAllAppleResources(
     client,
     `/users?limit=${ACCOUNTS_PAGE_SIZE}&fields[users]=username,firstName,lastName,roles,allAppsVisible,provisioningAllowed`,
   );
@@ -64,7 +63,7 @@ export async function listTeamMembers(client: TeamAccountsClient): Promise<TeamM
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v2-sandboxtesters */
 export async function listSandboxTesters(client: TeamAccountsClient): Promise<SandboxTester[]> {
   // Sandbox testers live under version 2 of the API, so the first page is a full URL.
-  const sandboxAccounts = await listAllPages(
+  const sandboxAccounts = await listAllAppleResources(
     client,
     `${APPLE_API_V2}/sandboxTesters?limit=${ACCOUNTS_PAGE_SIZE}`,
   );
@@ -78,24 +77,6 @@ export async function listSandboxTesters(client: TeamAccountsClient): Promise<Sa
       territory: pickAttribute(sandboxAccount, 'territory'),
     };
   });
-}
-
-async function listAllPages(
-  client: TeamAccountsClient,
-  firstPageUrl: string,
-): Promise<AppleResource[]> {
-  const accounts: AppleResource[] = [];
-  let pageUrl: string | null = firstPageUrl;
-
-  while (pageUrl != null) {
-    // biome-ignore lint/performance/noAwaitInLoops: each page needs the next link from the one before.
-    const pageDocument = await client.request('GET', pageUrl);
-
-    accounts.push(...pickResources(pageDocument));
-    pageUrl = pickNextPageUrl(pageDocument);
-  }
-
-  return accounts;
 }
 
 function pickRoles(user: AppleResource): string[] | null {

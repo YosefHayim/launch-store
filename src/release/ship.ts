@@ -20,7 +20,12 @@ import {
   releaseToPlay,
   type PlayEditClient,
 } from '#src/google-play/play-releases';
-import { loadGoogleCredentials, macosKeychainRunner, type KeychainRunner } from '#src/keychain';
+import {
+  loadGoogleCredentials,
+  loadUploadKeystore,
+  macosKeychainRunner,
+  type KeychainRunner,
+} from '#src/keychain';
 import { loadLaunchHistory, saveLastShip } from '#src/release/launch-history';
 import { requireAndroidApp, requireIosApp } from '#src/settings/launch-settings';
 import type {
@@ -76,6 +81,12 @@ export interface ShipPlan {
 export interface ShipPlanDependencies {
   doctor?: (settings: LaunchSettings) => Promise<DoctorCheck[]>;
   liveReader?: (settings: LaunchSettings) => Promise<LiveStatus>;
+}
+
+/** Where .launch keeps the saved signing, and the signing this run already made. */
+interface SigningHistory {
+  projectPath: string;
+  existingSigning: SigningAssets | undefined;
 }
 
 interface ShippedIosRelease {
@@ -174,7 +185,10 @@ export async function ship(shipRequest: ShipRequest): Promise<ShipReport[]> {
       case 'ios': {
         const iosApp = requireIosApp(shipRequest.settings);
         // biome-ignore lint/performance/noAwaitInLoops: releases are intentionally sequential.
-        const shippedIos = await shipIos(iosApp, dependencies, runner, signing);
+        const shippedIos = await shipIos(iosApp, dependencies, runner, {
+          projectPath: shipRequest.settings.projectPath,
+          existingSigning: signing,
+        });
 
         shipReports.push(shippedIos.shipReport);
         signing = shippedIos.signing;
@@ -223,13 +237,13 @@ async function shipIos(
   app: IosAppSettings,
   dependencies: ShipDependencies,
   runner: CommandRunner,
-  existingSigning: SigningAssets | undefined,
+  signingHistory: SigningHistory,
 ): Promise<ShippedIosRelease> {
   const client =
     dependencies.appleClient ?? (await createAppleClient(dependencies.appleCredentials));
   const appleApp = await client.findApp(app.bundleId);
   const secrets = dependencies.secrets ?? macosKeychainRunner;
-  const signingToReuse = await pickSigningToReuse(app.projectPath, secrets, existingSigning);
+  const signingToReuse = await pickSigningToReuse(signingHistory, secrets);
   const signing = await ensureSigning(
     client,
     { appName: app.name, bundleId: app.bundleId },
@@ -274,13 +288,13 @@ async function shipIos(
   };
 }
 
-/** Reuses the signing saved by the last ship when its identity is still in the keychain. */
+/** Reuses the signing saved in .launch when its identity is still in the keychain. */
 async function pickSigningToReuse(
-  projectPath: string,
+  signingHistory: SigningHistory,
   secrets: KeychainRunner,
-  existingSigning: SigningAssets | undefined,
 ): Promise<SigningAssets | undefined> {
-  const launchHistory = await loadLaunchHistory(projectPath);
+  const existingSigning = signingHistory.existingSigning;
+  const launchHistory = await loadLaunchHistory(signingHistory.projectPath);
   const savedSigning = launchHistory.signing?.ios;
   const hasNoSavedSigning = savedSigning == null;
 
@@ -304,7 +318,11 @@ async function shipAndroid(
 ): Promise<ShipReport> {
   const loadServiceAccountKey = dependencies.loadServiceAccountKey ?? loadGoogleCredentials;
   const serviceAccountKey = await loadServiceAccountKey(app.packageName);
-  const aabPath = await compileAndroid(app, runner);
+  const foundKeystore = await loadUploadKeystore(
+    app.packageName,
+    dependencies.secrets ?? macosKeychainRunner,
+  );
+  const aabPath = await compileAndroid(app, runner, foundKeystore?.uploadKeystore ?? null);
   const mappingPath = await findAndroidMappingFile(app);
   const createPlayEditClient = dependencies.createPlayEditClient ?? createPlayClient;
   const versionCode = await releaseToPlay(createPlayEditClient(serviceAccountKey), {

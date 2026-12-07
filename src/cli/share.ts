@@ -3,7 +3,7 @@ import { access } from 'node:fs/promises';
 import { childProcessRunner } from '#src/command-runner';
 import { confirmChange } from '#src/confirm-change';
 import { createPlayAppSharingClient, uploadSharedBundle } from '#src/google-play/play-app-sharing';
-import { loadGoogleCredentials } from '#src/keychain';
+import { loadGoogleCredentials, loadUploadKeystore } from '#src/keychain';
 import { compileAndroid } from '#src/release/compile-app';
 import {
   loadLaunchSettings,
@@ -67,5 +67,7 @@ async function getAabToShare(
     return requestedAabPath;
   }
 
-  return compileAndroid(androidApp, childProcessRunner);
+  const foundKeystore = await loadUploadKeystore(androidApp.packageName);
+
+  return compileAndroid(androidApp, childProcessRunner, foundKeystore?.uploadKeystore ?? null);
 }

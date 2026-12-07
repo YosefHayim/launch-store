@@ -51,6 +51,25 @@ export interface SigningDependencies {
   homeDirectory?: string;
 }
 
+export interface DistributionCertificate {
+  certificateId: string;
+  certificateName: string;
+  /** The keychain account that holds the private key and certificate as a .p12 file. */
+  identityAccount: string;
+}
+
+export interface ProfileTarget {
+  appName: string;
+  bundleId: string;
+  bundleIdId: string;
+  certificateId: string;
+}
+
+export interface AppStoreProfile {
+  profileName: string;
+  teamId: string;
+}
+
 /**
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-certificates
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-profiles
@@ -67,15 +86,45 @@ export async function ensureSigning(
     return existing;
   }
 
-  const secrets = dependencies.secrets ?? macosKeychainRunner;
-  const identityAccount = `ios:${signingTarget.bundleId}:identity`;
-  const certificateName = `${signingTarget.appName} Launch Distribution`;
-  const profileName = `${signingTarget.appName} Launch App Store`;
-
   const bundleIdId = await client.findOrCreateBundleId(
     signingTarget.bundleId,
     signingTarget.appName,
   );
+  const certificate = await createDistributionCertificate(client, signingTarget, dependencies);
+  const profile = await createAppStoreProfile(
+    client,
+    {
+      appName: signingTarget.appName,
+      bundleId: signingTarget.bundleId,
+      bundleIdId,
+      certificateId: certificate.certificateId,
+    },
+    dependencies,
+  );
+
+  return {
+    bundleIdId,
+    certificateId: certificate.certificateId,
+    certificateName: certificate.certificateName,
+    profileName: profile.profileName,
+    teamId: profile.teamId,
+    identityAccount: certificate.identityAccount,
+  };
+}
+
+/**
+ * Creates a distribution certificate from a new private key, saves both in the keychain
+ * as a .p12 file, and imports them so codesign can use them.
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-certificates
+ */
+export async function createDistributionCertificate(
+  client: Pick<SigningClient, 'createCertificate'>,
+  signingTarget: SigningTarget,
+  dependencies: SigningDependencies,
+): Promise<DistributionCertificate> {
+  const secrets = dependencies.secrets ?? macosKeychainRunner;
+  const identityAccount = `ios:${signingTarget.bundleId}:identity`;
+  const certificateName = `${signingTarget.appName} Launch Distribution`;
   const workDir = await mkdtemp(join(tmpdir(), 'launch-sign-'));
 
   try {
@@ -144,12 +193,31 @@ export async function ensureSigning(
       '/usr/bin/xcodebuild',
     ]);
 
+    return { certificateId: certificate.id, certificateName, identityAccount };
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Creates an App Store profile for the certificate and installs it where Xcode looks.
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-profiles
+ */
+export async function createAppStoreProfile(
+  client: Pick<SigningClient, 'createProfile'>,
+  profileTarget: ProfileTarget,
+  dependencies: SigningDependencies,
+): Promise<AppStoreProfile> {
+  const profileName = `${profileTarget.appName} Launch App Store`;
+  const workDir = await mkdtemp(join(tmpdir(), 'launch-profile-'));
+
+  try {
     const profile = await client.createProfile({
       name: profileName,
-      bundleIdId,
-      certificateId: certificate.id,
+      bundleIdId: profileTarget.bundleIdId,
+      certificateId: profileTarget.certificateId,
     });
-    const profilePath = join(workDir, `${signingTarget.bundleId}.mobileprovision`);
+    const profilePath = join(workDir, `${profileTarget.bundleId}.mobileprovision`);
 
     await writeFile(profilePath, Buffer.from(profile.content, 'base64'));
 
@@ -165,14 +233,7 @@ export async function ensureSigning(
 
     await installProfile(profilePath, uuid, profilesDirectory);
 
-    return {
-      bundleIdId,
-      certificateId: certificate.id,
-      certificateName,
-      profileName,
-      teamId,
-      identityAccount,
-    };
+    return { profileName, teamId };
   } finally {
     await rm(workDir, { recursive: true, force: true });
   }
