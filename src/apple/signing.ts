@@ -303,20 +303,20 @@ function findFirstStringAfterKey(profileDump: string, keyName: string): string |
     return null;
   }
 
-  const textStart = stringStart + stringOpenTag.length;
-  const textEnd = profileDump.indexOf('</string>', textStart);
-  const hasClosingTag = textEnd != -1;
+  const keyStringStart = stringStart + stringOpenTag.length;
+  const keyStringEnd = profileDump.indexOf('</string>', keyStringStart);
+  const hasClosingTag = keyStringEnd != -1;
 
   if (!hasClosingTag) {
     return null;
   }
 
-  const stringText = profileDump.slice(textStart, textEnd).trim();
-  const hasStringText = stringText.length > 0;
+  const keyString = profileDump.slice(keyStringStart, keyStringEnd).trim();
+  const hasKeyString = keyString.length > 0;
 
-  if (!hasStringText) {
+  if (!hasKeyString) {
     return null;
   }
 
-  return stringText;
+  return keyString;
 }

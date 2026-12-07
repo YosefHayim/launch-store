@@ -445,6 +445,7 @@ describe('Apple subscription offer codes', function describeAppleOfferCodes() {
         createOfferCodeSettings({ winback: { ...WINBACK_TERMS, periods: 6 } }),
         storeAccess,
       ),
+      // Matches the refusal to edit an existing offer code.
       /Apple cannot edit an offer code/,
     );
 
@@ -458,6 +459,7 @@ describe('Apple subscription offer codes', function describeAppleOfferCodes() {
 
     await assert.rejects(
       appleOfferCodesSurface.planChanges(createOfferCodeSettings(WINBACK_OFFER), storeAccess),
+      // Matches the refusal to edit an existing custom code.
       /Apple cannot edit a custom code/,
     );
     assert.deepEqual(listSentChanges(), []);
@@ -537,17 +539,29 @@ describe('Apple subscription offer codes', function describeAppleOfferCodes() {
         },
       },
     });
-    assert.throws(function parseMissingBuyers() {
-      parseOfferCode({ ...plannedOffer, customerEligibilities: [] });
-    }, /offerCodes\.winback\.customerEligibilities must list NEW, EXISTING, or EXPIRED buyers/);
-    assert.throws(function parseBadCount() {
-      parseOfferCode({ ...plannedOffer, customCodes: { COMEBACK: { count: 0 } } });
-    }, /customCodes\.COMEBACK\.count must be a whole number above 0/);
-    assert.throws(function parseBadDate() {
-      parseOfferCode({
-        ...plannedOffer,
-        customCodes: { COMEBACK: { count: 10, expires: 'next week' } },
-      });
-    }, /customCodes\.COMEBACK\.expires must be a date such as 2027-01-31/);
+    assert.throws(
+      function parseMissingBuyers() {
+        parseOfferCode({ ...plannedOffer, customerEligibilities: [] });
+      },
+      // Matches the error that asks for at least one kind of buyer.
+      /offerCodes\.winback\.customerEligibilities must list NEW, EXISTING, or EXPIRED buyers/,
+    );
+    assert.throws(
+      function parseBadCount() {
+        parseOfferCode({ ...plannedOffer, customCodes: { COMEBACK: { count: 0 } } });
+      },
+      // Matches the error that rejects a code count of 0.
+      /customCodes\.COMEBACK\.count must be a whole number above 0/,
+    );
+    assert.throws(
+      function parseBadDate() {
+        parseOfferCode({
+          ...plannedOffer,
+          customCodes: { COMEBACK: { count: 10, expires: 'next week' } },
+        });
+      },
+      // Matches the error that rejects an expiry that is not a date.
+      /customCodes\.COMEBACK\.expires must be a date such as 2027-01-31/,
+    );
   });
 });

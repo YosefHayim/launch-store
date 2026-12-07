@@ -53,8 +53,8 @@ function createGameCenterSettings(gameCenter: AppleGameCenter | null): LaunchSet
   return { name: 'Demo', projectPath: '.', ios: iosApp };
 }
 
-function createLiveAchievementVersion(id: string, version: number, state: string): unknown {
-  return { type: 'gameCenterAchievementVersions', id, attributes: { version, state } };
+function createLiveAchievementVersion(id: string, version: number, status: string): unknown {
+  return { type: 'gameCenterAchievementVersions', id, attributes: { version, state: status } };
 }
 
 function createLiveAchievementLocalization(id: string, locale: string, name: string): unknown {
@@ -232,7 +232,7 @@ describe('Apple Game Center', function describeAppleGameCenter() {
     return sentChanges;
   }
 
-  function useLiveFirstWin(latestVersionState: string): void {
+  function useLiveFirstWin(latestVersionStatus: string): void {
     liveAchievements = [
       {
         type: 'gameCenterAchievements',
@@ -249,7 +249,7 @@ describe('Apple Game Center', function describeAppleGameCenter() {
     ];
     liveAchievementVersions = [
       createLiveAchievementVersion('achievement-version-1', 1, 'REPLACED_WITH_NEW_VERSION'),
-      createLiveAchievementVersion('achievement-version-2', 2, latestVersionState),
+      createLiveAchievementVersion('achievement-version-2', 2, latestVersionStatus),
     ];
     liveAchievementLocalizations = [
       createLiveAchievementLocalization('localization-english', 'en-US', 'First game won'),

@@ -53,14 +53,14 @@ describe('runSnapshotCommand', function describeSnapshotCommand() {
     return requireFields(parseDocument(agentMessages[0] ?? '', 'snapshot json'), 'snapshot json');
   }
 
-  function recordAgentMessage(message: string): void {
+  function collectAgentMessage(message: string): void {
     agentMessages.push(message);
   }
 
   it('lists the saved snapshots for agents', async function listSnapshots() {
     await runSnapshotCommand({
       ui: createQuietUi(false),
-      out: recordAgentMessage,
+      out: collectAgentMessage,
       snapshotTask: { action: 'list' },
       yes: false,
       isAgentReportRequested: true,
@@ -80,7 +80,7 @@ describe('runSnapshotCommand', function describeSnapshotCommand() {
   it('diff shows the restore without changing the store', async function diffSnapshot() {
     await runSnapshotCommand({
       ui: createQuietUi(true),
-      out: recordAgentMessage,
+      out: collectAgentMessage,
       snapshotTask: { action: 'diff', snapshotId: SNAPSHOT_ID },
       yes: true,
       isAgentReportRequested: true,
@@ -123,7 +123,7 @@ describe('runSnapshotCommand', function describeSnapshotCommand() {
   it('restore --yes puts the snapshot back and saves an undo snapshot', async function restoreSnapshot() {
     await runSnapshotCommand({
       ui: createQuietUi(false),
-      out: recordAgentMessage,
+      out: collectAgentMessage,
       snapshotTask: { action: 'restore', snapshotId: SNAPSHOT_ID },
       yes: true,
       isAgentReportRequested: true,

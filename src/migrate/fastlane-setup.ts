@@ -171,7 +171,7 @@ export async function loadFastlaneSetup(projectFolder: string): Promise<Migrated
   ]);
   const notes: MigrationNote[] = [
     ...listAccountNotes(appfile, supplyfile),
-    ...listMatchNotes(matchfile),
+    ...listCodeSigningNotes(matchfile),
     ...listLaneNotes(fastfile),
     ...environmentNotes,
   ];
@@ -313,7 +313,7 @@ function listAccountNotes(appfile: string | null, supplyfile: string | null): Mi
 }
 
 // The Matchfile git_url can hold an access token, so only the type and storage mode are read.
-function listMatchNotes(matchfile: string | null): MigrationNote[] {
+function listCodeSigningNotes(matchfile: string | null): MigrationNote[] {
   const hasNoMatchfile = matchfile == null;
 
   if (hasNoMatchfile) {

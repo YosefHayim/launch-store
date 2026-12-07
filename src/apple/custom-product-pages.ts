@@ -35,7 +35,7 @@ const CUSTOM_PRODUCT_PAGE_LOCALIZATION_FIELDS = ['promotionalText'] as const;
 const EDITABLE_VERSION_STATES = ['PREPARE_FOR_SUBMISSION', 'REJECTED'];
 
 /** The page version state Apple gives a version after a newer one replaces it. */
-const REPLACED_VERSION_STATE = 'REPLACED_WITH_NEW_VERSION';
+const REPLACED_VERSION_STATUS = 'REPLACED_WITH_NEW_VERSION';
 
 /** The id that ties the new version to its localizations inside one create request. */
 const NEW_VERSION_LOCAL_ID = '${new-version}';
@@ -190,17 +190,17 @@ async function planAppleCustomProductPages(
       continue;
     }
 
-    const liveVersionState = pickAttribute(livePage?.version, 'state');
+    const liveVersionStatus = pickAttribute(livePage?.version, 'state');
     const isLockedVersion =
       hasLivePage &&
       versionChanges.length > 0 &&
-      !EDITABLE_VERSION_STATES.some(function isLiveVersionState(editableState) {
-        return editableState == liveVersionState;
+      !EDITABLE_VERSION_STATES.some(function isLiveVersionState(editableStatus) {
+        return editableStatus == liveVersionStatus;
       });
 
     if (isLockedVersion) {
       throw new Error(
-        `The custom product page "${pageName}" has no version that can change; its latest version is ${String(liveVersionState)}. Create a new version in App Store Connect, then run sync again.`,
+        `The custom product page "${pageName}" has no version that can change; its latest version is ${String(liveVersionStatus)}. Create a new version in App Store Connect, then run sync again.`,
       );
     }
 
@@ -338,12 +338,12 @@ async function getLiveCustomProductPage(
   );
   const liveVersions = pickResources(versionsDocument);
   const editableVersion = liveVersions.find(function isEditableVersion(liveVersion) {
-    return EDITABLE_VERSION_STATES.some(function isLiveVersionState(editableState) {
-      return editableState == pickAttribute(liveVersion, 'state');
+    return EDITABLE_VERSION_STATES.some(function isLiveVersionState(editableStatus) {
+      return editableStatus == pickAttribute(liveVersion, 'state');
     });
   });
   const currentVersion = liveVersions.find(function isCurrentVersion(liveVersion) {
-    return pickAttribute(liveVersion, 'state') != REPLACED_VERSION_STATE;
+    return pickAttribute(liveVersion, 'state') != REPLACED_VERSION_STATUS;
   });
   const version = editableVersion ?? currentVersion ?? null;
   let localizations = new Map<string, AppleResource>();
@@ -521,18 +521,19 @@ async function saveVersionLocalization(
   locale: string,
   localizationWrite: { promotionalText: string; liveLocalization: AppleResource | null },
 ): Promise<void> {
-  const { promotionalText, liveLocalization } = localizationWrite;
+  const { promotionalText: promotionalMessage, liveLocalization } = localizationWrite;
   const hasLiveLocalization = liveLocalization != null;
 
   if (hasLiveLocalization) {
-    const isTextChanged = promotionalText != pickAttribute(liveLocalization, 'promotionalText');
+    const isPromotionalMessageChanged =
+      promotionalMessage != pickAttribute(liveLocalization, 'promotionalText');
 
-    if (isTextChanged) {
+    if (isPromotionalMessageChanged) {
       await client.request('PATCH', `/appCustomProductPageLocalizations/${liveLocalization.id}`, {
         data: {
           type: 'appCustomProductPageLocalizations',
           id: liveLocalization.id,
-          attributes: { promotionalText },
+          attributes: { promotionalText: promotionalMessage },
         },
       });
     }
@@ -543,7 +544,7 @@ async function saveVersionLocalization(
   await client.request('POST', '/appCustomProductPageLocalizations', {
     data: {
       type: 'appCustomProductPageLocalizations',
-      attributes: { locale, promotionalText },
+      attributes: { locale, promotionalText: promotionalMessage },
       relationships: {
         appCustomProductPageVersion: {
           data: { type: 'appCustomProductPageVersions', id: versionId },

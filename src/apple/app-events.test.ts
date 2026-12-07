@@ -62,7 +62,7 @@ function createAppEventSettings(appEvents: AppleAppEvents | null): LaunchSetting
   return { name: 'Demo', projectPath: '.', ios: iosApp };
 }
 
-function createLiveSummerCup(eventState: string): unknown {
+function createLiveSummerCup(eventStatus: string): unknown {
   return {
     type: 'appEvents',
     id: 'event-live',
@@ -70,7 +70,7 @@ function createLiveSummerCup(eventState: string): unknown {
       referenceName: 'summer-cup',
       badge: 'COMPETITION',
       purpose: 'KEEP_ACTIVE_USERS_INFORMED',
-      eventState,
+      eventState: eventStatus,
       priority: 'NORMAL',
       deepLink: 'demo://cup',
       territorySchedules: [

@@ -45,7 +45,7 @@ function createIconTest(): AppleExperiments {
   };
 }
 
-function createLiveExperiment(experimentState: string, startDate: string | null): unknown {
+function createLiveExperiment(experimentStatus: string, startDate: string | null): unknown {
   return {
     type: 'appStoreVersionExperiments',
     id: 'experiment-live',
@@ -53,7 +53,7 @@ function createLiveExperiment(experimentState: string, startDate: string | null)
       name: 'icon-test',
       platform: 'IOS',
       trafficProportion: 20,
-      state: experimentState,
+      state: experimentStatus,
       startDate,
     },
   };

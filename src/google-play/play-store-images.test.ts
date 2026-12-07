@@ -23,7 +23,7 @@ const ICON_IMAGE = 'icon image';
 const FIRST_SCREENSHOT = 'first screenshot';
 const SECOND_SCREENSHOT = 'second screenshot';
 
-function getTextHash(imageBytes: string): string {
+function getImageHash(imageBytes: string): string {
   return createHash('sha256').update(imageBytes).digest('hex');
 }
 
@@ -78,10 +78,10 @@ function createFakePlayStore(): FakePlayStore {
           const isIconList = imageType == 'icon';
 
           if (isIconList) {
-            return { data: { images: [{ id: 'icon-1', sha256: getTextHash(ICON_IMAGE) }] } };
+            return { data: { images: [{ id: 'icon-1', sha256: getImageHash(ICON_IMAGE) }] } };
           }
 
-          return { data: { images: [{ id: 'shot-1', sha256: getTextHash(FIRST_SCREENSHOT) }] } };
+          return { data: { images: [{ id: 'shot-1', sha256: getImageHash(FIRST_SCREENSHOT) }] } };
         },
         async deleteall({ editId, imageType }) {
           calls.push(`deleteall ${editId} ${imageType}`);
@@ -125,8 +125,8 @@ test('play store images plan compares each image type by hash without committing
   assert.deepEqual(surfacePlan.changes, [
     {
       field: 'en-US.phoneScreenshots',
-      live: getShortFileHash(getTextHash(FIRST_SCREENSHOT)),
-      planned: `${getShortFileHash(getTextHash(FIRST_SCREENSHOT))}, ${getShortFileHash(getTextHash(SECOND_SCREENSHOT))}`,
+      live: getShortFileHash(getImageHash(FIRST_SCREENSHOT)),
+      planned: `${getShortFileHash(getImageHash(FIRST_SCREENSHOT))}, ${getShortFileHash(getImageHash(SECOND_SCREENSHOT))}`,
     },
   ]);
   assert.deepEqual(playStore.calls, [

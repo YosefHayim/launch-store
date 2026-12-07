@@ -83,8 +83,8 @@ function createFakePlayStore(liveProducts: androidpublisher_v3.Schema$OneTimePro
           savedProducts.push(productUpsert.requestBody);
         },
         purchaseOptions: {
-          async batchUpdateStates({ productId, requestBody }) {
-            const purchaseOptionIds = (requestBody.requests ?? []).map(
+          async batchUpdateStates({ productId, requestBody: activationBatch }) {
+            const purchaseOptionIds = (activationBatch.requests ?? []).map(
               function pickPurchaseOptionId(optionActivation) {
                 return optionActivation.activatePurchaseOptionRequest?.purchaseOptionId;
               },
@@ -94,8 +94,8 @@ function createFakePlayStore(liveProducts: androidpublisher_v3.Schema$OneTimePro
           },
         },
       },
-      async convertRegionPrices({ requestBody }) {
-        calls.push(`convert ${JSON.stringify(requestBody.price)}`);
+      async convertRegionPrices({ requestBody: priceConversion }) {
+        calls.push(`convert ${JSON.stringify(priceConversion.price)}`);
 
         return {
           data: {

@@ -472,20 +472,20 @@ async function waitForReadyImage(
   assetLibraryUpload: AssetLibraryUpload,
   libraryImage: AppleResource,
 ): Promise<void> {
-  let imageState = pickAttribute(libraryImage, 'state');
+  let imageStatus = pickAttribute(libraryImage, 'state');
 
   for (let attempt = 0; attempt < IMAGE_POLL_ATTEMPTS; attempt += 1) {
-    const isImageReady = READY_IMAGE_STATES.includes(imageState ?? '');
+    const isImageReady = READY_IMAGE_STATES.includes(imageStatus ?? '');
 
     if (isImageReady) {
       return;
     }
 
-    const hasImageFailed = FAILED_IMAGE_STATES.includes(imageState ?? '');
+    const hasImageFailed = FAILED_IMAGE_STATES.includes(imageStatus ?? '');
 
     if (hasImageFailed) {
       throw new Error(
-        `App Store Connect could not process screenshot ${libraryImage.id} (${String(imageState)}).`,
+        `App Store Connect could not process screenshot ${libraryImage.id} (${String(imageStatus)}).`,
       );
     }
 
@@ -498,7 +498,7 @@ async function waitForReadyImage(
       `/appAssetLibraryImages/${libraryImage.id}?fields[appAssetLibraryImages]=state`,
     );
 
-    imageState = pickAttribute(pickSingleResource(imageDocument), 'state');
+    imageStatus = pickAttribute(pickSingleResource(imageDocument), 'state');
   }
 
   throw new Error(

@@ -720,8 +720,8 @@ export function listVersionEditBlockers(
     ];
   }
 
-  const versionState = pickAttribute(editableVersion, 'appStoreState');
-  const isVersionEditable = isAllowedChoice(versionState, EDITABLE_VERSION_STATES);
+  const versionStatus = pickAttribute(editableVersion, 'appStoreState');
+  const isVersionEditable = isAllowedChoice(versionStatus, EDITABLE_VERSION_STATES);
 
   if (!isVersionEditable || !appInfo.isEditable) {
     return [
@@ -729,7 +729,7 @@ export function listVersionEditBlockers(
         code: 'APPLE_VERSION_LOCKED',
         store: 'apple',
         label: 'The version is locked',
-        detail: `Version ${version} is ${String(versionState)}. Store details can change only while the version is being prepared or after a rejection.`,
+        detail: `Version ${version} is ${String(versionStatus)}. Store details can change only while the version is being prepared or after a rejection.`,
         url: 'https://appstoreconnect.apple.com/apps',
         source: 'https://developer.apple.com/documentation/appstoreconnectapi/appstoreversionstate',
       },

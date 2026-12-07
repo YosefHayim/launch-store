@@ -31,7 +31,7 @@ interface ScreenshotProject {
 const FIRST_SCREENSHOT = 'first screenshot';
 const SECOND_SCREENSHOT = 'second screenshot';
 
-function getTextHash(screenshotBytes: string): string {
+function getScreenshotHash(screenshotBytes: string): string {
   return createHash('sha256').update(screenshotBytes).digest('hex');
 }
 
@@ -43,8 +43,8 @@ async function createScreenshotProject(): Promise<ScreenshotProject> {
 
   return {
     projectPath,
-    firstHash: getTextHash(FIRST_SCREENSHOT),
-    secondHash: getTextHash(SECOND_SCREENSHOT),
+    firstHash: getScreenshotHash(FIRST_SCREENSHOT),
+    secondHash: getScreenshotHash(SECOND_SCREENSHOT),
   };
 }
 

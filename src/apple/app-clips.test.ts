@@ -41,7 +41,7 @@ function createAppClipSettings(appClip: AppleAppClip | null): LaunchSettings {
 
 describe('Apple App Clip card', function describeAppleAppClip() {
   let liveAppClips: unknown[];
-  let liveVersionState: string;
+  let liveVersionStatus: string;
   let liveExperience: unknown;
   let liveLocalizations: unknown[];
   let appleFetch: ReturnType<typeof mock.fn<typeof fetch>>;
@@ -51,7 +51,7 @@ describe('Apple App Clip card', function describeAppleAppClip() {
     liveAppClips = [
       { type: 'appClips', id: 'clip-1', attributes: { bundleId: 'com.demo.app.Clip' } },
     ];
-    liveVersionState = 'PREPARE_FOR_SUBMISSION';
+    liveVersionStatus = 'PREPARE_FOR_SUBMISSION';
     liveExperience = null;
     liveLocalizations = [];
     appleFetch = mock.fn<typeof fetch>(
@@ -72,7 +72,7 @@ describe('Apple App Clip card', function describeAppleAppClip() {
                 {
                   type: 'appStoreVersions',
                   id: 'version-1',
-                  attributes: { versionString: '1.0.0', appStoreState: liveVersionState },
+                  attributes: { versionString: '1.0.0', appStoreState: liveVersionStatus },
                 },
               ],
             });
@@ -227,7 +227,7 @@ describe('Apple App Clip card', function describeAppleAppClip() {
   });
 
   it('updates a changed action and subtitle and keeps unchanged ones', async function updateChangedCard() {
-    liveVersionState = 'REJECTED';
+    liveVersionStatus = 'REJECTED';
     liveExperience = {
       type: 'appClipDefaultExperiences',
       id: 'experience-live',
@@ -290,7 +290,7 @@ describe('Apple App Clip card', function describeAppleAppClip() {
   });
 
   it('stops the plan when the version is locked or the App Clip is missing', async function rejectLockedVersion() {
-    liveVersionState = 'WAITING_FOR_REVIEW';
+    liveVersionStatus = 'WAITING_FOR_REVIEW';
 
     await assert.rejects(
       appleAppClipSurface.planChanges(createAppClipSettings(createCoffeeAppClip()), storeAccess),

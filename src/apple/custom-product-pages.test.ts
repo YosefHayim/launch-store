@@ -46,11 +46,11 @@ function createCustomProductPageSettings(
   return { name: 'Demo', projectPath: '.', ios: iosApp };
 }
 
-function createLiveVersion(versionState: string): unknown {
+function createLiveVersion(versionStatus: string): unknown {
   return {
     type: 'appCustomProductPageVersions',
     id: 'version-live',
-    attributes: { version: '2', state: versionState, deepLink: 'demo://winter' },
+    attributes: { version: '2', state: versionStatus, deepLink: 'demo://winter' },
   };
 }
 

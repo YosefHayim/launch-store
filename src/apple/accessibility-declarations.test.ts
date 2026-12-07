@@ -114,11 +114,11 @@ describe('Apple accessibility labels', function describeAppleAccessibility() {
 
       const url = new URL(String(requestTarget));
       let sentDocument: unknown = null;
-      const sentBody = init?.body;
-      const hasSentBody = sentBody != null;
+      const serializedDocument = init?.body;
+      const hasSerializedDocument = serializedDocument != null;
 
-      if (hasSentBody) {
-        sentDocument = parseDocument(String(sentBody), 'sent document');
+      if (hasSerializedDocument) {
+        sentDocument = parseDocument(String(serializedDocument), 'sent document');
       }
 
       sentChanges.push({ route: `${method} ${url.pathname}`, sentDocument });
@@ -299,11 +299,19 @@ describe('Apple accessibility labels', function describeAppleAccessibility() {
     assert.deepEqual(parseAppleAccessibility({ IPAD: ['supportsCaptions'] }), {
       IPAD: ['supportsCaptions'],
     });
-    assert.throws(function parseUnknownFamily() {
-      parseAppleAccessibility({ ANDROID: [] });
-    }, /ios\.accessibility device family ANDROID must be one of: IPHONE/);
-    assert.throws(function parseUnknownFeature() {
-      parseAppleAccessibility({ IPHONE: ['supportsTelepathy'] });
-    }, /ios\.accessibility\.IPHONE feature supportsTelepathy must be one of/);
+    assert.throws(
+      function parseUnknownFamily() {
+        parseAppleAccessibility({ ANDROID: [] });
+      },
+      // Matches the error that rejects the ANDROID device family.
+      /ios\.accessibility device family ANDROID must be one of: IPHONE/,
+    );
+    assert.throws(
+      function parseUnknownFeature() {
+        parseAppleAccessibility({ IPHONE: ['supportsTelepathy'] });
+      },
+      // Matches the error that rejects the unknown supportsTelepathy feature.
+      /ios\.accessibility\.IPHONE feature supportsTelepathy must be one of/,
+    );
   });
 });

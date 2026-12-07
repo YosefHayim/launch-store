@@ -90,7 +90,7 @@ describe('runTestFlightCommand', function describeTestFlightCommand() {
     mock.reset();
   });
 
-  function recordAgentMessage(message: string): void {
+  function collectAgentMessage(message: string): void {
     agentMessages.push(message);
   }
 
@@ -110,7 +110,7 @@ describe('runTestFlightCommand', function describeTestFlightCommand() {
   it('status reports beta review and what to test for agents', async function reportStatus() {
     await runTestFlightCommand({
       ui: createQuietUi(false),
-      out: recordAgentMessage,
+      out: collectAgentMessage,
       testflightTask: { action: 'status' },
       yes: false,
       isAgentReportRequested: true,
@@ -135,7 +135,7 @@ describe('runTestFlightCommand', function describeTestFlightCommand() {
       function submitDeclined() {
         return runTestFlightCommand({
           ui: createQuietUi(false),
-          out: recordAgentMessage,
+          out: collectAgentMessage,
           testflightTask: { action: 'submit' },
           yes: false,
           settings,
@@ -154,7 +154,7 @@ describe('runTestFlightCommand', function describeTestFlightCommand() {
       function submitWithoutBuild() {
         return runTestFlightCommand({
           ui: createQuietUi(true),
-          out: recordAgentMessage,
+          out: collectAgentMessage,
           testflightTask: { action: 'submit' },
           yes: true,
           settings,

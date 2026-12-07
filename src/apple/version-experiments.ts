@@ -206,18 +206,18 @@ async function planAppleExperiments(
     }
 
     const testChanges = listTestChanges(experimentName, plannedExperiment, liveExperiment);
-    const liveState = pickAttribute(liveExperiment?.experiment, 'state');
+    const liveStatus = pickAttribute(liveExperiment?.experiment, 'state');
     const hasTestChanges = testChanges.length > 0;
     const isLockedExperiment =
       hasLiveExperiment &&
       hasTestChanges &&
-      !EDITABLE_EXPERIMENT_STATES.some(function isLiveState(editableState) {
-        return editableState == liveState;
+      !EDITABLE_EXPERIMENT_STATES.some(function isLiveState(editableStatus) {
+        return editableStatus == liveStatus;
       });
 
     if (isLockedExperiment) {
       throw new Error(
-        `The product page test "${experimentName}" can no longer change; it is ${String(liveState)}. Create a new test with another name, then run sync again.`,
+        `The product page test "${experimentName}" can no longer change; it is ${String(liveStatus)}. Create a new test with another name, then run sync again.`,
       );
     }
 
@@ -225,8 +225,8 @@ async function planAppleExperiments(
       plannedExperiment.started == true && !isExperimentStarted(liveExperiment?.experiment);
     const canStart =
       isStartWanted &&
-      STARTABLE_EXPERIMENT_STATES.some(function isLiveState(startableState) {
-        return startableState == liveState;
+      STARTABLE_EXPERIMENT_STATES.some(function isLiveState(startableStatus) {
+        return startableStatus == liveStatus;
       });
     const isWaitingForReview = isStartWanted && !canStart;
 

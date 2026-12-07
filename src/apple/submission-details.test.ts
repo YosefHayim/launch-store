@@ -207,6 +207,7 @@ test('submission details plan lists only the fields that differ and hides the de
     live: null,
     planned: '(hidden)',
   });
+  // Matches the demo account password, which the plan must hide.
   assert.doesNotMatch(JSON.stringify(surfacePlan.changes), /secret-password/);
   assert.deepEqual(appleStore.sentRequests, []);
 });

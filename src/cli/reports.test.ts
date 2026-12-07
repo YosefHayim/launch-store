@@ -60,7 +60,7 @@ describe('runReportsCommand', function describeReportsCommand() {
     mock.reset();
   });
 
-  function recordAgentMessage(message: string): void {
+  function collectAgentMessage(message: string): void {
     agentMessages.push(message);
   }
 
@@ -75,7 +75,7 @@ describe('runReportsCommand', function describeReportsCommand() {
   it('downloads a monthly sales summary into named columns', async function downloadsSales() {
     await runReportsCommand({
       ui: createQuietUi(false),
-      out: recordAgentMessage,
+      out: collectAgentMessage,
       reportsTask: { action: 'sales', reportDate: '2026-11' },
       isAgentReportRequested: true,
       settings,
@@ -99,7 +99,7 @@ describe('runReportsCommand', function describeReportsCommand() {
   it('keeps short summary lines of a finance report', async function downloadsFinance() {
     await runReportsCommand({
       ui: createQuietUi(false),
-      out: recordAgentMessage,
+      out: collectAgentMessage,
       reportsTask: { action: 'finance', reportDate: '2026-11' },
       isAgentReportRequested: true,
       settings,
@@ -127,7 +127,7 @@ describe('runReportsCommand', function describeReportsCommand() {
       function runReportsWithoutVendorNumber() {
         return runReportsCommand({
           ui: createQuietUi(false),
-          out: recordAgentMessage,
+          out: collectAgentMessage,
           reportsTask: { action: 'sales', reportDate: '2026-11' },
           isAgentReportRequested: true,
           settings: { name: 'Demo', projectPath: '/unused', ios: iosApp },
@@ -147,7 +147,7 @@ describe('runReportsCommand', function describeReportsCommand() {
       function runReportsWithBadDate() {
         return runReportsCommand({
           ui: createQuietUi(false),
-          out: recordAgentMessage,
+          out: collectAgentMessage,
           reportsTask: { action: 'sales', reportDate: 'last-week' },
           isAgentReportRequested: true,
           settings,
@@ -244,14 +244,14 @@ describe('runReportsCommand vitals', function describePlayVitalsReport() {
     mock.reset();
   });
 
-  function recordAgentMessage(message: string): void {
+  function collectAgentMessage(message: string): void {
     agentMessages.push(message);
   }
 
   it('reports daily crash rates for the 28 days Play has finished', async function reportsVitals() {
     await runReportsCommand({
       ui: createQuietUi(false),
-      out: recordAgentMessage,
+      out: collectAgentMessage,
       reportsTask: { action: 'vitals' },
       isAgentReportRequested: true,
       settings: androidSettings,
@@ -292,7 +292,7 @@ describe('runReportsCommand vitals', function describePlayVitalsReport() {
       function runVitalsWithoutAndroidApp() {
         return runReportsCommand({
           ui: createQuietUi(false),
-          out: recordAgentMessage,
+          out: collectAgentMessage,
           reportsTask: { action: 'vitals' },
           isAgentReportRequested: true,
           settings,

@@ -89,7 +89,7 @@ describe('runTeamCommand', function describeTeamCommand() {
     mock.reset();
   });
 
-  function recordAgentMessage(message: string): void {
+  function collectAgentMessage(message: string): void {
     agentMessages.push(message);
   }
 
@@ -100,7 +100,7 @@ describe('runTeamCommand', function describeTeamCommand() {
   it('lists team members from every page with their roles', async function listsTeamMembers() {
     await runTeamCommand({
       ui: createQuietUi(false),
-      out: recordAgentMessage,
+      out: collectAgentMessage,
       teamTask: { action: 'users' },
       isAgentReportRequested: true,
       storeAccess: createFakeStoreAccess({ appleClient: client }),
@@ -135,7 +135,7 @@ describe('runTeamCommand', function describeTeamCommand() {
   it('lists sandbox testers from the version 2 API', async function listsSandboxTesters() {
     await runTeamCommand({
       ui: createQuietUi(false),
-      out: recordAgentMessage,
+      out: collectAgentMessage,
       teamTask: { action: 'sandbox-testers' },
       isAgentReportRequested: true,
       storeAccess: createFakeStoreAccess({ appleClient: client }),

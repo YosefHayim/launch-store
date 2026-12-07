@@ -422,12 +422,12 @@ export async function promotePlayRelease(
   const edit = await client.edits.insert({ packageName: app.packageName });
   const editId = requireEditId(edit);
   const fromTrack = promotionRequest.fromTrack;
-  const sourceTrack = await getTrackInEdit(client, app.packageName, editId, fromTrack);
-  const hasVersionOnSourceTrack = sourceTrack.releases.some(function hasVersionCode(release) {
+  const fromTrackInEdit = await getTrackInEdit(client, app.packageName, editId, fromTrack);
+  const hasVersionOnFromTrack = fromTrackInEdit.releases.some(function hasVersionCode(release) {
     return release.versionCodes.includes(versionCode);
   });
 
-  if (!hasVersionOnSourceTrack) {
+  if (!hasVersionOnFromTrack) {
     throw new Error(describeMissingPromotion(versionCode, fromTrack));
   }
 
@@ -450,9 +450,9 @@ export async function promotePlayRelease(
 }
 
 function describeMissingPromotion(versionCode: string, fromTrack: string): string {
-  const isInternalSource = fromTrack == PLAY_INTERNAL_TRACK;
+  const isFromInternalTrack = fromTrack == PLAY_INTERNAL_TRACK;
 
-  if (isInternalSource) {
+  if (isFromInternalTrack) {
     return `Version code ${versionCode} is not on the internal track. Run launch ship --platform android first.`;
   }
 

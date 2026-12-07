@@ -47,14 +47,14 @@ describe('runSyncCommand', function describeSyncCommand() {
     return requireFields(parseDocument(agentMessages[0] ?? '', 'sync json'), 'sync json');
   }
 
-  function recordAgentMessage(message: string): void {
+  function collectAgentMessage(message: string): void {
     agentMessages.push(message);
   }
 
   it('plan --json reports the changes without applying them', async function reportPlanOnly() {
     await runSyncCommand({
       ui: createQuietUi(true),
-      out: recordAgentMessage,
+      out: collectAgentMessage,
       command: 'plan',
       yes: false,
       isAgentReportRequested: true,
@@ -96,7 +96,7 @@ describe('runSyncCommand', function describeSyncCommand() {
   it('sync --yes saves a snapshot, applies the changes, and reports both', async function applySync() {
     await runSyncCommand({
       ui: createQuietUi(false),
-      out: recordAgentMessage,
+      out: collectAgentMessage,
       command: 'sync',
       yes: true,
       isAgentReportRequested: true,

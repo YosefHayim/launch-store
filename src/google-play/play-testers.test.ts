@@ -53,8 +53,8 @@ function createFakePlayStore(): { client: PlayTestersClient; calls: string[] } {
 
           return { data: { googleGroups: liveGroupsByTrack[track] ?? null } };
         },
-        async update({ editId, track, requestBody }) {
-          calls.push(`update ${editId} ${track} ${JSON.stringify(requestBody.googleGroups)}`);
+        async update({ editId, track, requestBody: sentTesters }) {
+          calls.push(`update ${editId} ${track} ${JSON.stringify(sentTesters.googleGroups)}`);
         },
       },
     },

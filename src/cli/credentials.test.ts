@@ -107,7 +107,7 @@ describe('runCredentialsCommand', function describeCredentialsCommand() {
     await rm(projectPath, { recursive: true, force: true });
   });
 
-  function recordAgentMessage(message: string): void {
+  function collectAgentMessage(message: string): void {
     agentMessages.push(message);
   }
 
@@ -125,7 +125,7 @@ describe('runCredentialsCommand', function describeCredentialsCommand() {
   ): Promise<void> {
     return runCredentialsCommand({
       ui: createQuietUi(false),
-      out: recordAgentMessage,
+      out: collectAgentMessage,
       credentialsTask,
       yes: true,
       isAgentReportRequested: true,

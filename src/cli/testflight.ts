@@ -195,12 +195,12 @@ function describeSubmitQuestion(iosApp: IosAppSettings): string {
 
 function describeTestFlightStatus(testflightStatus: TestFlightStatus): string {
   // Local consts let TypeScript narrow each field through the named checks below.
-  const { betaReviewState, submittedAt, whatToTest } = testflightStatus;
+  const { betaReviewState: betaReviewStatus, submittedAt, whatToTest } = testflightStatus;
   const statusLines: string[] = [];
-  const isSubmitted = betaReviewState != null;
+  const isSubmitted = betaReviewStatus != null;
 
   if (isSubmitted) {
-    statusLines.push(`Beta review: ${betaReviewState}`);
+    statusLines.push(`Beta review: ${betaReviewStatus}`);
   } else {
     statusLines.push('Beta review: not submitted. Run launch testflight submit.');
   }
@@ -219,8 +219,12 @@ function describeTestFlightStatus(testflightStatus: TestFlightStatus): string {
 }
 
 function describeTestFlightSubmission(testflightSubmission: TestFlightSubmission): string {
-  const { updatedWhatToTestLocales, addedGroupNames, betaReviewState, isAlreadySubmitted } =
-    testflightSubmission;
+  const {
+    updatedWhatToTestLocales,
+    addedGroupNames,
+    betaReviewState: betaReviewStatus,
+    isAlreadySubmitted,
+  } = testflightSubmission;
   const submissionLines: string[] = [];
   const hasUpdatedWhatToTest = updatedWhatToTestLocales.length > 0;
 
@@ -235,9 +239,9 @@ function describeTestFlightSubmission(testflightSubmission: TestFlightSubmission
   }
 
   if (isAlreadySubmitted) {
-    submissionLines.push(`Already in beta review: ${betaReviewState}`);
+    submissionLines.push(`Already in beta review: ${betaReviewStatus}`);
   } else {
-    submissionLines.push(`Sent to beta review: ${betaReviewState}`);
+    submissionLines.push(`Sent to beta review: ${betaReviewStatus}`);
   }
 
   return submissionLines.join('\n');

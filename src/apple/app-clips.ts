@@ -170,12 +170,12 @@ async function planAppleAppClip(
   const liveExperience = await getLiveAppClipExperience(client, editableVersion.id);
   const changes = listAppClipChanges(plannedAppClip, liveExperience);
   const hasChanges = changes.length > 0;
-  const versionState = pickAttribute(editableVersion, 'appStoreState');
-  const isLockedVersion = hasChanges && !isAllowedChoice(versionState, EDITABLE_VERSION_STATES);
+  const versionStatus = pickAttribute(editableVersion, 'appStoreState');
+  const isLockedVersion = hasChanges && !isAllowedChoice(versionStatus, EDITABLE_VERSION_STATES);
 
   if (isLockedVersion) {
     throw new Error(
-      `The App Clip card can change only while the version is being prepared or was rejected; version ${String(pickAttribute(editableVersion, 'versionString'))} is ${String(versionState)}. Create a new version, then run sync again.`,
+      `The App Clip card can change only while the version is being prepared or was rejected; version ${String(pickAttribute(editableVersion, 'versionString'))} is ${String(versionStatus)}. Create a new version, then run sync again.`,
     );
   }
 

@@ -114,16 +114,16 @@ async function listDailyRates(
       pageSize: PLAY_VITALS_DAYS,
     },
   });
-  const metricRows = pickList(pickFields(queryReply.data)?.['rows']);
+  const metricDays = pickList(pickFields(queryReply.data)?.['rows']);
 
-  return metricRows.map(function createDailyRate(metricRow) {
-    const rowFields = requireFields(metricRow, `Play ${metricSet.name} row`);
+  return metricDays.map(function createDailyRate(metricDay) {
+    const metricDayFields = requireFields(metricDay, `Play ${metricSet.name} row`);
 
     return {
-      date: pickRowDate(rowFields['startTime']),
-      rate: pickMetric(rowFields['metrics'], metricSet.rateMetric),
-      userPerceivedRate: pickMetric(rowFields['metrics'], metricSet.userPerceivedRateMetric),
-      distinctUsers: pickMetric(rowFields['metrics'], 'distinctUsers'),
+      date: pickStartDate(metricDayFields['startTime']),
+      rate: pickMetric(metricDayFields['metrics'], metricSet.rateMetric),
+      userPerceivedRate: pickMetric(metricDayFields['metrics'], metricSet.userPerceivedRateMetric),
+      distinctUsers: pickMetric(metricDayFields['metrics'], 'distinctUsers'),
     };
   });
 }
@@ -133,8 +133,8 @@ function findLatestDailyEnd(
   freshnessDocument: unknown,
   metricSetName: string,
 ): PlayCalendarDay | null {
-  const freshnessInfo = pickFields(pickFields(freshnessDocument)?.['freshnessInfo']);
-  const freshnesses = pickList(freshnessInfo?.['freshnesses']);
+  const freshnessDetails = pickFields(pickFields(freshnessDocument)?.['freshnessInfo']);
+  const freshnesses = pickList(freshnessDetails?.['freshnesses']);
   const dailyFreshness = freshnesses.find(function isDailyFreshness(freshness) {
     return pickFields(freshness)?.['aggregationPeriod'] == 'DAILY';
   });
@@ -177,7 +177,7 @@ function subtractDays(calendarDay: PlayCalendarDay, dayCount: number): PlayCalen
   };
 }
 
-function pickRowDate(startTime: unknown): string {
+function pickStartDate(startTime: unknown): string {
   const startFields = requireFields(startTime, 'Play vitals row start time');
   const datePieces = [startFields['year'], startFields['month'], startFields['day']].map(
     function padDatePiece(datePiece) {
@@ -192,18 +192,18 @@ function pickRowDate(startTime: unknown): string {
  * A metric the row does not carry stays null.
  * @see https://developers.google.com/play/developer/reporting/reference/rest/v1beta1/vitals.crashrate/query
  */
-function pickMetric(metricValues: unknown, metricName: string): number | null {
-  const namedMetric = pickList(metricValues).find(function isNamedMetric(metricValue) {
-    return pickFields(metricValue)?.['metric'] == metricName;
+function pickMetric(reportedMetrics: unknown, metricName: string): number | null {
+  const namedMetric = pickList(reportedMetrics).find(function isNamedMetric(reportedMetric) {
+    return pickFields(reportedMetric)?.['metric'] == metricName;
   });
-  const decimalValue = pickFields(pickFields(namedMetric)?.['decimalValue']);
-  const hasNoDecimalValue = decimalValue == null;
+  const metricDecimal = pickFields(pickFields(namedMetric)?.['decimalValue']);
+  const hasNoMetricDecimal = metricDecimal == null;
 
-  if (hasNoDecimalValue) {
+  if (hasNoMetricDecimal) {
     return null;
   }
 
-  const decimalDigits = pickString(decimalValue, 'value');
+  const decimalDigits = pickString(metricDecimal, 'value');
   const isEmptyDecimal = decimalDigits == null;
 
   // JSON leaves out an empty decimal string, and the Decimal type reads it as 0.

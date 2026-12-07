@@ -60,8 +60,8 @@ function createFakePlayStore(): { client: PlayStoreListingClient; calls: string[
             },
           };
         },
-        async update({ editId, language, requestBody }) {
-          calls.push(`update ${editId} ${language} ${JSON.stringify(requestBody)}`);
+        async update({ editId, language, requestBody: sentListing }) {
+          calls.push(`update ${editId} ${language} ${JSON.stringify(sentListing)}`);
         },
       },
     },

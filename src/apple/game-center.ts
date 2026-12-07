@@ -668,21 +668,21 @@ function planResourceWrite(
     return null;
   }
 
-  const liveVersionState = pickAttribute(live?.version, 'state');
+  const liveVersionStatus = pickAttribute(live?.version, 'state');
   const isReleasedVersion =
     live?.version == null ||
-    RELEASED_VERSION_STATES.some(function isLiveVersionState(releasedState) {
-      return releasedState == liveVersionState;
+    RELEASED_VERSION_STATES.some(function isLiveVersionState(releasedStatus) {
+      return releasedStatus == liveVersionStatus;
     });
-  const canEditVersion = EDITABLE_VERSION_STATES.some(function isLiveVersionState(editableState) {
-    return editableState == liveVersionState;
+  const canEditVersion = EDITABLE_VERSION_STATES.some(function isLiveVersionState(editableStatus) {
+    return editableStatus == liveVersionStatus;
   });
   const needsVersionChange = live != null && localizationChanges.length > 0;
   const isLockedVersion = needsVersionChange && !canEditVersion && !isReleasedVersion;
 
   if (isLockedVersion) {
     throw new Error(
-      `The Game Center ${kind.displayName} "${planned.vendorIdentifier}" has a version that is ${String(liveVersionState)}. Wait until Apple finishes its review, then run sync again.`,
+      `The Game Center ${kind.displayName} "${planned.vendorIdentifier}" has a version that is ${String(liveVersionStatus)}. Wait until Apple finishes its review, then run sync again.`,
     );
   }
 

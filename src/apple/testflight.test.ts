@@ -154,11 +154,11 @@ describe('TestFlight', function describeTestFlight() {
 
       const url = new URL(String(requestTarget));
       let sentDocument: unknown = null;
-      const sentBody = init?.body;
-      const hasSentBody = sentBody != null;
+      const serializedDocument = init?.body;
+      const hasSerializedDocument = serializedDocument != null;
 
-      if (hasSentBody) {
-        sentDocument = parseDocument(String(sentBody), 'sent document');
+      if (hasSerializedDocument) {
+        sentDocument = parseDocument(String(serializedDocument), 'sent document');
       }
 
       sentChanges.push({ route: `${method} ${url.pathname}`, sentDocument });

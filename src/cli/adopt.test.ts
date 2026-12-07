@@ -45,14 +45,14 @@ describe('runAdoptCommand', function describeAdoptCommand() {
     return requireFields(parseDocument(agentMessages[0] ?? '', 'adopt json'), 'adopt json');
   }
 
-  function recordAgentMessage(message: string): void {
+  function collectAgentMessage(message: string): void {
     agentMessages.push(message);
   }
 
   it('writes the live store fields into launch.config.ts', async function adoptLiveListing() {
     await runAdoptCommand({
       ui: createQuietUi(false),
-      out: recordAgentMessage,
+      out: collectAgentMessage,
       yes: true,
       isAgentReportRequested: true,
       settings: createListingSettings(projectPath, 'Planned Name'),
@@ -89,7 +89,7 @@ describe('runAdoptCommand', function describeAdoptCommand() {
   it('reports no fields when the file already matches', async function adoptMatchingSettings() {
     await runAdoptCommand({
       ui: createQuietUi(false),
-      out: recordAgentMessage,
+      out: collectAgentMessage,
       yes: false,
       isAgentReportRequested: true,
       settings: createListingSettings(projectPath, 'Live Name'),

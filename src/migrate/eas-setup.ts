@@ -58,9 +58,9 @@ function listCliNotes(easFields: Record<string, unknown>): MigrationNote[] {
     return [];
   }
 
-  const isRemoteVersionSource = pickString(cliFields, 'appVersionSource') == 'remote';
+  const isVersionManagedByEas = pickString(cliFields, 'appVersionSource') == 'remote';
 
-  if (!isRemoteVersionSource) {
+  if (!isVersionManagedByEas) {
     return [];
   }
 

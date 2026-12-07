@@ -12,23 +12,23 @@ test('runCli prints the command help', async function help(): Promise<void> {
   });
 
   // Help is printed as one string, so it lands in the first captured line.
-  const helpText = lines[0] ?? '';
+  const printedHelp = lines[0] ?? '';
 
-  assert.ok(helpText.includes('launch'));
-  assert.ok(helpText.includes('init'));
-  assert.ok(helpText.includes('doctor'));
-  assert.ok(helpText.includes('ship'));
-  assert.ok(helpText.includes('release'));
-  assert.ok(helpText.includes('status'));
-  assert.ok(helpText.includes('--json'));
-  assert.ok(helpText.includes('--live'));
-  assert.ok(helpText.includes('--readiness'));
-  assert.ok(helpText.includes('plan'));
-  assert.ok(helpText.includes('sync'));
-  assert.ok(helpText.includes('prices'));
-  assert.ok(helpText.includes('reviews reply'));
-  assert.ok(helpText.includes('credentials keystore'));
-  assert.ok(helpText.includes('migrate eas|fastlane'));
+  assert.ok(printedHelp.includes('launch'));
+  assert.ok(printedHelp.includes('init'));
+  assert.ok(printedHelp.includes('doctor'));
+  assert.ok(printedHelp.includes('ship'));
+  assert.ok(printedHelp.includes('release'));
+  assert.ok(printedHelp.includes('status'));
+  assert.ok(printedHelp.includes('--json'));
+  assert.ok(printedHelp.includes('--live'));
+  assert.ok(printedHelp.includes('--readiness'));
+  assert.ok(printedHelp.includes('plan'));
+  assert.ok(printedHelp.includes('sync'));
+  assert.ok(printedHelp.includes('prices'));
+  assert.ok(printedHelp.includes('reviews reply'));
+  assert.ok(printedHelp.includes('credentials keystore'));
+  assert.ok(printedHelp.includes('migrate eas|fastlane'));
 });
 
 test('runCli rejects --dry-run outside ship, sync, and migrate', async function badDryRun(): Promise<void> {

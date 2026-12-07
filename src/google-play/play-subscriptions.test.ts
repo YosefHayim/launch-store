@@ -129,8 +129,8 @@ function createFakePlayStore(
           },
         },
       },
-      async convertRegionPrices({ requestBody }) {
-        calls.push(`convert ${JSON.stringify(requestBody.price)}`);
+      async convertRegionPrices({ requestBody: priceConversion }) {
+        calls.push(`convert ${JSON.stringify(priceConversion.price)}`);
 
         return {
           data: {
@@ -284,9 +284,13 @@ test('subscriptions plan rejects a changed free trial', async function rejectCha
 });
 
 test('parsePlaySubscriptions rejects unknown fields and a subscription without base plans', function rejectBadSubscriptions(): void {
-  assert.throws(function parseUnknownField() {
-    parsePlaySubscriptions({ premium: { ...premiumSubscription, offers: {} } });
-  }, /android\.subscriptions\.premium/);
+  assert.throws(
+    function parseUnknownField() {
+      parsePlaySubscriptions({ premium: { ...premiumSubscription, offers: {} } });
+    },
+    // Matches the error that names the premium subscription.
+    /android\.subscriptions\.premium/,
+  );
   assert.throws(
     function parseEmptyBasePlans() {
       parsePlaySubscriptions({

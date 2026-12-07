@@ -260,9 +260,9 @@ async function listFamilyDeclarations(
     }
 
     const declarations = familyDeclarations.get(family) ?? { draft: null, published: null };
-    const declarationState = declaration.attributes?.['state'];
+    const declarationStatus = declaration.attributes?.['state'];
 
-    switch (declarationState) {
+    switch (declarationStatus) {
       case 'DRAFT':
         declarations.draft = declaration;
         break;

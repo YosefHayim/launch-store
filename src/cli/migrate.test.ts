@@ -42,7 +42,7 @@ describe('runMigrateCommand', function describeMigrateCommand() {
     await rm(workFolder, { recursive: true, force: true });
   });
 
-  function recordAgentMessage(message: string): void {
+  function collectAgentMessage(message: string): void {
     agentMessages.push(message);
   }
 
@@ -73,7 +73,7 @@ describe('runMigrateCommand', function describeMigrateCommand() {
   it('writes nothing on a dry run', async function previewMigration() {
     await runMigrateCommand({
       ui: createQuietUi(false),
-      out: recordAgentMessage,
+      out: collectAgentMessage,
       migratedTool: 'eas',
       projectFolder,
       migrationTarget: { outFolder: null, dryRun: true, force: false },
@@ -93,7 +93,7 @@ describe('runMigrateCommand', function describeMigrateCommand() {
 
     await runMigrateCommand({
       ui: createQuietUi(false),
-      out: recordAgentMessage,
+      out: collectAgentMessage,
       migratedTool: 'eas',
       projectFolder,
       migrationTarget: WRITE_IN_PROJECT,

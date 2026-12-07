@@ -136,11 +136,11 @@ describe('Apple EU distribution', function describeAppleEuDistribution() {
 
       const url = new URL(String(requestTarget));
       let sentDocument: unknown = null;
-      const sentBody = init?.body;
-      const hasSentBody = sentBody != null;
+      const serializedDocument = init?.body;
+      const hasSerializedDocument = serializedDocument != null;
 
-      if (hasSentBody) {
-        sentDocument = parseDocument(String(sentBody), 'sent document');
+      if (hasSerializedDocument) {
+        sentDocument = parseDocument(String(serializedDocument), 'sent document');
       }
 
       sentChanges.push({ route: `${method} ${url.pathname}`, sentDocument });
@@ -295,6 +295,7 @@ describe('Apple EU distribution', function describeAppleEuDistribution() {
         createEuDistributionSettings({ domains: { 'apps.demo.com': 'New name' } }),
         storeAccess,
       ),
+      // Matches the refusal to rename the apps.demo.com domain.
       /cannot rename the web distribution domain apps\.demo\.com/,
     );
     await assert.rejects(
@@ -302,6 +303,7 @@ describe('Apple EU distribution', function describeAppleEuDistribution() {
         createEuDistributionSettings({ publicKey: DEMO_PUBLIC_KEY }),
         storeAccess,
       ),
+      // Matches the refusal to replace the alternative distribution key.
       /cannot replace the alternative distribution key/,
     );
     assert.deepEqual(listSentChanges(), []);
@@ -344,14 +346,26 @@ describe('Apple EU distribution', function describeAppleEuDistribution() {
     assert.deepEqual(parseAppleEuDistribution({ domains: { 'apps.demo.com': 'Demo site' } }), {
       domains: { 'apps.demo.com': 'Demo site' },
     });
-    assert.throws(function parseUnknownField() {
-      parseAppleEuDistribution({ webhooks: [] });
-    }, /ios\.euDistribution has unknown fields: webhooks/);
-    assert.throws(function parseEmptyReferenceName() {
-      parseAppleEuDistribution({ domains: { 'apps.demo.com': '' } });
-    }, /ios\.euDistribution\.domains\.apps\.demo\.com/);
-    assert.throws(function parseEmptyCatalogUrl() {
-      parseAppleEuDistribution({ catalogUrl: '' });
-    }, /ios\.euDistribution\.catalogUrl/);
+    assert.throws(
+      function parseUnknownField() {
+        parseAppleEuDistribution({ webhooks: [] });
+      },
+      // Matches the error that names the unknown webhooks field.
+      /ios\.euDistribution has unknown fields: webhooks/,
+    );
+    assert.throws(
+      function parseEmptyReferenceName() {
+        parseAppleEuDistribution({ domains: { 'apps.demo.com': '' } });
+      },
+      // Matches the error that names the domain with no reference name.
+      /ios\.euDistribution\.domains\.apps\.demo\.com/,
+    );
+    assert.throws(
+      function parseEmptyCatalogUrl() {
+        parseAppleEuDistribution({ catalogUrl: '' });
+      },
+      // Matches the error that names the empty catalog URL.
+      /ios\.euDistribution\.catalogUrl/,
+    );
   });
 });

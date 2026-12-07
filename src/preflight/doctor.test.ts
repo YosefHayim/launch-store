@@ -371,13 +371,18 @@ describe('runDoctor App Store readiness', function appStoreReadiness() {
     const checks = await runAppleDoctor();
 
     assert.equal(pickCheck(checks, 'apple.copyright').status, 'warn');
+    // Matches the warning that asks for a demo account.
     assert.match(pickCheck(checks, 'apple.demoAccount').detail, /needs a demo account/);
+    // Matches the fr-FR locale, which has no screenshots.
     assert.match(pickCheck(checks, 'apple.screenshots').detail, /fr-FR/);
+    // Matches the en-US locale, which has screenshots.
     assert.doesNotMatch(pickCheck(checks, 'apple.screenshots').detail, /en-US/);
     assert.match(
       pickCheck(checks, 'apple.exportCompliance').detail,
+      // Matches the warning about build 4's missing export compliance answer.
       /Build 4 has no export compliance answer/,
     );
+    // Matches the pro.monthly product ID.
     assert.match(pickCheck(checks, 'apple.products').detail, /pro\.monthly/);
   });
 
@@ -392,6 +397,7 @@ describe('runDoctor App Store readiness', function appStoreReadiness() {
     });
 
     assert.deepEqual(filteringFailedReadinessChecks, []);
+    // Matches the warning that App Review details are missing.
     assert.match(pickCheck(checks, 'apple.demoAccount').detail, /no App Review details/);
     assert.equal(pickCheck(checks, 'apple.distributionCertificate').status, 'warn');
     assert.equal(pickCheck(checks, 'apple.ageRating').status, 'warn');

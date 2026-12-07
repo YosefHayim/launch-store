@@ -299,16 +299,16 @@ async function planAppleAppEvents(
       continue;
     }
 
-    const liveEventState = pickAttribute(liveEvent, 'eventState');
+    const liveEventStatus = pickAttribute(liveEvent, 'eventState');
     const isLockedEvent =
       hasLiveEvent &&
-      !EDITABLE_EVENT_STATES.some(function isLiveEventState(editableState) {
-        return editableState == liveEventState;
+      !EDITABLE_EVENT_STATES.some(function isLiveEventState(editableStatus) {
+        return editableStatus == liveEventStatus;
       });
 
     if (isLockedEvent) {
       throw new Error(
-        `The in-app event "${referenceName}" is ${String(liveEventState)}, and Apple limits what can change once an event is in review or approved. Change it in App Store Connect, then run sync again.`,
+        `The in-app event "${referenceName}" is ${String(liveEventStatus)}, and Apple limits what can change once an event is in review or approved. Change it in App Store Connect, then run sync again.`,
       );
     }
 

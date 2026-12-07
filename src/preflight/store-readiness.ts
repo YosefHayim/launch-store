@@ -212,9 +212,9 @@ async function checkVersionReadiness(
 
 function findPrivacyReadiness(versions: AppleResource[]): ReadinessFinding {
   const hasSubmittedVersion = versions.some(function isSubmitted(version) {
-    const appStoreState = pickAttribute(version, 'appStoreState');
+    const appStoreStatus = pickAttribute(version, 'appStoreState');
 
-    return appStoreState != null && SUBMITTED_VERSION_STATES.has(appStoreState);
+    return appStoreStatus != null && SUBMITTED_VERSION_STATES.has(appStoreStatus);
   });
 
   if (hasSubmittedVersion) {

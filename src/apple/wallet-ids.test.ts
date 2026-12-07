@@ -95,11 +95,11 @@ describe('Apple Wallet IDs', function describeAppleWalletIds() {
 
       const url = new URL(String(requestTarget));
       let sentDocument: unknown = null;
-      const sentBody = init?.body;
-      const hasSentBody = sentBody != null;
+      const serializedDocument = init?.body;
+      const hasSerializedDocument = serializedDocument != null;
 
-      if (hasSentBody) {
-        sentDocument = parseDocument(String(sentBody), 'sent document');
+      if (hasSerializedDocument) {
+        sentDocument = parseDocument(String(serializedDocument), 'sent document');
       }
 
       sentChanges.push({ route: `${method} ${url.pathname}`, sentDocument });
@@ -206,11 +206,19 @@ describe('Apple Wallet IDs', function describeAppleWalletIds() {
         merchantIds: { 'merchant.com.demo.app': 'Demo Pay' },
       },
     );
-    assert.throws(function parseUnknownKind() {
-      parseAppleWalletIds({ cloudContainers: {} });
-    }, /ios\.walletIds has unknown fields: cloudContainers/);
-    assert.throws(function parseEmptyDescription() {
-      parseAppleWalletIds({ passTypeIds: { 'pass.com.demo.app': '' } });
-    }, /ios\.walletIds\.passTypeIds\.pass\.com\.demo\.app/);
+    assert.throws(
+      function parseUnknownKind() {
+        parseAppleWalletIds({ cloudContainers: {} });
+      },
+      // Matches the error that names the unknown cloudContainers field.
+      /ios\.walletIds has unknown fields: cloudContainers/,
+    );
+    assert.throws(
+      function parseEmptyDescription() {
+        parseAppleWalletIds({ passTypeIds: { 'pass.com.demo.app': '' } });
+      },
+      // Matches the error that names the pass type ID with no description.
+      /ios\.walletIds\.passTypeIds\.pass\.com\.demo\.app/,
+    );
   });
 });
