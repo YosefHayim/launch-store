@@ -32,18 +32,19 @@ export async function runInitCommand(request: InitCommandRequest): Promise<Launc
   ]);
   const name = await ui.askQuestion('Project name', defaultName);
   const projectPath = await ui.askQuestion('Project root', '.');
+  const appId = await askAppId(ui, name);
   const settings: LaunchSettings = { name, projectPath };
 
   const wantsIos = ['ios', 'both'].includes(platformChoice);
 
   if (wantsIos) {
-    settings.ios = await askIos(ui, name, projectPath);
+    settings.ios = await askIos(ui, { name, appId, projectPath });
   }
 
   const wantsAndroid = ['android', 'both'].includes(platformChoice);
 
   if (wantsAndroid) {
-    settings.android = await askAndroid(ui, name, projectPath);
+    settings.android = await askAndroid(ui, { name, appId, projectPath });
   }
 
   const settingsPath = resolve(cwd, 'launch.config.ts');
@@ -68,8 +69,78 @@ export async function runInitCommand(request: InitCommandRequest): Promise<Launc
   return settings;
 }
 
-async function askIos(ui: CliUi, name: string, projectPath: string): Promise<IosAppSettings> {
-  const bundleId = await ui.askQuestion('iOS bundle ID', `com.example.${safeName(name)}`);
+/** The answers both apps share. */
+interface SharedAppAnswers {
+  name: string;
+  appId: string;
+  projectPath: string;
+}
+
+// @see https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleidentifier
+// @see https://developer.android.com/build/configure-app-module
+async function askAppId(ui: CliUi, name: string): Promise<string> {
+  const domain = await ui.askQuestion('Your domain, used to suggest the app ID', 'example.com');
+  const suggestedAppId = createAppIdSuggestion(domain, name);
+
+  ui.warn(
+    'The app ID is permanent: after the first upload, App Store Connect and Play never let you change it. Android uses the same ID as iOS.',
+  );
+
+  return ui.askQuestion('App ID (iOS bundle ID and Android package name)', suggestedAppId);
+}
+
+/**
+ * The reversed domain and then the app name, such as com.acme.demo for acme.com and Demo.
+ * Each part is lower-case letters and digits and starts with a letter, so both stores accept it.
+ */
+export function createAppIdSuggestion(domain: string, appName: string): string {
+  const domainParts = listDomainIdParts(domain);
+  const hasDomainParts = domainParts.length > 0;
+
+  if (!hasDomainParts) {
+    throw new Error(
+      `${domain} has no letters to use in an app ID. Enter a domain such as acme.com.`,
+    );
+  }
+
+  const appNamePart = pickIdPart(appName);
+  const hasAppNamePart = appNamePart.length > 0;
+
+  if (!hasAppNamePart) {
+    return [...domainParts.reverse(), 'app'].join('.');
+  }
+
+  return [...domainParts.reverse(), appNamePart].join('.');
+}
+
+function listDomainIdParts(domain: string): string[] {
+  // A leading web address scheme, such as https://
+  const schemeStart = /^[a-z]+:\/\//;
+  const hostName = domain.trim().toLowerCase().replace(schemeStart, '').split('/')[0] ?? '';
+  const hostParts = hostName.split('.');
+  const isWebPrefix = hostParts[0] == 'www';
+
+  if (isWebPrefix) {
+    hostParts.shift();
+  }
+
+  const idParts = hostParts.map(pickIdPart);
+
+  return idParts.filter(function isUsablePart(idPart) {
+    return idPart.length > 0;
+  });
+}
+
+/** The word in lower-case letters and digits, starting with a letter. */
+function pickIdPart(word: string): string {
+  // The digits at the start, which no ID part may begin with.
+  const leadingDigits = /^[0-9]+/;
+
+  return safeName(word).replace(leadingDigits, '');
+}
+
+async function askIos(ui: CliUi, sharedAnswers: SharedAppAnswers): Promise<IosAppSettings> {
+  const { name, appId, projectPath } = sharedAnswers;
   const version = await ui.askQuestion('iOS version', '1.0.0');
   const buildNumber = await askNumber(ui, 'First iOS build number', 1);
   const scheme = await ui.askQuestion('Xcode scheme', safeName(name));
@@ -91,7 +162,7 @@ async function askIos(ui: CliUi, name: string, projectPath: string): Promise<Ios
 
   return {
     name,
-    bundleId,
+    bundleId: appId,
     version,
     buildNumber,
     scheme,
@@ -100,12 +171,9 @@ async function askIos(ui: CliUi, name: string, projectPath: string): Promise<Ios
   };
 }
 
-async function askAndroid(
-  ui: CliUi,
-  name: string,
-  projectPath: string,
-): Promise<AndroidAppSettings> {
-  const packageName = await ui.askQuestion('Android package name', `com.example.${safeName(name)}`);
+async function askAndroid(ui: CliUi, sharedAnswers: SharedAppAnswers): Promise<AndroidAppSettings> {
+  const { name, appId, projectPath } = sharedAnswers;
+  const packageName = appId;
   const version = await ui.askQuestion('Android version name', '1.0.0');
   const versionCode = await askNumber(ui, 'First Android version code', 1);
   const track = await ui.askQuestion('Play track', 'production');
