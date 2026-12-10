@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -7,7 +7,10 @@ import test from 'node:test';
 import { getKeychainSecret, SECURITY_TOOL_PATH } from '#src/keychain';
 import { createMemoryKeychain } from '#src/keychain.fake';
 import type { CommandRunner } from '#src/command-runner';
-import { ensureSigning, type SigningClient } from '#src/apple/signing';
+import { createAppStoreProfile, ensureSigning, type SigningClient } from '#src/apple/signing';
+
+const profileDump =
+  '<key>UUID</key><string>UUID-1</string><key>TeamIdentifier</key><array><string>TEAM1</string></array>';
 
 test('ensureSigning creates a certificate and profile through ASC', async function createSigning(): Promise<void> {
   const commands: string[] = [];
@@ -16,6 +19,11 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
     async run(command, commandArguments, runSettings) {
       commands.push(`${command} ${commandArguments.join(' ')}`);
       sentStdin.push(runSettings?.stdin ?? '');
+
+      if (command == 'xcodebuild') {
+        assert.deepEqual(commandArguments, ['-version']);
+        return { stdout: 'Xcode 26.0\nBuild version 17A324', stderr: '' };
+      }
 
       // The first arg selects the openssl subcommand.
       const isCsrRequest = command == 'openssl' && commandArguments[0] == 'req';
@@ -36,8 +44,7 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
 
       if (isProfileDecode) {
         return {
-          stdout:
-            '<key>UUID</key><string>UUID-1</string><key>TeamIdentifier</key><array><string>TEAM1</string></array>',
+          stdout: profileDump,
           stderr: '',
         };
       }
@@ -98,7 +105,9 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
     join(
       homeDirectory,
       'Library',
-      'MobileDevice',
+      'Developer',
+      'Xcode',
+      'UserData',
       'Provisioning Profiles',
       'UUID-1.mobileprovision',
     ),
@@ -109,7 +118,9 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
       join(
         homeDirectory,
         'Library',
-        'MobileDevice',
+        'Developer',
+        'Xcode',
+        'UserData',
         'Provisioning Profiles',
         'UUID-1.mobileprovision',
       ),
@@ -117,4 +128,40 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
     ),
     'profile',
   );
+});
+
+test('Xcode 15 installs profiles in the legacy directory', async function installLegacyProfile(t): Promise<void> {
+  const homeDirectory = await mkdtemp(join(tmpdir(), 'launch-home-'));
+  t.after(() => rm(homeDirectory, { recursive: true, force: true }));
+  const profileTarget = {
+    appName: 'Demo',
+    bundleId: 'com.demo.app',
+    bundleIdId: 'bundle-1',
+    certificateId: 'cert-1',
+  };
+
+  await createAppStoreProfile(
+    {
+      async createProfile() {
+        return { id: 'profile-1', content: 'cHJvZmlsZQ==' };
+      },
+    },
+    profileTarget,
+    {
+      homeDirectory,
+      runner: {
+        async run(command) {
+          return { stdout: command == 'xcodebuild' ? 'Xcode 15.4' : profileDump, stderr: '' };
+        },
+      },
+    },
+  );
+  const installed = join(
+    homeDirectory,
+    'Library',
+    'MobileDevice',
+    'Provisioning Profiles',
+    'UUID-1.mobileprovision',
+  );
+  assert.equal(await readFile(installed, 'utf8'), 'profile');
 });
