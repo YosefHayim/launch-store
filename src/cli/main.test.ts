@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 
 import { main, runCli } from '#src/cli/main';
+import { createQuietUi } from '#src/cli/ui.fake';
 
 test('runCli prints the command help', async function help(): Promise<void> {
   const lines: string[] = [];
@@ -17,6 +21,7 @@ test('runCli prints the command help', async function help(): Promise<void> {
   assert.ok(printedHelp.includes('launch'));
   assert.ok(printedHelp.includes('init'));
   assert.ok(printedHelp.includes('doctor'));
+  assert.match(printedHelp, /build\s+Build and sign a local IPA or AAB without uploading/);
   assert.ok(printedHelp.includes('upload'));
   assert.ok(printedHelp.includes('release'));
   assert.ok(printedHelp.includes('status'));
@@ -31,12 +36,49 @@ test('runCli prints the command help', async function help(): Promise<void> {
   assert.ok(printedHelp.includes('migrate eas|fastlane'));
 });
 
-test('runCli rejects --dry-run outside upload, sync, and migrate', async function badDryRun(): Promise<void> {
+test('runCli rejects --dry-run outside build, upload, sync, and migrate', async function badDryRun(): Promise<void> {
   await assert.rejects(
     function parseBadDryRun() {
       return runCli(['plan', '--dry-run']);
     },
-    { message: '--dry-run is only available for upload, sync, and migrate.' },
+    { message: '--dry-run is only available for build, upload, sync, and migrate.' },
+  );
+});
+
+test('runCli dispatches build and upload separately with the selected config and platform', async function artifactCommands(t) {
+  const projectPath = await mkdtemp(join(tmpdir(), 'launch-build-cli-'));
+  t.after(() => rm(projectPath, { recursive: true, force: true }));
+  const settingsPath = join(projectPath, 'launch.config.ts');
+  const ios = {
+    name: 'Demo',
+    bundleId: 'com.demo.app',
+    version: '1.0.0',
+    buildNumber: 1,
+    scheme: 'Demo',
+    projectPath,
+  };
+  await writeFile(
+    settingsPath,
+    `export default ${JSON.stringify({ name: 'Demo', projectPath, ios })};`,
+  );
+
+  const args = ['build', '--config', settingsPath, '--platform', 'android', '--yes'];
+  await assert.rejects(runCli(args), { message: 'launch.config.ts has no android block.' });
+  await assert.rejects(runCli([...args, '--dry-run']), {
+    message: 'launch.config.ts has no android block.',
+  });
+
+  const stopBeforePreflight = new Error('Stopped before upload preflight.');
+  const ui = {
+    ...createQuietUi(false),
+    intro(message: string) {
+      assert.equal(message, 'launch upload --dry-run');
+      throw stopBeforePreflight;
+    },
+  };
+  await assert.rejects(
+    runCli(['upload', '--config', settingsPath, '--platform', 'ios', '--yes', '--dry-run'], { ui }),
+    stopBeforePreflight,
   );
 });
 
@@ -74,7 +116,7 @@ test('runCli rejects --yes on a read-only command', async function badYes(): Pro
     },
     {
       message:
-        '--yes is only available for upload, share, submit, release, reviews, rollout, sync, snapshot, adopt, testflight, and credentials.',
+        '--yes is only available for build, upload, share, submit, release, reviews, rollout, sync, snapshot, adopt, testflight, and credentials.',
     },
   );
 });
@@ -140,7 +182,7 @@ test('runCli keeps team read only', async function teamRejectsYes(): Promise<voi
     },
     {
       message:
-        '--yes is only available for upload, share, submit, release, reviews, rollout, sync, snapshot, adopt, testflight, and credentials.',
+        '--yes is only available for build, upload, share, submit, release, reviews, rollout, sync, snapshot, adopt, testflight, and credentials.',
     },
   );
 });

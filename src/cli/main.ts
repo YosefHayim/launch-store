@@ -28,6 +28,7 @@ import { runCredentialsCommand, type CredentialsTask } from '#src/cli/credential
 import { type MigratedToolName, runMigrateCommand } from '#src/cli/migrate';
 import { type RolloutAction, runRolloutCommand } from '#src/cli/rollout';
 import { runShareCommand } from '#src/cli/share';
+import { runBuildCommand } from '#src/cli/build';
 import { runUploadCommand } from '#src/cli/upload';
 import { runStatusCommand } from '#src/cli/status';
 import { runSyncCommand } from '#src/cli/sync';
@@ -69,6 +70,7 @@ interface Flags {
 type Command =
   | 'init'
   | 'doctor'
+  | 'build'
   | 'upload'
   | 'share'
   | 'prices'
@@ -364,6 +366,16 @@ export async function runCli(
       });
 
       return;
+    case 'build':
+      await runBuildCommand({
+        ui,
+        yes: flags.yes,
+        dryRun: flags.dryRun,
+        settingsPath: flags.settingsPath,
+        platform: flags.platform,
+      });
+
+      return;
     case 'upload':
       await runUploadCommand({
         ui,
@@ -448,6 +460,7 @@ function isCommand(token: string): token is Command {
   switch (token) {
     case 'init':
     case 'doctor':
+    case 'build':
     case 'upload':
     case 'share':
     case 'prices':
@@ -897,7 +910,8 @@ function parseFlags(flagTokens: readonly string[]): Flags {
 
 function validateFlags(command: Command, rolloutAction: RolloutAction | null, flags: Flags): void {
   const isStatusCommand = command == 'status';
-  const isUploadCommand = command == 'upload';
+  const isBuild = command == 'build';
+  const isUpload = command == 'upload';
   const isShareCommand = command == 'share';
   const isPricesCommand = command == 'prices';
   const isSubmitCommand = command == 'submit';
@@ -931,9 +945,10 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     isReportsCommand ||
     isCredentialsCommand ||
     isMigrateCommand;
-  const canPreviewDryRun = isUploadCommand || isSyncCommand || isMigrateCommand;
+  const canPreviewDryRun = isBuild || isUpload || isSyncCommand || isMigrateCommand;
   const canSkipConfirmation =
-    isUploadCommand ||
+    isBuild ||
+    isUpload ||
     isShareCommand ||
     isSubmitCommand ||
     isReleaseCommand ||
@@ -945,7 +960,8 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
     isTestFlightCommand ||
     isCredentialsCommand;
   const canPickPlatform =
-    isUploadCommand ||
+    isBuild ||
+    isUpload ||
     isPricesCommand ||
     isSubmitCommand ||
     isReleaseCommand ||
@@ -984,14 +1000,14 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
 
   if (isPlatformUnavailable) {
     throw usageError(
-      '--platform is only available for upload, prices, submit, release, reviews, and rollout.',
+      '--platform is only available for build, upload, prices, submit, release, reviews, and rollout.',
     );
   }
 
   const isDryRunUnavailable = flags.dryRun && !canPreviewDryRun;
 
   if (isDryRunUnavailable) {
-    throw usageError('--dry-run is only available for upload, sync, and migrate.');
+    throw usageError('--dry-run is only available for build, upload, sync, and migrate.');
   }
 
   const isForceUnavailable = flags.force && !isMigrateCommand;
@@ -1028,7 +1044,7 @@ function validateFlags(command: Command, rolloutAction: RolloutAction | null, fl
 
   if (isYesUnavailable) {
     throw usageError(
-      '--yes is only available for upload, share, submit, release, reviews, rollout, sync, snapshot, adopt, testflight, and credentials.',
+      '--yes is only available for build, upload, share, submit, release, reviews, rollout, sync, snapshot, adopt, testflight, and credentials.',
     );
   }
 
@@ -1055,6 +1071,7 @@ function describeUsage(): string {
 Commands:
   init            Write launch.config.ts and save store credentials
   doctor          Check tools, credentials, and App Store prerequisites
+  build           Build and sign a local IPA or AAB without uploading
   upload          Build, sign, and upload to TestFlight and the Play internal track
   share           Upload an AAB to Play internal app sharing and print its install link
   prices <amount> <code>  List the price in every region (iOS: territory USA; Android: currency USD)
@@ -1097,12 +1114,12 @@ Commands:
 
 Flags:
   --config <path>       Use another launch.config.ts
-  --platform ios|android Upload, price, submit, release, review, or roll out one platform
-  -y, --yes             Skip confirmation prompts (upload, share, submit, release, reviews, rollout, sync, snapshot, adopt, testflight, credentials)
+  --platform ios|android Build, upload, price, submit, release, review, or roll out one platform
+  -y, --yes             Skip confirmation prompts (build, upload, share, submit, release, reviews, rollout, sync, snapshot, adopt, testflight, credentials)
   --json                Machine-readable output (doctor, share, prices, submit, release, reviews, status, rollout, plan, sync, snapshot, adopt, testflight, team, reports, credentials, migrate)
   --live                Read live store state (status only)
   --readiness           List remaining manual blockers (status only)
-  --dry-run             Preview without writing (upload, sync, migrate)
+  --dry-run             Preview without writing (build, upload, sync, migrate)
   --version-code <n>    Target one Play release (submit, rollout)
   --from-track <name>   Promote from this Play track, not internal (submit)
   --aab <path>          Share this AAB instead of building one (share)

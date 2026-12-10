@@ -56,6 +56,7 @@ The dry run shows the plan and the next build numbers without changing anything.
 
 | Command | What it does |
 | --- | --- |
+| `launch build` | Build and sign a local IPA or AAB without uploading. |
 | `launch upload` | Build, sign, and upload to TestFlight and the Play internal track. |
 | `launch submit` | Send the processed iOS build to App Review. Promote the Play version code from `internal` (or `--from-track`) to the configured track. |
 | `launch release` | Publish an approved iOS version that waits for you (`ios.releaseType: 'manual'`). |
@@ -66,6 +67,8 @@ The dry run shows the plan and the next build numbers without changing anything.
 On iOS, `upload` creates the bundle ID, signing certificate, and App Store profile when they are missing, then builds, exports, uploads, and waits for processing. `submit` creates or attaches the version, sets the release timing, and submits for review. iOS versions release on their own after approval unless `ios.releaseType` is `'manual'`.
 
 On Android, `upload` opens a Play edit, uploads the AAB to the internal track, uploads the R8 `mapping.txt` when the build made one (so Play crash reports are readable), checks the edit, and commits it. Release notes, staged rollout, and the "error if changes are already in review" commit are set in `launch.config.ts`.
+
+Use `launch build --platform ios` or `launch build --platform android` to produce a release artifact for inspection or separate distribution. It uses the same build numbering and signing as `upload` and prints the artifact path. Build-only still uses store credentials for preflight and, in remote version mode, to look up the next number. It can provision missing iOS signing assets. On Android it uses the registered upload keystore if supplied, or the project's existing Gradle signing configuration. It does not upload a build or update `launch status`'s last-upload record. Add `--yes` for CI or `--dry-run` to preview without compiling or provisioning.
 
 Google Play has no API to publish changes that managed publishing holds, so `launch release --platform android` explains where to publish them in Play Console. Play has no API to schedule a future rollout either, so `rollout schedule --platform android` returns the `PLAY_ROLLOUT_SCHEDULE` manual step with its source link. Apple has no API for an instant install link; TestFlight is the way there.
 
@@ -80,7 +83,7 @@ You write `ios.version` and `android.version` in `launch.config.ts`. launch pick
 
 ### Expo apps without ios/ or android/
 
-When `ios/` or `android/` is missing in an Expo app, `launch upload` asks to run the app's own [Expo prebuild](https://docs.expo.dev/workflow/prebuild/) (`node_modules/.bin/expo prebuild --platform <platform>`), and `--yes` approves it. Prebuild may change `package.json`, installs packages, and needs network, so commit or stash your changes first. launch never passes `--clean`, never downloads Expo, and adds no dependency of its own. `launch doctor` warns about a folder that prebuild can create, and fails when Expo is not installed or the app is not an Expo app.
+When `ios/` or `android/` is missing in an Expo app, `launch build` and `launch upload` ask to run the app's own [Expo prebuild](https://docs.expo.dev/workflow/prebuild/) (`node_modules/.bin/expo prebuild --platform <platform>`), and `--yes` approves it. Prebuild may change `package.json`, installs packages, and needs network, so commit or stash your changes first. launch never passes `--clean`, never downloads Expo, and adds no dependency of its own. `launch doctor` warns about a folder that prebuild can create, and fails when Expo is not installed or the app is not an Expo app.
 
 ### Store settings
 
@@ -140,7 +143,7 @@ launch migrate fastlane --out ./launch --force --json
 | `--platform ios\|android` | Work on one platform. |
 | `--yes`, `-y` | Skip confirmation prompts, for CI. |
 | `--json` | Print `{ "schemaVersion": 1, ... }` for scripts and agents. |
-| `--dry-run` | Preview `upload`, `sync`, or `migrate` without writing. |
+| `--dry-run` | Preview `build`, `upload`, `sync`, or `migrate` without writing. |
 | `--config <path>` | Use another `launch.config.ts`. |
 | `--version-code <n>` | Target one Play release (`submit`, `rollout`). |
 | `--from-track <name>` | Promote from this Play track instead of `internal` (`submit`). |

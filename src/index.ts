@@ -44,6 +44,7 @@ export {
   saveLastUpload,
   saveLaunchHistory,
 } from '#src/release/launch-history';
+export { buildApp, planBuild } from '#src/release/build';
 export { planUpload, uploadApp } from '#src/release/upload';
 export { submitApp } from '#src/release/submit';
 export type { AppSubmission, SubmitDependencies } from '#src/release/submit';

@@ -1,7 +1,7 @@
 import { loadLaunchSettings } from '#src/settings/launch-settings';
 import type { Platform } from '#src/settings/launch-settings';
 import { submitApp, type AppSubmission, type SubmitDependencies } from '#src/release/submit';
-import { pickPlatforms } from '#src/cli/upload';
+import { pickPlatforms } from '#src/cli/artifact-command';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 
 export interface SubmitCommandRequest {
