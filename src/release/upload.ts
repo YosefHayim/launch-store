@@ -102,18 +102,35 @@ interface UploadedIosBuild {
   signing: SigningAssets;
 }
 
+function selectPlatformSettings(
+  settings: LaunchSettings,
+  platforms: readonly Platform[],
+): LaunchSettings {
+  const selected = { ...settings };
+
+  if (!platforms.includes('ios')) {
+    delete selected.ios;
+  }
+  if (!platforms.includes('android')) {
+    delete selected.android;
+  }
+
+  return selected;
+}
+
 /** A read-only preview: no builds, uploads, commits, submissions, or state writes. */
 export async function planUpload(
   settings: LaunchSettings,
   platforms: readonly Platform[],
   dependencies: UploadPlanDependencies = {},
 ): Promise<UploadPlan> {
+  const selected = selectPlatformSettings(settings, platforms);
   const runChecks = dependencies.doctor ?? runDoctor;
-  const checks = await runChecks(settings);
+  const checks = await runChecks(selected);
   const loadLiveStatus = dependencies.liveReader ?? getLiveStatus;
-  const live = await loadLiveStatus(settings);
+  const live = await loadLiveStatus(selected);
   const findNextBuildNumbers = dependencies.buildNumberReader ?? listNextBuildNumbers;
-  const nextBuildNumbers = await findNextBuildNumbers(settings);
+  const nextBuildNumbers = await findNextBuildNumbers(selected);
   const foldersToCreate = await listFoldersToCreate(settings, platforms);
   const prebuildSteps = foldersToCreate.map(function describePrebuildStep(nativeFolder) {
     return {
@@ -137,7 +154,7 @@ export async function planUpload(
     steps: [...prebuildSteps, ...buildSteps],
     checks,
     live,
-    manualBlockers: listManualBlockers(settings, checks),
+    manualBlockers: listManualBlockers(selected, checks),
   };
 }
 
@@ -201,7 +218,10 @@ export async function uploadApp(uploadRequest: UploadRequest): Promise<UploadRep
   const uploadReports: UploadReport[] = [];
   let signing: SigningAssets | undefined;
 
-  await requirePassingChecks(uploadRequest.settings, dependencies);
+  await requirePassingChecks(
+    selectPlatformSettings(uploadRequest.settings, uploadRequest.platforms),
+    dependencies,
+  );
   await createMissingNativeFolders(uploadRequest.settings, uploadRequest.platforms, {
     runner,
     yes: dependencies.yes == true,

@@ -1,14 +1,61 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
 import type { AppleDocument, AppleReleaseClient } from '#src/apple/client';
 import { SECURITY_TOOL_PATH, type KeychainRunner } from '#src/keychain';
-import { uploadApp } from '#src/release/upload';
+import { planUpload, uploadApp } from '#src/release/upload';
 import type { CommandRunner } from '#src/command-runner';
 import type { LaunchSettings } from '#src/settings/launch-settings';
+
+test('an Android-only upload and preview never check the configured iOS app', async function platformPreflight(t): Promise<void> {
+  const projectPath = await mkdtemp(join(tmpdir(), 'launch-platform-'));
+  t.after(function cleanProject() {
+    return rm(projectPath, { recursive: true, force: true });
+  });
+  await mkdir(join(projectPath, 'android'));
+  const app = { name: 'Demo', projectPath, version: '1.0.0' };
+  const android = { ...app, packageName: 'com.demo.app', track: 'internal', versionCode: 1 };
+  const settings: LaunchSettings = {
+    ...app,
+    android,
+    ios: { ...app, bundleId: 'com.demo.app', buildNumber: 1, scheme: 'Demo' },
+  };
+  const assertAndroidOnly = (selected: LaunchSettings) => {
+    assert.equal(selected.ios, undefined);
+    assert.deepEqual(selected.android, android);
+  };
+  const doctor = async (selected: LaunchSettings) => {
+    assertAndroidOnly(selected);
+    return [];
+  };
+
+  const plan = await planUpload(settings, ['android'], {
+    doctor,
+    liveReader: async (selected) => {
+      assertAndroidOnly(selected);
+      return { ios: null, android: null, androidTracks: null };
+    },
+    buildNumberReader: async (selected) => {
+      assertAndroidOnly(selected);
+      return { ios: null, android: 2 };
+    },
+  });
+  assert.ok(plan.steps.length > 0);
+  assert.ok(plan.steps.every(({ platform }) => platform == 'android'));
+
+  await assert.rejects(
+    uploadApp({
+      settings,
+      platforms: ['android'],
+      dependencies: { doctor, confirmation: { confirm: async () => false } },
+    }),
+    { message: 'Cancelled.' },
+  );
+  assert.ok(settings.ios);
+});
 
 test('upload stamps the next App Store Connect build number and uploads to TestFlight without review', async function uploadIos(): Promise<void> {
   const projectPath = await mkdtemp(join(tmpdir(), 'launch-upload-'));
