@@ -1,6 +1,6 @@
 {
   "name": "launch-store",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A minimal interactive CLI that builds, signs, uploads, and submits iOS and Android apps with as little store UI as possible.",
   "keywords": [
     "cli",
