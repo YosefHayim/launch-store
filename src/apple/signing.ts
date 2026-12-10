@@ -218,18 +218,6 @@ export async function createAppStoreProfile(
   dependencies: SigningDependencies,
 ): Promise<AppStoreProfile> {
   const profileName = `${profileTarget.appName} Launch App Store`;
-  const xcode = await dependencies.runner.run('xcodebuild', ['-version']);
-  const majorVersion = /^Xcode (\d+)\b/m.exec(xcode.stdout)?.[1];
-  if (majorVersion == null) {
-    throw new Error('Could not determine the Xcode version from xcodebuild -version.');
-  }
-
-  // Xcode 16 moved the profile directory; use the location for the selected Xcode.
-  const libraryDirectory = join(dependencies.homeDirectory ?? homedir(), 'Library');
-  const profilesDirectory =
-    Number(majorVersion) >= 16
-      ? join(libraryDirectory, 'Developer', 'Xcode', 'UserData', 'Provisioning Profiles')
-      : join(libraryDirectory, 'MobileDevice', 'Provisioning Profiles');
   const workDir = await mkdtemp(join(tmpdir(), 'launch-profile-'));
 
   try {
@@ -250,7 +238,18 @@ export async function createAppStoreProfile(
     ]);
     const uuid = parseProfileUuid(profileDump.stdout);
     const teamId = parseProfileTeamId(profileDump.stdout);
-    await installProfile(profilePath, uuid, profilesDirectory);
+    const libraryDirectory = join(dependencies.homeDirectory ?? homedir(), 'Library');
+    // Xcode 16 and newer read UserData; older Xcode reads MobileDevice. Both copies work with either.
+    const xcodeProfileDirectories = [
+      join(libraryDirectory, 'Developer', 'Xcode', 'UserData', 'Provisioning Profiles'),
+      join(libraryDirectory, 'MobileDevice', 'Provisioning Profiles'),
+    ];
+
+    await Promise.all(
+      xcodeProfileDirectories.map(function installInXcodeDirectory(profilesDirectory) {
+        return installProfile(profilePath, uuid, profilesDirectory);
+      }),
+    );
 
     return { profileName, teamId };
   } finally {
