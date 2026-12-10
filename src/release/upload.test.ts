@@ -8,54 +8,96 @@ import type { AppleDocument, AppleReleaseClient } from '#src/apple/client';
 import { SECURITY_TOOL_PATH, type KeychainRunner } from '#src/keychain';
 import { planUpload, uploadApp } from '#src/release/upload';
 import type { CommandRunner } from '#src/command-runner';
+import type { DoctorCheck } from '#src/preflight/doctor';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 
-test('an Android-only upload and preview never check the configured iOS app', async function platformPreflight(t): Promise<void> {
-  const projectPath = await mkdtemp(join(tmpdir(), 'launch-platform-'));
-  t.after(function cleanProject() {
-    return rm(projectPath, { recursive: true, force: true });
-  });
-  await mkdir(join(projectPath, 'android'));
-  const app = { name: 'Demo', projectPath, version: '1.0.0' };
-  const android = { ...app, packageName: 'com.demo.app', track: 'internal', versionCode: 1 };
-  const settings: LaunchSettings = {
-    ...app,
-    android,
-    ios: { ...app, bundleId: 'com.demo.app', buildNumber: 1, scheme: 'Demo' },
-  };
-  const assertAndroidOnly = (selected: LaunchSettings) => {
-    assert.equal(selected.ios, undefined);
-    assert.deepEqual(selected.android, android);
-  };
-  const doctor = async (selected: LaunchSettings) => {
-    assertAndroidOnly(selected);
-    return [];
-  };
+for (const selectedPlatform of ['ios', 'android'] as const) {
+  test(`an upload and preview for ${selectedPlatform} never check the other configured app`, async function scopedPreflight(t): Promise<void> {
+    const projectPath = await mkdtemp(join(tmpdir(), 'launch-platform-'));
+    t.after(function cleanProject() {
+      return rm(projectPath, { recursive: true, force: true });
+    });
+    await mkdir(join(projectPath, 'ios'));
+    await mkdir(join(projectPath, 'android'));
+    const app = { name: 'Demo', projectPath, version: '1.0.0' };
+    const ios = { ...app, bundleId: 'com.demo.app', buildNumber: 1, scheme: 'Demo' };
+    const android = { ...app, packageName: 'com.demo.app', track: 'internal', versionCode: 1 };
+    const settings: LaunchSettings = { ...app, ios, android };
 
-  const plan = await planUpload(settings, ['android'], {
-    doctor,
-    liveReader: async (selected) => {
-      assertAndroidOnly(selected);
-      return { ios: null, android: null, androidTracks: null };
-    },
-    buildNumberReader: async (selected) => {
-      assertAndroidOnly(selected);
-      return { ios: null, android: 2 };
-    },
-  });
-  assert.ok(plan.steps.length > 0);
-  assert.ok(plan.steps.every(({ platform }) => platform == 'android'));
+    function assertOnlySelectedApp(checkedSettings: LaunchSettings): void {
+      const isIosSelected = selectedPlatform == 'ios';
 
-  await assert.rejects(
-    uploadApp({
-      settings,
-      platforms: ['android'],
-      dependencies: { doctor, confirmation: { confirm: async () => false } },
-    }),
-    { message: 'Cancelled.' },
-  );
-  assert.ok(settings.ios);
-});
+      if (isIosSelected) {
+        assert.deepEqual(checkedSettings.ios, ios);
+        assert.equal(checkedSettings.android, undefined);
+        return;
+      }
+
+      assert.equal(checkedSettings.ios, undefined);
+      assert.deepEqual(checkedSettings.android, android);
+    }
+
+    async function runScopedDoctor(checkedSettings: LaunchSettings): Promise<DoctorCheck[]> {
+      assertOnlySelectedApp(checkedSettings);
+      return [];
+    }
+
+    const plan = await planUpload(settings, [selectedPlatform], {
+      doctor: runScopedDoctor,
+      async liveReader(checkedSettings) {
+        assertOnlySelectedApp(checkedSettings);
+        return { ios: null, android: null, androidTracks: null };
+      },
+      async buildNumberReader(checkedSettings) {
+        assertOnlySelectedApp(checkedSettings);
+        return { ios: 2, android: 2 };
+      },
+    });
+    const isEveryStepForSelectedPlatform = plan.steps.every(function isSelectedPlatformStep(step) {
+      return step.platform == selectedPlatform;
+    });
+
+    assert.ok(plan.steps.length > 0);
+    assert.ok(isEveryStepForSelectedPlatform);
+
+    await assert.rejects(
+      uploadApp({
+        settings,
+        platforms: [selectedPlatform],
+        dependencies: {
+          doctor: runScopedDoctor,
+          confirmation: {
+            async confirm() {
+              return false;
+            },
+          },
+        },
+      }),
+      { message: 'Cancelled.' },
+    );
+    assert.deepEqual(settings, { ...app, ios, android });
+  });
+}
+
+for (const missingPlatform of ['ios', 'android'] as const) {
+  test(`an upload for ${missingPlatform} with no config block fails before preflight`, async function missingPlatformBlock(): Promise<void> {
+    const app = { name: 'Demo', projectPath: tmpdir(), version: '1.0.0' };
+    const settings: LaunchSettings = { ...app };
+
+    await assert.rejects(
+      uploadApp({
+        settings,
+        platforms: [missingPlatform],
+        dependencies: {
+          async doctor() {
+            assert.fail('Preflight ran for a platform with no config block.');
+          },
+        },
+      }),
+      { message: `launch.config.ts has no ${missingPlatform} block.` },
+    );
+  });
+}
 
 test('upload stamps the next App Store Connect build number and uploads to TestFlight without review', async function uploadIos(): Promise<void> {
   const projectPath = await mkdtemp(join(tmpdir(), 'launch-upload-'));

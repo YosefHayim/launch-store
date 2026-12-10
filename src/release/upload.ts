@@ -102,20 +102,26 @@ interface UploadedIosBuild {
   signing: SigningAssets;
 }
 
+/** Keeps only the chosen platforms, so preflight never checks an app the user did not pick. */
 function selectPlatformSettings(
   settings: LaunchSettings,
   platforms: readonly Platform[],
 ): LaunchSettings {
-  const selected = { ...settings };
+  const { ios: _iosApp, android: _androidApp, ...sharedSettings } = settings;
+  const selectedSettings: LaunchSettings = sharedSettings;
+  const isIosSelected = platforms.includes('ios');
 
-  if (!platforms.includes('ios')) {
-    delete selected.ios;
-  }
-  if (!platforms.includes('android')) {
-    delete selected.android;
+  if (isIosSelected) {
+    selectedSettings.ios = requireIosApp(settings);
   }
 
-  return selected;
+  const isAndroidSelected = platforms.includes('android');
+
+  if (isAndroidSelected) {
+    selectedSettings.android = requireAndroidApp(settings);
+  }
+
+  return selectedSettings;
 }
 
 /** A read-only preview: no builds, uploads, commits, submissions, or state writes. */
