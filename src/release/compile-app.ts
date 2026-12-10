@@ -159,9 +159,11 @@ async function runSignedGradleBundle(
 
   try {
     await writeFile(keystorePath, Buffer.from(uploadKeystore.keystore, 'base64'), { mode: 0o600 });
+    // Some /bin/sh implementations discard Gradle's dotted environment variables.
     await runner.run(
-      './gradlew',
+      'bash',
       [
+        './gradlew',
         'bundleRelease',
         `-Pandroid.injected.signing.store.file=${keystorePath}`,
         `-Pandroid.injected.signing.key.alias=${uploadKeystore.keyAlias}`,

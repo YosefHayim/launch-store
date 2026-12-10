@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { compileAndroid, compileIos, findAndroidMappingFile } from '#src/release/compile-app';
-import type { CommandRunner } from '#src/command-runner';
+import { childProcessRunner, type CommandRunner } from '#src/command-runner';
 import type { AndroidAppSettings, IosAppSettings } from '#src/settings/launch-settings';
 
 const signing = {
@@ -301,17 +301,27 @@ test('compileAndroid signs with the upload keystore and keeps its passwords off 
     'build.gradle',
     GROOVY_DEFAULT_CONFIG,
   );
-  const bundleFolder = join(projectPath, 'android', 'app', 'build', 'outputs', 'bundle', 'release');
+  const androidFolder = join(projectPath, 'android');
+  const bundleFolder = join(androidFolder, 'app', 'build', 'outputs', 'bundle', 'release');
+  // The real wrapper also uses /bin/sh and passes the environment on to another process.
+  await writeFile(
+    join(androidFolder, 'gradlew'),
+    '#!/bin/sh\nprintenv ORG_GRADLE_PROJECT_android.injected.signing.store.password ORG_GRADLE_PROJECT_android.injected.signing.key.password\n',
+    { mode: 0o755 },
+  );
   const gradleCalls: { commandArguments: readonly string[]; environment: NodeJS.ProcessEnv }[] = [];
   let keystorePath = '';
   let keystoreDuringBuild = '';
 
   const runner: CommandRunner = {
-    async run(_command, commandArguments, runSettings) {
+    async run(command, commandArguments, runSettings) {
+      const result = await childProcessRunner.run(command, commandArguments, runSettings);
+      assert.equal(result.stdout.trim(), 'store-password\nkey-password');
       gradleCalls.push({ commandArguments, environment: runSettings?.environment ?? {} });
-      // The keystore path follows the store.file property name.
-      keystorePath =
-        commandArguments[1]?.replace('-Pandroid.injected.signing.store.file=', '') ?? '';
+      const storeFile = '-Pandroid.injected.signing.store.file=';
+      const storeFileArgument = commandArguments.find((argument) => argument.startsWith(storeFile));
+      assert.ok(storeFileArgument);
+      keystorePath = storeFileArgument.slice(storeFile.length);
       keystoreDuringBuild = await readFile(keystorePath, 'utf8');
       await writeFile(join(bundleFolder, 'app-release.aab'), 'aab');
 
@@ -329,6 +339,7 @@ test('compileAndroid signs with the upload keystore and keeps its passwords off 
   const gradleCall = gradleCalls[0];
 
   assert.deepEqual(gradleCall?.commandArguments, [
+    './gradlew',
     'bundleRelease',
     `-Pandroid.injected.signing.store.file=${keystorePath}`,
     '-Pandroid.injected.signing.key.alias=upload',
