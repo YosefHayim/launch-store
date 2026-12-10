@@ -238,14 +238,18 @@ export async function createAppStoreProfile(
     ]);
     const uuid = parseProfileUuid(profileDump.stdout);
     const teamId = parseProfileTeamId(profileDump.stdout);
-    const profilesDirectory = join(
-      dependencies.homeDirectory ?? homedir(),
-      'Library',
-      'MobileDevice',
-      'Provisioning Profiles',
-    );
+    const libraryDirectory = join(dependencies.homeDirectory ?? homedir(), 'Library');
+    // Xcode 16 and newer read UserData; older Xcode reads MobileDevice. Both copies work with either.
+    const xcodeProfileDirectories = [
+      join(libraryDirectory, 'Developer', 'Xcode', 'UserData', 'Provisioning Profiles'),
+      join(libraryDirectory, 'MobileDevice', 'Provisioning Profiles'),
+    ];
 
-    await installProfile(profilePath, uuid, profilesDirectory);
+    await Promise.all(
+      xcodeProfileDirectories.map(function installInXcodeDirectory(profilesDirectory) {
+        return installProfile(profilePath, uuid, profilesDirectory);
+      }),
+    );
 
     return { profileName, teamId };
   } finally {

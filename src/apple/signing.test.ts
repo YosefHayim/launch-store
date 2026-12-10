@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -94,27 +94,19 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
     await getKeychainSecret(memoryKeychain.keychainRunner, 'ios:com.demo.app:identity'),
     Buffer.from('p12').toString('base64'),
   );
-  const installed = await stat(
-    join(
-      homeDirectory,
-      'Library',
-      'MobileDevice',
-      'Provisioning Profiles',
-      'UUID-1.mobileprovision',
-    ),
-  );
-  assert.equal(installed.isFile(), true);
-  assert.equal(
-    await readFile(
-      join(
-        homeDirectory,
-        'Library',
-        'MobileDevice',
-        'Provisioning Profiles',
-        'UUID-1.mobileprovision',
-      ),
+  // Xcode 16 and newer read UserData; older Xcode reads MobileDevice.
+  const xcodeProfileDirectories = [
+    join(homeDirectory, 'Library', 'Developer', 'Xcode', 'UserData', 'Provisioning Profiles'),
+    join(homeDirectory, 'Library', 'MobileDevice', 'Provisioning Profiles'),
+  ];
+
+  for (const profilesDirectory of xcodeProfileDirectories) {
+    // biome-ignore lint/performance/noAwaitInLoops: each folder is checked on its own for a clear failure.
+    const installedProfile = await readFile(
+      join(profilesDirectory, 'UUID-1.mobileprovision'),
       'utf8',
-    ),
-    'profile',
-  );
+    );
+
+    assert.equal(installedProfile, 'profile');
+  }
 });
