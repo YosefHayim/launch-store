@@ -302,16 +302,23 @@ test('compileAndroid signs with the upload keystore and keeps its passwords off 
     GROOVY_DEFAULT_CONFIG,
   );
   const bundleFolder = join(projectPath, 'android', 'app', 'build', 'outputs', 'bundle', 'release');
-  const gradleCalls: { commandArguments: readonly string[]; environment: NodeJS.ProcessEnv }[] = [];
+  const gradleCalls: {
+    command: string;
+    commandArguments: readonly string[];
+    environment: NodeJS.ProcessEnv;
+  }[] = [];
   let keystorePath = '';
   let keystoreDuringBuild = '';
 
   const runner: CommandRunner = {
-    async run(_command, commandArguments, runSettings) {
-      gradleCalls.push({ commandArguments, environment: runSettings?.environment ?? {} });
-      // The keystore path follows the store.file property name.
-      keystorePath =
-        commandArguments[1]?.replace('-Pandroid.injected.signing.store.file=', '') ?? '';
+    async run(command, commandArguments, runSettings) {
+      gradleCalls.push({ command, commandArguments, environment: runSettings?.environment ?? {} });
+      const storeFileFlag = '-Pandroid.injected.signing.store.file=';
+      const storeFileArgument = commandArguments.find(function isStoreFileArgument(argument) {
+        return argument.startsWith(storeFileFlag);
+      });
+      assert.ok(storeFileArgument);
+      keystorePath = storeFileArgument.slice(storeFileFlag.length);
       keystoreDuringBuild = await readFile(keystorePath, 'utf8');
       await writeFile(join(bundleFolder, 'app-release.aab'), 'aab');
 
@@ -328,7 +335,10 @@ test('compileAndroid signs with the upload keystore and keeps its passwords off 
 
   const gradleCall = gradleCalls[0];
 
+  // dash, the /bin/sh on Ubuntu, drops the dotted password variables that bash keeps.
+  assert.equal(gradleCall?.command, 'bash');
   assert.deepEqual(gradleCall?.commandArguments, [
+    './gradlew',
     'bundleRelease',
     `-Pandroid.injected.signing.store.file=${keystorePath}`,
     '-Pandroid.injected.signing.key.alias=upload',
