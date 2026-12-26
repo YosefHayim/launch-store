@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util';
 
 import { loadLaunchSettings } from '#src/settings/launch-settings';
 import type { Platform } from '#src/settings/launch-settings';
-import { releaseApp, type AppRelease } from '#src/release/release';
+import { releaseApp, type AppRelease, type ReleaseDependencies } from '#src/release/release';
 import { parsePlatformFlag } from '#src/cli/command-arguments';
 import { pickPlatforms } from '#src/cli/upload';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
@@ -14,6 +14,7 @@ export interface ReleaseCommandRequest {
   platform?: Platform | undefined;
   yes: boolean;
   isAgentReportRequested?: boolean;
+  dependencies?: ReleaseDependencies;
 }
 
 export function parseReleaseArguments(commandArguments: string[]) {
@@ -57,6 +58,7 @@ export async function runReleaseCommand(releaseCommand: ReleaseCommandRequest): 
         yes: releaseCommand.yes,
         confirmation: releaseCommand.ui,
       },
+      dependencies: releaseCommand.dependencies,
     });
 
     appReleases.push(appRelease);
