@@ -522,6 +522,52 @@ function requireWholeNumber(candidate: unknown, fieldName: string): number {
   return candidate;
 }
 
+const IOS_SETTINGS_IN_FILE_ORDER = [
+  'name',
+  'bundleId',
+  'version',
+  'buildNumber',
+  'scheme',
+  'projectPath',
+  'releaseType',
+  'submissionDetails',
+  'listing',
+  'screenshots',
+  'testers',
+  'inAppPurchases',
+  'subscriptionGroups',
+  'price',
+  'countries',
+  'accessibility',
+  'walletIds',
+  'euDistribution',
+  'appEvents',
+  'customProductPages',
+  'appClip',
+  'gameCenter',
+  'experiments',
+  'testflight',
+  'vendorNumber',
+] as const satisfies readonly (keyof IosAppSettings)[];
+
+const ANDROID_SETTINGS_IN_FILE_ORDER = [
+  'name',
+  'packageName',
+  'version',
+  'versionCode',
+  'track',
+  'projectPath',
+  'releaseNotes',
+  'rolloutFraction',
+  'listing',
+  'images',
+  'dataSafety',
+  'testers',
+  'oneTimeProducts',
+  'subscriptions',
+  'countries',
+] as const satisfies readonly (keyof AndroidAppSettings)[];
+
 export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
   const lines: string[] = [
     "import type { LaunchSettings } from 'launch-store';",
@@ -530,238 +576,35 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
     `  name: ${JSON.stringify(settings.name)},`,
     `  projectPath: ${JSON.stringify(settings.projectPath)},`,
   ];
-  const appVersionSource = settings.appVersionSource;
-  const hasAppVersionSource = appVersionSource != null;
+  const { appVersionSource, ios: iosApp, android: androidApp } = settings;
 
-  if (hasAppVersionSource) {
+  if (appVersionSource != null) {
     lines.push(`  appVersionSource: ${JSON.stringify(appVersionSource)},`);
   }
 
-  const iosApp = settings.ios;
-  const hasIosApp = iosApp != null;
+  if (iosApp != null) {
+    lines.push('  ios: {');
 
-  if (hasIosApp) {
-    lines.push(
-      '  ios: {',
-      `    name: ${JSON.stringify(iosApp.name)},`,
-      `    bundleId: ${JSON.stringify(iosApp.bundleId)},`,
-      `    version: ${JSON.stringify(iosApp.version)},`,
-      `    buildNumber: ${iosApp.buildNumber},`,
-      `    scheme: ${JSON.stringify(iosApp.scheme)},`,
-      `    projectPath: ${JSON.stringify(iosApp.projectPath)},`,
-    );
+    for (const settingName of IOS_SETTINGS_IN_FILE_ORDER) {
+      const setting = iosApp[settingName];
 
-    const releaseType = iosApp.releaseType;
-    const hasReleaseType = releaseType != null;
-
-    if (hasReleaseType) {
-      lines.push(`    releaseType: ${JSON.stringify(releaseType)},`);
-    }
-
-    const submissionDetails = iosApp.submissionDetails;
-    const hasSubmissionDetails = submissionDetails != null;
-
-    if (hasSubmissionDetails) {
-      lines.push(`    submissionDetails: ${JSON.stringify(submissionDetails)},`);
-    }
-
-    const iosStoreListing = iosApp.listing;
-    const hasIosStoreListing = iosStoreListing != null;
-
-    if (hasIosStoreListing) {
-      lines.push(`    listing: ${JSON.stringify(iosStoreListing)},`);
-    }
-
-    const iosScreenshots = iosApp.screenshots;
-    const hasIosScreenshots = iosScreenshots != null;
-
-    if (hasIosScreenshots) {
-      lines.push(`    screenshots: ${JSON.stringify(iosScreenshots)},`);
-    }
-
-    const iosBetaTesters = iosApp.testers;
-    const hasIosBetaTesters = iosBetaTesters != null;
-
-    if (hasIosBetaTesters) {
-      lines.push(`    testers: ${JSON.stringify(iosBetaTesters)},`);
-    }
-
-    const iosInAppPurchases = iosApp.inAppPurchases;
-    const hasIosInAppPurchases = iosInAppPurchases != null;
-
-    if (hasIosInAppPurchases) {
-      lines.push(`    inAppPurchases: ${JSON.stringify(iosInAppPurchases)},`);
-    }
-
-    const iosSubscriptionGroups = iosApp.subscriptionGroups;
-    const hasIosSubscriptionGroups = iosSubscriptionGroups != null;
-
-    if (hasIosSubscriptionGroups) {
-      lines.push(`    subscriptionGroups: ${JSON.stringify(iosSubscriptionGroups)},`);
-    }
-
-    const iosAppPrice = iosApp.price;
-    const hasIosAppPrice = iosAppPrice != null;
-
-    if (hasIosAppPrice) {
-      lines.push(`    price: ${JSON.stringify(iosAppPrice)},`);
-    }
-
-    const iosCountries = iosApp.countries;
-    const hasIosCountries = iosCountries != null;
-
-    if (hasIosCountries) {
-      lines.push(`    countries: ${JSON.stringify(iosCountries)},`);
-    }
-
-    const iosAccessibility = iosApp.accessibility;
-    const hasIosAccessibility = iosAccessibility != null;
-
-    if (hasIosAccessibility) {
-      lines.push(`    accessibility: ${JSON.stringify(iosAccessibility)},`);
-    }
-
-    const iosWalletIds = iosApp.walletIds;
-    const hasIosWalletIds = iosWalletIds != null;
-
-    if (hasIosWalletIds) {
-      lines.push(`    walletIds: ${JSON.stringify(iosWalletIds)},`);
-    }
-
-    const iosEuDistribution = iosApp.euDistribution;
-    const hasIosEuDistribution = iosEuDistribution != null;
-
-    if (hasIosEuDistribution) {
-      lines.push(`    euDistribution: ${JSON.stringify(iosEuDistribution)},`);
-    }
-
-    const iosAppEvents = iosApp.appEvents;
-    const hasIosAppEvents = iosAppEvents != null;
-
-    if (hasIosAppEvents) {
-      lines.push(`    appEvents: ${JSON.stringify(iosAppEvents)},`);
-    }
-
-    const iosCustomProductPages = iosApp.customProductPages;
-    const hasIosCustomProductPages = iosCustomProductPages != null;
-
-    if (hasIosCustomProductPages) {
-      lines.push(`    customProductPages: ${JSON.stringify(iosCustomProductPages)},`);
-    }
-
-    const iosAppClip = iosApp.appClip;
-    const hasIosAppClip = iosAppClip != null;
-
-    if (hasIosAppClip) {
-      lines.push(`    appClip: ${JSON.stringify(iosAppClip)},`);
-    }
-
-    const iosGameCenter = iosApp.gameCenter;
-    const hasIosGameCenter = iosGameCenter != null;
-
-    if (hasIosGameCenter) {
-      lines.push(`    gameCenter: ${JSON.stringify(iosGameCenter)},`);
-    }
-
-    const iosExperiments = iosApp.experiments;
-    const hasIosExperiments = iosExperiments != null;
-
-    if (hasIosExperiments) {
-      lines.push(`    experiments: ${JSON.stringify(iosExperiments)},`);
-    }
-
-    const iosTestFlight = iosApp.testflight;
-    const hasIosTestFlight = iosTestFlight != null;
-
-    if (hasIosTestFlight) {
-      lines.push(`    testflight: ${JSON.stringify(iosTestFlight)},`);
-    }
-
-    const iosVendorNumber = iosApp.vendorNumber;
-    const hasIosVendorNumber = iosVendorNumber != null;
-
-    if (hasIosVendorNumber) {
-      lines.push(`    vendorNumber: ${JSON.stringify(iosVendorNumber)},`);
+      if (setting != null) {
+        lines.push(`    ${settingName}: ${JSON.stringify(setting)},`);
+      }
     }
 
     lines.push('  },');
   }
 
-  const androidApp = settings.android;
-  const hasAndroidApp = androidApp != null;
+  if (androidApp != null) {
+    lines.push('  android: {');
 
-  if (hasAndroidApp) {
-    lines.push(
-      '  android: {',
-      `    name: ${JSON.stringify(androidApp.name)},`,
-      `    packageName: ${JSON.stringify(androidApp.packageName)},`,
-      `    version: ${JSON.stringify(androidApp.version)},`,
-      `    versionCode: ${androidApp.versionCode},`,
-      `    track: ${JSON.stringify(androidApp.track)},`,
-      `    projectPath: ${JSON.stringify(androidApp.projectPath)},`,
-    );
+    for (const settingName of ANDROID_SETTINGS_IN_FILE_ORDER) {
+      const setting = androidApp[settingName];
 
-    const releaseNotes = androidApp.releaseNotes;
-    const hasReleaseNotes = releaseNotes != null;
-
-    if (hasReleaseNotes) {
-      lines.push(`    releaseNotes: ${JSON.stringify(releaseNotes)},`);
-    }
-
-    const rolloutFraction = androidApp.rolloutFraction;
-    const hasRolloutFraction = rolloutFraction != null;
-
-    if (hasRolloutFraction) {
-      lines.push(`    rolloutFraction: ${rolloutFraction},`);
-    }
-
-    const androidStoreListing = androidApp.listing;
-    const hasAndroidStoreListing = androidStoreListing != null;
-
-    if (hasAndroidStoreListing) {
-      lines.push(`    listing: ${JSON.stringify(androidStoreListing)},`);
-    }
-
-    const androidStoreImages = androidApp.images;
-    const hasAndroidStoreImages = androidStoreImages != null;
-
-    if (hasAndroidStoreImages) {
-      lines.push(`    images: ${JSON.stringify(androidStoreImages)},`);
-    }
-
-    const androidDataSafety = androidApp.dataSafety;
-    const hasAndroidDataSafety = androidDataSafety != null;
-
-    if (hasAndroidDataSafety) {
-      lines.push(`    dataSafety: ${JSON.stringify(androidDataSafety)},`);
-    }
-
-    const androidTesters = androidApp.testers;
-    const hasAndroidTesters = androidTesters != null;
-
-    if (hasAndroidTesters) {
-      lines.push(`    testers: ${JSON.stringify(androidTesters)},`);
-    }
-
-    const androidOneTimeProducts = androidApp.oneTimeProducts;
-    const hasAndroidOneTimeProducts = androidOneTimeProducts != null;
-
-    if (hasAndroidOneTimeProducts) {
-      lines.push(`    oneTimeProducts: ${JSON.stringify(androidOneTimeProducts)},`);
-    }
-
-    const androidSubscriptions = androidApp.subscriptions;
-    const hasAndroidSubscriptions = androidSubscriptions != null;
-
-    if (hasAndroidSubscriptions) {
-      lines.push(`    subscriptions: ${JSON.stringify(androidSubscriptions)},`);
-    }
-
-    const androidCountries = androidApp.countries;
-    const hasAndroidCountries = androidCountries != null;
-
-    if (hasAndroidCountries) {
-      lines.push(`    countries: ${JSON.stringify(androidCountries)},`);
+      if (setting != null) {
+        lines.push(`    ${settingName}: ${JSON.stringify(setting)},`);
+      }
     }
 
     lines.push('  },');

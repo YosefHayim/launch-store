@@ -3,6 +3,7 @@
 
 import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 
 import { confirmChange } from '#src/confirm-change';
 import {
@@ -23,6 +24,23 @@ export interface AdoptCommandRequest {
   settings?: LaunchSettings;
   settingsPath?: string | undefined;
   dependencies?: LaunchPlanDependencies;
+}
+
+export function parseAdoptArguments(commandArguments: string[]) {
+  const { values: flags } = parseArgs({
+    args: commandArguments,
+    options: {
+      config: { type: 'string' },
+      yes: { type: 'boolean', short: 'y', default: false },
+      json: { type: 'boolean', default: false },
+    },
+  });
+
+  return {
+    settingsPath: flags.config,
+    yes: flags.yes,
+    isAgentReportRequested: flags.json,
+  };
 }
 
 export async function runAdoptCommand(request: AdoptCommandRequest): Promise<void> {

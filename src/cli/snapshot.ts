@@ -1,6 +1,8 @@
 // launch snapshot lists the store states launch sync saved, shows what restoring one
 // would change, and restores it after one confirmation.
 
+import { parseArgs } from 'node:util';
+
 import { loadLaunchSettings, type LaunchSettings } from '#src/settings/launch-settings';
 import {
   listStoreSnapshots,
@@ -16,6 +18,7 @@ import {
   storeSurfaces,
   type LaunchPlanDependencies,
 } from '#src/store-sync/store-sync';
+import { rejectExtraWords, usageError } from '#src/cli/command-arguments';
 import { listReportedPlans, printSurfacePlans } from '#src/cli/sync';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 
@@ -40,6 +43,47 @@ export interface SnapshotCommandRequest {
   settings?: LaunchSettings;
   settingsPath?: string | undefined;
   dependencies?: LaunchPlanDependencies;
+}
+
+export function parseSnapshotArguments(commandArguments: string[]) {
+  const { values: flags, positionals: words } = parseArgs({
+    args: commandArguments,
+    allowPositionals: true,
+    options: {
+      config: { type: 'string' },
+      yes: { type: 'boolean', short: 'y', default: false },
+      json: { type: 'boolean', default: false },
+    },
+  });
+
+  return {
+    snapshotTask: parseSnapshotTask(words),
+    settingsPath: flags.config,
+    yes: flags.yes,
+    isAgentReportRequested: flags.json,
+  };
+}
+
+function parseSnapshotTask(words: readonly string[]): SnapshotTask {
+  const [action, snapshotId] = words;
+
+  switch (action) {
+    case 'list':
+      rejectExtraWords(words, 1);
+
+      return { action };
+    case 'diff':
+    case 'restore':
+      rejectExtraWords(words, 2);
+
+      if (snapshotId == null) {
+        throw usageError(`snapshot ${action} needs a snapshot ID from launch snapshot list.`);
+      }
+
+      return { action, snapshotId };
+    default:
+      throw usageError('snapshot needs list, diff, or restore.');
+  }
 }
 
 export async function runSnapshotCommand(request: SnapshotCommandRequest): Promise<void> {

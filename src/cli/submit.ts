@@ -1,6 +1,9 @@
+import { parseArgs } from 'node:util';
+
 import { loadLaunchSettings } from '#src/settings/launch-settings';
 import type { Platform } from '#src/settings/launch-settings';
 import { submitApp, type AppSubmission, type SubmitDependencies } from '#src/release/submit';
+import { parsePlatformFlag, parseVersionCodeFlag } from '#src/cli/command-arguments';
 import { pickPlatforms } from '#src/cli/upload';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 
@@ -13,6 +16,29 @@ export interface SubmitCommandRequest {
   fromTrack?: string | undefined;
   yes: boolean;
   isAgentReportRequested?: boolean;
+}
+
+export function parseSubmitArguments(commandArguments: string[]) {
+  const { values: flags } = parseArgs({
+    args: commandArguments,
+    options: {
+      config: { type: 'string' },
+      platform: { type: 'string' },
+      'version-code': { type: 'string' },
+      'from-track': { type: 'string' },
+      yes: { type: 'boolean', short: 'y', default: false },
+      json: { type: 'boolean', default: false },
+    },
+  });
+
+  return {
+    settingsPath: flags.config,
+    platform: parsePlatformFlag(flags.platform),
+    versionCode: parseVersionCodeFlag(flags['version-code']),
+    fromTrack: flags['from-track'],
+    yes: flags.yes,
+    isAgentReportRequested: flags.json,
+  };
 }
 
 export async function runSubmitCommand(request: SubmitCommandRequest): Promise<void> {

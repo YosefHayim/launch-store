@@ -2,6 +2,8 @@
 // vendor number in launch.config.ts, or the daily Play crash and ANR rates of the
 // Android app. Read only.
 
+import { parseArgs } from 'node:util';
+
 import {
   getFinanceReport,
   getSalesReport,
@@ -16,6 +18,7 @@ import {
   type LaunchSettings,
 } from '#src/settings/launch-settings';
 import { createStoreAccess, type StoreAccess } from '#src/store-sync/store-surface';
+import { rejectExtraWords, usageError } from '#src/cli/command-arguments';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 
 export interface AppStoreReportTask {
@@ -38,6 +41,54 @@ export interface ReportsCommandRequest {
   settings?: LaunchSettings;
   settingsPath?: string | undefined;
   storeAccess?: StoreAccess;
+}
+
+export function parseReportsArguments(commandArguments: string[]) {
+  const { values: flags, positionals: words } = parseArgs({
+    args: commandArguments,
+    allowPositionals: true,
+    options: {
+      config: { type: 'string' },
+      json: { type: 'boolean', default: false },
+    },
+  });
+
+  return {
+    reportsTask: parseReportsTask(words),
+    settingsPath: flags.config,
+    isAgentReportRequested: flags.json,
+  };
+}
+
+function parseReportsTask(words: readonly string[]): ReportsTask {
+  const [action, reportDate] = words;
+
+  switch (action) {
+    case 'sales':
+      rejectExtraWords(words, 2);
+
+      if (reportDate == null) {
+        throw usageError(
+          'reports sales needs a day (YYYY-MM-DD), month (YYYY-MM), or year (YYYY).',
+        );
+      }
+
+      return { action, reportDate };
+    case 'finance':
+      rejectExtraWords(words, 2);
+
+      if (reportDate == null) {
+        throw usageError('reports finance needs an Apple fiscal month (YYYY-MM).');
+      }
+
+      return { action, reportDate };
+    case 'vitals':
+      rejectExtraWords(words, 1);
+
+      return { action };
+    default:
+      throw usageError('reports needs sales, finance, or vitals.');
+  }
 }
 
 export async function runReportsCommand(request: ReportsCommandRequest): Promise<void> {

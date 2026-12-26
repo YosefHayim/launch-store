@@ -1,6 +1,9 @@
+import { parseArgs } from 'node:util';
+
 import { loadLaunchSettings } from '#src/settings/launch-settings';
 import { planUpload, uploadApp } from '#src/release/upload';
 import type { LaunchSettings, Platform } from '#src/settings/launch-settings';
+import { parsePlatformFlag } from '#src/cli/command-arguments';
 import type { CliUi } from '#src/cli/ui';
 
 export interface UploadCommandRequest {
@@ -9,6 +12,25 @@ export interface UploadCommandRequest {
   platform?: Platform | undefined;
   yes: boolean;
   dryRun?: boolean;
+}
+
+export function parseUploadArguments(commandArguments: string[]) {
+  const { values: flags } = parseArgs({
+    args: commandArguments,
+    options: {
+      config: { type: 'string' },
+      platform: { type: 'string' },
+      'dry-run': { type: 'boolean', default: false },
+      yes: { type: 'boolean', short: 'y', default: false },
+    },
+  });
+
+  return {
+    settingsPath: flags.config,
+    platform: parsePlatformFlag(flags.platform),
+    dryRun: flags['dry-run'],
+    yes: flags.yes,
+  };
 }
 
 export async function runUploadCommand(request: UploadCommandRequest): Promise<void> {

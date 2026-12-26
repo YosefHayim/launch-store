@@ -1,6 +1,8 @@
 // launch testflight shows the beta review state of the build launch.config.ts names,
 // submits it to TestFlight after one confirmation, and reads what testers sent back.
 
+import { parseArgs } from 'node:util';
+
 import {
   getBetaCrashLog,
   getTestFlightStatus,
@@ -19,6 +21,7 @@ import {
   type LaunchSettings,
 } from '#src/settings/launch-settings';
 import { createStoreAccess, type StoreAccess } from '#src/store-sync/store-surface';
+import { rejectExtraWords, usageError } from '#src/cli/command-arguments';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 
 /** What launch testflight does: show status, submit the build, list feedback, or show a crash log. */
@@ -49,6 +52,50 @@ export interface TestFlightCommandRequest {
   settings?: LaunchSettings;
   settingsPath?: string | undefined;
   storeAccess?: StoreAccess;
+}
+
+export function parseTestFlightArguments(commandArguments: string[]) {
+  const { values: flags, positionals: words } = parseArgs({
+    args: commandArguments,
+    allowPositionals: true,
+    options: {
+      config: { type: 'string' },
+      yes: { type: 'boolean', short: 'y', default: false },
+      json: { type: 'boolean', default: false },
+    },
+  });
+
+  return {
+    testflightTask: parseTestFlightTask(words),
+    settingsPath: flags.config,
+    yes: flags.yes,
+    isAgentReportRequested: flags.json,
+  };
+}
+
+function parseTestFlightTask(words: readonly string[]): TestFlightTask {
+  const [action, feedbackId] = words;
+
+  switch (action) {
+    case 'status':
+    case 'submit':
+    case 'feedback':
+      rejectExtraWords(words, 1);
+
+      return { action };
+    case 'crash-log':
+      rejectExtraWords(words, 2);
+
+      if (feedbackId == null) {
+        throw usageError(
+          'testflight crash-log needs a feedback ID from launch testflight feedback.',
+        );
+      }
+
+      return { action, feedbackId };
+    default:
+      throw usageError('testflight needs status, submit, feedback, or crash-log.');
+  }
 }
 
 export async function runTestFlightCommand(request: TestFlightCommandRequest): Promise<void> {

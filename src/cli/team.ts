@@ -1,6 +1,8 @@
 // launch team lists who can reach the app in App Store Connect: team members with
 // their roles, and the sandbox Apple Accounts that test in-app purchases. Read only.
 
+import { parseArgs } from 'node:util';
+
 import {
   listSandboxTesters,
   listTeamMembers,
@@ -8,6 +10,7 @@ import {
   type TeamMember,
 } from '#src/apple/team-accounts';
 import { createStoreAccess, type StoreAccess } from '#src/store-sync/store-surface';
+import { rejectExtraWords, usageError } from '#src/cli/command-arguments';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 
 export interface TeamTask {
@@ -20,6 +23,31 @@ export interface TeamCommandRequest {
   teamTask: TeamTask;
   isAgentReportRequested?: boolean;
   storeAccess?: StoreAccess;
+}
+
+export function parseTeamArguments(commandArguments: string[]) {
+  const { values: flags, positionals: words } = parseArgs({
+    args: commandArguments,
+    allowPositionals: true,
+    options: {
+      json: { type: 'boolean', default: false },
+    },
+  });
+  const teamTask = parseTeamTask(words[0]);
+
+  rejectExtraWords(words, 1);
+
+  return { teamTask, isAgentReportRequested: flags.json };
+}
+
+function parseTeamTask(action: string | undefined): TeamTask {
+  switch (action) {
+    case 'users':
+    case 'sandbox-testers':
+      return { action };
+    default:
+      throw usageError('team needs users or sandbox-testers.');
+  }
 }
 
 export async function runTeamCommand(request: TeamCommandRequest): Promise<void> {
