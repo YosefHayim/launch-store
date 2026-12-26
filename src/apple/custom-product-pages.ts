@@ -523,10 +523,7 @@ async function saveVersionLocalization({
   const { promotionalText: promotionalMessage, liveLocalization } = localizationWrite;
 
   if (liveLocalization != null) {
-    const isPromotionalMessageChanged =
-      promotionalMessage != pickAttribute(liveLocalization, 'promotionalText');
-
-    if (isPromotionalMessageChanged) {
+    if (promotionalMessage != pickAttribute(liveLocalization, 'promotionalText')) {
       await client.request('PATCH', `/appCustomProductPageLocalizations/${liveLocalization.id}`, {
         data: {
           type: 'appCustomProductPageLocalizations',

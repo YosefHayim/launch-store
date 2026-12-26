@@ -262,9 +262,8 @@ async function changeSavedSettings(
   }
 
   const settings: LaunchSettings = { ...savedSettings };
-  const isProjectPicked = pickedParts.includes('project');
 
-  if (isProjectPicked) {
+  if (pickedParts.includes('project')) {
     settings.projectPath = await ui.askQuestion(
       'Project root (the folder with app.json)',
       savedSettings.projectPath,
@@ -283,9 +282,7 @@ async function changeSavedSettings(
     });
   }
 
-  const isIosAdded = pickedParts.includes('addIos');
-
-  if (isIosAdded) {
+  if (pickedParts.includes('addIos')) {
     settings.ios = await createIosApp(session, settings, expoApp);
   }
 
@@ -300,9 +297,7 @@ async function changeSavedSettings(
     });
   }
 
-  const isAndroidAdded = pickedParts.includes('addAndroid');
-
-  if (isAndroidAdded) {
+  if (pickedParts.includes('addAndroid')) {
     settings.android = await createAndroidApp(session, settings, expoApp);
   }
 
@@ -410,15 +405,12 @@ interface IosAppChange {
 async function changeIosApp(session: InitSession, change: IosAppChange): Promise<IosAppSettings> {
   let iosApp = change.iosApp;
   let appleCredentials: AppleCredentials | null = null;
-  const isAppleKeyPicked = change.pickedParts.includes('appleKey');
 
-  if (isAppleKeyPicked) {
+  if (change.pickedParts.includes('appleKey')) {
     appleCredentials = await askAppleKey(session, 'replace');
   }
 
-  const isIosAppPicked = change.pickedParts.includes('iosApp');
-
-  if (isIosAppPicked) {
+  if (change.pickedParts.includes('iosApp')) {
     if (appleCredentials == null) {
       appleCredentials = await findSavedAppleKey(session);
     }
@@ -433,9 +425,7 @@ async function changeIosApp(session: InitSession, change: IosAppChange): Promise
     iosApp = { ...iosApp, bundleId };
   }
 
-  const isIosReleasePicked = change.pickedParts.includes('iosRelease');
-
-  if (isIosReleasePicked) {
+  if (change.pickedParts.includes('iosRelease')) {
     iosApp = await askIosRelease(session.ui, iosApp);
   }
 
@@ -455,9 +445,8 @@ async function changeAndroidApp(
 ): Promise<AndroidAppSettings> {
   let androidApp = change.androidApp;
   const savedPackageName = androidApp.packageName;
-  const isAndroidAppPicked = change.pickedParts.includes('androidApp');
 
-  if (isAndroidAppPicked) {
+  if (change.pickedParts.includes('androidApp')) {
     const packageName = await askPackageName(session.ui, {
       appName: androidApp.name,
       savedPackageName,
@@ -468,15 +457,11 @@ async function changeAndroidApp(
     androidApp = { ...androidApp, packageName };
   }
 
-  const isAndroidReleasePicked = change.pickedParts.includes('androidRelease');
-
-  if (isAndroidReleasePicked) {
+  if (change.pickedParts.includes('androidRelease')) {
     androidApp = await askAndroidRelease(session.ui, androidApp);
   }
 
-  const isPlayKeyPicked = change.pickedParts.includes('playKey');
-
-  if (isPlayKeyPicked) {
+  if (change.pickedParts.includes('playKey')) {
     await askPlayKey(session, androidApp.packageName, 'replace');
 
     return androidApp;

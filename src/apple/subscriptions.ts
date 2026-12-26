@@ -1096,9 +1096,7 @@ async function listChangedEqualPrices(
   subscriptionId: string,
   subscriptionUpsert: SubscriptionUpsert,
 ): Promise<EqualPricePoint[]> {
-  const isPriceChanged = hasFieldChange(subscriptionUpsert, 'price');
-
-  if (!isPriceChanged) {
+  if (!hasFieldChange(subscriptionUpsert, 'price')) {
     return [];
   }
 
@@ -1123,9 +1121,7 @@ async function listNewOfferPrices(
   subscriptionId: string,
   subscriptionUpsert: SubscriptionUpsert,
 ): Promise<EqualPricePoint[]> {
-  const isOfferNew = hasFieldChange(subscriptionUpsert, 'introductoryOffer');
-
-  if (!isOfferNew) {
+  if (!hasFieldChange(subscriptionUpsert, 'introductoryOffer')) {
     return [];
   }
 
