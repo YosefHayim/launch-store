@@ -128,6 +128,13 @@ test('upload stamps the next App Store Connect build number and uploads to TestF
       requestedPaths.push(path);
 
       const isUploadedBuildLookup = path.includes('filter[version]=42');
+      const isUploadStateRead = requestedPaths.some(function readsUploadState(requestedPath) {
+        return requestedPath.startsWith('/buildUploads/upload-1?');
+      });
+
+      if (isUploadedBuildLookup && !isUploadStateRead) {
+        return { data: [] };
+      }
 
       if (isUploadedBuildLookup) {
         return {
@@ -233,7 +240,8 @@ test('upload stamps the next App Store Connect build number and uploads to TestF
         fetchImpl: async function fakeFetch(): Promise<Response> {
           return new Response(null, { status: 200 });
         },
-        pollAttempts: 1,
+        pollAttempts: 2,
+        async sleep() {},
       },
     },
   });
