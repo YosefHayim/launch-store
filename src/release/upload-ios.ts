@@ -55,7 +55,7 @@ export async function uploadIos({
   });
   const ipaPath = await compileIos({ app, buildNumber, signing, runner });
 
-  await uploadIpa(
+  const buildUploadId = await uploadIpa(
     client,
     {
       appId: appleApp.id,
@@ -72,6 +72,7 @@ export async function uploadIos({
     appId: appleApp.id,
     version: app.version,
     buildNumber,
+    buildUploadId,
     dependencies: dependencies.upload,
   });
 

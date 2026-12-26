@@ -83,7 +83,7 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
     return new Response(null, { status: 200 });
   }
 
-  await uploadIpa(
+  const buildUploadId = await uploadIpa(
     client,
     {
       appId: 'app-1',
@@ -96,6 +96,7 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
   );
   const committedAttributes = readCommittedAttributes(commitDocument);
 
+  assert.equal(buildUploadId, 'build-upload');
   assert.equal(uploaded.length, 2);
   uploaded.sort(function byPart(left, right) {
     return left.part.localeCompare(right.part);
@@ -115,34 +116,185 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
   );
 });
 
-test('waitForBuild polls until the build is valid', async function wait(): Promise<void> {
-  let findCalls = 0;
-  const client: AppleRequestClient = {
-    async request(): Promise<AppleDocument> {
-      findCalls += 1;
+const processingUpload: AppleDocument = {
+  data: { id: 'upload-1', attributes: { state: { state: 'PROCESSING' } } },
+};
 
-      const isFirstPoll = findCalls == 1;
+/** An App Store Connect whose build is ready after the given number of checks. */
+function createProcessingStore(
+  checksUntilReady: number,
+  buildUpload: AppleDocument,
+): AppleRequestClient {
+  let buildChecks = 0;
 
-      if (isFirstPoll) {
-        return { data: [{ id: 'build-1', attributes: { processingState: 'PROCESSING' } }] };
+  return {
+    async request(_method: string, path: string): Promise<AppleDocument> {
+      if (path.startsWith('/buildUploads/upload-1?')) {
+        return buildUpload;
       }
 
-      return { data: [{ id: 'build-2', attributes: { processingState: 'VALID' } }] };
+      buildChecks += 1;
+
+      if (buildChecks < checksUntilReady) {
+        return { data: [] };
+      }
+
+      return { data: [{ id: 'build-1', attributes: { processingState: 'VALID' } }] };
     },
   };
-  const build = await waitForBuild({
+}
+
+async function waitForUploadedBuild(client: AppleRequestClient, waits: number[]) {
+  return waitForBuild({
     client,
     appId: 'app-1',
     version: '1.0.0',
     buildNumber: 1,
+    buildUploadId: 'upload-1',
     dependencies: {
-      sleep: async function noSleep(): Promise<void> {},
+      async sleep(milliseconds) {
+        waits.push(milliseconds);
+      },
     },
   });
+}
 
-  assert.equal(build.id, 'build-2');
-  assert.equal(findCalls, 2);
+test('an uploaded build is waited for until Apple has processed it', async function waitUntilReady(): Promise<void> {
+  const waits: number[] = [];
+  const build = await waitForUploadedBuild(createProcessingStore(3, processingUpload), waits);
+
+  assert.equal(build.id, 'build-1');
+  assert.equal(waits.length, 2);
 });
+
+test('a build Apple still processes after 30 minutes ends the wait', async function stopWaiting(): Promise<void> {
+  const waits: number[] = [];
+  const neverReadyStore = createProcessingStore(Number.POSITIVE_INFINITY, processingUpload);
+
+  await assert.rejects(waitForUploadedBuild(neverReadyStore, waits), {
+    message:
+      'The build is uploaded, but Apple is still processing it. Look in App Store Connect before you upload again.',
+  });
+
+  const waitedMilliseconds = waits.reduce(function addWait(total, wait) {
+    return total + wait;
+  }, 0);
+
+  assert.equal(waitedMilliseconds, 30 * 60 * 1000);
+});
+
+/** An App Store Connect that cannot be reached for the given number of checks, then has the build. */
+function createUnreachableStore(unreachableChecks: number): AppleRequestClient {
+  let checks = 0;
+
+  return {
+    async request(): Promise<AppleDocument> {
+      checks += 1;
+
+      if (checks <= unreachableChecks) {
+        throw new Error('fetch failed');
+      }
+
+      return { data: [{ id: 'build-1', attributes: { processingState: 'VALID' } }] };
+    },
+  };
+}
+
+test('a short connection problem does not end the wait', async function reconnect(): Promise<void> {
+  const build = await waitForUploadedBuild(createUnreachableStore(4), []);
+
+  assert.equal(build.id, 'build-1');
+});
+
+test('a lasting connection problem ends the wait and says the build is uploaded', async function unreachable(): Promise<void> {
+  const waits: number[] = [];
+
+  await assert.rejects(waitForUploadedBuild(createUnreachableStore(5), waits), {
+    message:
+      'The build is uploaded, but launch cannot check it. Look in App Store Connect before you upload again. fetch failed',
+  });
+  assert.equal(waits.length, 4);
+});
+
+test('connection problems far apart do not add up', async function separateProblems(): Promise<void> {
+  let checks = 0;
+  const unsteadyStore: AppleRequestClient = {
+    async request(_method: string, path: string): Promise<AppleDocument> {
+      if (path.startsWith('/buildUploads/upload-1?')) {
+        return processingUpload;
+      }
+
+      checks += 1;
+
+      if (checks == 20) {
+        return { data: [{ id: 'build-1', attributes: { processingState: 'VALID' } }] };
+      }
+
+      if (checks % 2 == 0) {
+        throw new Error('fetch failed');
+      }
+
+      return { data: [] };
+    },
+  };
+  const build = await waitForUploadedBuild(unsteadyStore, []);
+
+  assert.equal(build.id, 'build-1');
+});
+
+test('an upload Apple rejects stops the wait and shows every reason', async function showReasons(): Promise<void> {
+  const waits: number[] = [];
+  const rejectedUpload: AppleDocument = {
+    data: {
+      id: 'upload-1',
+      attributes: {
+        state: {
+          state: 'FAILED',
+          errors: [
+            { code: '90683', description: 'Missing purpose string in Info.plist.' },
+            { code: '90704' },
+          ],
+        },
+      },
+    },
+  };
+  const rejectingStore = createProcessingStore(Number.POSITIVE_INFINITY, rejectedUpload);
+
+  await assert.rejects(waitForUploadedBuild(rejectingStore, waits), {
+    message: 'App Store Connect rejected the build: Missing purpose string in Info.plist. 90704',
+  });
+  assert.deepEqual(waits, []);
+});
+
+test('an upload Apple rejects without a reason points to App Store Connect', async function missingReason(): Promise<void> {
+  const rejectedUpload: AppleDocument = {
+    data: { id: 'upload-1', attributes: { state: { state: 'FAILED' } } },
+  };
+  const rejectingStore = createProcessingStore(Number.POSITIVE_INFINITY, rejectedUpload);
+
+  await assert.rejects(waitForUploadedBuild(rejectingStore, []), {
+    message:
+      'App Store Connect rejected the build. Apple gave no reason; look in App Store Connect.',
+  });
+});
+
+for (const processingState of ['FAILED', 'INVALID']) {
+  test(`an accepted upload whose build ends as ${processingState} stops the wait`, async function buildFailed(): Promise<void> {
+    const uploadWithFailedBuild: AppleDocument = {
+      data: {
+        id: 'upload-1',
+        attributes: { state: { state: 'COMPLETE' } },
+        relationships: { build: { data: { type: 'builds', id: 'build-1' } } },
+      },
+      included: [{ type: 'builds', id: 'build-1', attributes: { processingState } }],
+    };
+    const failingStore = createProcessingStore(Number.POSITIVE_INFINITY, uploadWithFailedBuild);
+
+    await assert.rejects(waitForUploadedBuild(failingStore, []), {
+      message: `App Store Connect could not process the build (${processingState}).`,
+    });
+  });
+}
 
 function readUploadPart(uploadPart: RequestInit['body']): Buffer {
   const hasNoUploadPart = uploadPart == null;

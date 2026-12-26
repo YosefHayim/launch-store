@@ -63,7 +63,7 @@ The dry run shows the plan and the next build numbers without changing anything.
 | `launch status` | Show the last upload. `--live` reads live store state, `--readiness` lists the manual steps left. |
 | `launch rollout status\|hold\|resume\|schedule\|complete` | Read, pause, resume, start, or finish an Apple phased release or a Play staged rollout. |
 
-On iOS, `upload` creates the bundle ID, signing certificate, and App Store profile when they are missing, then builds, exports, uploads, and waits for processing. `submit` creates or attaches the version, sets the release timing, and submits for review. iOS versions release on their own after approval unless `ios.releaseType` is `'manual'`.
+On iOS, `upload` creates the bundle ID, signing certificate, and App Store profile when they are missing, then builds, exports, uploads, and waits about 30 minutes at most for Apple to process the build. If Apple rejects the build, `upload` stops and shows the reason. `submit` creates or attaches the version, sets the release timing, and submits for review. iOS versions release on their own after approval unless `ios.releaseType` is `'manual'`.
 
 On Android, `upload` opens a Play edit, uploads the AAB to the internal track, uploads the R8 `mapping.txt` when the build made one (so Play crash reports are readable), checks the edit, and commits it. Release notes, staged rollout, and the "error if changes are already in review" commit are set in `launch.config.ts`.
 
