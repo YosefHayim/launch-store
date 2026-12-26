@@ -32,6 +32,13 @@ test('the store status shows the configured version, not the first one Apple lis
   assert.equal(storeStatus.appStoreState, 'READY_FOR_SALE');
 });
 
+test('the store status shows the first listed version when the configured one is not in the store', async function unknownVersion(): Promise<void> {
+  const client = createStoreWithVersions([newerVersion, liveVersion]);
+  const storeStatus = await getStoreStatus(client, 'app-1', '9.9.9');
+
+  assert.equal(storeStatus.version, '1.3.0');
+});
+
 test('the store status of an app with no version yet is empty', async function noVersion(): Promise<void> {
   const client = createStoreWithVersions([]);
   const storeStatus = await getStoreStatus(client, 'app-1', '1.2.0');
