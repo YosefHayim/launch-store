@@ -2,7 +2,10 @@
 // processed build for App Store review; Android promotes the internal-track bundle to the
 // configured track, where Google reviews it.
 
-import { createAppleClient, type AppleReleaseClient } from '#src/apple/client';
+import { findApp } from '#src/apple/apps';
+import { findEditableVersion, ensureVersion } from '#src/apple/app-versions';
+import { submitForReview } from '#src/apple/review-submission';
+import { createAppleClient, type AppleRequestClient } from '#src/apple/client';
 import { pickAttribute } from '#src/apple/documents';
 import type { AppleCredentials } from '#src/apple/token';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
@@ -26,7 +29,7 @@ export interface AppSubmission {
 
 export interface SubmitDependencies {
   appleCredentials?: AppleCredentials;
-  appleClient?: AppleReleaseClient;
+  appleClient?: AppleRequestClient;
   loadServiceAccountKey?: (packageName: string) => Promise<string>;
   createPlayEditClient?: (serviceAccountKey: string) => PlayEditClient;
   /**
@@ -71,8 +74,8 @@ async function submitIos(
   const app = requireIosApp(settings);
   const client =
     dependencies.appleClient ?? (await createAppleClient(dependencies.appleCredentials));
-  const appleApp = await client.findApp(app.bundleId);
-  const editableVersion = await client.findEditableVersion(appleApp.id, app.version);
+  const appleApp = await findApp(client, app.bundleId);
+  const editableVersion = await findEditableVersion(client, appleApp.id, app.version);
   const isWaitingForDeveloperRelease =
     editableVersion != null &&
     pickAttribute(editableVersion, 'versionString') == app.version &&
@@ -94,8 +97,14 @@ async function submitIos(
     `Submit ${app.name} ${build.label} for App Store review (release ${releaseType})?`,
   );
 
-  const versionId = await client.ensureVersion(appleApp.id, app.version, build.id, releaseType);
-  const reviewSubmissionId = await client.submitForReview(appleApp.id, versionId);
+  const versionId = await ensureVersion({
+    client,
+    appId: appleApp.id,
+    versionString: app.version,
+    buildId: build.id,
+    releaseType,
+  });
+  const reviewSubmissionId = await submitForReview(client, appleApp.id, versionId);
 
   return {
     platform: 'ios',

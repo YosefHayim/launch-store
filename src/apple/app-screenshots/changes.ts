@@ -1,4 +1,4 @@
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import type { AppleResource } from '#src/apple/documents';
 import { listImageGroupChanges } from '#src/store-sync/store-images';
 import type { StoreChange } from '#src/store-sync/store-surface';
@@ -9,7 +9,7 @@ import {
 } from '#src/apple/app-screenshots/live-state';
 
 export async function listScreenshotChanges(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   plannedGroups: readonly PlannedScreenshotGroup[],
   versionLocalizations: Map<string, AppleResource>,
 ): Promise<StoreChange[]> {

@@ -1,4 +1,4 @@
-import { APPLE_API_V2, type AppleReleaseClient } from '#src/apple/client';
+import { APPLE_API_V2, type AppleRequestClient } from '#src/apple/client';
 import { pickCreatedResource } from '#src/apple/documents';
 import type { InAppPurchaseUpsert } from '#src/apple/in-app-purchases/changes';
 import { findChangedPricePointId } from '#src/apple/in-app-purchases/prices';
@@ -9,7 +9,7 @@ import type { InAppPurchaseLocalization } from '#src/apple/in-app-purchases/sett
 const NEW_PRICE_LOCAL_ID = '${basePrice}';
 
 export async function saveInAppPurchase(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
   productUpsert: InAppPurchaseUpsert,
 ): Promise<void> {
@@ -61,7 +61,7 @@ export async function saveInAppPurchase(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v2-inapppurchases */
 async function getInAppPurchaseIdToEdit(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
   productUpsert: InAppPurchaseUpsert,
 ): Promise<string> {
@@ -87,7 +87,7 @@ async function getInAppPurchaseIdToEdit(
 }
 
 interface SaveLocalizationOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   inAppPurchaseId: string;
   locale: string;
   liveLocalization: LiveLocalization | null;
@@ -133,7 +133,7 @@ async function saveLocalization({
 }
 
 interface SetBasePriceOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   inAppPurchaseId: string;
   territory: string;
   pricePointId: string;

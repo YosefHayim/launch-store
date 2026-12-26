@@ -10,21 +10,19 @@ import {
   pickListedAttribute,
   pickRelationshipId,
 } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import type { ReviewReply, StoreReview } from '#src/store-review';
 import { pickFields } from '#src/unknown-fields';
 
 /** The most reviews one list call returns is 200; 100 keeps the reply small. */
 const APPLE_REVIEWS_PAGE_SIZE = 100;
 
-type AppleReviewsClient = Pick<AppleReleaseClient, 'request'>;
-
 /**
  * One page of the newest reviews with their replies.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-customerreviews
  */
 export async function listAppleReviews(
-  client: AppleReviewsClient,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<StoreReview[]> {
   const reviewsDocument = await client.request(
@@ -39,7 +37,7 @@ export async function listAppleReviews(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-customerreviews-_id_ */
 export async function getAppleReview(
-  client: AppleReviewsClient,
+  client: AppleRequestClient,
   reviewId: string,
 ): Promise<StoreReview> {
   const reviewDocument = await client.request(
@@ -60,7 +58,7 @@ export async function getAppleReview(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-customerreviewresponses
  */
 export async function replyToAppleReview(
-  client: AppleReviewsClient,
+  client: AppleRequestClient,
   reviewId: string,
   replyComment: string,
 ): Promise<ReviewReply> {

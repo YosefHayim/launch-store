@@ -8,7 +8,7 @@ import {
   pickSingleResource,
   type AppleResource,
 } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import { getFileHash } from '#src/store-sync/store-images';
 import type { AppleUploadAccess } from '#src/store-sync/store-surface';
 import { pickFields, pickString } from '#src/unknown-fields';
@@ -52,7 +52,7 @@ export interface PlacedScreenshot {
 
 /** What uploading to the app's asset library needs. */
 export interface AssetLibraryUpload {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   assetLibraryId: string;
   appleUploads: AppleUploadAccess;
 }
@@ -83,7 +83,7 @@ export function listPlannedScreenshotGroups(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversionlocalizations-_id_-placements */
 export async function listPlacedScreenshots(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   localizationId: string,
   placementGroup: string,
 ): Promise<PlacedScreenshot[]> {
@@ -122,7 +122,7 @@ export async function listPlacedScreenshots(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-assetlibrary */
 export async function getAssetLibraryId(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<string> {
   const assetLibraryDocument = await client.request('GET', `/apps/${appId}/assetLibrary`);

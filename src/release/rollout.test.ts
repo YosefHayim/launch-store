@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { AppleDocument, AppleResource } from '#src/apple/documents';
-import type { AppleLiveStatus, ApplePhasedRelease, AppleReleaseClient } from '#src/apple/client';
+import { createDemoAppStore } from '#src/apple/apple-api.fake';
+import type { AppleDocument } from '#src/apple/documents';
+import type { AppleRequestClient } from '#src/apple/client';
 import type { PlayEditClient, PlayRelease } from '#src/google-play/client';
 import { changeRollout } from '#src/release/rollout';
 import type { LaunchSettings } from '#src/settings/launch-settings';
@@ -28,24 +29,33 @@ const settings: LaunchSettings = {
   },
 };
 
-test('changeRollout schedules an Apple phased release once', async function scheduleIos(): Promise<void> {
-  let existing: ApplePhasedRelease | null = null;
-  const calls: string[] = [];
-  const client = appleClient(existing, calls);
-  const dependencies = {
-    appleClient: {
-      ...client,
-      async getPhasedRelease() {
-        return existing;
-      },
-      async createPhasedRelease() {
-        calls.push('start');
-        existing = { id: 'phased-1', state: 'INACTIVE' };
+interface SentChange {
+  method: string;
+  path: string;
+  document: unknown;
+}
 
-        return existing;
+const activePhasedRelease: AppleDocument = {
+  data: { id: 'phased-1', attributes: { phasedReleaseState: 'ACTIVE' } },
+};
+
+function createStateChange(phasedReleaseState: string): SentChange {
+  return {
+    method: 'PATCH',
+    path: '/appStoreVersionPhasedReleases/phased-1',
+    document: {
+      data: {
+        id: 'phased-1',
+        type: 'appStoreVersionPhasedReleases',
+        attributes: { phasedReleaseState },
       },
     },
   };
+}
+
+test('changeRollout schedules an Apple phased release once', async function scheduleIos(): Promise<void> {
+  const sentChanges: SentChange[] = [];
+  const dependencies = { appleClient: createPhasedReleaseStore({ data: null }, sentChanges) };
   const first = await changeRollout({
     settings,
     action: 'schedule',
@@ -63,12 +73,26 @@ test('changeRollout schedules an Apple phased release once', async function sche
   assert.ok(first.detail.includes('INACTIVE'));
   assert.equal(second.changed, false);
   assert.ok(second.detail.includes('already scheduled'));
-  assert.deepEqual(calls, ['start']);
+  assert.deepEqual(sentChanges, [
+    {
+      method: 'POST',
+      path: '/appStoreVersionPhasedReleases',
+      document: {
+        data: {
+          type: 'appStoreVersionPhasedReleases',
+          attributes: { phasedReleaseState: 'INACTIVE' },
+          relationships: {
+            appStoreVersion: { data: { type: 'appStoreVersions', id: 'version-1' } },
+          },
+        },
+      },
+    },
+  ]);
 });
 
 test('changeRollout pauses an active Apple phased release', async function holdIos(): Promise<void> {
-  const calls: string[] = [];
-  const client = appleClient({ id: 'phased-1', state: 'ACTIVE' }, calls);
+  const sentChanges: SentChange[] = [];
+  const client = createPhasedReleaseStore(activePhasedRelease, sentChanges);
   const change = await changeRollout({
     settings,
     action: 'hold',
@@ -78,12 +102,12 @@ test('changeRollout pauses an active Apple phased release', async function holdI
 
   assert.equal(change.changed, true);
   assert.deepEqual(change.manualBlockers, []);
-  assert.deepEqual(calls, ['pause:PAUSED']);
+  assert.deepEqual(sentChanges, [createStateChange('PAUSED')]);
 });
 
 test('changeRollout completes an Apple phased release', async function completeIos(): Promise<void> {
-  const calls: string[] = [];
-  const client = appleClient({ id: 'phased-1', state: 'ACTIVE' }, calls);
+  const sentChanges: SentChange[] = [];
+  const client = createPhasedReleaseStore(activePhasedRelease, sentChanges);
   const change = await changeRollout({
     settings,
     action: 'complete',
@@ -92,7 +116,7 @@ test('changeRollout completes an Apple phased release', async function completeI
   });
 
   assert.equal(change.changed, true);
-  assert.deepEqual(calls, ['pause:COMPLETE']);
+  assert.deepEqual(sentChanges, [createStateChange('COMPLETE')]);
 });
 
 test('changeRollout completes the staged Play release without a user fraction', async function completeAndroid(): Promise<void> {
@@ -230,61 +254,28 @@ test('changeRollout halts the active Play release', async function holdAndroid()
   assert.ok(change.detail.includes('production: halted 12'));
 });
 
-function appleClient(phased: ApplePhasedRelease | null, calls: string[]): AppleReleaseClient {
-  const app: AppleResource = { id: 'app-1', attributes: {} };
-  const version: AppleResource = { id: 'version-1', attributes: { versionString: '1.2.0' } };
-  const storeStatus: AppleLiveStatus = {
-    appId: 'app-1',
-    version: '1.2.0',
-    appStoreState: null,
-    releaseType: null,
-    buildNumber: null,
-    buildProcessingState: null,
-    reviewState: null,
-    phasedReleaseState: phased?.state ?? null,
-  };
+function createPhasedReleaseStore(
+  startingRelease: AppleDocument,
+  sentChanges: SentChange[],
+): AppleRequestClient {
+  let phasedRelease = startingRelease;
 
-  return {
-    async request(): Promise<AppleDocument> {
-      return {};
-    },
-    async findApp() {
-      return app;
-    },
-    async findOrCreateBundleId() {
-      return 'bundle-1';
-    },
-    async createCertificate() {
-      return { id: 'cert-1', content: '' };
-    },
-    async createProfile() {
-      return { id: 'profile-1', content: '' };
-    },
-    async findEditableVersion() {
-      return version;
-    },
-    async findBuild() {
-      return null;
-    },
-    async getPhasedRelease() {
-      return phased;
-    },
-    async createPhasedRelease() {
-      return { id: 'phased-1', state: 'INACTIVE' };
-    },
-    async updatePhasedRelease(_releaseId, targetStatus) {
-      calls.push(`pause:${String(targetStatus)}`);
+  return createDemoAppStore({
+    versions: [{ id: 'version-1', attributes: { versionString: '1.2.0' } }],
+    async request(method: string, path: string, document?: unknown): Promise<AppleDocument> {
+      if (method == 'GET') {
+        return phasedRelease;
+      }
 
-      return { id: 'phased-1', state: targetStatus };
+      sentChanges.push({ method, path, document });
+
+      if (method == 'POST') {
+        phasedRelease = {
+          data: { id: 'phased-1', attributes: { phasedReleaseState: 'INACTIVE' } },
+        };
+      }
+
+      return phasedRelease;
     },
-    async getStoreStatus() {
-      return storeStatus;
-    },
-    async ensureVersion() {
-      return 'version-1';
-    },
-    async submitForReview() {
-      return 'submission-1';
-    },
-  };
+  });
 }

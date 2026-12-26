@@ -1,3 +1,4 @@
+import { ensureVersion } from '#src/apple/app-versions';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 import { pickFields, isAllowedChoice, pickString } from '#src/unknown-fields';
@@ -8,7 +9,7 @@ import {
   type AppleDocument,
   type AppleResource,
 } from '#src/apple/documents';
-import { isMissingResource, type AppleReleaseClient } from '#src/apple/client';
+import { isMissingResource, type AppleRequestClient } from '#src/apple/client';
 import type { DemoAccount } from '#src/apple/submission-details/settings';
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appinfos-_id_ */
@@ -62,7 +63,7 @@ export async function loadRequiredDemoAccountPassword(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-appinfos */
 export async function getAppInfoSnapshot(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<AppInfoSnapshot> {
   const includedRelationships = ['ageRatingDeclaration', ...CATEGORY_SLOTS].join(',');
@@ -140,7 +141,7 @@ function isAppInfoEditable(appInfoFields: Record<string, unknown>): boolean {
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversions-_id_-appstorereviewdetail */
 export async function findReviewDetail(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   editableVersion: AppleResource | null,
 ): Promise<AppleResource | null> {
   if (editableVersion == null) {
@@ -164,7 +165,7 @@ export async function findReviewDetail(
 }
 
 interface GetVersionIdToEditOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   appId: string;
   editableVersion: AppleResource | null;
   settings: LaunchSettings;
@@ -186,10 +187,11 @@ export async function getVersionIdToEdit({
     throw new Error('launch.config.ts has no ios app.');
   }
 
-  return client.ensureVersion(
+  return ensureVersion({
+    client,
     appId,
-    iosApp.version,
-    undefined,
-    iosApp.releaseType ?? 'afterApproval',
-  );
+    versionString: iosApp.version,
+    buildId: undefined,
+    releaseType: iosApp.releaseType ?? 'afterApproval',
+  });
 }

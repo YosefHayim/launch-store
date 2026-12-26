@@ -4,7 +4,7 @@
 // changed ones; it never deletes an ID, since passes and payments may still use it.
 
 import { pickResources, type AppleResource } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   CapturedStoreSettings,
@@ -188,7 +188,7 @@ function pickWalletIdName(walletId: AppleResource): string | null {
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-passtypeids
  */
 async function listWalletIds(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   kind: WalletIdKind,
   identifiers: readonly string[],
 ): Promise<Map<string, AppleResource>> {
@@ -225,7 +225,7 @@ async function listWalletIds(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-passtypeids-_id_
  */
 async function saveWalletId(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   walletIdWrite: WalletIdWrite,
 ): Promise<void> {
   const { kind, identifier, plannedName, liveId } = walletIdWrite;

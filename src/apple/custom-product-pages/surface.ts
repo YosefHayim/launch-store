@@ -5,6 +5,7 @@
 // version once it is sent for review. launch never deletes a page or a locale, and page
 // screenshots, previews, and the review submission stay in App Store Connect.
 
+import { findApp } from '#src/apple/apps';
 import { pickAttribute } from '#src/apple/documents';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
@@ -44,7 +45,7 @@ async function planAppleCustomProductPages(
   }
 
   const client = await storeAccess.getAppleClient();
-  const app = await client.findApp(iosApp.bundleId);
+  const app = await findApp(client, iosApp.bundleId);
   const livePageResources = await listCustomProductPages(client, app.id);
   const changes: StoreChange[] = [];
   const pageWrites: CustomProductPageWrite[] = [];

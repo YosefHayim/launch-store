@@ -1,4 +1,4 @@
-import { isMissingResource, type AppleReleaseClient } from '#src/apple/client';
+import { isMissingResource, type AppleRequestClient } from '#src/apple/client';
 import {
   pickAttribute,
   pickResources,
@@ -36,7 +36,7 @@ const APP_PRIVACY_URL = 'https://appstoreconnect.apple.com/apps';
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-appstoreversions */
 export async function checkVersionReadiness(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
   plannedVersion: string,
 ): Promise<DoctorCheck[]> {
@@ -136,7 +136,7 @@ function findCopyrightReadiness(version: AppleResource): ReadinessFinding {
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversions-_id_-appstorereviewdetail */
 async function findDemoAccountReadiness(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   versionId: string,
 ): Promise<ReadinessFinding> {
   const reviewDetail = await getDemoAccountReviewDetail(client, versionId);
@@ -169,7 +169,7 @@ async function findDemoAccountReadiness(
 
 /** Returns null when the version has no App Review details yet. */
 async function getDemoAccountReviewDetail(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   versionId: string,
 ): Promise<AppleResource | null> {
   try {
@@ -191,7 +191,7 @@ async function getDemoAccountReviewDetail(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversionlocalizations-_id_-placements */
 async function findScreenshotReadiness(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   versionId: string,
 ): Promise<ReadinessFinding> {
   const localizationsByLocale = await listVersionLocalizations(client, versionId);
@@ -239,7 +239,7 @@ async function findScreenshotReadiness(
 }
 
 export async function findAgeRatingReadiness(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<ReadinessFinding> {
   const appInfo = await getAppInfoSnapshot(client, appId);
@@ -263,7 +263,7 @@ export async function findAgeRatingReadiness(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds */
 export async function findExportComplianceReadiness(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<ReadinessFinding> {
   const buildsDocument = await client.request(

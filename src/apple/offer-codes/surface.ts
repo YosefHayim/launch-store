@@ -3,6 +3,7 @@
 // to redeem it. Launch creates what is missing. It never deletes anything, and it never
 // edits an offer code or a custom code, because Apple only lets you turn them off.
 
+import { findApp } from '#src/apple/apps';
 import type { ApplePrice } from '#src/apple/prices';
 import type { AppleSubscriptionGroups } from '#src/apple/subscriptions/settings';
 import type { LaunchSettings } from '#src/settings/launch-settings';
@@ -41,7 +42,7 @@ async function planAppleOfferCodes(
   }
 
   const client = await storeAccess.getAppleClient();
-  const appleApp = await client.findApp(iosApp.bundleId);
+  const appleApp = await findApp(client, iosApp.bundleId);
   const liveSubscriptionIds = await listLiveSubscriptionIds(client, appleApp.id);
   const liveOfferCodesBySubscription = new Map<string, Promise<Map<string, LiveOfferCode>>>();
 

@@ -1,13 +1,11 @@
 // The people on the App Store Connect team with their roles, and the sandbox Apple Accounts
 // that buy in-app purchases in test builds. Both lists are read only.
 
-import { APPLE_API_V2, listAllAppleResources, type AppleReleaseClient } from '#src/apple/client';
+import { APPLE_API_V2, listAllAppleResources, type AppleRequestClient } from '#src/apple/client';
 import { pickAttribute, type AppleResource } from '#src/apple/documents';
 
 /** The most users or sandbox testers Apple returns in one page. */
 const ACCOUNTS_PAGE_SIZE = 200;
-
-type TeamAccountsClient = Pick<AppleReleaseClient, 'request'>;
 
 export interface TeamMember {
   id: string;
@@ -34,7 +32,7 @@ export interface SandboxTester {
 }
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-users */
-export async function listTeamMembers(client: TeamAccountsClient): Promise<TeamMember[]> {
+export async function listTeamMembers(client: AppleRequestClient): Promise<TeamMember[]> {
   const users = await listAllAppleResources(
     client,
     `/users?limit=${ACCOUNTS_PAGE_SIZE}&fields[users]=username,firstName,lastName,roles,allAppsVisible,provisioningAllowed`,
@@ -56,7 +54,7 @@ export async function listTeamMembers(client: TeamAccountsClient): Promise<TeamM
 }
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v2-sandboxtesters */
-export async function listSandboxTesters(client: TeamAccountsClient): Promise<SandboxTester[]> {
+export async function listSandboxTesters(client: AppleRequestClient): Promise<SandboxTester[]> {
   // Sandbox testers live under version 2 of the API, so the first page is a full URL.
   const sandboxAccounts = await listAllAppleResources(
     client,

@@ -5,6 +5,8 @@
 // is being prepared or was rejected. launch never deletes anything, and the header image,
 // advanced experiences, and the App Clip review details stay in App Store Connect.
 
+import { findApp } from '#src/apple/apps';
+import { findEditableVersion } from '#src/apple/app-versions';
 import { pickAttribute } from '#src/apple/documents';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess, StoreSurface, SurfacePlan } from '#src/store-sync/store-surface';
@@ -44,10 +46,10 @@ async function planAppleAppClip(
   }
 
   const client = await storeAccess.getAppleClient();
-  const app = await client.findApp(iosApp.bundleId);
+  const app = await findApp(client, iosApp.bundleId);
   const [appClip, editableVersion] = await Promise.all([
     findAppClip(client, app.id),
-    client.findEditableVersion(app.id, iosApp.version),
+    findEditableVersion(client, app.id, iosApp.version),
   ]);
 
   if (editableVersion == null) {

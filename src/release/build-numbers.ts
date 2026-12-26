@@ -2,7 +2,9 @@
 // remote asks the stores for the highest number and adds one; local takes the settings.
 // @see https://docs.expo.dev/build-reference/app-versions/
 
-import { createAppleClient, type AppleReleaseClient } from '#src/apple/client';
+import { findApp } from '#src/apple/apps';
+import { findBuild } from '#src/apple/builds';
+import { createAppleClient, type AppleRequestClient } from '#src/apple/client';
 import { pickAttribute, pickResources } from '#src/apple/documents';
 import type { AppleCredentials } from '#src/apple/token';
 import { createPlayClient, type PlayEditClient } from '#src/google-play/client';
@@ -49,7 +51,7 @@ export async function listNextBuildNumbers(
 
   if (iosApp != null) {
     const client = await createAppleClient(dependencies.appleCredentials, dependencies.appleFetch);
-    const appleApp = await client.findApp(iosApp.bundleId);
+    const appleApp = await findApp(client, iosApp.bundleId);
 
     ios = await findNextIosBuildNumber({ client, appId: appleApp.id, iosApp, settings });
   }
@@ -72,7 +74,7 @@ export async function listNextBuildNumbers(
 }
 
 interface FindNextIosBuildNumberOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   appId: string;
   iosApp: IosAppSettings;
   settings: LaunchSettings;
@@ -145,7 +147,7 @@ export async function findNextPlayVersionCode(
 }
 
 interface RequireUploadedBuildOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   appId: string;
   iosApp: IosAppSettings;
   settings: LaunchSettings;
@@ -171,7 +173,12 @@ export async function requireUploadedBuild({
   }
 
   // findBuild returns only builds App Store Connect finished processing.
-  const build = await client.findBuild(appId, iosApp.version, wantedBuildNumber);
+  const build = await findBuild({
+    client,
+    appId,
+    version: iosApp.version,
+    buildNumber: wantedBuildNumber,
+  });
 
   if (build == null) {
     throw new Error(

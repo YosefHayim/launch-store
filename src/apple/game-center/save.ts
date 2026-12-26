@@ -1,4 +1,4 @@
-import { APPLE_API_V2, type AppleReleaseClient } from '#src/apple/client';
+import { APPLE_API_V2, type AppleRequestClient } from '#src/apple/client';
 import { pickCreatedResource } from '#src/apple/documents';
 import {
   type GameCenterResourceWrite,
@@ -21,7 +21,7 @@ const NEW_VERSION_LOCAL_ID = '${new-version}';
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-gamecenterdetails */
 export async function createGameCenterDetail(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<string> {
   const createdDocument = await client.request('POST', '/gameCenterDetails', {
@@ -40,7 +40,7 @@ export async function createGameCenterDetail(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v2-gamecenterleaderboards-_id_
  */
 export async function saveGameCenterResource(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   detailId: string,
   resourceWrite: GameCenterResourceWrite,
 ): Promise<void> {
@@ -102,7 +102,7 @@ export async function saveGameCenterResource(
 }
 
 interface CreateGameCenterResourceOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   detailId: string;
   kind: GameCenterKind;
   planned: PlannedGameCenterResource;
@@ -156,7 +156,7 @@ async function createGameCenterResource({
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v2-gamecenterleaderboardversions
  */
 async function createGameCenterVersion(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   kind: GameCenterKind,
   resourceId: string,
 ): Promise<string> {
@@ -179,7 +179,7 @@ interface VersionLocalizationsWrite {
 }
 
 interface SaveVersionLocalizationsOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   kind: GameCenterKind;
   versionId: string;
   localizationsWrite: VersionLocalizationsWrite;

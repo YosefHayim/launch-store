@@ -3,6 +3,7 @@
 // creates a missing product, updates its name and localizations, and sets its price
 // schedule from the base territory. It never deletes a product or a localization.
 
+import { findApp } from '#src/apple/apps';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess, StoreSurface, SurfacePlan } from '#src/store-sync/store-surface';
 import { listLiveProducts, getLiveInAppPurchase } from '#src/apple/in-app-purchases/live-state';
@@ -32,7 +33,7 @@ async function planAppleInAppPurchases(
   }
 
   const client = await storeAccess.getAppleClient();
-  const appleApp = await client.findApp(iosApp.bundleId);
+  const appleApp = await findApp(client, iosApp.bundleId);
   const productIds = Object.keys(plannedProducts);
   const liveProductsByProductId = await listLiveProducts(client, appleApp.id, productIds);
   const productUpserts = await Promise.all(

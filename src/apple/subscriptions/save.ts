@@ -1,5 +1,5 @@
 import { pickCreatedResource } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import {
   type GroupUpsert,
   type SubscriptionUpsert,
@@ -14,7 +14,7 @@ import type { LiveLocalization } from '#src/apple/subscriptions/live-state';
 import type { IntroductoryOffer } from '#src/apple/subscriptions/settings';
 
 export async function saveSubscriptionGroup(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
   groupUpsert: GroupUpsert,
 ): Promise<void> {
@@ -51,7 +51,7 @@ export async function saveSubscriptionGroup(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-subscriptiongroups */
 async function getGroupIdToEdit(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
   groupUpsert: GroupUpsert,
 ): Promise<string> {
@@ -73,7 +73,7 @@ async function getGroupIdToEdit(
 }
 
 async function saveSubscription(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   groupId: string,
   subscriptionUpsert: SubscriptionUpsert,
 ): Promise<void> {
@@ -141,7 +141,7 @@ async function saveSubscription(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-subscriptions */
 async function getSubscriptionIdToEdit(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   groupId: string,
   subscriptionUpsert: SubscriptionUpsert,
 ): Promise<string> {
@@ -179,7 +179,7 @@ interface PlannedLocalization {
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-subscriptionlocalizations
  */
 async function saveLocalization(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   plannedLocalization: PlannedLocalization,
 ): Promise<void> {
   const { resourceType, liveLocalization, plannedAttributes } = plannedLocalization;
@@ -202,7 +202,7 @@ async function saveLocalization(
 }
 
 interface SetTerritoryPriceOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   subscriptionId: string;
   equalPrice: EqualPricePoint;
   hasLivePrice: boolean;
@@ -234,7 +234,7 @@ async function setTerritoryPrice({
 }
 
 interface CreateTerritoryOfferOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   subscriptionId: string;
   plannedOffer: IntroductoryOffer;
   equalOfferPrice: EqualPricePoint;

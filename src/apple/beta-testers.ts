@@ -2,8 +2,9 @@
 // beta group name, the tester emails. Launch only adds groups and testers; it never
 // removes a tester, so a tester someone added by hand stays.
 
+import { findApp } from '#src/apple/apps';
 import { pickAttribute, pickCreatedResource, pickResources } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   StoreAccess,
@@ -59,7 +60,7 @@ async function planAppleBetaTesters(
   }
 
   const client = await storeAccess.getAppleClient();
-  const appleApp = await client.findApp(iosApp.bundleId);
+  const appleApp = await findApp(client, iosApp.bundleId);
   const groupIdsByName = await listBetaGroupIds(client, appleApp.id);
   const groupInvites = await Promise.all(
     Object.entries(betaTesters).map(async function findGroupInvites([groupName, plannedEmails]) {
@@ -95,7 +96,7 @@ async function planAppleBetaTesters(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-betagroups */
 export async function listBetaGroupIds(
-  client: Pick<AppleReleaseClient, 'request'>,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<Map<string, string>> {
   const groupsDocument = await client.request(
@@ -117,7 +118,7 @@ export async function listBetaGroupIds(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-betagroups-_id_-betatesters */
 async function listGroupEmails(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   groupId: string | null,
 ): Promise<Set<string>> {
   const liveEmails = new Set<string>();
@@ -177,7 +178,7 @@ function listGroupChanges(groupInvite: BetaGroupInvites): StoreChange[] {
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-betagroups */
 async function getGroupIdToEdit(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
   groupInvite: BetaGroupInvites,
 ): Promise<string> {
@@ -199,7 +200,7 @@ async function getGroupIdToEdit(
 }
 
 interface AddBetaTesterOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   appId: string;
   groupId: string;
   email: string;

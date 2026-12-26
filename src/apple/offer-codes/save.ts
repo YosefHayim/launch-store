@@ -1,12 +1,12 @@
 import { pickCreatedResource } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import type { EqualPricePoint } from '#src/apple/subscriptions/prices';
 import type { CustomOfferCode } from '#src/apple/subscriptions/settings';
 import type { OfferCodeUpsert } from '#src/apple/offer-codes/changes';
 import { listOfferPrices, type PlannedOfferCode } from '#src/apple/offer-codes/live-state';
 
 export async function saveOfferCode(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   subscriptionIds: Map<string, string>,
   offerCodeUpsert: OfferCodeUpsert,
 ): Promise<void> {
@@ -46,7 +46,7 @@ export async function saveOfferCode(
 }
 
 interface CreateOfferCodeOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   subscriptionId: string;
   plannedOfferCode: PlannedOfferCode;
   offerPrices: EqualPricePoint[];
@@ -109,7 +109,7 @@ async function createOfferCode({
 }
 
 interface CreateCustomCodeOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   offerCodeId: string;
   customCode: string;
   plannedCustomCode: CustomOfferCode;

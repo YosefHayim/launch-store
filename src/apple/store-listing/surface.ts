@@ -2,6 +2,8 @@
 // the app name, subtitle, and privacy links of the app info, and the description,
 // keywords, promotional text, links, and "What's New" of the version being prepared.
 
+import { findApp } from '#src/apple/apps';
+import { findEditableVersion } from '#src/apple/app-versions';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   CapturedStoreSettings,
@@ -52,10 +54,10 @@ async function planAppleStoreListing(
   const plannedAppInfoListings = listPlannedAppInfoListings(storeListing);
   const plannedVersionListings = listPlannedVersionListings(storeListing);
   const client = await storeAccess.getAppleClient();
-  const appleApp = await client.findApp(iosApp.bundleId);
+  const appleApp = await findApp(client, iosApp.bundleId);
   const [appInfo, editableVersion] = await Promise.all([
     getAppInfoSnapshot(client, appleApp.id),
-    client.findEditableVersion(appleApp.id, iosApp.version),
+    findEditableVersion(client, appleApp.id, iosApp.version),
   ]);
   const [appInfoLocalizations, versionLocalizations] = await Promise.all([
     listAppInfoLocalizations(client, appInfo.id),
@@ -146,10 +148,10 @@ async function captureAppleStoreListing(
   }
 
   const client = await storeAccess.getAppleClient();
-  const appleApp = await client.findApp(iosApp.bundleId);
+  const appleApp = await findApp(client, iosApp.bundleId);
   const [appInfo, editableVersion] = await Promise.all([
     getAppInfoSnapshot(client, appleApp.id),
-    client.findEditableVersion(appleApp.id, iosApp.version),
+    findEditableVersion(client, appleApp.id, iosApp.version),
   ]);
   const [appInfoLocalizations, versionLocalizations] = await Promise.all([
     listAppInfoLocalizations(client, appInfo.id),

@@ -5,6 +5,7 @@
 // change, and starts a test once App Review accepts it. launch never deletes a test or a
 // treatment, and treatment screenshots and the review submission stay in App Store Connect.
 
+import { findApp } from '#src/apple/apps';
 import { pickAttribute, type AppleResource } from '#src/apple/documents';
 import type { ManualBlocker } from '#src/preflight/manual-blockers';
 import type { LaunchSettings } from '#src/settings/launch-settings';
@@ -60,7 +61,7 @@ async function planAppleExperiments(
   }
 
   const client = await storeAccess.getAppleClient();
-  const app = await client.findApp(iosApp.bundleId);
+  const app = await findApp(client, iosApp.bundleId);
   const liveExperimentResources = await listIosExperiments(client, app.id);
   const changes: StoreChange[] = [];
   const manualBlockers: ManualBlocker[] = [];
@@ -155,7 +156,7 @@ async function captureAppleExperiments(
   }
 
   const client = await storeAccess.getAppleClient();
-  const app = await client.findApp(iosApp.bundleId);
+  const app = await findApp(client, iosApp.bundleId);
   const liveExperimentResources = await listIosExperiments(client, app.id);
   const experiments: AppleExperiments = {};
 

@@ -1,4 +1,4 @@
-import { APPLE_API_V2, type AppleReleaseClient } from '#src/apple/client';
+import { APPLE_API_V2, type AppleRequestClient } from '#src/apple/client';
 import { pickAttribute, pickCreatedResource, type AppleResource } from '#src/apple/documents';
 import type {
   AppleExperiment,
@@ -19,7 +19,7 @@ export interface ExperimentWrite {
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v2-appstoreversionexperiments-_id_
  */
 export async function saveExperiment(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
   experimentWrite: ExperimentWrite,
 ): Promise<void> {
@@ -68,7 +68,7 @@ export async function saveExperiment(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v2-appstoreversionexperiments-_id_ */
 async function patchExperiment(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   experimentId: string,
   changedAttributes: { trafficProportion?: number; started?: boolean },
 ): Promise<void> {
@@ -78,7 +78,7 @@ async function patchExperiment(
 }
 
 interface CreateExperimentOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   appId: string;
   experimentName: string;
   plannedExperiment: AppleExperiment;
@@ -111,7 +111,7 @@ async function createExperiment({
 }
 
 interface SaveTreatmentsOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   experimentId: string;
   plannedTreatments: AppleExperimentTreatments;
   liveTreatments: Map<string, AppleResource>;

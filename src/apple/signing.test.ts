@@ -7,7 +7,9 @@ import test from 'node:test';
 import { getKeychainSecret, SECURITY_TOOL_PATH } from '#src/keychain';
 import { createMemoryKeychain } from '#src/keychain.fake';
 import type { CommandRunner } from '#src/command-runner';
-import { ensureSigning, type SigningClient } from '#src/apple/signing';
+import type { AppleRequestClient } from '#src/apple/client';
+import type { AppleDocument } from '#src/apple/documents';
+import { ensureSigning } from '#src/apple/signing';
 
 test('ensureSigning creates a certificate and profile through ASC', async function createSigning(): Promise<void> {
   const commands: string[] = [];
@@ -46,15 +48,24 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
     },
   };
   const memoryKeychain = createMemoryKeychain();
-  const client: SigningClient = {
-    async findOrCreateBundleId() {
-      return 'bundle-1';
-    },
-    async createCertificate() {
-      return { id: 'cert-1', content: Buffer.from('certificate').toString('base64') };
-    },
-    async createProfile() {
-      return { id: 'profile-1', content: Buffer.from('profile').toString('base64') };
+  const client: AppleRequestClient = {
+    async request(method: string, path: string): Promise<AppleDocument> {
+      switch (`${method} ${path}`) {
+        case 'GET /bundleIds?filter[identifier]=com.demo.app&limit=1':
+          return { data: [{ id: 'bundle-1', attributes: {} }] };
+        case 'POST /certificates': {
+          const certificateContent = Buffer.from('certificate').toString('base64');
+
+          return { data: { id: 'cert-1', attributes: { certificateContent } } };
+        }
+        case 'POST /profiles': {
+          const profileContent = Buffer.from('profile').toString('base64');
+
+          return { data: { id: 'profile-1', attributes: { profileContent } } };
+        }
+        default:
+          throw new Error(`Unexpected ${method} ${path}`);
+      }
     },
   };
   const homeDirectory = await mkdtemp(join(tmpdir(), 'launch-home-'));

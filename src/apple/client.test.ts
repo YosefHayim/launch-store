@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 
+import { findApp } from '#src/apple/apps';
+import { findBuild } from '#src/apple/builds';
+import { getStoreStatus } from '#src/apple/store-status';
+import { ensureVersion } from '#src/apple/app-versions';
+import { submitForReview } from '#src/apple/review-submission';
+import {
+  createPhasedRelease,
+  updatePhasedRelease,
+  getPhasedRelease,
+} from '#src/apple/phased-release';
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
 import { parseDocument, requireFields } from '#src/unknown-fields';
 import { AppleClient } from '#src/apple/client';
@@ -44,7 +54,7 @@ test('request retries a transient App Store Connect failure', async function ret
     sleep: async function noSleep(): Promise<void> {},
     maxRetries: 1,
   });
-  const app = await client.findApp('com.demo.app');
+  const app = await findApp(client, 'com.demo.app');
 
   assert.equal(app.id, 'app-1');
   assert.equal(urls.length, 2);
@@ -59,7 +69,7 @@ test('request throws a plain error with the store status and detail', async func
 
   await assert.rejects(
     function readForbidden() {
-      return client.findApp('com.demo.app');
+      return findApp(client, 'com.demo.app');
     },
     {
       message:
@@ -77,7 +87,7 @@ test('findBuild asks for the app version and the exact build number', async func
     });
   });
   const client = new AppleClient(credentials, { fetchImpl: appleFetch, maxRetries: 0 });
-  const build = await client.findBuild('app-1', '1.2.0', 7);
+  const build = await findBuild({ client, appId: 'app-1', version: '1.2.0', buildNumber: 7 });
   const buildsUrl = new URL(String(appleFetch.mock.calls[0]?.arguments[0]));
 
   assert.equal(build?.id, 'build-7');
@@ -95,7 +105,7 @@ test('findBuild without a build number asks for the newest processed build', asy
     });
   });
   const client = new AppleClient(credentials, { fetchImpl: appleFetch, maxRetries: 0 });
-  const build = await client.findBuild('app-1', '1.2.0', null);
+  const build = await findBuild({ client, appId: 'app-1', version: '1.2.0', buildNumber: null });
   const buildsUrl = new URL(String(appleFetch.mock.calls[0]?.arguments[0]));
 
   assert.equal(build?.id, 'build-9');
@@ -150,7 +160,7 @@ test('getStoreStatus returns live version, build, review, and phased-release sta
       });
     },
   });
-  const storeStatus = await client.getStoreStatus('app-1', '1.2.0');
+  const storeStatus = await getStoreStatus(client, 'app-1', '1.2.0');
 
   assert.deepEqual(storeStatus, {
     appId: 'app-1',
@@ -164,7 +174,7 @@ test('getStoreStatus returns live version, build, review, and phased-release sta
   });
 });
 
-test('ensureVersion creates a version and attaches the processed build', async function ensureVersion(): Promise<void> {
+test('ensureVersion creates a version and attaches the processed build', async function createVersion(): Promise<void> {
   const calls: { method: string; url: string; sentDocument: string | null }[] = [];
   const client = new AppleClient(credentials, {
     async fetchImpl(
@@ -192,7 +202,12 @@ test('ensureVersion creates a version and attaches the processed build', async f
       return new Response(null, { status: 204 });
     },
   });
-  const versionId = await client.ensureVersion('app-1', '1.0.0', 'build-1');
+  const versionId = await ensureVersion({
+    client,
+    appId: 'app-1',
+    versionString: '1.0.0',
+    buildId: 'build-1',
+  });
 
   assert.equal(versionId, 'version-1');
   assert.ok(
@@ -231,7 +246,13 @@ test('ensureVersion honors a manual release type', async function manualRelease(
       return new Response(null, { status: 204 });
     },
   });
-  const versionId = await client.ensureVersion('app-1', '1.0.0', 'build-1', 'manual');
+  const versionId = await ensureVersion({
+    client,
+    appId: 'app-1',
+    versionString: '1.0.0',
+    buildId: 'build-1',
+    releaseType: 'manual',
+  });
 
   assert.equal(versionId, 'version-9');
   assert.ok(
@@ -262,7 +283,7 @@ test('submitForReview creates a submission and submits it', async function submi
       return new Response(null, { status: 204 });
     },
   });
-  const submissionId = await client.submitForReview('app-1', 'version-1');
+  const submissionId = await submitForReview(client, 'app-1', 'version-1');
 
   assert.equal(submissionId, 'submission-1');
   assert.deepEqual(methods, ['POST', 'POST', 'PATCH']);
@@ -299,9 +320,9 @@ test('phased release endpoints post, patch, and read documented shapes', async f
       });
     },
   });
-  const started = await client.createPhasedRelease('version-1');
-  const paused = await client.updatePhasedRelease('phased-1', 'PAUSED');
-  const read = await client.getPhasedRelease('version-1');
+  const started = await createPhasedRelease(client, 'version-1');
+  const paused = await updatePhasedRelease(client, 'phased-1', 'PAUSED');
+  const read = await getPhasedRelease(client, 'version-1');
   const posted = requireFields(calls[0]?.sentFields?.['data'], 'posted data');
   const relationships = requireFields(posted['relationships'], 'relationships');
   const relatedVersion = requireFields(

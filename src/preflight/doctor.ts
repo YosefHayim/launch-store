@@ -1,5 +1,6 @@
 // Preflight checks. Everything automatable is checked; unavoidable UI steps are named.
 
+import { findApp } from '#src/apple/apps';
 import { createAppleClient, type AppleClient } from '#src/apple/client';
 import type { AppleCredentials } from '#src/apple/token';
 import { childProcessRunner } from '#src/command-runner';
@@ -224,7 +225,7 @@ async function checkAppleStoreAccess({
   try {
     const credentials = suppliedCredentials ?? (await loadAppleCredentials());
     const client = await createAppleClient(credentials, fetchImpl);
-    const app = await client.findApp(bundleId);
+    const app = await findApp(client, bundleId);
     const checks: DoctorCheck[] = [
       {
         code: 'apple.key',

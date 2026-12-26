@@ -1,5 +1,5 @@
 import { pickAttribute, pickCreatedResource, type AppleResource } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import type { AppClipWrite } from '#src/apple/app-clips/changes';
 
 /**
@@ -9,7 +9,7 @@ import type { AppClipWrite } from '#src/apple/app-clips/changes';
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appclipdefaultexperiences-_id_
  */
 export async function saveAppClipExperience(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appClipWrite: AppClipWrite,
 ): Promise<void> {
   const { plannedAppClip, liveExperience } = appClipWrite;
@@ -62,7 +62,7 @@ export async function saveAppClipExperience(
 }
 
 interface SaveExperienceLocalizationOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   experienceId: string;
   locale: string;
   localizationWrite: { subtitle: string; liveLocalization: AppleResource | null };

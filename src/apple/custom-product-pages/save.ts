@@ -1,5 +1,5 @@
 import { pickAttribute, pickCreatedResource, type AppleResource } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import type { AppleCustomProductPage } from '#src/apple/custom-product-pages/settings';
 import type { LiveCustomProductPage } from '#src/apple/custom-product-pages/live-state';
 import { listVisibleChanges } from '#src/apple/custom-product-pages/changes';
@@ -19,7 +19,7 @@ export interface CustomProductPageWrite {
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appcustomproductpages-_id_
  */
 export async function saveCustomProductPage(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
   pageWrite: CustomProductPageWrite,
 ): Promise<void> {
@@ -47,7 +47,7 @@ export async function saveCustomProductPage(
 }
 
 interface CreateCustomProductPageOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   appId: string;
   pageName: string;
   plannedPage: AppleCustomProductPage;
@@ -110,7 +110,7 @@ async function createCustomProductPage({
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appcustomproductpageversions-_id_
  */
 async function saveVersionChanges(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   plannedPage: AppleCustomProductPage,
   livePage: LiveCustomProductPage,
 ): Promise<void> {
@@ -151,7 +151,7 @@ async function saveVersionChanges(
 }
 
 interface SaveVersionLocalizationOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   versionId: string;
   locale: string;
   localizationWrite: { promotionalText: string; liveLocalization: AppleResource | null };

@@ -5,6 +5,7 @@
 // review or approved. launch never deletes an event or a locale, and event media and
 // the review submission stay in App Store Connect.
 
+import { findApp } from '#src/apple/apps';
 import { pickAttribute, type AppleResource } from '#src/apple/documents';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
@@ -42,7 +43,7 @@ async function planAppleAppEvents(
   }
 
   const client = await storeAccess.getAppleClient();
-  const app = await client.findApp(iosApp.bundleId);
+  const app = await findApp(client, iosApp.bundleId);
   const liveEvents = await listAppEvents(client, app.id);
   const changes: StoreChange[] = [];
   const eventWrites: AppEventWrite[] = [];

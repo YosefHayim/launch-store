@@ -1,4 +1,4 @@
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import type { AppleResource } from '#src/apple/documents';
 import { type PlannedLocaleListing, listChangedFields } from '#src/apple/store-listing/changes';
 
@@ -11,7 +11,7 @@ interface LocalizationParent {
 }
 
 interface SaveLocalizationsOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   plannedListings: readonly PlannedLocaleListing[];
   localizationsByLocale: Map<string, AppleResource>;
   localizationParent: LocalizationParent;

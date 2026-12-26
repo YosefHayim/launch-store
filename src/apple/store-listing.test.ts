@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { createDemoAppStore } from '#src/apple/apple-api.fake';
 import type { AppleDocument, AppleResource } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import { appleStoreListingSurface } from '#src/apple/store-listing/surface';
 import { parseAppleStoreListing } from '#src/apple/store-listing/settings';
 import type { LaunchSettings } from '#src/settings/launch-settings';
@@ -15,7 +16,7 @@ interface SentRequest {
 }
 
 interface FakeAppleStore {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   sentRequests: SentRequest[];
 }
 
@@ -74,10 +75,8 @@ const preparingVersion: AppleResource = {
 
 function createFakeAppleStore(): FakeAppleStore {
   const sentRequests: SentRequest[] = [];
-  const client: AppleReleaseClient = {
-    async findApp() {
-      return { id: 'app-1', attributes: {} };
-    },
+  const client = createDemoAppStore({
+    versions: [preparingVersion],
     async request(method: string, path: string, document?: unknown): Promise<AppleDocument> {
       const isRead = method == 'GET';
 
@@ -109,49 +108,7 @@ function createFakeAppleStore(): FakeAppleStore {
 
       throw new Error(`App Store Connect GET ${path} failed (404).`);
     },
-    async findBuild() {
-      return null;
-    },
-    async getPhasedRelease() {
-      return null;
-    },
-    async createPhasedRelease() {
-      throw new Error('store listing must not create a phased release.');
-    },
-    async updatePhasedRelease() {
-      throw new Error('store listing must not change a phased release.');
-    },
-    async getStoreStatus(appId, version) {
-      return {
-        appId,
-        version,
-        appStoreState: null,
-        releaseType: null,
-        buildNumber: null,
-        buildProcessingState: null,
-        reviewState: null,
-        phasedReleaseState: null,
-      };
-    },
-    async ensureVersion() {
-      throw new Error('store listing must edit the version that already exists.');
-    },
-    async submitForReview() {
-      throw new Error('store listing must not submit for review.');
-    },
-    async findOrCreateBundleId() {
-      throw new Error('store listing must not touch bundle ids.');
-    },
-    async createCertificate() {
-      throw new Error('store listing must not create certificates.');
-    },
-    async createProfile() {
-      throw new Error('store listing must not create profiles.');
-    },
-    async findEditableVersion() {
-      return preparingVersion;
-    },
-  };
+  });
 
   return { client, sentRequests };
 }

@@ -6,6 +6,12 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { AppleRequestClient } from '#src/apple/client';
+import {
+  findOrCreateBundleId,
+  createCertificate,
+  createProfile,
+} from '#src/apple/signing-credentials';
 import {
   getKeychainSecret,
   macosKeychainRunner,
@@ -14,7 +20,6 @@ import {
   type KeychainRunner,
 } from '#src/keychain';
 import type { CommandRunner } from '#src/command-runner';
-import type { ProvisioningProfileRequest } from '#src/apple/client';
 
 export interface SigningAssets {
   bundleIdId: string;
@@ -23,22 +28,6 @@ export interface SigningAssets {
   profileName: string;
   teamId: string;
   identityAccount: string;
-}
-
-export interface SigningClient {
-  /**
-   * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-bundleids
-   * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-bundleids
-   */
-  findOrCreateBundleId(identifier: string, name: string): Promise<string>;
-
-  /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-certificates */
-  createCertificate(certificateSigningRequest: string): Promise<{ id: string; content: string }>;
-
-  /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-profiles */
-  createProfile(
-    profileRequest: ProvisioningProfileRequest,
-  ): Promise<{ id: string; content: string }>;
 }
 
 export interface SigningTarget {
@@ -72,7 +61,7 @@ export interface AppStoreProfile {
 }
 
 interface EnsureSigningOptions {
-  client: SigningClient;
+  client: AppleRequestClient;
   signingTarget: SigningTarget;
   dependencies: SigningDependencies;
   existing?: SigningAssets | undefined;
@@ -92,7 +81,8 @@ export async function ensureSigning({
     return existing;
   }
 
-  const bundleIdId = await client.findOrCreateBundleId(
+  const bundleIdId = await findOrCreateBundleId(
+    client,
     signingTarget.bundleId,
     signingTarget.appName,
   );
@@ -124,7 +114,7 @@ export async function ensureSigning({
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-certificates
  */
 export async function createDistributionCertificate(
-  client: Pick<SigningClient, 'createCertificate'>,
+  client: AppleRequestClient,
   signingTarget: SigningTarget,
   dependencies: SigningDependencies,
 ): Promise<DistributionCertificate> {
@@ -152,7 +142,7 @@ export async function createDistributionCertificate(
     ]);
 
     const csr = await readFile(csrPath, 'utf8');
-    const certificate = await client.createCertificate(csr);
+    const certificate = await createCertificate(client, csr);
     const certificateDerPath = join(workDir, 'certificate.cer');
     const certificatePemPath = join(workDir, 'certificate.pem');
 
@@ -218,7 +208,7 @@ export async function createDistributionCertificate(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-profiles
  */
 export async function createAppStoreProfile(
-  client: Pick<SigningClient, 'createProfile'>,
+  client: AppleRequestClient,
   profileTarget: ProfileTarget,
   dependencies: SigningDependencies,
 ): Promise<AppStoreProfile> {
@@ -226,7 +216,7 @@ export async function createAppStoreProfile(
   const workDir = await mkdtemp(join(tmpdir(), 'launch-profile-'));
 
   try {
-    const profile = await client.createProfile({
+    const profile = await createProfile(client, {
       name: profileName,
       bundleIdId: profileTarget.bundleIdId,
       certificateId: profileTarget.certificateId,

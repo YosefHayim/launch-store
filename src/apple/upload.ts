@@ -6,8 +6,9 @@ import { open, readFile, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 
-import type { AppleDocument, AppleResource } from '#src/apple/documents';
-import { pickCreatedResource, pickAttribute } from '#src/apple/documents';
+import { findBuild } from '#src/apple/builds';
+import type { AppleRequestClient } from '#src/apple/client';
+import { type AppleResource, pickCreatedResource, pickAttribute } from '#src/apple/documents';
 import { pickFields, requireFields, pickString } from '#src/unknown-fields';
 
 const BUILD_POLL_ATTEMPTS = 30;
@@ -21,17 +22,6 @@ export interface UploadOperation {
   offset: number;
   length: number;
   headers: Record<string, string>;
-}
-
-export interface AppleUploadClient {
-  request(method: string, path: string, document?: unknown): Promise<AppleDocument>;
-
-  /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds */
-  findBuild(
-    appId: string,
-    version: string,
-    buildNumber: number | null,
-  ): Promise<AppleResource | null>;
 }
 
 export interface IpaUploadRequest {
@@ -60,7 +50,7 @@ export interface ProcessedBuild {
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-builduploadfiles-_id_
  */
 export async function uploadIpa(
-  client: AppleUploadClient,
+  client: AppleRequestClient,
   uploadRequest: IpaUploadRequest,
   dependencies: IpaUploadDependencies = {},
 ): Promise<void> {
@@ -129,7 +119,7 @@ export async function uploadIpa(
 }
 
 interface WaitForBuildOptions {
-  client: AppleUploadClient;
+  client: AppleRequestClient;
   appId: string;
   version: string;
   buildNumber: number;
@@ -151,7 +141,7 @@ export async function waitForBuild({
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     // Each poll needs the previous result; parallel polling would not make sense.
     // biome-ignore lint/performance/noAwaitInLoops: polling is intentionally sequential.
-    const build = await client.findBuild(appId, version, buildNumber);
+    const build = await findBuild({ client, appId, version, buildNumber });
     const processingStatus = pickAttribute(build, 'processingState');
     const isBuildReady = build != null && processingStatus == 'VALID';
 

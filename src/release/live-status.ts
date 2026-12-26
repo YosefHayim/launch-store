@@ -1,6 +1,8 @@
 // Read-only store state for agents. No release side effects.
 
-import { createAppleClient, type AppleLiveStatus } from '#src/apple/client';
+import { findApp } from '#src/apple/apps';
+import { getStoreStatus, type AppleLiveStatus } from '#src/apple/store-status';
+import { createAppleClient } from '#src/apple/client';
 import type { AppleCredentials } from '#src/apple/token';
 import {
   createPlayClient,
@@ -66,9 +68,9 @@ async function getAppleLiveStatus(
   dependencies: LiveStatusDependencies,
 ): Promise<AppleLiveStatus> {
   const client = await createAppleClient(dependencies.appleCredentials, dependencies.appleFetch);
-  const app = await client.findApp(bundleId);
+  const app = await findApp(client, bundleId);
 
-  return client.getStoreStatus(app.id, version);
+  return getStoreStatus(client, app.id, version);
 }
 
 async function getPlayLiveStatus(

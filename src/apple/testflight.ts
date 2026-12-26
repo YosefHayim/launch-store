@@ -8,7 +8,7 @@ import {
   pickResources,
   type AppleResource,
 } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import {
   requireFields,
   requireKnownFields,
@@ -20,8 +20,6 @@ const TESTFLIGHT_LABEL = 'ios.testflight';
 
 /** A build has one "what to test" note per locale, far fewer than this. */
 const WHAT_TO_TEST_PAGE_SIZE = 50;
-
-export type TestFlightClient = Pick<AppleReleaseClient, 'request'>;
 
 export interface TestFlightSettings {
   /** What testers should try in this build, per locale such as en-US. */
@@ -79,7 +77,7 @@ function requireWhatToTest(candidate: unknown): Record<string, string> {
 
 /** Beta review state and the live "what to test" notes of one build. */
 export async function getTestFlightStatus(
-  client: TestFlightClient,
+  client: AppleRequestClient,
   buildId: string,
 ): Promise<TestFlightStatus> {
   const [betaReviewSubmission, liveLocalizations] = await Promise.all([
@@ -107,7 +105,7 @@ export async function getTestFlightStatus(
 }
 
 interface SubmitToTestFlightOptions {
-  client: TestFlightClient;
+  client: AppleRequestClient;
   appId: string;
   buildId: string;
   testflightSettings: TestFlightSettings | undefined;
@@ -169,7 +167,7 @@ export async function submitToTestFlight({
 }
 
 async function findBetaGroupIds(
-  client: TestFlightClient,
+  client: AppleRequestClient,
   appId: string,
   groupNames: string[],
 ): Promise<string[]> {
@@ -190,7 +188,7 @@ async function findBetaGroupIds(
 
 /** Returns the locales whose note was created or changed. */
 async function updateWhatToTest(
-  client: TestFlightClient,
+  client: AppleRequestClient,
   buildId: string,
   whatToTest: Record<string, string>,
 ): Promise<string[]> {
@@ -223,7 +221,7 @@ async function updateWhatToTest(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds-_id_-betabuildlocalizations */
 async function listBetaBuildLocalizations(
-  client: TestFlightClient,
+  client: AppleRequestClient,
   buildId: string,
 ): Promise<AppleResource[]> {
   const localizationsDocument = await client.request(
@@ -235,7 +233,7 @@ async function listBetaBuildLocalizations(
 }
 
 interface CreateBetaBuildLocalizationOptions {
-  client: TestFlightClient;
+  client: AppleRequestClient;
   buildId: string;
   locale: string;
   notes: string;
@@ -259,7 +257,7 @@ async function createBetaBuildLocalization({
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-betabuildlocalizations-_id_ */
 async function updateBetaBuildLocalization(
-  client: TestFlightClient,
+  client: AppleRequestClient,
   localizationId: string,
   notes: string,
 ): Promise<void> {
@@ -270,7 +268,7 @@ async function updateBetaBuildLocalization(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-betagroups-_id_-relationships-builds */
 async function addBuildToBetaGroup(
-  client: TestFlightClient,
+  client: AppleRequestClient,
   groupId: string,
   buildId: string,
 ): Promise<void> {
@@ -281,7 +279,7 @@ async function addBuildToBetaGroup(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-betaappreviewsubmissions */
 async function findBetaReviewSubmission(
-  client: TestFlightClient,
+  client: AppleRequestClient,
   buildId: string,
 ): Promise<AppleResource | null> {
   const submissionsDocument = await client.request(
@@ -294,7 +292,7 @@ async function findBetaReviewSubmission(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-betaappreviewsubmissions */
 async function createBetaReviewSubmission(
-  client: TestFlightClient,
+  client: AppleRequestClient,
   buildId: string,
 ): Promise<AppleResource> {
   const submissionDocument = await client.request('POST', '/betaAppReviewSubmissions', {

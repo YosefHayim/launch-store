@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { AppleReleaseClient } from '#src/apple/client';
+import { createDemoAppStore } from '#src/apple/apple-api.fake';
+import type { AppleRequestClient } from '#src/apple/client';
+import type { AppleDocument, AppleResource } from '#src/apple/documents';
 import type { PlayEditClient, PlayRelease } from '#src/google-play/client';
 import { submitApp } from '#src/release/submit';
 import type { LaunchSettings } from '#src/settings/launch-settings';
@@ -19,85 +21,118 @@ const iosSettings: LaunchSettings = {
   },
 };
 
-function createAppleClientFake(
-  hasProcessedBuild: boolean,
-  appleCalls: string[],
-): AppleReleaseClient {
-  return {
-    async findApp() {
-      return { id: 'app-1', attributes: {} };
-    },
-    async request() {
-      return { data: [] };
-    },
-    async findBuild() {
-      appleCalls.push('findBuild');
+interface SentChange {
+  route: string;
+  document: unknown;
+}
 
-      if (hasProcessedBuild) {
-        return { id: 'build-4', attributes: { processingState: 'VALID', version: '4' } };
+interface AppleStoreSetup {
+  builds: AppleResource[];
+  versions: AppleResource[];
+  sentChanges: SentChange[];
+}
+
+const processedBuild: AppleResource = {
+  id: 'build-4',
+  attributes: { processingState: 'VALID', version: '4' },
+};
+
+function createFakeAppleStore({
+  builds,
+  versions,
+  sentChanges,
+}: AppleStoreSetup): AppleRequestClient {
+  return createDemoAppStore({
+    versions,
+    async request(method: string, path: string, document?: unknown): Promise<AppleDocument> {
+      if (path.startsWith('/builds?')) {
+        return { data: builds };
       }
 
-      return null;
-    },
-    async getPhasedRelease() {
-      return null;
-    },
-    async createPhasedRelease() {
-      return { id: 'phased-1', state: 'INACTIVE' };
-    },
-    async updatePhasedRelease() {
-      return { id: 'phased-1', state: 'ACTIVE' };
-    },
-    async getStoreStatus(appId, version) {
-      return {
-        appId,
-        version,
-        appStoreState: null,
-        releaseType: null,
-        buildNumber: null,
-        buildProcessingState: null,
-        reviewState: null,
-        phasedReleaseState: null,
-      };
-    },
-    async ensureVersion(_appId, versionString, buildId, releaseType) {
-      appleCalls.push(`ensureVersion ${versionString} ${buildId} ${String(releaseType)}`);
+      const route = `${method} ${path}`;
 
-      return 'version-1';
-    },
-    async submitForReview(_appId, versionId) {
-      appleCalls.push(`submitForReview ${versionId}`);
+      sentChanges.push({ route, document });
 
-      return 'submission-1';
+      switch (route) {
+        case 'POST /appStoreVersions':
+          return { data: { id: 'version-1', attributes: {} } };
+        case 'POST /reviewSubmissions':
+          return { data: { id: 'submission-1', attributes: {} } };
+        default:
+          return {};
+      }
     },
-    async findOrCreateBundleId() {
-      return 'bundle-1';
-    },
-    async createCertificate() {
-      return { id: 'cert-1', content: '' };
-    },
-    async createProfile() {
-      return { id: 'profile-1', content: '' };
-    },
-    async findEditableVersion() {
-      return null;
-    },
-  };
+  });
 }
 
 test('submit ios attaches the processed build and submits it for review', async function submitIos(): Promise<void> {
-  const appleCalls: string[] = [];
+  const sentChanges: SentChange[] = [];
+  const appleClient = createFakeAppleStore({ builds: [processedBuild], versions: [], sentChanges });
   const appSubmission = await submitApp({
     settings: iosSettings,
     platform: 'ios',
     approval: { yes: true },
-    dependencies: { appleClient: createAppleClientFake(true, appleCalls) },
+    dependencies: { appleClient },
   });
 
-  assert.deepEqual(appleCalls, [
-    'findBuild',
-    'ensureVersion 1.0.0 build-4 afterApproval',
-    'submitForReview version-1',
+  assert.deepEqual(sentChanges, [
+    {
+      route: 'POST /appStoreVersions',
+      document: {
+        data: {
+          type: 'appStoreVersions',
+          attributes: {
+            platform: 'IOS',
+            versionString: '1.0.0',
+            releaseType: 'AFTER_APPROVAL',
+          },
+          relationships: { app: { data: { type: 'apps', id: 'app-1' } } },
+        },
+      },
+    },
+    {
+      route: 'PATCH /appStoreVersions/version-1',
+      document: {
+        data: {
+          type: 'appStoreVersions',
+          id: 'version-1',
+          attributes: { releaseType: 'AFTER_APPROVAL' },
+          relationships: { build: { data: { type: 'builds', id: 'build-4' } } },
+        },
+      },
+    },
+    {
+      route: 'POST /reviewSubmissions',
+      document: {
+        data: {
+          type: 'reviewSubmissions',
+          attributes: { platform: 'IOS' },
+          relationships: { app: { data: { type: 'apps', id: 'app-1' } } },
+        },
+      },
+    },
+    {
+      route: 'POST /reviewSubmissionItems',
+      document: {
+        data: {
+          type: 'reviewSubmissionItems',
+          relationships: {
+            reviewSubmission: { data: { type: 'reviewSubmissions', id: 'submission-1' } },
+            appStoreVersion: { data: { type: 'appStoreVersions', id: 'version-1' } },
+          },
+        },
+      },
+    },
+    {
+      route: 'PATCH /reviewSubmissions/submission-1',
+      document: {
+        data: {
+          type: 'reviewSubmissions',
+          id: 'submission-1',
+          attributes: { submitted: true },
+        },
+      },
+    },
   ]);
   assert.deepEqual(appSubmission, {
     platform: 'ios',
@@ -107,7 +142,8 @@ test('submit ios attaches the processed build and submits it for review', async 
 });
 
 test('submit ios stops when App Store Connect has no processed build', async function missingBuild(): Promise<void> {
-  const appleCalls: string[] = [];
+  const sentChanges: SentChange[] = [];
+  const appleClient = createFakeAppleStore({ builds: [], versions: [], sentChanges });
 
   await assert.rejects(
     function submitWithoutBuild() {
@@ -115,7 +151,7 @@ test('submit ios stops when App Store Connect has no processed build', async fun
         settings: iosSettings,
         platform: 'ios',
         approval: { yes: true },
-        dependencies: { appleClient: createAppleClientFake(false, appleCalls) },
+        dependencies: { appleClient },
       });
     },
     {
@@ -123,12 +159,12 @@ test('submit ios stops when App Store Connect has no processed build', async fun
         'No processed build for version 1.0.0 in App Store Connect. Run launch upload --platform ios first.',
     },
   );
-  assert.deepEqual(appleCalls, ['findBuild']);
+  assert.deepEqual(sentChanges, []);
 });
 
 test('submit ios in local mode asks for the exact settings build number', async function exactBuild(): Promise<void> {
-  const appleCalls: string[] = [];
   const localSettings: LaunchSettings = { ...iosSettings, appVersionSource: 'local' };
+  const appleClient = createFakeAppleStore({ builds: [], versions: [], sentChanges: [] });
 
   await assert.rejects(
     function submitWithoutExactBuild() {
@@ -136,7 +172,7 @@ test('submit ios in local mode asks for the exact settings build number', async 
         settings: localSettings,
         platform: 'ios',
         approval: { yes: true },
-        dependencies: { appleClient: createAppleClientFake(false, appleCalls) },
+        dependencies: { appleClient },
       });
     },
     {
@@ -147,7 +183,8 @@ test('submit ios in local mode asks for the exact settings build number', async 
 });
 
 test('submit ios makes no store change when the confirmation is declined', async function declined(): Promise<void> {
-  const appleCalls: string[] = [];
+  const sentChanges: SentChange[] = [];
+  const appleClient = createFakeAppleStore({ builds: [processedBuild], versions: [], sentChanges });
 
   await assert.rejects(
     function declinedSubmission() {
@@ -162,25 +199,26 @@ test('submit ios makes no store change when the confirmation is declined', async
             },
           },
         },
-        dependencies: { appleClient: createAppleClientFake(true, appleCalls) },
+        dependencies: { appleClient },
       });
     },
     { message: 'Cancelled.' },
   );
-  assert.deepEqual(appleCalls, ['findBuild']);
+  assert.deepEqual(sentChanges, []);
 });
 
 test('submit ios leaves an approved version for launch release', async function approvedVersion(): Promise<void> {
-  const appleCalls: string[] = [];
-  const appleClient: AppleReleaseClient = {
-    ...createAppleClientFake(true, appleCalls),
-    async findEditableVersion() {
-      return {
+  const sentChanges: SentChange[] = [];
+  const appleClient = createFakeAppleStore({
+    builds: [processedBuild],
+    versions: [
+      {
         id: 'version-1',
         attributes: { versionString: '1.0.0', appStoreState: 'PENDING_DEVELOPER_RELEASE' },
-      };
-    },
-  };
+      },
+    ],
+    sentChanges,
+  });
   const appSubmission = await submitApp({
     settings: iosSettings,
     platform: 'ios',
@@ -188,7 +226,7 @@ test('submit ios leaves an approved version for launch release', async function 
     dependencies: { appleClient },
   });
 
-  assert.deepEqual(appleCalls, []);
+  assert.deepEqual(sentChanges, []);
   assert.deepEqual(appSubmission, {
     platform: 'ios',
     submitted: false,

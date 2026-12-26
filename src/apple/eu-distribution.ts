@@ -5,7 +5,8 @@
 // domain or replace a key in place, and launch never deletes either, so such a
 // change stops the plan until it is removed in App Store Connect.
 
-import { isMissingResource, type AppleReleaseClient } from '#src/apple/client';
+import { findApp } from '#src/apple/apps';
+import { isMissingResource, type AppleRequestClient } from '#src/apple/client';
 import {
   pickAttribute,
   pickNextPageUrl,
@@ -236,7 +237,7 @@ async function captureAppleEuDistribution(
  * Every web distribution domain of the team, with its reference name, keyed by domain.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-alternativedistributiondomains
  */
-async function listDistributionDomains(client: AppleReleaseClient): Promise<Map<string, string>> {
+async function listDistributionDomains(client: AppleRequestClient): Promise<Map<string, string>> {
   const liveDomains = new Map<string, string>();
   let pageUrl: string | null =
     '/alternativeDistributionDomains?fields[alternativeDistributionDomains]=domain,referenceName&limit=200';
@@ -267,10 +268,10 @@ async function listDistributionDomains(client: AppleReleaseClient): Promise<Map<
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-marketplacesearchdetail
  */
 async function getLiveAppDistribution(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   bundleId: string,
 ): Promise<LiveAppDistribution> {
-  const app = await client.findApp(bundleId);
+  const app = await findApp(client, bundleId);
   const keyResource = await getOptionalAppResource(
     client,
     `/apps/${app.id}/alternativeDistributionKey`,
@@ -282,7 +283,7 @@ async function getLiveAppDistribution(
 
 /** Apple answers 404, or an empty document, when the app has no such resource yet. */
 async function getOptionalAppResource(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   path: string,
 ): Promise<AppleResource | null> {
   try {
@@ -300,7 +301,7 @@ async function getOptionalAppResource(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-alternativedistributiondomains */
 async function createDistributionDomain(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   domain: string,
   referenceName: string,
 ): Promise<void> {
@@ -311,7 +312,7 @@ async function createDistributionDomain(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-alternativedistributionkeys */
 async function createDistributionKey(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
   publicKey: string,
 ): Promise<void> {
@@ -330,7 +331,7 @@ async function createDistributionKey(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-marketplacesearchdetails-_id_
  */
 async function saveCatalogUrl(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appDistribution: LiveAppDistribution,
   catalogUrl: string,
 ): Promise<void> {

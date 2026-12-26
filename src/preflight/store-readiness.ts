@@ -1,7 +1,7 @@
 // Store review readiness: what App Store and Play review need that the build alone does not prove.
 // Every gap is a warning, so `launch upload` still runs; the store itself rejects an incomplete submission.
 
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import { pickAttribute, pickResources } from '#src/apple/documents';
 import { listPlayTracks } from '#src/google-play/tracks';
 import type { PlayEditClient } from '#src/google-play/client';
@@ -17,7 +17,7 @@ import { checkReadiness, type ReadinessFinding, LIST_LIMIT } from '#src/prefligh
 const MISSING_METADATA = 'MISSING_METADATA';
 
 export async function checkAppleReadiness(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
   plannedVersion: string,
 ): Promise<DoctorCheck[]> {
@@ -83,7 +83,7 @@ export async function checkPlayReadiness(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-certificates */
 async function findDistributionCertificateReadiness(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
 ): Promise<ReadinessFinding> {
   const certificatesDocument = await client.request(
     'GET',
@@ -113,7 +113,7 @@ async function findDistributionCertificateReadiness(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-subscriptiongroups
  */
 async function findProductReadiness(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<ReadinessFinding> {
   const [inAppPurchasesDocument, subscriptionGroupsDocument] = await Promise.all([

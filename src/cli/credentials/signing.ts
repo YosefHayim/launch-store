@@ -1,4 +1,4 @@
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import type { SigningAssets, SigningDependencies } from '#src/apple/signing';
 import { childProcessRunner } from '#src/command-runner';
 import { macosKeychainRunner } from '#src/keychain';
@@ -9,7 +9,7 @@ import type { CredentialsCommandRequest } from '#src/cli/credentials/task';
 
 export function getAppleClient(
   credentialsCommand: CredentialsCommandRequest,
-): Promise<AppleReleaseClient> {
+): Promise<AppleRequestClient> {
   const storeAccess = credentialsCommand.dependencies?.storeAccess ?? createStoreAccess();
 
   return storeAccess.getAppleClient();

@@ -1,4 +1,4 @@
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import type { StoreChange } from '#src/store-sync/store-surface';
 import {
   type LiveSubscription,
@@ -31,7 +31,7 @@ export interface GroupUpsert {
 }
 
 interface ListGroupChangesOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   groupName: string;
   liveGroup: LiveGroup | null;
   plannedGroup: AppleSubscriptionGroup;

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { AppleDocument } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import { createDemoAppStore } from '#src/apple/apple-api.fake';
+import type { AppleDocument, AppleResource } from '#src/apple/documents';
+import type { AppleRequestClient } from '#src/apple/client';
 import { releaseApp } from '#src/release/release';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 
@@ -22,65 +23,21 @@ const iosSettings: LaunchSettings = {
 function createAppleClientFake(
   appStoreState: string | null,
   appleRequests: string[],
-): AppleReleaseClient {
-  return {
-    async findApp() {
-      return { id: 'app-1', attributes: {} };
-    },
+): AppleRequestClient {
+  const versions: AppleResource[] = [];
+
+  if (appStoreState != null) {
+    versions.push({ id: 'version-1', attributes: { versionString: '1.0.0', appStoreState } });
+  }
+
+  return createDemoAppStore({
+    versions,
     async request(method: string, path: string): Promise<AppleDocument> {
       appleRequests.push(`${method} ${path}`);
 
       return { data: { id: 'release-request-1', type: 'appStoreVersionReleaseRequests' } };
     },
-    async findBuild() {
-      return null;
-    },
-    async getPhasedRelease() {
-      return null;
-    },
-    async createPhasedRelease() {
-      return { id: 'phased-1', state: 'INACTIVE' };
-    },
-    async updatePhasedRelease() {
-      return { id: 'phased-1', state: 'ACTIVE' };
-    },
-    async getStoreStatus(appId, version) {
-      return {
-        appId,
-        version,
-        appStoreState: null,
-        releaseType: null,
-        buildNumber: null,
-        buildProcessingState: null,
-        reviewState: null,
-        phasedReleaseState: null,
-      };
-    },
-    async ensureVersion() {
-      return 'version-1';
-    },
-    async submitForReview() {
-      return 'submission-1';
-    },
-    async findOrCreateBundleId() {
-      return 'bundle-1';
-    },
-    async createCertificate() {
-      return { id: 'cert-1', content: '' };
-    },
-    async createProfile() {
-      return { id: 'profile-1', content: '' };
-    },
-    async findEditableVersion() {
-      const hasNoVersion = appStoreState == null;
-
-      if (hasNoVersion) {
-        return null;
-      }
-
-      return { id: 'version-1', attributes: { versionString: '1.0.0', appStoreState } };
-    },
-  };
+  });
 }
 
 test('release ios releases a version that waits for the developer after approval', async function releaseApproved(): Promise<void> {

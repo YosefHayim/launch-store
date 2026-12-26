@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
+import { createDemoAppStore } from '#src/apple/apple-api.fake';
 import type { AppleDocument } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
 import { SECURITY_TOOL_PATH, type KeychainRunner } from '#src/keychain';
 import { planUpload } from '#src/release/upload-plan';
 import { uploadApp } from '#src/release/upload';
@@ -121,12 +121,20 @@ test('upload stamps the next App Store Connect build number and uploads to TestF
     }),
     'utf8',
   );
-  let reviewed = false;
-  const appleClient: AppleReleaseClient = {
-    async findApp() {
-      return { id: 'app-1', attributes: {} };
-    },
+  const requestedPaths: string[] = [];
+  const appleClient = createDemoAppStore({
+    versions: [],
     async request(_method: string, path: string): Promise<AppleDocument> {
+      requestedPaths.push(path);
+
+      const isUploadedBuildLookup = path.includes('filter[version]=42');
+
+      if (isUploadedBuildLookup) {
+        return {
+          data: [{ type: 'builds', id: 'build-1', attributes: { processingState: 'VALID' } }],
+        };
+      }
+
       const isBuildListRead = path.startsWith('/builds?');
 
       if (isBuildListRead) {
@@ -157,51 +165,7 @@ test('upload stamps the next App Store Connect build number and uploads to TestF
           return { data: [] };
       }
     },
-    async findBuild() {
-      return { id: 'build-1', attributes: { processingState: 'VALID' } };
-    },
-    async getPhasedRelease() {
-      return null;
-    },
-    async createPhasedRelease() {
-      return { id: 'phased-1', state: 'INACTIVE' };
-    },
-    async updatePhasedRelease() {
-      return { id: 'phased-1', state: 'ACTIVE' };
-    },
-    async getStoreStatus(appId, version) {
-      return {
-        appId,
-        version,
-        appStoreState: null,
-        releaseType: null,
-        buildNumber: null,
-        buildProcessingState: null,
-        reviewState: null,
-        phasedReleaseState: null,
-      };
-    },
-    async ensureVersion() {
-      return 'version-1';
-    },
-    async submitForReview() {
-      reviewed = true;
-
-      return 'submission-1';
-    },
-    async findOrCreateBundleId() {
-      return 'bundle-1';
-    },
-    async createCertificate() {
-      return { id: 'cert-1', content: '' };
-    },
-    async createProfile() {
-      return { id: 'profile-1', content: '' };
-    },
-    async findEditableVersion() {
-      return null;
-    },
-  };
+  });
   const commands: string[][] = [];
   const runner: CommandRunner = {
     async run(command, commandArguments) {
@@ -283,7 +247,7 @@ test('upload stamps the next App Store Connect build number and uploads to TestF
   assert.ok(archiveCommand?.includes('CURRENT_PROJECT_VERSION=42'));
   // Only iOS was uploaded, so the first result is the iOS result.
   assert.equal(uploadReports[0]?.submitted, false);
-  assert.equal(reviewed, false);
+  assert.equal(requestedPaths.includes('/reviewSubmissions'), false);
 });
 
 test('upload asks once and stops before side effects when approval is declined', async function decline(): Promise<void> {

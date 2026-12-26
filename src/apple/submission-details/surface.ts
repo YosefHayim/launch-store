@@ -2,6 +2,8 @@
 // the age rating, the app categories, the App Review contact, the demo account,
 // and the notes for App Review.
 
+import { findApp } from '#src/apple/apps';
+import { findEditableVersion } from '#src/apple/app-versions';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess, StoreSurface, SurfacePlan } from '#src/store-sync/store-surface';
 import {
@@ -48,10 +50,10 @@ async function planSubmissionDetails(
   }
 
   const client = await storeAccess.getAppleClient();
-  const appleApp = await client.findApp(iosApp.bundleId);
+  const appleApp = await findApp(client, iosApp.bundleId);
   const [appInfo, editableVersion, demoAccountPassword] = await Promise.all([
     getAppInfoSnapshot(client, appleApp.id),
-    client.findEditableVersion(appleApp.id, iosApp.version),
+    findEditableVersion(client, appleApp.id, iosApp.version),
     loadRequiredDemoAccountPassword(storeAccess, iosApp.bundleId, submissionDetails.demoAccount),
   ]);
   const reviewDetail = await findReviewDetail(client, editableVersion);
