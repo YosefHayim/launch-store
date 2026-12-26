@@ -55,7 +55,8 @@
     "lint:fix": "biome check --write --no-errors-on-unmatched --files-ignore-unknown=true .",
     "format": "biome format --write .",
     "test": "node --conditions=development --test --experimental-strip-types src/*.test.ts src/*/*.test.ts",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "dependencies": {
     "@clack/prompts": "^1.8.1",
