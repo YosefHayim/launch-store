@@ -4,14 +4,13 @@
 
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { parseArgs } from 'node:util';
 
 import { parseDocument, pickErrorMessage, pickString, requireFields } from '#src/unknown-fields';
 import { parseAdoptArguments, runAdoptCommand } from '#src/cli/adopt';
 import { isUsageError, usageError } from '#src/cli/command-arguments';
 import { parseCredentialsArguments, runCredentialsCommand } from '#src/cli/credentials';
 import { parseDoctorArguments, runDoctorCommand } from '#src/cli/doctor';
-import { runInitCommand } from '#src/cli/init';
+import { parseInitArguments, runInitCommand } from '#src/cli/init';
 import { parseMigrateArguments, runMigrateCommand } from '#src/cli/migrate';
 import { parsePricesArguments, runPricesCommand } from '#src/cli/prices';
 import { parseReleaseArguments, runReleaseCommand } from '#src/cli/release';
@@ -76,8 +75,7 @@ export async function runCli(
 async function runCommand({ command, commandArguments, ui, out }: CommandCall): Promise<void> {
   switch (command) {
     case 'init':
-      rejectArguments(commandArguments);
-      await runInitCommand({ ui });
+      await runInitCommand({ ui, ...parseInitArguments(commandArguments) });
       break;
     case 'doctor':
       await runDoctorCommand({ ui, out, ...parseDoctorArguments(commandArguments) });
@@ -136,10 +134,6 @@ async function runCommand({ command, commandArguments, ui, out }: CommandCall): 
     default:
       throw usageError(`Unknown command ${command}.`);
   }
-}
-
-function rejectArguments(commandArguments: string[]): void {
-  parseArgs({ args: commandArguments, options: {} });
 }
 
 function loadPackageVersion(): string {
