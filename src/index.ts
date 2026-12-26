@@ -9,7 +9,8 @@ export {
   getPhasedRelease,
   updatePhasedRelease,
 } from '#src/apple/phased-release';
-export type { ApplePhasedRelease } from '#src/apple/phased-release';
+export type { AppleDocument, AppleResource } from '#src/apple/documents';
+export type { ApplePhasedRelease, PhasedReleaseChange } from '#src/apple/phased-release';
 export { submitForReview } from '#src/apple/review-submission';
 export {
   createCertificate,

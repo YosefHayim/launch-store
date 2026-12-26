@@ -232,17 +232,15 @@ test('submission details apply patches an existing review detail', async functio
   assert.ok(surfacePlan != null);
   await surfacePlan.applyChanges();
 
-  const reviewDetailRoutes = appleStore.sentRequests.filter(
-    function isReviewDetailRequest(sentRequest) {
-      return sentRequest.path.includes('appStoreReviewDetails');
-    },
-  );
-
   assert.deepEqual(
-    reviewDetailRoutes.map(function pickRoute(sentRequest) {
+    appleStore.sentRequests.map(function pickRoute(sentRequest) {
       return `${sentRequest.method} ${sentRequest.path}`;
     }),
-    ['PATCH /appStoreReviewDetails/review-1'],
+    [
+      'PATCH /ageRatingDeclarations/age-1',
+      'PATCH /appInfos/info-1',
+      'PATCH /appStoreReviewDetails/review-1',
+    ],
   );
 });
 
@@ -269,6 +267,18 @@ test('submission details create the version first when none is open', async func
 
   await surfacePlan.applyChanges();
 
+  assert.deepEqual(
+    appleStore.sentRequests.map(function pickRoute(sentRequest) {
+      return `${sentRequest.method} ${sentRequest.path}`;
+    }),
+    [
+      'POST /appStoreVersions',
+      'PATCH /appStoreVersions/version-new',
+      'PATCH /ageRatingDeclarations/age-1',
+      'PATCH /appInfos/info-1',
+      'POST /appStoreReviewDetails',
+    ],
+  );
   assert.deepEqual(appleStore.sentRequests[0], {
     method: 'POST',
     path: '/appStoreVersions',
