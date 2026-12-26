@@ -68,12 +68,12 @@ export async function runSubmitCommand(submitCommand: SubmitCommandRequest): Pro
   // Each store write finishes before the next platform starts.
   for (const platform of platforms) {
     // biome-ignore lint/performance/noAwaitInLoops: store writes are intentionally sequential.
-    const appSubmission = await submitApp(
+    const appSubmission = await submitApp({
       settings,
       platform,
-      { yes: submitCommand.yes, confirmation: submitCommand.ui },
-      submitDependencies,
-    );
+      approval: { yes: submitCommand.yes, confirmation: submitCommand.ui },
+      dependencies: submitDependencies,
+    });
 
     appSubmissions.push(appSubmission);
   }

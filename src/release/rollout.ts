@@ -39,12 +39,19 @@ export interface RolloutDependencies {
   versionCode?: string;
 }
 
-export async function changeRollout(
-  settings: LaunchSettings,
-  action: RolloutChangeAction,
-  platform: Platform,
-  dependencies: RolloutDependencies = {},
-): Promise<RolloutChange> {
+interface ChangeRolloutOptions {
+  settings: LaunchSettings;
+  action: RolloutChangeAction;
+  platform: Platform;
+  dependencies?: RolloutDependencies | undefined;
+}
+
+export async function changeRollout({
+  settings,
+  action,
+  platform,
+  dependencies = {},
+}: ChangeRolloutOptions): Promise<RolloutChange> {
   switch (platform) {
     case 'ios':
       return changeIosRollout(requireIosApp(settings), action, dependencies);

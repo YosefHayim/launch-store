@@ -11,6 +11,13 @@ interface NativeProject {
   name: string;
 }
 
+interface CompileIosOptions {
+  app: IosAppSettings;
+  buildNumber: number;
+  signing: SigningAssets;
+  runner: CommandRunner;
+}
+
 /**
  * Archives and exports the IPA with this build number. MARKETING_VERSION and
  * CURRENT_PROJECT_VERSION fill an Info.plist that refers to them; an Info.plist with written
@@ -18,12 +25,12 @@ interface NativeProject {
  * @see https://developer.apple.com/documentation/xcode/build-settings-reference#Marketing-Version
  * @see https://developer.apple.com/documentation/xcode/build-settings-reference#Current-Project-Version
  */
-export async function compileIos(
-  app: IosAppSettings,
-  buildNumber: number,
-  signing: SigningAssets,
-  runner: CommandRunner,
-): Promise<string> {
+export async function compileIos({
+  app,
+  buildNumber,
+  signing,
+  runner,
+}: CompileIosOptions): Promise<string> {
   const iosDirectory = join(app.projectPath, 'ios');
   const nativeProject = await findIosProject(iosDirectory);
   const ipaFolder = join(app.projectPath, 'build', 'ios');

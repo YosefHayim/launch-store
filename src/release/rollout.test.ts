@@ -46,8 +46,18 @@ test('changeRollout schedules an Apple phased release once', async function sche
       },
     },
   };
-  const first = await changeRollout(settings, 'schedule', 'ios', dependencies);
-  const second = await changeRollout(settings, 'schedule', 'ios', dependencies);
+  const first = await changeRollout({
+    settings,
+    action: 'schedule',
+    platform: 'ios',
+    dependencies,
+  });
+  const second = await changeRollout({
+    settings,
+    action: 'schedule',
+    platform: 'ios',
+    dependencies,
+  });
 
   assert.equal(first.changed, true);
   assert.ok(first.detail.includes('INACTIVE'));
@@ -59,7 +69,12 @@ test('changeRollout schedules an Apple phased release once', async function sche
 test('changeRollout pauses an active Apple phased release', async function holdIos(): Promise<void> {
   const calls: string[] = [];
   const client = appleClient({ id: 'phased-1', state: 'ACTIVE' }, calls);
-  const change = await changeRollout(settings, 'hold', 'ios', { appleClient: client });
+  const change = await changeRollout({
+    settings,
+    action: 'hold',
+    platform: 'ios',
+    dependencies: { appleClient: client },
+  });
 
   assert.equal(change.changed, true);
   assert.deepEqual(change.manualBlockers, []);
@@ -69,7 +84,12 @@ test('changeRollout pauses an active Apple phased release', async function holdI
 test('changeRollout completes an Apple phased release', async function completeIos(): Promise<void> {
   const calls: string[] = [];
   const client = appleClient({ id: 'phased-1', state: 'ACTIVE' }, calls);
-  const change = await changeRollout(settings, 'complete', 'ios', { appleClient: client });
+  const change = await changeRollout({
+    settings,
+    action: 'complete',
+    platform: 'ios',
+    dependencies: { appleClient: client },
+  });
 
   assert.equal(change.changed, true);
   assert.deepEqual(calls, ['pause:COMPLETE']);
@@ -115,12 +135,17 @@ test('changeRollout completes the staged Play release without a user fraction', 
       async commit() {},
     },
   };
-  const change = await changeRollout(settings, 'complete', 'android', {
-    async loadServiceAccountKey() {
-      return '{}';
-    },
-    createPlayEditClient() {
-      return client;
+  const change = await changeRollout({
+    settings,
+    action: 'complete',
+    platform: 'android',
+    dependencies: {
+      async loadServiceAccountKey() {
+        return '{}';
+      },
+      createPlayEditClient() {
+        return client;
+      },
     },
   });
 
@@ -129,9 +154,14 @@ test('changeRollout completes the staged Play release without a user fraction', 
 });
 
 test('changeRollout reports Play scheduling as an exact manual blocker', async function scheduleAndroid(): Promise<void> {
-  const change = await changeRollout(settings, 'schedule', 'android', {
-    createPlayEditClient() {
-      throw new Error('Play client must not be used to schedule.');
+  const change = await changeRollout({
+    settings,
+    action: 'schedule',
+    platform: 'android',
+    dependencies: {
+      createPlayEditClient() {
+        throw new Error('Play client must not be used to schedule.');
+      },
     },
   });
 
@@ -181,12 +211,17 @@ test('changeRollout halts the active Play release', async function holdAndroid()
       async commit() {},
     },
   };
-  const change = await changeRollout(settings, 'hold', 'android', {
-    async loadServiceAccountKey() {
-      return '{}';
-    },
-    createPlayEditClient() {
-      return client;
+  const change = await changeRollout({
+    settings,
+    action: 'hold',
+    platform: 'android',
+    dependencies: {
+      async loadServiceAccountKey() {
+        return '{}';
+      },
+      createPlayEditClient() {
+        return client;
+      },
     },
   });
 

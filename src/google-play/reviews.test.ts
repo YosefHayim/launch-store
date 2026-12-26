@@ -87,12 +87,12 @@ test('getPlayReview reads one review', async function getReview(): Promise<void>
 
 test('replyToPlayReview sends the reply and returns what Play applied', async function sendReply(): Promise<void> {
   const sentReplies: SentReply[] = [];
-  const reply = await replyToPlayReview(
-    createFakePlayReviewsClient(sentReplies),
-    'com.demo.app',
-    'review-1',
-    'Fixed in 1.2.',
-  );
+  const reply = await replyToPlayReview({
+    client: createFakePlayReviewsClient(sentReplies),
+    packageName: 'com.demo.app',
+    reviewId: 'review-1',
+    replyComment: 'Fixed in 1.2.',
+  });
 
   assert.deepEqual(sentReplies, [{ reviewId: 'review-1', replyText: 'Fixed in 1.2.' }]);
   assert.deepEqual(reply, { comment: 'Fixed in 1.2.', repliedAt: '2023-11-14T22:33:20.000Z' });
@@ -103,12 +103,12 @@ test('replyToPlayReview rejects a reply over the Play limit before sending', asy
 
   await assert.rejects(
     function sendLongReply() {
-      return replyToPlayReview(
-        createFakePlayReviewsClient(sentReplies),
-        'com.demo.app',
-        'review-1',
-        'a'.repeat(PLAY_REPLY_LIMIT + 1),
-      );
+      return replyToPlayReview({
+        client: createFakePlayReviewsClient(sentReplies),
+        packageName: 'com.demo.app',
+        reviewId: 'review-1',
+        replyComment: 'a'.repeat(PLAY_REPLY_LIMIT + 1),
+      });
     },
     { message: 'A Play reply can have at most 350 characters.' },
   );

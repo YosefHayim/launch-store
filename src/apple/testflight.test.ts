@@ -167,13 +167,18 @@ describe('TestFlight', function describeTestFlight() {
   }
 
   it('submit sets what to test, adds the build to groups, and sends it to beta review', async function submitBuild() {
-    const testflightSubmission = await submitToTestFlight(client, 'app-1', 'build-7', {
-      whatToTest: {
-        'en-US': 'Try paying with a card.',
-        'de-DE': 'Anmeldung testen.',
-        'fr-FR': 'Essayez de payer.',
+    const testflightSubmission = await submitToTestFlight({
+      client,
+      appId: 'app-1',
+      buildId: 'build-7',
+      testflightSettings: {
+        whatToTest: {
+          'en-US': 'Try paying with a card.',
+          'de-DE': 'Anmeldung testen.',
+          'fr-FR': 'Essayez de payer.',
+        },
+        groups: ['Friends'],
       },
-      groups: ['Friends'],
     });
 
     assert.deepEqual(testflightSubmission, {
@@ -229,7 +234,12 @@ describe('TestFlight', function describeTestFlight() {
       },
     ];
 
-    const testflightSubmission = await submitToTestFlight(client, 'app-1', 'build-7', undefined);
+    const testflightSubmission = await submitToTestFlight({
+      client,
+      appId: 'app-1',
+      buildId: 'build-7',
+      testflightSettings: undefined,
+    });
 
     assert.deepEqual(testflightSubmission, {
       buildId: 'build-7',
@@ -244,9 +254,14 @@ describe('TestFlight', function describeTestFlight() {
   it('submit stops before any write when a group does not exist', async function rejectMissingGroup() {
     await assert.rejects(
       function submitToMissingGroup() {
-        return submitToTestFlight(client, 'app-1', 'build-7', {
-          whatToTest: { 'en-US': 'Try paying with a card.' },
-          groups: ['Strangers'],
+        return submitToTestFlight({
+          client,
+          appId: 'app-1',
+          buildId: 'build-7',
+          testflightSettings: {
+            whatToTest: { 'en-US': 'Try paying with a card.' },
+            groups: ['Strangers'],
+          },
         });
       },
       {

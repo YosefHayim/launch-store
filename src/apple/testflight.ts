@@ -106,16 +106,23 @@ export async function getTestFlightStatus(
   };
 }
 
+interface SubmitToTestFlightOptions {
+  client: TestFlightClient;
+  appId: string;
+  buildId: string;
+  testflightSettings: TestFlightSettings | undefined;
+}
+
 /**
  * Sets "what to test", adds the build to the named groups, and sends it to beta review.
  * Every group is looked up first, so a missing group stops before any write.
  */
-export async function submitToTestFlight(
-  client: TestFlightClient,
-  appId: string,
-  buildId: string,
-  testflightSettings: TestFlightSettings | undefined,
-): Promise<TestFlightSubmission> {
+export async function submitToTestFlight({
+  client,
+  appId,
+  buildId,
+  testflightSettings,
+}: SubmitToTestFlightOptions): Promise<TestFlightSubmission> {
   const plannedGroupNames = testflightSettings?.groups;
   let addedGroupNames: string[] = [];
   let groupIds: string[] = [];

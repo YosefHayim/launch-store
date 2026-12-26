@@ -40,7 +40,12 @@ describe('runSnapshotCommand', function describeSnapshotCommand() {
     const settings = createListingSettings(projectPath, 'New Name');
     const surfacePlans = await planLaunch(settings, snapshotStores);
 
-    await saveStoreSnapshot(settings, surfacePlans, snapshotStores, SNAPSHOT_TIME);
+    await saveStoreSnapshot({
+      settings,
+      approvedPlans: surfacePlans,
+      snapshotStores,
+      createdAt: SNAPSHOT_TIME,
+    });
     await surfacePlans[0]?.applyChanges();
   });
 

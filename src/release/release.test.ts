@@ -86,7 +86,12 @@ function createAppleClientFake(
 test('release ios releases a version that waits for the developer after approval', async function releaseApproved(): Promise<void> {
   const appleRequests: string[] = [];
   const appleClient = createAppleClientFake('PENDING_DEVELOPER_RELEASE', appleRequests);
-  const appRelease = await releaseApp(iosSettings, 'ios', { yes: true }, { appleClient });
+  const appRelease = await releaseApp({
+    settings: iosSettings,
+    platform: 'ios',
+    approval: { yes: true },
+    dependencies: { appleClient },
+  });
 
   assert.deepEqual(appleRequests, ['POST /appStoreVersionReleaseRequests']);
   assert.deepEqual(appRelease, {
@@ -102,7 +107,12 @@ test('release ios refuses a version that is still in review', async function sti
 
   await assert.rejects(
     function releaseInReview() {
-      return releaseApp(iosSettings, 'ios', { yes: true }, { appleClient });
+      return releaseApp({
+        settings: iosSettings,
+        platform: 'ios',
+        approval: { yes: true },
+        dependencies: { appleClient },
+      });
     },
     {
       message:
@@ -117,7 +127,12 @@ test('release ios points to launch submit when no version exists', async functio
 
   await assert.rejects(
     function releaseMissingVersion() {
-      return releaseApp(iosSettings, 'ios', { yes: true }, { appleClient });
+      return releaseApp({
+        settings: iosSettings,
+        platform: 'ios',
+        approval: { yes: true },
+        dependencies: { appleClient },
+      });
     },
     {
       message:
@@ -127,7 +142,11 @@ test('release ios points to launch submit when no version exists', async functio
 });
 
 test('release android explains that Play Console publishes held changes', async function androidRelease(): Promise<void> {
-  const appRelease = await releaseApp({ name: 'Demo', projectPath: '.' }, 'android', { yes: true });
+  const appRelease = await releaseApp({
+    settings: { name: 'Demo', projectPath: '.' },
+    platform: 'android',
+    approval: { yes: true },
+  });
 
   assert.equal(appRelease.released, false);
   // Matches the Play Console page that publishes held changes.

@@ -40,19 +40,19 @@ export async function uploadIos({
   const appleApp = await client.findApp(app.bundleId);
   const secrets = dependencies.secrets ?? macosKeychainRunner;
   const signingToReuse = await pickSigningToReuse(signingHistory, secrets);
-  const signing = await ensureSigning(
+  const signing = await ensureSigning({
     client,
-    { appName: app.name, bundleId: app.bundleId },
-    { runner, secrets },
-    signingToReuse,
-  );
+    signingTarget: { appName: app.name, bundleId: app.bundleId },
+    dependencies: { runner, secrets },
+    existing: signingToReuse,
+  });
   const buildNumber = await findNextIosBuildNumber({
     client,
     appId: appleApp.id,
     iosApp: app,
     settings: signingHistory.settings,
   });
-  const ipaPath = await compileIos(app, buildNumber, signing, runner);
+  const ipaPath = await compileIos({ app, buildNumber, signing, runner });
 
   await uploadIpa(
     client,
@@ -66,13 +66,13 @@ export async function uploadIos({
     dependencies.upload,
   );
 
-  const build = await waitForBuild(
+  const build = await waitForBuild({
     client,
-    appleApp.id,
-    app.version,
+    appId: appleApp.id,
+    version: app.version,
     buildNumber,
-    dependencies.upload,
-  );
+    dependencies: dependencies.upload,
+  });
 
   return {
     signing,

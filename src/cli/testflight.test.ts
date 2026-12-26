@@ -28,8 +28,16 @@ describe('runTestFlightCommand', function describeTestFlightCommand() {
   let appleFetch: ReturnType<typeof mock.fn<typeof fetch>>;
   let client: AppleClient;
   let agentMessages: string[];
+  let liveReviewSubmissions: unknown[];
 
   beforeEach(function createAppleClient() {
+    liveReviewSubmissions = [
+      {
+        type: 'betaAppReviewSubmissions',
+        id: 'review-1',
+        attributes: { betaReviewState: 'IN_REVIEW', submittedDate: '2026-12-06T09:00:00Z' },
+      },
+    ];
     liveBuilds = [
       { type: 'builds', id: 'build-7', attributes: { version: '7', processingState: 'VALID' } },
     ];
@@ -53,17 +61,21 @@ describe('runTestFlightCommand', function describeTestFlightCommand() {
           case 'GET /v1/builds':
             return createAppleReply({ data: liveBuilds });
           case 'GET /v1/betaAppReviewSubmissions':
+            return createAppleReply({ data: liveReviewSubmissions });
+          case 'GET /v1/apps/app-1/betaGroups':
             return createAppleReply({
-              data: [
-                {
-                  type: 'betaAppReviewSubmissions',
-                  id: 'review-1',
-                  attributes: {
-                    betaReviewState: 'IN_REVIEW',
-                    submittedDate: '2026-12-06T09:00:00Z',
-                  },
-                },
-              ],
+              data: [{ type: 'betaGroups', id: 'group-1', attributes: { name: 'Friends' } }],
+            });
+          case 'PATCH /v1/betaBuildLocalizations/localization-en':
+          case 'POST /v1/betaGroups/group-1/relationships/builds':
+            return createAppleReply({ data: [] });
+          case 'POST /v1/betaAppReviewSubmissions':
+            return createAppleReply({
+              data: {
+                type: 'betaAppReviewSubmissions',
+                id: 'review-2',
+                attributes: { betaReviewState: 'WAITING_FOR_REVIEW' },
+              },
             });
           case 'GET /v1/builds/build-7/betaBuildLocalizations':
             return createAppleReply({
@@ -107,6 +119,16 @@ describe('runTestFlightCommand', function describeTestFlightCommand() {
     });
   }
 
+  function listSentChanges(): unknown[] {
+    const changeCalls = appleFetch.mock.calls.filter(function hasSentBody(call) {
+      return call.arguments[1]?.body != null;
+    });
+
+    return changeCalls.map(function parseSentBody(call) {
+      return parseDocument(String(call.arguments[1]?.body), 'App Store Connect change');
+    });
+  }
+
   it('status reports beta review and what to test for agents', async function reportStatus() {
     await runTestFlightCommand({
       ui: createQuietUi(false),
@@ -128,6 +150,60 @@ describe('runTestFlightCommand', function describeTestFlightCommand() {
         whatToTest: { 'en-US': 'Try paying with a card.' },
       },
     });
+  });
+
+  it("submit sends the processed build to beta review with the app's notes and groups", async function submitProcessedBuild() {
+    liveReviewSubmissions = [];
+
+    await runTestFlightCommand({
+      ui: createQuietUi(true),
+      out: collectAgentMessage,
+      testflightTask: { action: 'submit' },
+      yes: true,
+      isAgentReportRequested: true,
+      settings: {
+        name: 'Demo',
+        projectPath: '/unused',
+        ios: {
+          name: 'Demo',
+          bundleId: 'com.demo.app',
+          version: '1.2.0',
+          buildNumber: 7,
+          scheme: 'Demo',
+          projectPath: 'ios/Demo.xcodeproj',
+          testflight: { whatToTest: { 'en-US': 'Try the new cart.' }, groups: ['Friends'] },
+        },
+      },
+      storeAccess: createFakeStoreAccess({ appleClient: client }),
+    });
+
+    assert.deepEqual(pickAgentReport(), {
+      schemaVersion: 1,
+      command: 'testflight',
+      testflightSubmission: {
+        buildId: 'build-7',
+        updatedWhatToTestLocales: ['en-US'],
+        addedGroupNames: ['Friends'],
+        betaReviewState: 'WAITING_FOR_REVIEW',
+        isAlreadySubmitted: false,
+      },
+    });
+    assert.deepEqual(listSentChanges(), [
+      {
+        data: {
+          type: 'betaBuildLocalizations',
+          id: 'localization-en',
+          attributes: { whatsNew: 'Try the new cart.' },
+        },
+      },
+      { data: [{ type: 'builds', id: 'build-7' }] },
+      {
+        data: {
+          type: 'betaAppReviewSubmissions',
+          relationships: { build: { data: { type: 'builds', id: 'build-7' } } },
+        },
+      },
+    ]);
   });
 
   it('submit changes nothing when the user declines', async function declineSubmit() {

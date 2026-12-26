@@ -261,12 +261,12 @@ async function replyToReview({
       const androidApp = requireAndroidApp(settings);
       const client = await storeAccess.getPlayReviewsClient(androidApp.packageName);
 
-      return replyToPlayReview(
+      return replyToPlayReview({
         client,
-        androidApp.packageName,
-        replyPlan.reviewId,
-        replyPlan.replyComment,
-      );
+        packageName: androidApp.packageName,
+        reviewId: replyPlan.reviewId,
+        replyComment: replyPlan.replyComment,
+      });
     }
   }
 }

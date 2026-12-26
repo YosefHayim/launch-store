@@ -50,9 +50,13 @@ export async function runReleaseCommand(releaseCommand: ReleaseCommandRequest): 
   // Each store write finishes before the next platform starts.
   for (const platform of platforms) {
     // biome-ignore lint/performance/noAwaitInLoops: store writes are intentionally sequential.
-    const appRelease = await releaseApp(settings, platform, {
-      yes: releaseCommand.yes,
-      confirmation: releaseCommand.ui,
+    const appRelease = await releaseApp({
+      settings,
+      platform,
+      approval: {
+        yes: releaseCommand.yes,
+        confirmation: releaseCommand.ui,
+      },
     });
 
     appReleases.push(appRelease);

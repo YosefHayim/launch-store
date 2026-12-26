@@ -143,12 +143,12 @@ export async function runTestFlightCommand(
         describeSubmitQuestion(iosApp, build.label),
       );
 
-      const testflightSubmission = await submitToTestFlight(
+      const testflightSubmission = await submitToTestFlight({
         client,
-        appleApp.id,
-        build.id,
-        iosApp.testflight,
-      );
+        appId: appleApp.id,
+        buildId: build.id,
+        testflightSettings: iosApp.testflight,
+      });
 
       if (isAgentReportRequested) {
         printAgentReport(out, 'testflight', { testflightSubmission });
