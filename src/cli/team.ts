@@ -71,9 +71,7 @@ export async function runTeamCommand(request: TeamCommandRequest): Promise<void>
         return;
       }
 
-      const hasNoTeamMembers = teamMembers.length == 0;
-
-      if (hasNoTeamMembers) {
+      if (teamMembers.length == 0) {
         request.ui.outro('No team members.');
 
         return;
@@ -96,9 +94,7 @@ export async function runTeamCommand(request: TeamCommandRequest): Promise<void>
         return;
       }
 
-      const hasNoSandboxTesters = sandboxTesters.length == 0;
-
-      if (hasNoSandboxTesters) {
+      if (sandboxTesters.length == 0) {
         request.ui.outro('No sandbox testers.');
 
         return;
@@ -118,9 +114,8 @@ export async function runTeamCommand(request: TeamCommandRequest): Promise<void>
 function describeTeamMember(teamMember: TeamMember): string {
   const roles = teamMember.access.roles;
   const memberParts = [describePersonName(teamMember), teamMember.username ?? teamMember.id];
-  const hasRoles = roles != null;
 
-  if (hasRoles) {
+  if (roles != null) {
     memberParts.push(roles.join(', '));
   }
 
@@ -133,9 +128,8 @@ function describeSandboxTester(sandboxTester: SandboxTester): string {
     sandboxTester.accountName ?? sandboxTester.id,
   ];
   const territory = sandboxTester.territory;
-  const hasTerritory = territory != null;
 
-  if (hasTerritory) {
+  if (territory != null) {
     testerParts.push(territory);
   }
 

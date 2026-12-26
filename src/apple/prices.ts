@@ -55,9 +55,8 @@ export function parseApplePrice(candidate: unknown, label: string): ApplePrice {
     territory: requireString(priceFields, 'territory', `${label}.territory`),
     amount: requireString(priceFields, 'amount', `${label}.amount`),
   };
-  const isAmountValid = isPriceAmount(price.amount);
 
-  if (!isAmountValid) {
+  if (!isPriceAmount(price.amount)) {
     throw new Error(`${label}.amount must be a number such as 0.99, not ${price.amount}.`);
   }
 
@@ -65,9 +64,7 @@ export function parseApplePrice(candidate: unknown, label: string): ApplePrice {
 }
 
 export function parseAppleAppPrice(candidate: unknown): ApplePrice | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -85,16 +82,14 @@ async function planAppleAppPrice(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
-  const hasNoIosApp = iosApp == null;
 
-  if (hasNoIosApp) {
+  if (iosApp == null) {
     return null;
   }
 
   const plannedPrice = iosApp.price;
-  const hasNoPlannedPrice = plannedPrice == null;
 
-  if (hasNoPlannedPrice) {
+  if (plannedPrice == null) {
     return null;
   }
 
@@ -115,9 +110,8 @@ async function planAppleAppPrice(
 
   async function applyChanges(): Promise<void> {
     const plannedPricePointId = pricePointId;
-    const hasNoPricePoint = plannedPricePointId == null;
 
-    if (hasNoPricePoint) {
+    if (plannedPricePointId == null) {
       return;
     }
 
@@ -135,9 +129,8 @@ async function planAppleAppPrice(
 
 function createPriceChange(livePrice: string | null, plannedPrice: ApplePrice): StoreChange {
   let livePriceLabel: string | null = null;
-  const hasLivePrice = livePrice != null;
 
-  if (hasLivePrice) {
+  if (livePrice != null) {
     livePriceLabel = `${livePrice} ${plannedPrice.territory}`;
   }
 
@@ -159,9 +152,8 @@ async function getLiveAppPrice(
   territory: string,
 ): Promise<string | null> {
   const priceSchedule = await getAppPriceSchedule(client, appId);
-  const hasNoPriceSchedule = priceSchedule == null;
 
-  if (hasNoPriceSchedule) {
+  if (priceSchedule == null) {
     return null;
   }
 
@@ -180,9 +172,8 @@ async function getLiveAppPrice(
       return hasStarted && hasNotEnded;
     },
   );
-  const hasNoCurrentPrice = currentPrice == null;
 
-  if (hasNoCurrentPrice) {
+  if (currentPrice == null) {
     return null;
   }
 
@@ -198,9 +189,7 @@ async function getAppPriceSchedule(
 
     return pickSingleResource(scheduleDocument);
   } catch (error) {
-    const hasNoSchedule = isMissingResource(error);
-
-    if (hasNoSchedule) {
+    if (isMissingResource(error)) {
       return null;
     }
 
@@ -230,9 +219,8 @@ export async function findAppPricePointId(
 
       return customerPrice != null && Number(customerPrice) == plannedAmount;
     });
-    const hasPricePoint = pricePoint != null;
 
-    if (hasPricePoint) {
+    if (pricePoint != null) {
       return pricePoint.id;
     }
 
@@ -272,9 +260,8 @@ export async function listEqualizedAppPrices(
           territory,
         );
         let currency: string | null = null;
-        const hasTerritoryFields = territoryFields != null;
 
-        if (hasTerritoryFields) {
+        if (territoryFields != null) {
           currency = pickListedAttribute(territoryFields, 'currency');
         }
 

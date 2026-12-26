@@ -72,16 +72,14 @@ async function planAppleOfferCodes(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
-  const hasNoIosApp = iosApp == null;
 
-  if (hasNoIosApp) {
+  if (iosApp == null) {
     return null;
   }
 
   const plannedOfferCodes = listPlannedOfferCodes(iosApp.subscriptionGroups ?? null);
-  const hasNoPlannedOfferCodes = plannedOfferCodes.length == 0;
 
-  if (hasNoPlannedOfferCodes) {
+  if (plannedOfferCodes.length == 0) {
     return null;
   }
 
@@ -96,9 +94,8 @@ async function planAppleOfferCodes(
     basePrice: ApplePrice,
   ): Promise<Map<string, LiveOfferCode>> {
     const listedOfferCodes = liveOfferCodesBySubscription.get(subscriptionId);
-    const isListed = listedOfferCodes != null;
 
-    if (isListed) {
+    if (listedOfferCodes != null) {
       return listedOfferCodes;
     }
 
@@ -111,17 +108,15 @@ async function planAppleOfferCodes(
   const offerCodeUpserts = await Promise.all(
     plannedOfferCodes.map(async function findOfferCodeUpsert(plannedOfferCode) {
       const subscriptionId = liveSubscriptionIds.get(plannedOfferCode.productId) ?? null;
-      const hasNoSubscription = subscriptionId == null;
 
-      if (hasNoSubscription) {
+      if (subscriptionId == null) {
         return listOfferCodeChanges(plannedOfferCode, null, [], null);
       }
 
       const liveOfferCodes = await getLiveOfferCodes(subscriptionId, plannedOfferCode.basePrice);
       const liveOfferCode = liveOfferCodes.get(plannedOfferCode.offerName) ?? null;
-      const hasNoLiveOfferCode = liveOfferCode == null;
 
-      if (hasNoLiveOfferCode) {
+      if (liveOfferCode == null) {
         const offerPrices = await listOfferPrices(client, subscriptionId, plannedOfferCode);
 
         return listOfferCodeChanges(plannedOfferCode, null, [], offerPrices);
@@ -217,9 +212,8 @@ async function listLiveSubscriptionIds(
   for (const subscriptionsDocument of subscriptionsDocuments) {
     for (const liveSubscription of pickResources(subscriptionsDocument)) {
       const productId = pickAttribute(liveSubscription, 'productId');
-      const hasProductId = productId != null;
 
-      if (hasProductId) {
+      if (productId != null) {
         subscriptionIds.set(productId, liveSubscription.id);
       }
     }
@@ -246,18 +240,16 @@ async function listLiveOfferCodes(
       const offerCodeId = String(offerCodeFields['id']);
       const offerMode = pickListedAttribute(offerCodeFields, 'offerMode');
       let amount: string | null = null;
-      const isPaidOffer = offerMode != 'FREE_TRIAL';
 
-      if (isPaidOffer) {
+      if (offerMode != 'FREE_TRIAL') {
         amount = await getLiveOfferAmount(client, offerCodeId, basePrice.territory);
       }
 
       const attributes = pickFields(offerCodeFields['attributes']);
       const periods = attributes?.['numberOfPeriods'];
       let periodCount: number | null = null;
-      const isPeriodCount = typeof periods == 'number';
 
-      if (isPeriodCount) {
+      if (typeof periods == 'number') {
         periodCount = periods;
       }
 
@@ -282,9 +274,7 @@ async function listLiveOfferCodes(
   const liveOfferCodesByName = new Map<string, LiveOfferCode>();
 
   for (const { name, liveOfferCode } of liveOfferCodes) {
-    const hasName = name != null;
-
-    if (hasName) {
+    if (name != null) {
       liveOfferCodesByName.set(name, liveOfferCode);
     }
   }
@@ -293,9 +283,7 @@ async function listLiveOfferCodes(
 }
 
 function listEligibilities(candidate: unknown): string[] {
-  const isList = Array.isArray(candidate);
-
-  if (!isList) {
+  if (!Array.isArray(candidate)) {
     return [];
   }
 
@@ -313,9 +301,8 @@ async function getLiveOfferAmount(
     `/subscriptionOfferCodes/${offerCodeId}/prices?filter[territory]=${encodeURIComponent(territory)}&include=subscriptionPricePoint&fields[subscriptionOfferCodePrices]=subscriptionPricePoint&fields[subscriptionPricePoints]=customerPrice&limit=1`,
   );
   const [livePrice] = listDocumentResources(pricesDocument);
-  const hasNoLivePrice = livePrice == null;
 
-  if (hasNoLivePrice) {
+  if (livePrice == null) {
     return null;
   }
 
@@ -341,9 +328,8 @@ async function listLiveCustomCodes(
   for (const customCodeFields of listDocumentResources(customCodesDocument)) {
     const customCode = pickListedAttribute(customCodeFields, 'customCode');
     const attributes = pickFields(customCodeFields['attributes']);
-    const hasCustomCode = customCode != null;
 
-    if (hasCustomCode) {
+    if (customCode != null) {
       liveCustomCodes.push([
         customCode,
         createCustomCodeLabel({
@@ -369,9 +355,8 @@ async function listOfferPrices(
   const territory = plannedOfferCode.basePrice.territory;
   let offerAmount = plannedOfferCode.basePrice.amount;
   const plannedOfferAmount = plannedOfferCode.offerCode.amount;
-  const hasPlannedOfferAmount = plannedOfferAmount != null;
 
-  if (hasPlannedOfferAmount) {
+  if (plannedOfferAmount != null) {
     offerAmount = plannedOfferAmount;
   }
 
@@ -399,9 +384,8 @@ function listOfferCodeChanges(
     offerCode.offerEligibility,
     createOfferTermsLabel(offerCode),
   );
-  const hasNoLiveOfferCode = liveOfferCode == null;
 
-  if (hasNoLiveOfferCode) {
+  if (liveOfferCode == null) {
     changes.push({
       field: `${productId}.offerCodes.${offerName}`,
       live: null,
@@ -423,9 +407,8 @@ function listOfferCodeChanges(
   for (const [customCode, plannedCustomCode] of Object.entries(offerCode.customCodes ?? {})) {
     const plannedCustomCodeLabel = createCustomCodeLabel(plannedCustomCode);
     const liveCustomCodeLabel = liveCustomCodeLabels.get(customCode) ?? null;
-    const isNewCustomCode = liveCustomCodeLabel == null;
 
-    if (isNewCustomCode) {
+    if (liveCustomCodeLabel == null) {
       newCustomCodes.push(customCode);
       changes.push({
         field: `${productId}.offerCodes.${offerName}.customCodes.${customCode}`,
@@ -436,9 +419,7 @@ function listOfferCodeChanges(
       continue;
     }
 
-    const isCustomCodeChanged = liveCustomCodeLabel != plannedCustomCodeLabel;
-
-    if (isCustomCodeChanged) {
+    if (liveCustomCodeLabel != plannedCustomCodeLabel) {
       throw new Error(
         `${label}.customCodes.${customCode} is ${plannedCustomCodeLabel}, but App Store Connect has ${liveCustomCodeLabel}. Apple cannot edit a custom code; turn it off in App Store Connect and use a new code, then run sync again.`,
       );
@@ -467,9 +448,8 @@ function createOfferCodeLabel(
 
 function createCustomCodeLabel(customCode: CustomOfferCode): string {
   const countLabel = `${customCode.count} codes`;
-  const hasNoExpiry = customCode.expires == null;
 
-  if (hasNoExpiry) {
+  if (customCode.expires == null) {
     return countLabel;
   }
 
@@ -488,9 +468,8 @@ async function saveOfferCode(
 
   if (isNewOfferCode) {
     const subscriptionId = subscriptionIds.get(plannedOfferCode.productId);
-    const hasNoSubscription = subscriptionId == null;
 
-    if (hasNoSubscription) {
+    if (subscriptionId == null) {
       throw new Error(
         `${plannedOfferCode.label}: App Store Connect has no subscription ${plannedOfferCode.productId}.`,
       );
@@ -509,9 +488,8 @@ async function saveOfferCode(
 
   for (const customCode of offerCodeUpsert.newCustomCodes) {
     const plannedCustomCode = plannedCustomCodes[customCode];
-    const hasPlannedCustomCode = plannedCustomCode != null;
 
-    if (hasPlannedCustomCode) {
+    if (plannedCustomCode != null) {
       // biome-ignore lint/performance/noAwaitInLoops: one custom code at a time, so a failure stops at a known code.
       await createCustomCode(client, offerCodeId, customCode, plannedCustomCode);
     }
@@ -585,9 +563,8 @@ async function createCustomCode(
     customCode,
     numberOfCodes: plannedCustomCode.count,
   };
-  const hasExpiry = plannedCustomCode.expires != null;
 
-  if (hasExpiry) {
+  if (plannedCustomCode.expires != null) {
     attributes['expirationDate'] = plannedCustomCode.expires;
   }
 

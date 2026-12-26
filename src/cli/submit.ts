@@ -48,16 +48,14 @@ export async function runSubmitCommand(request: SubmitCommandRequest): Promise<v
   const isAgentReportRequested = request.isAgentReportRequested == true;
   const submitDependencies: SubmitDependencies = {};
   const versionCode = request.versionCode;
-  const hasVersionCode = versionCode != null;
 
-  if (hasVersionCode) {
+  if (versionCode != null) {
     submitDependencies.playVersionCode = versionCode;
   }
 
   const fromTrack = request.fromTrack;
-  const hasFromTrack = fromTrack != null;
 
-  if (hasFromTrack) {
+  if (fromTrack != null) {
     submitDependencies.playFromTrack = fromTrack;
   }
 

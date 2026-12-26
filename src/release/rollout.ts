@@ -75,24 +75,20 @@ async function changeIosRollout(
   }
 
   const phasedRelease = await client.getPhasedRelease(version.id);
-  const isScheduleAction = action == 'schedule';
 
-  if (isScheduleAction) {
+  if (action == 'schedule') {
     return scheduleIosPhasedRelease(client, version.id, phasedRelease);
   }
 
-  const hasNoPhasedRelease = phasedRelease == null;
-
-  if (hasNoPhasedRelease) {
+  if (phasedRelease == null) {
     throw new Error(
       'No phased release for this version. Run rollout schedule --platform ios first.',
     );
   }
 
   const targetStatus = pickPhasedReleaseTarget(action);
-  const isAlreadyAtTarget = phasedRelease.state == targetStatus;
 
-  if (isAlreadyAtTarget) {
+  if (phasedRelease.state == targetStatus) {
     return createRolloutChange('ios', action, false, `Phased release already ${targetStatus}.`);
   }
 
@@ -111,9 +107,7 @@ async function scheduleIosPhasedRelease(
   versionId: string,
   phasedRelease: ApplePhasedRelease | null,
 ): Promise<RolloutChange> {
-  const hasPhasedRelease = phasedRelease != null;
-
-  if (hasPhasedRelease) {
+  if (phasedRelease != null) {
     return createRolloutChange(
       'ios',
       'schedule',
@@ -149,9 +143,7 @@ async function changeAndroidRollout(
   action: RolloutChangeAction,
   dependencies: RolloutDependencies,
 ): Promise<RolloutChange> {
-  const isScheduleAction = action == 'schedule';
-
-  if (isScheduleAction) {
+  if (action == 'schedule') {
     return {
       platform: 'android',
       action,
@@ -170,9 +162,8 @@ async function changeAndroidRollout(
     status: pickPlayRolloutStatus(action),
   };
   const versionCode = dependencies.versionCode;
-  const hasVersionCode = versionCode != null;
 
-  if (hasVersionCode) {
+  if (versionCode != null) {
     requestedRollout.versionCode = versionCode;
   }
 
@@ -206,9 +197,7 @@ function pickPlayRolloutStatus(action: 'hold' | 'resume' | 'complete'): PlayRoll
 }
 
 function describeServingRelease(track: string, servingRelease: PlayRelease | undefined): string {
-  const hasNoServingRelease = servingRelease == null;
-
-  if (hasNoServingRelease) {
+  if (servingRelease == null) {
     return `Track ${track}: updated`;
   }
 

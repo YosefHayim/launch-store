@@ -38,9 +38,8 @@ export function pickCommandExitCode(error: unknown): number | null {
   }
 
   const exitCode = error.exitCode;
-  const isNumericExitCode = typeof exitCode == 'number';
 
-  if (!isNumericExitCode) {
+  if (typeof exitCode != 'number') {
     return null;
   }
 
@@ -85,9 +84,7 @@ export const childProcessRunner: CommandRunner = {
       // still hold its pipes, such as a package install, so it could come long after the limit.
       child.once('exit', function stopAtTimeLimit(): void {
         // spawn stops a command that runs past its timeout with child.kill, which sets killed.
-        const isStoppedByTimeLimit = child.killed;
-
-        if (!isStoppedByTimeLimit) {
+        if (!child.killed) {
           return;
         }
 
@@ -102,15 +99,11 @@ export const childProcessRunner: CommandRunner = {
 
       child.once('close', function finish(code: number | null): void {
         // The exit listener above already rejected a command stopped by the time limit.
-        const isStoppedByTimeLimit = child.killed;
-
-        if (isStoppedByTimeLimit) {
+        if (child.killed) {
           return;
         }
 
-        const isSuccessfulExit = code == 0;
-
-        if (!isSuccessfulExit) {
+        if (code != 0) {
           reject(createCommandError(command, code, stderr));
 
           return;

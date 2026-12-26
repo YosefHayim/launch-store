@@ -216,9 +216,7 @@ export interface EqualPricePoint {
 }
 
 export function parseAppleSubscriptionGroups(candidate: unknown): AppleSubscriptionGroups | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -318,9 +316,8 @@ function parseSubscription(candidate: unknown, label: string): AppleSubscription
     introductoryOffer,
   };
   const offerCodes = parseOfferCodes(subscriptionFields['offerCodes'], `${label}.offerCodes`);
-  const hasOfferCodes = offerCodes != null;
 
-  if (hasOfferCodes) {
+  if (offerCodes != null) {
     subscription.offerCodes = offerCodes;
   }
 
@@ -328,9 +325,7 @@ function parseSubscription(candidate: unknown, label: string): AppleSubscription
 }
 
 function parseIntroductoryOffer(candidate: unknown, label: string): IntroductoryOffer | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -367,9 +362,7 @@ function parseOfferTerms(offerFields: Record<string, unknown>, label: string): I
 }
 
 function parseOfferCodes(candidate: unknown, label: string): SubscriptionOfferCodes | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -421,9 +414,7 @@ function parseCustomOfferCodes(
   candidate: unknown,
   label: string,
 ): Record<string, CustomOfferCode> | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -445,9 +436,8 @@ function parseCustomOfferCodes(
     }
 
     let expires: string | null = null;
-    const hasExpires = customCodeFields['expires'] != null;
 
-    if (hasExpires) {
+    if (customCodeFields['expires'] != null) {
       expires = requireString(customCodeFields, 'expires', `${customCodeLabel}.expires`);
     }
 
@@ -466,9 +456,8 @@ function parseCustomOfferCodes(
 
 function requirePriceAmount(fields: Record<string, unknown>, label: string): string {
   const amount = requireString(fields, 'amount', label);
-  const isAmountValid = isPriceAmount(amount);
 
-  if (!isAmountValid) {
+  if (!isPriceAmount(amount)) {
     throw new Error(`${label} must be a number such as 4.99, not ${amount}.`);
   }
 
@@ -486,16 +475,14 @@ async function planAppleSubscriptions(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
-  const hasNoIosApp = iosApp == null;
 
-  if (hasNoIosApp) {
+  if (iosApp == null) {
     return null;
   }
 
   const plannedGroups = iosApp.subscriptionGroups;
-  const hasNoPlannedGroups = plannedGroups == null;
 
-  if (hasNoPlannedGroups) {
+  if (plannedGroups == null) {
     return null;
   }
 
@@ -545,9 +532,8 @@ async function listLiveGroupIds(
 
   for (const liveGroup of pickResources(groupsDocument)) {
     const referenceName = pickAttribute(liveGroup, 'referenceName');
-    const hasReferenceName = referenceName != null;
 
-    if (hasReferenceName) {
+    if (referenceName != null) {
       liveGroupIdsByName.set(referenceName, liveGroup.id);
     }
   }
@@ -563,9 +549,7 @@ async function getLiveGroup(
   client: AppleReleaseClient,
   groupId: string | undefined,
 ): Promise<LiveGroup | null> {
-  const isNewGroup = groupId == null;
-
-  if (isNewGroup) {
+  if (groupId == null) {
     return null;
   }
 
@@ -583,9 +567,8 @@ async function getLiveGroup(
 
   for (const liveSubscription of pickResources(subscriptionsDocument)) {
     const productId = pickAttribute(liveSubscription, 'productId');
-    const hasProductId = productId != null;
 
-    if (hasProductId) {
+    if (productId != null) {
       subscriptionsByProductId.set(productId, {
         id: liveSubscription.id,
         referenceName: pickAttribute(liveSubscription, 'name'),
@@ -607,9 +590,8 @@ async function listLiveLocalizations(
 
   for (const liveLocalization of pickResources(localizationsDocument)) {
     const locale = pickAttribute(liveLocalization, 'locale');
-    const hasLocale = locale != null;
 
-    if (hasLocale) {
+    if (locale != null) {
       localizationsByLocale.set(locale, {
         id: liveLocalization.id,
         name: pickAttribute(liveLocalization, 'name'),
@@ -628,17 +610,15 @@ async function listGroupChanges(
   plannedGroup: AppleSubscriptionGroup,
 ): Promise<GroupUpsert> {
   const changes: StoreChange[] = [];
-  const isNewGroup = liveGroup == null;
 
-  if (isNewGroup) {
+  if (liveGroup == null) {
     changes.push({ field: `${groupName}.referenceName`, live: null, planned: groupName });
   }
 
   for (const [locale, plannedLocalization] of Object.entries(plannedGroup.localizations)) {
     const liveName = liveGroup?.localizationsByLocale.get(locale)?.name ?? null;
-    const isNameChanged = liveName != plannedLocalization.name;
 
-    if (isNameChanged) {
+    if (liveName != plannedLocalization.name) {
       changes.push({
         field: `${groupName}.${locale}.name`,
         live: liveName,
@@ -679,9 +659,7 @@ async function getLiveSubscription(
   summary: LiveSubscriptionSummary | undefined,
   plannedSubscription: AppleSubscription,
 ): Promise<LiveSubscription | null> {
-  const isNewSubscription = summary == null;
-
-  if (isNewSubscription) {
+  if (summary == null) {
     return null;
   }
 
@@ -739,9 +717,8 @@ async function getLivePrice(
   });
 
   const currentPrice = filteringStartedPrices.at(-1);
-  const hasNoCurrentPrice = currentPrice == null;
 
-  if (hasNoCurrentPrice) {
+  if (currentPrice == null) {
     return null;
   }
 
@@ -763,9 +740,7 @@ async function getLiveOffer(
   territory: string,
   plannedOffer: IntroductoryOffer | null,
 ): Promise<OfferTerms | null> {
-  const hasNoPlannedOffer = plannedOffer == null;
-
-  if (hasNoPlannedOffer) {
+  if (plannedOffer == null) {
     return null;
   }
 
@@ -779,9 +754,8 @@ async function getLiveOffer(
 
     return endDate == null || endDate > today;
   });
-  const hasNoRunningOffer = runningOffer == null;
 
-  if (hasNoRunningOffer) {
+  if (runningOffer == null) {
     return null;
   }
 
@@ -800,16 +774,14 @@ async function getLiveOffer(
 
 function pickPeriodCount(offerFields: Record<string, unknown>): number | null {
   const attributes = pickFields(offerFields['attributes']);
-  const hasNoAttributes = attributes == null;
 
-  if (hasNoAttributes) {
+  if (attributes == null) {
     return null;
   }
 
   const periods = attributes['numberOfPeriods'];
-  const isPeriodCount = typeof periods == 'number';
 
-  if (!isPeriodCount) {
+  if (typeof periods != 'number') {
     return null;
   }
 
@@ -825,9 +797,8 @@ function listSubscriptionChanges(
   const changes: StoreChange[] = [];
   const liveSummary = liveSubscription?.summary ?? null;
   const liveReferenceName = liveSummary?.referenceName ?? null;
-  const isReferenceNameChanged = liveReferenceName != plannedSubscription.referenceName;
 
-  if (isReferenceNameChanged) {
+  if (liveReferenceName != plannedSubscription.referenceName) {
     changes.push({
       field: `${productId}.referenceName`,
       live: liveReferenceName,
@@ -836,9 +807,8 @@ function listSubscriptionChanges(
   }
 
   const livePeriod = liveSummary?.period ?? null;
-  const isPeriodChanged = livePeriod != plannedSubscription.period;
 
-  if (isPeriodChanged) {
+  if (livePeriod != plannedSubscription.period) {
     changes.push({
       field: `${productId}.period`,
       live: livePeriod,
@@ -876,9 +846,8 @@ function listSubscriptionChanges(
 
   if (isPriceChanged) {
     let livePriceLabel: string | null = null;
-    const hasLivePrice = livePrice != null;
 
-    if (hasLivePrice) {
+    if (livePrice != null) {
       livePriceLabel = `${livePrice} ${plannedPrice.territory}`;
     }
 
@@ -890,9 +859,8 @@ function listSubscriptionChanges(
   }
 
   const plannedOffer = plannedSubscription.introductoryOffer;
-  const hasPlannedOffer = plannedOffer != null;
 
-  if (hasPlannedOffer) {
+  if (plannedOffer != null) {
     const liveOffer = liveSubscription?.liveOffer ?? null;
     const plannedOfferLabel = createOfferTermsLabel(plannedOffer);
     const hasLiveOffer = liveOffer != null;
@@ -920,9 +888,7 @@ function listSubscriptionChanges(
 
 /** Offer terms as one line, such as "FREE_TRIAL ONE_WEEK x1" or "PAY_AS_YOU_GO ONE_MONTH x3 at 0.99". */
 export function createOfferTermsLabel(offerTerms: OfferTerms | null): string {
-  const hasNoOfferTerms = offerTerms == null;
-
-  if (hasNoOfferTerms) {
+  if (offerTerms == null) {
     return 'none';
   }
 
@@ -956,9 +922,8 @@ async function saveSubscriptionGroup(
     groupUpsert.plannedGroup.localizations,
   )) {
     const liveLocalization = groupUpsert.liveGroup?.localizationsByLocale.get(locale) ?? null;
-    const isNameChanged = liveLocalization?.name != plannedLocalization.name;
 
-    if (isNameChanged) {
+    if (liveLocalization?.name != plannedLocalization.name) {
       // biome-ignore lint/performance/noAwaitInLoops: one locale at a time, so a failure stops at a known locale.
       await saveLocalization(client, {
         resourceType: 'subscriptionGroupLocalizations',
@@ -989,9 +954,8 @@ async function getGroupIdToEdit(
   groupUpsert: GroupUpsert,
 ): Promise<string> {
   const liveGroup = groupUpsert.liveGroup;
-  const hasLiveGroup = liveGroup != null;
 
-  if (hasLiveGroup) {
+  if (liveGroup != null) {
     return liveGroup.id;
   }
 
@@ -1064,9 +1028,8 @@ async function saveSubscription(
   }
 
   const plannedOffer = plannedSubscription.introductoryOffer;
-  const hasPlannedOffer = plannedOffer != null;
 
-  if (hasPlannedOffer) {
+  if (plannedOffer != null) {
     for (const equalOfferPrice of equalOfferPrices) {
       // biome-ignore lint/performance/noAwaitInLoops: one territory at a time, so a failure stops at a known territory.
       await createTerritoryOffer(client, subscriptionId, plannedOffer, equalOfferPrice);
@@ -1081,9 +1044,8 @@ async function getSubscriptionIdToEdit(
   subscriptionUpsert: SubscriptionUpsert,
 ): Promise<string> {
   const liveSubscription = subscriptionUpsert.liveSubscription;
-  const hasLiveSubscription = liveSubscription != null;
 
-  if (hasLiveSubscription) {
+  if (liveSubscription != null) {
     return liveSubscription.summary.id;
   }
 
@@ -1145,9 +1107,8 @@ async function listNewOfferPrices(
   const territory = plannedSubscription.price.territory;
   let offerAmount = plannedSubscription.price.amount;
   const plannedOfferAmount = plannedSubscription.introductoryOffer?.amount ?? null;
-  const hasPlannedOfferAmount = plannedOfferAmount != null;
 
-  if (hasPlannedOfferAmount) {
+  if (plannedOfferAmount != null) {
     offerAmount = plannedOfferAmount;
   }
 
@@ -1183,9 +1144,8 @@ export async function findPricePointId(
 
     return customerPrice != null && Number(customerPrice) == plannedAmount;
   });
-  const hasNoPricePoint = pricePoint == null;
 
-  if (hasNoPricePoint) {
+  if (pricePoint == null) {
     throw new Error(
       `${label}: Apple has no ${amount} price in ${territory}. Pick an Apple price tier.`,
     );
@@ -1241,9 +1201,8 @@ async function saveLocalization(
   plannedLocalization: PlannedLocalization,
 ): Promise<void> {
   const { resourceType, liveLocalization, plannedAttributes } = plannedLocalization;
-  const isNewLocalization = liveLocalization == null;
 
-  if (isNewLocalization) {
+  if (liveLocalization == null) {
     await client.request('POST', `/${resourceType}`, {
       data: {
         type: resourceType,
@@ -1296,9 +1255,8 @@ async function createTerritoryOffer(
     subscription: { data: { type: 'subscriptions', id: subscriptionId } },
     territory: { data: { type: 'territories', id: equalOfferPrice.territory } },
   };
-  const isPaidOffer = plannedOffer.mode != 'FREE_TRIAL';
 
-  if (isPaidOffer) {
+  if (plannedOffer.mode != 'FREE_TRIAL') {
     relationships['subscriptionPricePoint'] = {
       data: { type: 'subscriptionPricePoints', id: equalOfferPrice.pricePointId },
     };

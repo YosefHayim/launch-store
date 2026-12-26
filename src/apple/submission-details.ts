@@ -201,16 +201,14 @@ async function planSubmissionDetails(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
-  const hasNoIosApp = iosApp == null;
 
-  if (hasNoIosApp) {
+  if (iosApp == null) {
     return null;
   }
 
   const submissionDetails = iosApp.submissionDetails;
-  const hasNoSubmissionDetails = submissionDetails == null;
 
-  if (hasNoSubmissionDetails) {
+  if (submissionDetails == null) {
     return null;
   }
 
@@ -260,22 +258,16 @@ async function planSubmissionDetails(
 
       requireEditableAppInfo(editableAppInfo);
 
-      const hasAgeRatingChanges = ageRatingChanges.length > 0;
-
-      if (hasAgeRatingChanges) {
+      if (ageRatingChanges.length > 0) {
         await updateAgeRating(client, editableAppInfo, plannedAgeRatingAttributes);
       }
 
-      const hasCategoryChanges = categoryChanges.length > 0;
-
-      if (hasCategoryChanges) {
+      if (categoryChanges.length > 0) {
         await updateCategories(client, editableAppInfo.id, plannedCategoryAttributes);
       }
     }
 
-    const hasReviewChanges = reviewChanges.length > 0;
-
-    if (hasReviewChanges) {
+    if (reviewChanges.length > 0) {
       await saveReviewDetail(client, versionId, reviewDetail, plannedReviewAttributes);
     }
   }
@@ -290,41 +282,30 @@ async function planSubmissionDetails(
 }
 
 export function parseSubmissionDetails(candidate: unknown): SubmissionDetailsSettings | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
   const fields = requireFields(candidate, SUBMISSION_DETAILS_LABEL);
   const submissionDetails: SubmissionDetailsSettings = {};
-  const hasAgeRating = fields['ageRating'] != null;
 
-  if (hasAgeRating) {
+  if (fields['ageRating'] != null) {
     submissionDetails.ageRating = parseAgeRatingAnswers(fields['ageRating']);
   }
 
-  const hasCategories = fields['categories'] != null;
-
-  if (hasCategories) {
+  if (fields['categories'] != null) {
     submissionDetails.categories = parseAppCategories(fields['categories']);
   }
 
-  const hasReviewContact = fields['reviewContact'] != null;
-
-  if (hasReviewContact) {
+  if (fields['reviewContact'] != null) {
     submissionDetails.reviewContact = parseReviewContact(fields['reviewContact']);
   }
 
-  const hasDemoAccount = fields['demoAccount'] != null;
-
-  if (hasDemoAccount) {
+  if (fields['demoAccount'] != null) {
     submissionDetails.demoAccount = parseDemoAccount(fields['demoAccount']);
   }
 
-  const hasReviewNotes = fields['reviewNotes'] != null;
-
-  if (hasReviewNotes) {
+  if (fields['reviewNotes'] != null) {
     submissionDetails.reviewNotes = requireString(
       fields,
       'reviewNotes',
@@ -352,17 +333,14 @@ function addAgeRatingAnswer(
   answer: unknown,
 ): void {
   const label = `${SUBMISSION_DETAILS_LABEL}.ageRating.${question}`;
-  const isYesNoQuestion = isAllowedChoice(question, AGE_RATING_YES_NO_QUESTIONS);
 
-  if (isYesNoQuestion) {
+  if (isAllowedChoice(question, AGE_RATING_YES_NO_QUESTIONS)) {
     ageRatingAnswers[question] = requireBoolean(answer, label);
 
     return;
   }
 
-  const isFrequencyQuestion = isAllowedChoice(question, AGE_RATING_FREQUENCY_QUESTIONS);
-
-  if (isFrequencyQuestion) {
+  if (isAllowedChoice(question, AGE_RATING_FREQUENCY_QUESTIONS)) {
     ageRatingAnswers[question] = requireChoice(answer, AGE_RATING_FREQUENCIES, label);
 
     return;
@@ -407,9 +385,8 @@ function parseAppCategories(candidate: unknown): AppCategorySettings {
     fields['primarySubcategories'],
     `${label}.primarySubcategories`,
   );
-  const hasPrimarySubcategories = primarySubcategories != null;
 
-  if (hasPrimarySubcategories) {
+  if (primarySubcategories != null) {
     appCategories.primarySubcategories = primarySubcategories;
   }
 
@@ -438,9 +415,7 @@ function parseAppCategories(candidate: unknown): AppCategorySettings {
 }
 
 function parseSubcategories(candidate: unknown, label: string): string[] | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -476,9 +451,8 @@ function parseDemoAccount(candidate: unknown): DemoAccount {
   const demoAccount: DemoAccount = {
     required: requireBoolean(fields['required'], `${label}.required`),
   };
-  const hasPasswordInSettings = fields['password'] != null;
 
-  if (hasPasswordInSettings) {
+  if (fields['password'] != null) {
     throw new Error(
       `${label}.password must not be in launch.config.ts. Set LAUNCH_APPLE_DEMO_ACCOUNT_PASSWORD or save it in the keychain.`,
     );
@@ -499,9 +473,7 @@ function parseDemoAccount(candidate: unknown): DemoAccount {
 }
 
 function requireBoolean(candidate: unknown, label: string): boolean {
-  const isBoolean = typeof candidate == 'boolean';
-
-  if (!isBoolean) {
+  if (typeof candidate != 'boolean') {
     throw new Error(`${label} must be true or false.`);
   }
 
@@ -523,16 +495,13 @@ async function loadRequiredDemoAccountPassword(
   bundleId: string,
   demoAccount: DemoAccount | undefined,
 ): Promise<string | null> {
-  const isDemoAccountRequired = demoAccount?.required == true;
-
-  if (!isDemoAccountRequired) {
+  if (demoAccount?.required != true) {
     return null;
   }
 
   const demoAccountPassword = await storeAccess.loadDemoAccountPassword(bundleId);
-  const hasNoDemoAccountPassword = demoAccountPassword == null;
 
-  if (hasNoDemoAccountPassword) {
+  if (demoAccountPassword == null) {
     throw new Error(
       `No demo account password for ${bundleId}. Set LAUNCH_APPLE_DEMO_ACCOUNT_PASSWORD, or save it in the keychain as apple:demo-account-password:${bundleId}.`,
     );
@@ -544,16 +513,12 @@ async function loadRequiredDemoAccountPassword(
 function listAgeRatingAttributes(
   ageRatingAnswers: AgeRatingAnswers | undefined,
 ): PlannedAttribute[] {
-  const hasNoAgeRating = ageRatingAnswers == null;
-
-  if (hasNoAgeRating) {
+  if (ageRatingAnswers == null) {
     return [];
   }
 
   return Object.entries(ageRatingAnswers).flatMap(function pickPlannedAnswer([question, answer]) {
-    const isUnanswered = answer == null;
-
-    if (isUnanswered) {
+    if (answer == null) {
       return [];
     }
 
@@ -565,9 +530,7 @@ function listAgeRatingAttributes(
 function listCategoryAttributes(
   appCategories: AppCategorySettings | undefined,
 ): PlannedAttribute[] {
-  const hasNoCategories = appCategories == null;
-
-  if (hasNoCategories) {
+  if (appCategories == null) {
     return [];
   }
 
@@ -592,9 +555,8 @@ function listReviewAttributes(
 ): PlannedAttribute[] {
   const plannedAttributes: PlannedAttribute[] = [];
   const reviewContact = submissionDetails.reviewContact;
-  const hasReviewContact = reviewContact != null;
 
-  if (hasReviewContact) {
+  if (reviewContact != null) {
     plannedAttributes.push(
       { field: 'contactFirstName', planned: reviewContact.firstName, isSecret: false },
       { field: 'contactLastName', planned: reviewContact.lastName, isSecret: false },
@@ -604,9 +566,8 @@ function listReviewAttributes(
   }
 
   const demoAccount = submissionDetails.demoAccount;
-  const hasDemoAccount = demoAccount != null;
 
-  if (hasDemoAccount) {
+  if (demoAccount != null) {
     plannedAttributes.push({
       field: 'demoAccountRequired',
       planned: demoAccount.required,
@@ -614,9 +575,7 @@ function listReviewAttributes(
     });
   }
 
-  const isDemoAccountRequired = demoAccount?.required == true;
-
-  if (isDemoAccountRequired) {
+  if (demoAccount?.required == true) {
     plannedAttributes.push(
       { field: 'demoAccountName', planned: demoAccount?.name ?? null, isSecret: false },
       { field: 'demoAccountPassword', planned: demoAccountPassword, isSecret: true },
@@ -624,9 +583,8 @@ function listReviewAttributes(
   }
 
   const reviewNotes = submissionDetails.reviewNotes;
-  const hasReviewNotes = reviewNotes != null;
 
-  if (hasReviewNotes) {
+  if (reviewNotes != null) {
     plannedAttributes.push({ field: 'notes', planned: reviewNotes, isSecret: false });
   }
 
@@ -641,9 +599,8 @@ function listChangedAttributes(
   return plannedAttributes.flatMap(function compareAttribute(plannedAttribute) {
     const live = describeStoreAnswer(liveAttributes?.[plannedAttribute.field]);
     const planned = describeStoreAnswer(plannedAttribute.planned);
-    const isUnchanged = live == planned;
 
-    if (isUnchanged) {
+    if (live == planned) {
       return [];
     }
 
@@ -658,9 +615,7 @@ function listChangedAttributes(
 }
 
 function describeStoreAnswer(answer: unknown): string | null {
-  const isMissing = answer == null;
-
-  if (isMissing) {
+  if (answer == null) {
     return null;
   }
 
@@ -668,9 +623,7 @@ function describeStoreAnswer(answer: unknown): string | null {
 }
 
 function hideSecret(secret: string | null): string | null {
-  const isMissing = secret == null;
-
-  if (isMissing) {
+  if (secret == null) {
     return null;
   }
 
@@ -681,9 +634,7 @@ export function listVersionChanges(
   editableVersion: AppleResource | null,
   version: string,
 ): StoreChange[] {
-  const hasNoVersion = editableVersion == null;
-
-  if (hasNoVersion) {
+  if (editableVersion == null) {
     return [{ field: 'appStoreVersion', live: null, planned: version }];
   }
 
@@ -704,9 +655,8 @@ export function listVersionEditBlockers(
   }
 
   const liveVersion = pickAttribute(editableVersion, 'versionString');
-  const isOtherVersion = liveVersion != version;
 
-  if (isOtherVersion) {
+  if (liveVersion != version) {
     return [
       {
         code: 'APPLE_VERSION_MISMATCH',
@@ -751,9 +701,8 @@ export async function getAppInfoSnapshot(
   );
   const appInfoFields = pickAppInfoFields(appInfosDocument);
   const appInfoId = pickString(appInfoFields, 'id');
-  const hasNoAppInfoId = appInfoId == null;
 
-  if (hasNoAppInfoId) {
+  if (appInfoId == null) {
     throw new Error('App Store Connect returned an app info without an id.');
   }
 
@@ -783,33 +732,29 @@ export async function getAppInfoSnapshot(
 /** An app can have a live app info and an editable one; the editable one is the one to change. */
 function pickAppInfoFields(appInfosDocument: AppleDocument): Record<string, unknown> {
   const appInfoList: unknown = appInfosDocument.data;
-  const hasAppInfoList = Array.isArray(appInfoList);
 
-  if (!hasAppInfoList) {
+  if (!Array.isArray(appInfoList)) {
     throw new Error('App Store Connect returned no app info list.');
   }
 
   const appInfoFieldsList = appInfoList.flatMap(function pickAppInfo(candidate: unknown) {
     const appInfoFields = pickFields(candidate);
-    const isAppInfo = appInfoFields != null;
 
-    if (isAppInfo) {
+    if (appInfoFields != null) {
       return [appInfoFields];
     }
 
     return [];
   });
   const editableAppInfoFields = appInfoFieldsList.find(isAppInfoEditable);
-  const hasEditableAppInfo = editableAppInfoFields != null;
 
-  if (hasEditableAppInfo) {
+  if (editableAppInfoFields != null) {
     return editableAppInfoFields;
   }
 
   const liveAppInfoFields = appInfoFieldsList[0];
-  const hasNoAppInfo = liveAppInfoFields == null;
 
-  if (hasNoAppInfo) {
+  if (liveAppInfoFields == null) {
     throw new Error('App Store Connect returned no app info for this app.');
   }
 
@@ -827,9 +772,7 @@ async function findReviewDetail(
   client: AppleReleaseClient,
   editableVersion: AppleResource | null,
 ): Promise<AppleResource | null> {
-  const hasNoVersion = editableVersion == null;
-
-  if (hasNoVersion) {
+  if (editableVersion == null) {
     return null;
   }
 
@@ -841,9 +784,7 @@ async function findReviewDetail(
 
     return pickSingleResource(reviewDetailDocument);
   } catch (error) {
-    const isReviewDetailMissing = isMissingResource(error);
-
-    if (isReviewDetailMissing) {
+    if (isMissingResource(error)) {
       return null;
     }
 
@@ -857,16 +798,13 @@ export async function getVersionIdToEdit(
   editableVersion: AppleResource | null,
   settings: LaunchSettings,
 ): Promise<string> {
-  const hasVersion = editableVersion != null;
-
-  if (hasVersion) {
+  if (editableVersion != null) {
     return editableVersion.id;
   }
 
   const iosApp = settings.ios;
-  const hasNoIosApp = iosApp == null;
 
-  if (hasNoIosApp) {
+  if (iosApp == null) {
     throw new Error('launch.config.ts has no ios app.');
   }
 
@@ -893,9 +831,8 @@ async function updateAgeRating(
   plannedAttributes: readonly PlannedAttribute[],
 ): Promise<void> {
   const ageRatingDeclarationId = appInfo.ageRatingDeclarationId;
-  const hasNoAgeRatingDeclaration = ageRatingDeclarationId == null;
 
-  if (hasNoAgeRatingDeclaration) {
+  if (ageRatingDeclarationId == null) {
     throw new Error(`App info ${appInfo.id} has no age rating declaration.`);
   }
 
@@ -929,9 +866,7 @@ async function updateCategories(
 function createCategoryLinkage(
   categoryId: string | boolean | null,
 ): { type: 'appCategories'; id: string } | null {
-  const isCategoryId = typeof categoryId == 'string';
-
-  if (isCategoryId) {
+  if (typeof categoryId == 'string') {
     return { type: 'appCategories', id: categoryId };
   }
 
@@ -949,9 +884,8 @@ async function saveReviewDetail(
   plannedAttributes: readonly PlannedAttribute[],
 ): Promise<void> {
   const reviewAttributes = pickPlannedAnswers(plannedAttributes);
-  const hasReviewDetail = reviewDetail != null;
 
-  if (hasReviewDetail) {
+  if (reviewDetail != null) {
     await client.request('PATCH', `/appStoreReviewDetails/${reviewDetail.id}`, {
       data: { type: 'appStoreReviewDetails', id: reviewDetail.id, attributes: reviewAttributes },
     });

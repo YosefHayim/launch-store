@@ -66,9 +66,7 @@ interface FamilyDeclarations {
 }
 
 export function parseAppleAccessibility(candidate: unknown): AppleAccessibility | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -106,16 +104,14 @@ async function planAppleAccessibility(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
-  const hasNoIosApp = iosApp == null;
 
-  if (hasNoIosApp) {
+  if (iosApp == null) {
     return null;
   }
 
   const plannedAccessibility = iosApp.accessibility;
-  const hasNoPlannedAccessibility = plannedAccessibility == null;
 
-  if (hasNoPlannedAccessibility) {
+  if (plannedAccessibility == null) {
     return null;
   }
 
@@ -127,17 +123,15 @@ async function planAppleAccessibility(
 
   for (const family of APPLE_DEVICE_FAMILIES) {
     const plannedFeatures = plannedAccessibility[family];
-    const hasNoPlannedFeatures = plannedFeatures == null;
 
-    if (hasNoPlannedFeatures) {
+    if (plannedFeatures == null) {
       continue;
     }
 
     const published = liveDeclarations.get(family)?.published ?? null;
     const familyChanges = listFeatureChanges(family, plannedFeatures, published);
-    const hasFamilyChanges = familyChanges.length > 0;
 
-    if (hasFamilyChanges) {
+    if (familyChanges.length > 0) {
       changes.push(...familyChanges);
       changedFamilies.push({ family, plannedFeatures });
     }
@@ -167,9 +161,8 @@ async function captureAppleAccessibility(
   storeAccess: StoreAccess,
 ): Promise<CapturedStoreSettings> {
   const iosApp = settings.ios;
-  const hasNoIosApp = iosApp == null;
 
-  if (hasNoIosApp) {
+  if (iosApp == null) {
     throw new Error(
       'launch.config.ts has no ios app, so there are no accessibility labels to save.',
     );
@@ -181,9 +174,7 @@ async function captureAppleAccessibility(
   const accessibility: AppleAccessibility = {};
 
   for (const [family, declarations] of liveDeclarations) {
-    const hasPublished = declarations.published != null;
-
-    if (hasPublished) {
+    if (declarations.published != null) {
       accessibility[family] = listSupportedFeatures(declarations.published);
     }
   }
@@ -203,15 +194,12 @@ function listFeatureChanges(
   for (const feature of ACCESSIBILITY_FEATURES) {
     const planned = pickSupportLabel(plannedFeatures.includes(feature));
     let live: string | null = null;
-    const hasPublished = published != null;
 
-    if (hasPublished) {
+    if (published != null) {
       live = pickSupportLabel(liveFeatures.includes(feature));
     }
 
-    const isChanged = live != planned;
-
-    if (isChanged) {
+    if (live != planned) {
       changes.push({ field: `${family}.${feature}`, live, planned });
     }
   }
@@ -253,9 +241,8 @@ async function listFamilyDeclarations(
     const family = APPLE_DEVICE_FAMILIES.find(function isDeclaredFamily(knownFamily) {
       return knownFamily == familyName;
     });
-    const hasKnownFamily = family != null;
 
-    if (!hasKnownFamily) {
+    if (family == null) {
       continue;
     }
 
@@ -294,9 +281,7 @@ async function publishDeclaration(
     featureAnswers[feature] = changedFamily.plannedFeatures.includes(feature);
   }
 
-  const hasDraft = draft != null;
-
-  if (hasDraft) {
+  if (draft != null) {
     await client.request('PATCH', `/accessibilityDeclarations/${draft.id}`, {
       data: {
         type: 'accessibilityDeclarations',

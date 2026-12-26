@@ -33,9 +33,7 @@ interface BetaGroupInvites {
 }
 
 export function parseAppleBetaTesters(candidate: unknown): AppleBetaTesters | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -53,16 +51,14 @@ async function planAppleBetaTesters(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
-  const hasNoIosApp = iosApp == null;
 
-  if (hasNoIosApp) {
+  if (iosApp == null) {
     return null;
   }
 
   const betaTesters = iosApp.testers;
-  const hasNoBetaTesters = betaTesters == null;
 
-  if (hasNoBetaTesters) {
+  if (betaTesters == null) {
     return null;
   }
 
@@ -114,9 +110,8 @@ export async function listBetaGroupIds(
 
   for (const betaGroup of pickResources(groupsDocument)) {
     const groupName = pickAttribute(betaGroup, 'name');
-    const hasGroupName = groupName != null;
 
-    if (hasGroupName) {
+    if (groupName != null) {
       groupIdsByName.set(groupName, betaGroup.id);
     }
   }
@@ -130,9 +125,8 @@ async function listGroupEmails(
   groupId: string | null,
 ): Promise<Set<string>> {
   const liveEmails = new Set<string>();
-  const isNewGroup = groupId == null;
 
-  if (isNewGroup) {
+  if (groupId == null) {
     return liveEmails;
   }
 
@@ -143,9 +137,8 @@ async function listGroupEmails(
 
   for (const betaTester of pickResources(testersDocument)) {
     const email = pickAttribute(betaTester, 'email');
-    const hasEmail = email != null;
 
-    if (hasEmail) {
+    if (email != null) {
       liveEmails.add(email.toLowerCase());
     }
   }
@@ -160,9 +153,8 @@ function listNewEmails(plannedEmails: string[], liveEmails: Set<string>): string
 
   for (const plannedEmail of plannedEmails) {
     const lowercaseEmail = plannedEmail.toLowerCase();
-    const isSeen = seenEmails.has(lowercaseEmail);
 
-    if (isSeen) {
+    if (seenEmails.has(lowercaseEmail)) {
       continue;
     }
 
@@ -175,9 +167,8 @@ function listNewEmails(plannedEmails: string[], liveEmails: Set<string>): string
 
 function listGroupChanges(groupInvite: BetaGroupInvites): StoreChange[] {
   const groupChanges: StoreChange[] = [];
-  const isNewGroup = groupInvite.groupId == null;
 
-  if (isNewGroup) {
+  if (groupInvite.groupId == null) {
     groupChanges.push({ field: 'group', live: null, planned: groupInvite.groupName });
   }
 
@@ -195,9 +186,8 @@ async function getGroupIdToEdit(
   groupInvite: BetaGroupInvites,
 ): Promise<string> {
   const liveGroupId = groupInvite.groupId;
-  const hasLiveGroup = liveGroupId != null;
 
-  if (hasLiveGroup) {
+  if (liveGroupId != null) {
     return liveGroupId;
   }
 
@@ -229,9 +219,8 @@ async function addBetaTester(
     `/betaTesters?filter[email]=${encodeURIComponent(email)}&filter[apps]=${appId}&limit=1`,
   );
   const knownTester = pickResources(testersDocument)[0];
-  const hasKnownTester = knownTester != null;
 
-  if (hasKnownTester) {
+  if (knownTester != null) {
     await client.request('POST', `/betaGroups/${groupId}/relationships/betaTesters`, {
       data: [{ type: 'betaTesters', id: knownTester.id }],
     });

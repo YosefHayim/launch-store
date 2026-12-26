@@ -124,9 +124,8 @@ export async function runInitCommand(request: InitCommandRequest): Promise<Launc
   ui.intro('launch init');
 
   const savedSettings = await loadSavedSettings(ui, settingsPath);
-  const hasSavedSettings = savedSettings != null;
 
-  if (!hasSavedSettings) {
+  if (savedSettings == null) {
     const settings = await createSettings(session);
 
     await writeFile(settingsPath, createLaunchSettingsFileCode(settings), 'utf8');
@@ -140,9 +139,8 @@ export async function runInitCommand(request: InitCommandRequest): Promise<Launc
   const settings = await changeSavedSettings(session, savedSettings);
   const savedFileCode = createLaunchSettingsFileCode(savedSettings);
   const settingsFileCode = createLaunchSettingsFileCode(settings);
-  const isSettingsFileChanged = settingsFileCode != savedFileCode;
 
-  if (!isSettingsFileChanged) {
+  if (settingsFileCode == savedFileCode) {
     ui.outro(`${settingsFileName} is unchanged.`);
 
     return settings;
@@ -192,15 +190,11 @@ async function createSettings(session: InitSession): Promise<LaunchSettings> {
   const name = await ui.askQuestion('Project name', expoApp.name ?? basename(session.cwd));
   const settings: LaunchSettings = { name, projectPath };
 
-  const wantsIos = ['ios', 'both'].includes(platformChoice);
-
-  if (wantsIos) {
+  if (['ios', 'both'].includes(platformChoice)) {
     settings.ios = await createIosApp(session, settings, expoApp);
   }
 
-  const wantsAndroid = ['android', 'both'].includes(platformChoice);
-
-  if (wantsAndroid) {
+  if (['android', 'both'].includes(platformChoice)) {
     settings.android = await createAndroidApp(session, settings, expoApp);
   }
 
@@ -262,9 +256,8 @@ async function changeSavedSettings(
 ): Promise<LaunchSettings> {
   const ui = session.ui;
   const pickedParts = await askSettingsParts(session, savedSettings);
-  const isNothingPicked = pickedParts.length == 0;
 
-  if (isNothingPicked) {
+  if (pickedParts.length == 0) {
     return savedSettings;
   }
 
@@ -281,9 +274,8 @@ async function changeSavedSettings(
 
   const expoApp = await loadExpoAppSettings(resolve(session.cwd, settings.projectPath));
   const savedIosApp = savedSettings.ios;
-  const hasSavedIosApp = savedIosApp != null;
 
-  if (hasSavedIosApp) {
+  if (savedIosApp != null) {
     settings.ios = await changeIosApp(session, {
       iosApp: followProject(savedIosApp, savedSettings, settings),
       pickedParts,
@@ -298,9 +290,8 @@ async function changeSavedSettings(
   }
 
   const savedAndroidApp = savedSettings.android;
-  const hasSavedAndroidApp = savedAndroidApp != null;
 
-  if (hasSavedAndroidApp) {
+  if (savedAndroidApp != null) {
     settings.android = await changeAndroidApp(session, {
       androidApp: followProject(savedAndroidApp, savedSettings, settings),
       pickedParts,
@@ -330,9 +321,8 @@ async function askSettingsParts(
     },
   ];
   const iosApp = savedSettings.ios;
-  const hasIosApp = iosApp != null;
 
-  if (hasIosApp) {
+  if (iosApp != null) {
     choices.push(
       { value: 'iosApp', label: 'iOS bundle ID', hint: `now ${iosApp.bundleId}` },
       {
@@ -347,9 +337,8 @@ async function askSettingsParts(
   }
 
   const androidApp = savedSettings.android;
-  const hasAndroidApp = androidApp != null;
 
-  if (hasAndroidApp) {
+  if (androidApp != null) {
     choices.push(
       { value: 'androidApp', label: 'Android package name', hint: `now ${androidApp.packageName}` },
       {
@@ -400,15 +389,12 @@ function followProject<AppSettings extends ProjectAnswers>(
   project: ProjectAnswers,
 ): AppSettings {
   const followedApp = { ...appSettings };
-  const isAppNameShared = appSettings.name == savedProject.name;
 
-  if (isAppNameShared) {
+  if (appSettings.name == savedProject.name) {
     followedApp.name = project.name;
   }
 
-  const isAppPathShared = appSettings.projectPath == savedProject.projectPath;
-
-  if (isAppPathShared) {
+  if (appSettings.projectPath == savedProject.projectPath) {
     followedApp.projectPath = project.projectPath;
   }
 
@@ -433,9 +419,7 @@ async function changeIosApp(session: InitSession, change: IosAppChange): Promise
   const isIosAppPicked = change.pickedParts.includes('iosApp');
 
   if (isIosAppPicked) {
-    const hasAppleCredentials = appleCredentials != null;
-
-    if (!hasAppleCredentials) {
+    if (appleCredentials == null) {
       appleCredentials = await findSavedAppleKey(session);
     }
 
@@ -499,9 +483,7 @@ async function changeAndroidApp(
   }
 
   // The Play key is saved per package name, so a new package needs its key too.
-  const isPackageNameChanged = androidApp.packageName != savedPackageName;
-
-  if (isPackageNameChanged) {
+  if (androidApp.packageName != savedPackageName) {
     await askPlayKey(session, androidApp.packageName, 'keepOrReplace');
   }
 
@@ -510,9 +492,8 @@ async function changeAndroidApp(
 
 async function loadExpoAppSettings(projectFolder: string): Promise<ExpoAppSettings> {
   const expoFields = await loadExpoAppFields(projectFolder);
-  const hasNoExpoFields = expoFields == null;
 
-  if (hasNoExpoFields) {
+  if (expoFields == null) {
     return { name: null, version: null, bundleId: null, packageName: null };
   }
 
@@ -571,17 +552,15 @@ async function askAppleKey(session: InitSession, keyChoice: KeyChoice): Promise<
 /** The Apple key saved in the keychain, or null when none is saved or it is not usable. */
 async function findSavedAppleKey(session: InitSession): Promise<AppleCredentials | null> {
   const savedKey = await getKeychainSecret(session.keychainRunner, 'apple');
-  const hasSavedKey = savedKey != null;
 
-  if (!hasSavedKey) {
+  if (savedKey == null) {
     return null;
   }
 
   try {
     const credentials = parseAppleCredentials(savedKey);
-    const hasPrivateKeyFile = isPrivateKeyFile(credentials.privateKey);
 
-    if (!hasPrivateKeyFile) {
+    if (!isPrivateKeyFile(credentials.privateKey)) {
       session.ui.warn('The saved Apple key has no .p8 private key in it. Pick the .p8 file again.');
 
       return null;
@@ -596,9 +575,7 @@ async function findSavedAppleKey(session: InitSession): Promise<AppleCredentials
 }
 
 function findApiKeyProblem(keyFile: string): string | null {
-  const isApiKeyFile = isPrivateKeyFile(keyFile);
-
-  if (!isApiKeyFile) {
+  if (!isPrivateKeyFile(keyFile)) {
     return 'That file is not a .p8 private key. It starts with -----BEGIN PRIVATE KEY-----.';
   }
 
@@ -631,9 +608,8 @@ async function askBundleId(session: InitSession, question: BundleIdQuestion): Pr
   const knownBundleId = question.savedBundleId ?? question.expoApp.bundleId;
   const appStoreApps = await findAppStoreApps(session, question.appleCredentials);
   const listedBundleId = await askAppStoreApp(ui, appStoreApps, knownBundleId);
-  const isListedAppPicked = listedBundleId != null;
 
-  if (isListedAppPicked) {
+  if (listedBundleId != null) {
     warnWhenAppFileDiffers(ui, 'ios.bundleIdentifier', question.expoApp.bundleId, listedBundleId);
 
     return listedBundleId;
@@ -652,9 +628,7 @@ async function askAppStoreApp(
   appStoreApps: AppStoreApp[],
   knownBundleId: string | null,
 ): Promise<string | null> {
-  const hasNoAppStoreApps = appStoreApps.length == 0;
-
-  if (hasNoAppStoreApps) {
+  if (appStoreApps.length == 0) {
     return null;
   }
 
@@ -678,9 +652,8 @@ async function askAppStoreApp(
     choices,
     chosenBundleId,
   );
-  const isNewAppPicked = pickedBundleId == NEW_BUNDLE_ID_CHOICE;
 
-  if (isNewAppPicked) {
+  if (pickedBundleId == NEW_BUNDLE_ID_CHOICE) {
     return null;
   }
 
@@ -693,9 +666,8 @@ async function askNewBundleId(
   knownBundleId: string | null,
 ): Promise<string> {
   let suggestedBundleId = knownBundleId;
-  const hasSuggestedBundleId = suggestedBundleId != null;
 
-  if (!hasSuggestedBundleId) {
+  if (suggestedBundleId == null) {
     suggestedBundleId = await askIdSuggestionFromDomain(ui, appName);
   }
 
@@ -715,9 +687,7 @@ async function findAppStoreApps(
   session: InitSession,
   appleCredentials: AppleCredentials | null,
 ): Promise<AppStoreApp[]> {
-  const hasAppleCredentials = appleCredentials != null;
-
-  if (!hasAppleCredentials) {
+  if (appleCredentials == null) {
     return [];
   }
 
@@ -759,9 +729,8 @@ async function listAppStoreConnectApps(credentials: AppleCredentials): Promise<A
 function findBundleIdProblem(bundleId: string): string | null {
   // Two or more parts split by dots, each of letters, digits, and hyphens, such as com.acme.demo
   const bundleIdShape = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
-  const isBundleIdShape = bundleIdShape.test(bundleId);
 
-  if (!isBundleIdShape) {
+  if (!bundleIdShape.test(bundleId)) {
     return 'Use letters, digits, and hyphens, in two or more parts split by dots, such as com.acme.demo.';
   }
 
@@ -785,9 +754,7 @@ async function askPackageName(ui: CliUi, question: PackageNameQuestion): Promise
     suggestedPackageName = createPackageNameSuggestion(bundleId);
   }
 
-  const hasSuggestedPackageName = suggestedPackageName != null;
-
-  if (!hasSuggestedPackageName) {
+  if (suggestedPackageName == null) {
     suggestedPackageName = await askIdSuggestionFromDomain(ui, question.appName);
   }
 
@@ -831,9 +798,8 @@ export function createPackageNameSuggestion(bundleId: string): string | null {
 function findPackageNameProblem(packageName: string): string | null {
   // Two or more parts split by dots, each starting with a letter, then letters, digits, or underscores
   const packageNameShape = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/;
-  const isPackageNameShape = packageNameShape.test(packageName);
 
-  if (!isPackageNameShape) {
+  if (!packageNameShape.test(packageName)) {
     return 'Use two or more parts split by dots. Each part starts with a letter and holds only letters, digits, and underscores, such as com.acme.demo.';
   }
 
@@ -882,18 +848,16 @@ function warnWhenAppFileDiffers(
  */
 export function createAppIdSuggestion(domain: string, appName: string): string {
   const domainParts = listDomainIdParts(domain);
-  const hasDomainParts = domainParts.length > 0;
 
-  if (!hasDomainParts) {
+  if (domainParts.length == 0) {
     throw new Error(
       `${domain} has no letters to use in an app ID. Enter a domain such as acme.com.`,
     );
   }
 
   const appNamePart = pickIdPart(appName);
-  const hasAppNamePart = appNamePart.length > 0;
 
-  if (!hasAppNamePart) {
+  if (appNamePart.length == 0) {
     return [...domainParts.reverse(), 'app'].join('.');
   }
 
@@ -905,9 +869,8 @@ function listDomainIdParts(domain: string): string[] {
   const schemeStart = /^[a-z]+:\/\//;
   const hostName = domain.trim().toLowerCase().replace(schemeStart, '').split('/')[0] ?? '';
   const hostParts = hostName.split('.');
-  const isWebPrefix = hostParts[0] == 'www';
 
-  if (isWebPrefix) {
+  if (hostParts[0] == 'www') {
     hostParts.shift();
   }
 
@@ -969,9 +932,8 @@ async function askAndroidRelease(
     releaseNotes['en-US'] ?? null,
   );
   let savedRolloutFraction: string | null = null;
-  const hasSavedRolloutFraction = androidApp.rolloutFraction != null;
 
-  if (hasSavedRolloutFraction) {
+  if (androidApp.rolloutFraction != null) {
     savedRolloutFraction = String(androidApp.rolloutFraction);
   }
 
@@ -987,25 +949,19 @@ async function askAndroidRelease(
     track,
   };
 
-  const hasNotes = notes != null;
-
-  if (hasNotes) {
+  if (notes != null) {
     releaseNotes['en-US'] = notes;
   } else {
     delete releaseNotes['en-US'];
   }
 
-  const hasReleaseNotes = Object.keys(releaseNotes).length > 0;
-
-  if (hasReleaseNotes) {
+  if (Object.keys(releaseNotes).length > 0) {
     changedApp.releaseNotes = releaseNotes;
   } else {
     delete changedApp.releaseNotes;
   }
 
-  const hasRolloutFraction = rolloutFraction != null;
-
-  if (hasRolloutFraction) {
+  if (rolloutFraction != null) {
     changedApp.rolloutFraction = Number(rolloutFraction);
   } else {
     delete changedApp.rolloutFraction;
@@ -1024,9 +980,8 @@ async function askPlayKey(
   const keychainAccount = `google:${packageName}`;
   const savedKey = await getKeychainSecret(session.keychainRunner, keychainAccount);
   let savedEmail: string | null = null;
-  const hasSavedKey = savedKey != null;
 
-  if (hasSavedKey) {
+  if (savedKey != null) {
     savedEmail = pickServiceAccountEmail(savedKey);
   }
 
@@ -1060,9 +1015,7 @@ async function askPlayKey(
 }
 
 function findServiceAccountProblem(keyFile: string): string | null {
-  const isServiceAccountKey = pickServiceAccountEmail(keyFile) != null;
-
-  if (!isServiceAccountKey) {
+  if (pickServiceAccountEmail(keyFile) == null) {
     return 'That file is not a Google service account key. Download a JSON key from Google Cloud → IAM → Service accounts → Keys.';
   }
 
@@ -1073,9 +1026,8 @@ function findServiceAccountProblem(keyFile: string): string | null {
 function pickServiceAccountEmail(keyFile: string): string | null {
   try {
     const keyFields = pickFields(parseDocument(keyFile, 'Play service account'));
-    const hasKeyFields = keyFields != null;
 
-    if (!hasKeyFields) {
+    if (keyFields == null) {
       return null;
     }
 
@@ -1116,18 +1068,16 @@ async function loadCheckedKeyFile(
   findKeyProblem: (keyFile: string) => string | null,
 ): Promise<string> {
   const keyFile = await loadKeyFile(filePath);
-  const isKeyFileMissing = keyFile == null;
 
-  if (isKeyFileMissing) {
+  if (keyFile == null) {
     throw new Error(
       `No readable key file at that path. It must be a file of at most ${KEY_FILE_SIZE_LIMIT / 1024} KB.`,
     );
   }
 
   const keyProblem = findKeyProblem(keyFile);
-  const hasKeyProblem = keyProblem != null;
 
-  if (hasKeyProblem) {
+  if (keyProblem != null) {
     throw new Error(keyProblem);
   }
 
@@ -1145,9 +1095,8 @@ async function loadKeyFile(filePath: string): Promise<string | null> {
 
     try {
       const keyFileStats = await keyFileHandle.stat();
-      const isRegularFile = keyFileStats.isFile();
 
-      if (!isRegularFile) {
+      if (!keyFileStats.isFile()) {
         return null;
       }
 
@@ -1157,9 +1106,8 @@ async function loadKeyFile(filePath: string): Promise<string | null> {
       const keyFileBytes = await buffer(
         keyFileHandle.createReadStream({ start: 0, end: KEY_FILE_SIZE_LIMIT, autoClose: false }),
       );
-      const isTooBig = keyFileBytes.length > KEY_FILE_SIZE_LIMIT;
 
-      if (isTooBig) {
+      if (keyFileBytes.length > KEY_FILE_SIZE_LIMIT) {
         return null;
       }
 
@@ -1205,9 +1153,7 @@ function findFractionProblem(answer: string): string | null {
 }
 
 function parseReleaseTypeChoice(choice: string): AppReleaseType {
-  const isManualRelease = choice == 'manual';
-
-  if (isManualRelease) {
+  if (choice == 'manual') {
     return 'manual';
   }
 

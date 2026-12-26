@@ -56,9 +56,8 @@ export async function uploadSharedBundle(
   });
   const artifact = sharingReply.data;
   const downloadUrl = artifact.downloadUrl;
-  const hasNoDownloadUrl = downloadUrl == null;
 
-  if (hasNoDownloadUrl) {
+  if (downloadUrl == null) {
     throw new Error(`Play accepted ${bundleUpload.aabPath} but returned no download link.`);
   }
 

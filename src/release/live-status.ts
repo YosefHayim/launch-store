@@ -38,16 +38,14 @@ export async function getLiveStatus(
   let android: PlayTrackStatus | null = null;
   let androidTracks: PlayTrackStatus[] | null = null;
   const iosApp = settings.ios;
-  const hasIosApp = iosApp != null;
 
-  if (hasIosApp) {
+  if (iosApp != null) {
     ios = await getAppleLiveStatus(iosApp.bundleId, iosApp.version, dependencies);
   }
 
   const androidApp = settings.android;
-  const hasAndroidApp = androidApp != null;
 
-  if (hasAndroidApp) {
+  if (androidApp != null) {
     const playStatus = await getPlayLiveStatus(
       androidApp.packageName,
       androidApp.track,
@@ -86,10 +84,9 @@ async function getPlayLiveStatus(
   const listedConfiguredTrack = allTracks.find(function isConfiguredTrack(playTrack) {
     return playTrack.track == track;
   });
-  const hasNoListedConfiguredTrack = listedConfiguredTrack == null;
 
   // Play lists only tracks that exist; an unused configured track has no releases.
-  if (hasNoListedConfiguredTrack) {
+  if (listedConfiguredTrack == null) {
     return { configuredTrack: { track, releases: [] }, allTracks };
   }
 

@@ -36,9 +36,8 @@ export function parseUploadArguments(commandArguments: string[]) {
 export async function runUploadCommand(request: UploadCommandRequest): Promise<void> {
   const settings = await loadLaunchSettings(request.settingsPath);
   const platforms = pickPlatforms(settings, request.platform);
-  const isDryRun = request.dryRun == true;
 
-  if (isDryRun) {
+  if (request.dryRun == true) {
     request.ui.intro('launch upload --dry-run');
 
     const plan = await planUpload(settings, platforms);
@@ -83,22 +82,17 @@ export function pickPlatforms(
   settings: LaunchSettings,
   requested: Platform | undefined,
 ): Platform[] {
-  const hasRequestedPlatform = requested != null;
-
-  if (hasRequestedPlatform) {
+  if (requested != null) {
     return [requested];
   }
 
   const platforms: Platform[] = [];
-  const hasIosApp = settings.ios != null;
 
-  if (hasIosApp) {
+  if (settings.ios != null) {
     platforms.push('ios');
   }
 
-  const hasAndroidApp = settings.android != null;
-
-  if (hasAndroidApp) {
+  if (settings.android != null) {
     platforms.push('android');
   }
 

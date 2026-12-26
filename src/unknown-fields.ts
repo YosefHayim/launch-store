@@ -25,9 +25,8 @@ export function pickFields(candidate: unknown): Record<string, unknown> | null {
 
 export function requireFields(candidate: unknown, label: string): Record<string, unknown> {
   const fields = pickFields(candidate);
-  const isNotObject = fields == null;
 
-  if (isNotObject) {
+  if (fields == null) {
     throw new Error(`${label} must be an object.`);
   }
 
@@ -35,9 +34,7 @@ export function requireFields(candidate: unknown, label: string): Record<string,
 }
 
 export function pickErrorMessage(error: unknown): string {
-  const isError = error instanceof Error;
-
-  if (isError) {
+  if (error instanceof Error) {
     return error.message;
   }
 
@@ -61,9 +58,7 @@ export function pickOptionalString(
   fields: Record<string, unknown> | null | undefined,
   name: string,
 ): string | null {
-  const hasNoFields = fields == null;
-
-  if (hasNoFields) {
+  if (fields == null) {
     return null;
   }
 
@@ -77,9 +72,7 @@ export function requireString(
 ): string {
   const candidate = pickString(fields, name);
 
-  const hasFieldString = candidate != null;
-
-  if (!hasFieldString) {
+  if (candidate == null) {
     throw new Error(`${label} is required.`);
   }
 
@@ -100,9 +93,7 @@ export function requireStringLists(candidate: unknown, label: string): Record<st
 
 /** Reads a list of non-empty text, such as ['USA', 'GBR']. */
 export function requireStringList(candidate: unknown, label: string): string[] {
-  const isList = Array.isArray(candidate);
-
-  if (!isList) {
+  if (!Array.isArray(candidate)) {
     throw new Error(`${label} must be a list of text.`);
   }
 
@@ -129,9 +120,8 @@ export function requireKnownFields(
   const filteringUnknownNames = Object.keys(fields).filter(function isUnknownName(name) {
     return !allowedNames.includes(name);
   });
-  const hasUnknownNames = filteringUnknownNames.length > 0;
 
-  if (hasUnknownNames) {
+  if (filteringUnknownNames.length > 0) {
     throw new Error(
       `${label} has unknown fields: ${filteringUnknownNames.join(', ')}. Use ${allowedNames.join(', ')}.`,
     );
@@ -150,9 +140,7 @@ export function requireStringFields<FieldName extends string>(
   const stringFields: Partial<Record<FieldName, string>> = {};
 
   for (const fieldName of allowedFields) {
-    const isMissing = fields[fieldName] == null;
-
-    if (isMissing) {
+    if (fields[fieldName] == null) {
       continue;
     }
 
@@ -167,9 +155,7 @@ export function requireChoice<Choice extends string>(
   allowedChoices: readonly Choice[],
   label: string,
 ): Choice {
-  const isAllowed = isAllowedChoice(candidate, allowedChoices);
-
-  if (!isAllowed) {
+  if (!isAllowedChoice(candidate, allowedChoices)) {
     throw new Error(`${label} must be one of: ${allowedChoices.join(', ')}.`);
   }
 

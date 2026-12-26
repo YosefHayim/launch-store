@@ -123,9 +123,8 @@ export async function runReviewsCommand(request: ReviewsCommandRequest): Promise
       }
 
       const reviewSummaries = reviews.map(describeReview);
-      const hasNoReviews = reviewSummaries.length == 0;
 
-      if (hasNoReviews) {
+      if (reviewSummaries.length == 0) {
         request.ui.outro('No reviews with words yet.');
 
         return;
@@ -252,34 +251,26 @@ function describeReview(review: StoreReview): string {
   // Local consts let TypeScript narrow each field through the named checks below.
   const { id, rating, author, writtenAt, comment, reply } = review;
   const headerParts = [id];
-  const hasRating = rating != null;
 
-  if (hasRating) {
+  if (rating != null) {
     headerParts.push(`${rating} stars`);
   }
 
-  const hasAuthor = author != null;
-
-  if (hasAuthor) {
+  if (author != null) {
     headerParts.push(author);
   }
 
-  const hasWrittenAt = writtenAt != null;
-
-  if (hasWrittenAt) {
+  if (writtenAt != null) {
     headerParts.push(writtenAt);
   }
 
   const reviewLines = [headerParts.join('  ')];
-  const hasComment = comment != null;
 
-  if (hasComment) {
+  if (comment != null) {
     reviewLines.push(comment);
   }
 
-  const hasReply = reply != null;
-
-  if (hasReply) {
+  if (reply != null) {
     reviewLines.push(`Reply: ${reply.comment}`);
   }
 

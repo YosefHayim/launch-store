@@ -201,9 +201,8 @@ export async function listPlayTracks(
   const tracksReply = await client.edits.tracks.list({ packageName, editId: requireEditId(edit) });
   const fields = requireFields(tracksReply.data, 'Play track list');
   const listedTracks = fields['tracks'];
-  const hasTrackList = Array.isArray(listedTracks);
 
-  if (!hasTrackList) {
+  if (!Array.isArray(listedTracks)) {
     return [];
   }
 
@@ -244,9 +243,8 @@ export async function setPlayRollout(
 
     return hasRequestedVersionCode && isRollout;
   });
-  const hasNoTarget = target == null;
 
-  if (hasNoTarget) {
+  if (target == null) {
     throw new Error(`No active rollout on the ${rolloutRequest.track} track to change.`);
   }
 
@@ -290,16 +288,12 @@ function pickNextPlayStatus(
   status: PlayRolloutStatus,
   release: PlayRelease,
 ): 'halted' | 'inProgress' | 'completed' {
-  const isResume = status == 'resume';
-
-  if (!isResume) {
+  if (status != 'resume') {
     return status;
   }
 
   // A staged release resumes at its fraction; a halted full release resumes at 100%.
-  const isStagedRelease = release.userFraction != null;
-
-  if (isStagedRelease) {
+  if (release.userFraction != null) {
     return 'inProgress';
   }
 
@@ -328,9 +322,8 @@ export async function findHighestPlayVersionCode(
     ...listBundleVersionCodes(bundlesReply.data),
     ...listTrackVersionCodes(tracksReply.data),
   ];
-  const hasNoVersionCodes = versionCodes.length == 0;
 
-  if (hasNoVersionCodes) {
+  if (versionCodes.length == 0) {
     return null;
   }
 
@@ -339,9 +332,8 @@ export async function findHighestPlayVersionCode(
 
 function listBundleVersionCodes(bundlesDocument: unknown): number[] {
   const bundles = requireFields(bundlesDocument, 'Play bundle list')['bundles'];
-  const hasBundleList = Array.isArray(bundles);
 
-  if (!hasBundleList) {
+  if (!Array.isArray(bundles)) {
     return [];
   }
 
@@ -349,9 +341,8 @@ function listBundleVersionCodes(bundlesDocument: unknown): number[] {
 
   for (const bundle of bundles) {
     const versionCode = requireFields(bundle, 'Play bundle')['versionCode'];
-    const isVersionCode = Number.isInteger(versionCode);
 
-    if (isVersionCode) {
+    if (Number.isInteger(versionCode)) {
       versionCodes.push(Number(versionCode));
     }
   }
@@ -361,9 +352,8 @@ function listBundleVersionCodes(bundlesDocument: unknown): number[] {
 
 function listTrackVersionCodes(tracksDocument: unknown): number[] {
   const tracks = requireFields(tracksDocument, 'Play track list')['tracks'];
-  const hasTrackList = Array.isArray(tracks);
 
-  if (!hasTrackList) {
+  if (!Array.isArray(tracks)) {
     return [];
   }
 
@@ -378,9 +368,8 @@ function listTrackVersionCodes(tracksDocument: unknown): number[] {
 
 export function requireEditId(edit: { data: { id?: string | null } }): string {
   const editId = edit.data.id;
-  const hasNoEditId = editId == null;
 
-  if (hasNoEditId) {
+  if (editId == null) {
     throw new Error('Google Play opened an edit without an id.');
   }
 
@@ -404,17 +393,15 @@ async function getTrackInEdit(
 
 function parsePlayReleases(candidate: unknown): PlayRelease[] {
   const releases: PlayRelease[] = [];
-  const hasReleaseList = Array.isArray(candidate);
 
-  if (!hasReleaseList) {
+  if (!Array.isArray(candidate)) {
     return releases;
   }
 
   for (const listedRelease of candidate) {
     const release = parsePlayRelease(listedRelease);
-    const hasRelease = release != null;
 
-    if (hasRelease) {
+    if (release != null) {
       releases.push(release);
     }
   }
@@ -447,19 +434,17 @@ export async function releaseToPlay(
   });
   // Play reads the version code from the bundle itself.
   const versionCode = uploaded.data.versionCode;
-  const isExpectedVersionCode = versionCode == releaseRequest.versionCode;
 
   // Stop before validate and commit, so a wrong bundle never reaches a track.
-  if (!isExpectedVersionCode) {
+  if (versionCode != releaseRequest.versionCode) {
     throw new Error(
       `Play read version code ${String(versionCode)} from the bundle, not ${String(releaseRequest.versionCode)}. Check versionCode in android/app/build.gradle.`,
     );
   }
 
   const mappingPath = releaseRequest.mappingPath;
-  const hasMappingFile = mappingPath != null;
 
-  if (hasMappingFile) {
+  if (mappingPath != null) {
     await client.edits.deobfuscationfiles.upload({
       packageName: releaseRequest.app.packageName,
       editId,
@@ -537,9 +522,7 @@ export async function promotePlayRelease(
 }
 
 function describeMissingPromotion(versionCode: string, fromTrack: string): string {
-  const isFromInternalTrack = fromTrack == PLAY_INTERNAL_TRACK;
-
-  if (isFromInternalTrack) {
+  if (fromTrack == PLAY_INTERNAL_TRACK) {
     return `Version code ${versionCode} is not on the internal track. Run launch upload --platform android first.`;
   }
 
@@ -555,16 +538,13 @@ function createPlayRelease(
     versionCodes: [versionCode],
     status: 'completed',
   };
-  const isStagedRollout = rolloutFraction != null;
 
-  if (isStagedRollout) {
+  if (rolloutFraction != null) {
     release.status = 'inProgress';
     release.userFraction = rolloutFraction;
   }
 
-  const hasReleaseNotes = releaseNotes != null;
-
-  if (hasReleaseNotes) {
+  if (releaseNotes != null) {
     release.releaseNotes = Object.entries(releaseNotes).map(function listReleaseNote([
       language,
       releaseNote,
@@ -598,9 +578,8 @@ function parsePlayRelease(candidate: unknown): PlayRelease | null {
   }
 
   const releaseNotes = fields['releaseNotes'];
-  const hasReleaseNoteList = Array.isArray(releaseNotes);
 
-  if (hasReleaseNoteList) {
+  if (Array.isArray(releaseNotes)) {
     release.releaseNotes = parsePlayReleaseNotes(releaseNotes);
   }
 

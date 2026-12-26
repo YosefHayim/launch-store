@@ -177,9 +177,7 @@ export class AppleClient implements AppleReleaseClient, AppleReportsClient {
     };
     const init: RequestInit = { method, headers };
 
-    const hasDocument = document != null;
-
-    if (hasDocument) {
+    if (document != null) {
       headers['Content-Type'] = APPLE_API_MEDIA_TYPE;
       init.body = JSON.stringify(document);
     }
@@ -220,9 +218,8 @@ export class AppleClient implements AppleReleaseClient, AppleReportsClient {
     const document = await this.request('GET', path);
     // The query asks for one app, so the first resource is the bundle ID match.
     const app = pickResources(document)[0];
-    const hasApp = app != null;
 
-    if (!hasApp) {
+    if (app == null) {
       throw new Error(
         `No App Store Connect app for ${bundleId}. Create the app once in App Store Connect.`,
       );
@@ -240,9 +237,7 @@ export class AppleClient implements AppleReleaseClient, AppleReportsClient {
     // The query asks for one bundle ID, so the first resource is the existing match.
     const existing = pickResources(await this.request('GET', path))[0];
 
-    const hasExistingBundleId = existing != null;
-
-    if (hasExistingBundleId) {
+    if (existing != null) {
       return existing.id;
     }
 
@@ -268,9 +263,8 @@ export class AppleClient implements AppleReleaseClient, AppleReportsClient {
     });
     const certificate = pickCreatedResource(created);
     const encodedCertificate = pickAttribute(certificate, 'certificateContent');
-    const hasEncodedCertificate = encodedCertificate != null;
 
-    if (!hasEncodedCertificate) {
+    if (encodedCertificate == null) {
       throw new Error('App Store Connect created a certificate without certificateContent.');
     }
 
@@ -295,9 +289,8 @@ export class AppleClient implements AppleReleaseClient, AppleReportsClient {
     });
     const profile = pickCreatedResource(created);
     const encodedProfile = pickAttribute(profile, 'profileContent');
-    const hasEncodedProfile = encodedProfile != null;
 
-    if (!hasEncodedProfile) {
+    if (encodedProfile == null) {
       throw new Error('App Store Connect created a profile without profileContent.');
     }
 
@@ -313,9 +306,7 @@ export class AppleClient implements AppleReleaseClient, AppleReportsClient {
       return pickAttribute(resource, 'versionString') == versionString;
     });
 
-    const hasMatchingVersion = matchingVersion != null;
-
-    if (hasMatchingVersion) {
+    if (matchingVersion != null) {
       return matchingVersion;
     }
 
@@ -356,9 +347,8 @@ export class AppleClient implements AppleReleaseClient, AppleReportsClient {
     }
 
     const versionRelationships: { build?: { data: { type: 'builds'; id: string } } } = {};
-    const hasBuild = buildId != null;
 
-    if (hasBuild) {
+    if (buildId != null) {
       versionRelationships.build = { data: { type: 'builds', id: buildId } };
     }
 
@@ -387,9 +377,8 @@ export class AppleClient implements AppleReleaseClient, AppleReportsClient {
   ): Promise<AppleResource | null> {
     const versionPath = `/builds?filter[app]=${appId}&filter[preReleaseVersion.version]=${encodeURIComponent(version)}&filter[processingState]=VALID&limit=1&fields[builds]=version,processingState`;
     let path = `${versionPath}&sort=-uploadedDate`;
-    const hasBuildNumber = buildNumber != null;
 
-    if (hasBuildNumber) {
+    if (buildNumber != null) {
       path = `${versionPath}&filter[version]=${String(buildNumber)}`;
     }
 
@@ -416,9 +405,7 @@ export class AppleClient implements AppleReleaseClient, AppleReportsClient {
         return pickAttribute(resource, 'versionString') == version;
       }) ?? versions[0];
 
-    const hasCurrentVersion = current != null;
-
-    if (!hasCurrentVersion) {
+    if (current == null) {
       return createEmptyAppleLiveStatus(appId);
     }
 
@@ -494,9 +481,7 @@ export class AppleClient implements AppleReleaseClient, AppleReportsClient {
         ),
       );
 
-      const hasNoPhasedRelease = phased == null;
-
-      if (hasNoPhasedRelease) {
+      if (phased == null) {
         return null;
       }
 
@@ -540,9 +525,7 @@ export class AppleClient implements AppleReleaseClient, AppleReportsClient {
       }),
     );
 
-    const hasUpdatedPhasedRelease = updated != null;
-
-    if (!hasUpdatedPhasedRelease) {
+    if (updated == null) {
       throw new Error('App Store Connect returned no phased release.');
     }
 
@@ -589,9 +572,7 @@ export class AppleClient implements AppleReleaseClient, AppleReportsClient {
       throw new Error(`App Store Connect ${method} ${pathOrUrl} failed.`, { cause: error });
     }
 
-    const isSuccessfulStatus = appleReply.ok;
-
-    if (!isSuccessfulStatus) {
+    if (!appleReply.ok) {
       const detail = await appleReply.text();
       const status = appleReply.status;
 
@@ -653,9 +634,8 @@ export function signAppleToken(credentials: AppleCredentials): string {
 
 export function pickResources(document: AppleDocument): AppleResource[] {
   const listed = document.data;
-  const isResourceList = Array.isArray(listed);
 
-  if (!isResourceList) {
+  if (!Array.isArray(listed)) {
     return [];
   }
 
@@ -666,9 +646,8 @@ export function pickResources(document: AppleDocument): AppleResource[] {
 export function pickCreatedResource(document: AppleDocument): AppleResource {
   // A create response holds the new resource as the single JSON:API data object.
   const created = pickSingleResource(document);
-  const hasCreatedResource = created != null;
 
-  if (!hasCreatedResource) {
+  if (created == null) {
     throw new Error('App Store Connect returned no resource.');
   }
 
@@ -677,9 +656,8 @@ export function pickCreatedResource(document: AppleDocument): AppleResource {
 
 export function pickSingleResource(document: AppleDocument): AppleResource | null {
   const resourceFields = pickFields(document.data);
-  const hasNoResource = resourceFields == null;
 
-  if (hasNoResource) {
+  if (resourceFields == null) {
     return null;
   }
 
@@ -711,9 +689,8 @@ export function pickRelationshipId(
   const relationships = pickFields(resourceFields['relationships']);
   const relationship = pickFields(relationships?.[relationshipName]);
   const linkedResource = pickFields(relationship?.['data']);
-  const hasNoLinkedResource = linkedResource == null;
 
-  if (hasNoLinkedResource) {
+  if (linkedResource == null) {
     return null;
   }
 
@@ -726,9 +703,8 @@ export function findIncludedResource(
   resourceId: string | null,
 ): Record<string, unknown> | null {
   const includedList: unknown = document.included;
-  const hasIncludedList = Array.isArray(includedList);
 
-  if (!hasIncludedList) {
+  if (!Array.isArray(includedList)) {
     return null;
   }
 
@@ -746,9 +722,8 @@ export function findIncludedResource(
 /** The resources of a list document with their relationships, which AppleResource leaves out. */
 export function listDocumentResources(document: AppleDocument): Record<string, unknown>[] {
   const listed: unknown = document.data;
-  const isResourceList = Array.isArray(listed);
 
-  if (!isResourceList) {
+  if (!Array.isArray(listed)) {
     return [];
   }
 
@@ -756,9 +731,8 @@ export function listDocumentResources(document: AppleDocument): Record<string, u
 
   for (const candidate of listed) {
     const resourceFields = pickFields(candidate);
-    const hasResourceFields = resourceFields != null;
 
-    if (hasResourceFields) {
+    if (resourceFields != null) {
       resourceFieldsList.push(resourceFields);
     }
   }
@@ -772,9 +746,8 @@ export function pickListedAttribute(
   name: string,
 ): string | null {
   const attributes = pickFields(resourceFields['attributes']);
-  const hasNoAttributes = attributes == null;
 
-  if (hasNoAttributes) {
+  if (attributes == null) {
     return null;
   }
 
@@ -791,9 +764,8 @@ export function findIncludedCustomerPrice(
   const pricePointId = pickRelationshipId(resourceFields, relationshipName);
   const pricePoint = findIncludedResource(document, pricePointType, pricePointId);
   const pricePointAttributes = pickFields(pricePoint?.['attributes']);
-  const hasNoPricePointAttributes = pricePointAttributes == null;
 
-  if (hasNoPricePointAttributes) {
+  if (pricePointAttributes == null) {
     return null;
   }
 
@@ -806,9 +778,8 @@ export function findIncludedCustomerPrice(
  */
 export function pickNextPageUrl(document: AppleDocument): string | null {
   const pageLinks = pickFields(document.links);
-  const hasNoPageLinks = pageLinks == null;
 
-  if (hasNoPageLinks) {
+  if (pageLinks == null) {
     return null;
   }
 
@@ -843,9 +814,8 @@ export function pickAttribute(
   name: string,
 ): string | null {
   const attributes = resource?.attributes;
-  const hasNoAttributes = attributes == null;
 
-  if (hasNoAttributes) {
+  if (attributes == null) {
     return null;
   }
 
@@ -872,9 +842,8 @@ function parseAppleDocument(serializedDocument: string): AppleDocument {
   const documentFields = pickFields(
     parseDocument(serializedDocument, 'App Store Connect document'),
   );
-  const hasNoDocumentFields = documentFields == null;
 
-  if (hasNoDocumentFields) {
+  if (documentFields == null) {
     throw new Error('App Store Connect returned invalid JSON.');
   }
 
@@ -893,9 +862,8 @@ function describeAppleFailure(
   errorReply: string,
 ): string {
   const detail = parseAppleErrorDetail(errorReply);
-  const hasDetail = detail != null;
 
-  if (!hasDetail) {
+  if (detail == null) {
     return `App Store Connect ${method} ${path} failed (${String(status)}).`;
   }
 
@@ -905,17 +873,15 @@ function describeAppleFailure(
 function parseAppleErrorDetail(errorReply: string): string | null {
   const errorFields = pickFields(parseDocument(errorReply, 'App Store Connect error'));
   const appleErrors = errorFields?.['errors'];
-  const hasAppleErrors = Array.isArray(appleErrors);
 
-  if (!hasAppleErrors) {
+  if (!Array.isArray(appleErrors)) {
     return null;
   }
 
   // One detail is enough for the error message.
   const firstErrorFields = pickFields(appleErrors[0]);
-  const hasNoFirstError = firstErrorFields == null;
 
-  if (hasNoFirstError) {
+  if (firstErrorFields == null) {
     return null;
   }
 
@@ -943,9 +909,7 @@ function pickRetryDelay(headers: Headers, attempt: number): number {
 }
 
 function encodeBase64Url(contents: string | Buffer): string {
-  const isString = typeof contents == 'string';
-
-  if (isString) {
+  if (typeof contents == 'string') {
     return Buffer.from(contents).toString('base64url');
   }
 

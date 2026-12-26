@@ -31,9 +31,8 @@ const PLAY_TRACKS = ['production', 'beta', 'alpha', 'internal'];
 
 export async function loadEasSetup(projectFolder: string): Promise<MigratedSetup> {
   const easFile = await loadOptionalFile(join(projectFolder, 'eas.json'));
-  const hasNoEasFile = easFile == null;
 
-  if (hasNoEasFile) {
+  if (easFile == null) {
     throw new Error(
       `No eas.json in ${projectFolder}. Run launch migrate eas from the Expo project folder.`,
     );
@@ -92,9 +91,8 @@ function listBuildProfileNotes(
   isLocalVersionSource: boolean,
 ): MigrationNote[] {
   const buildProfiles = pickFields(easFields['build']);
-  const hasBuildProfiles = buildProfiles != null;
 
-  if (!hasBuildProfiles) {
+  if (buildProfiles == null) {
     return [];
   }
 
@@ -102,9 +100,8 @@ function listBuildProfileNotes(
 
   for (const [profileName, profileCandidate] of Object.entries(buildProfiles)) {
     const profileFields = pickFields(profileCandidate);
-    const hasProfileFields = profileFields != null;
 
-    if (!hasProfileFields) {
+    if (profileFields == null) {
       continue;
     }
 
@@ -114,9 +111,8 @@ function listBuildProfileNotes(
     });
 
     const environmentFields = pickFields(profileFields['env']);
-    const hasEnvironmentFields = environmentFields != null;
 
-    if (hasEnvironmentFields) {
+    if (environmentFields != null) {
       const environmentNames = Object.keys(environmentFields).join(', ');
 
       notes.push({
@@ -126,9 +122,8 @@ function listBuildProfileNotes(
     }
 
     const channel = pickString(profileFields, 'channel');
-    const hasChannel = channel != null;
 
-    if (hasChannel) {
+    if (channel != null) {
       notes.push({
         level: 'manual',
         message: `Build profile ${profileName} uses EAS Update channel ${channel}. Launch has no over-the-air updates; keep EAS Update for that.`,
@@ -144,9 +139,7 @@ function listBuildProfileNotes(
       });
     }
 
-    const isDevelopmentClient = profileFields['developmentClient'] == true;
-
-    if (isDevelopmentClient) {
+    if (profileFields['developmentClient'] == true) {
       notes.push({
         level: 'skipped',
         message: `Build profile ${profileName} builds a development client, which is not a store build.`,
@@ -178,9 +171,8 @@ function listBuildProfileNotes(
 
 function listSubmitProfileNotes(easFields: Record<string, unknown>): MigrationNote[] {
   const submitProfiles = pickFields(easFields['submit']);
-  const hasSubmitProfiles = submitProfiles != null;
 
-  if (!hasSubmitProfiles) {
+  if (submitProfiles == null) {
     return [];
   }
 
@@ -188,16 +180,14 @@ function listSubmitProfileNotes(easFields: Record<string, unknown>): MigrationNo
 
   for (const [profileName, profileCandidate] of Object.entries(submitProfiles)) {
     const profileFields = pickFields(profileCandidate);
-    const hasProfileFields = profileFields != null;
 
-    if (!hasProfileFields) {
+    if (profileFields == null) {
       continue;
     }
 
     const iosSubmitFields = pickFields(profileFields['ios']);
-    const hasIosSubmitFields = iosSubmitFields != null;
 
-    if (hasIosSubmitFields) {
+    if (iosSubmitFields != null) {
       notes.push({
         level: 'manual',
         message: `Submit profile ${profileName} signs in to Apple with an account. Launch uses an App Store Connect API key instead; save it with launch init.`,
@@ -205,9 +195,8 @@ function listSubmitProfileNotes(easFields: Record<string, unknown>): MigrationNo
     }
 
     const androidSubmitFields = pickFields(profileFields['android']);
-    const hasAndroidSubmitFields = androidSubmitFields != null;
 
-    if (!hasAndroidSubmitFields) {
+    if (androidSubmitFields == null) {
       continue;
     }
 
@@ -239,9 +228,8 @@ function listSubmitProfileNotes(easFields: Record<string, unknown>): MigrationNo
 function pickProductionPlayTrack(easFields: Record<string, unknown>): string | null {
   const productionProfile = pickFields(pickFields(easFields['submit'])?.['production']);
   const androidSubmitFields = pickFields(productionProfile?.['android']);
-  const hasAndroidSubmitFields = androidSubmitFields != null;
 
-  if (!hasAndroidSubmitFields) {
+  if (androidSubmitFields == null) {
     return null;
   }
 
@@ -251,9 +239,8 @@ function pickProductionPlayTrack(easFields: Record<string, unknown>): string | n
 // credentials.json holds passwords next to the paths; only the paths and the key alias are read.
 async function listCredentialsNotes(projectFolder: string): Promise<MigrationNote[]> {
   const credentialsFile = await loadOptionalFile(join(projectFolder, 'credentials.json'));
-  const hasNoCredentialsFile = credentialsFile == null;
 
-  if (hasNoCredentialsFile) {
+  if (credentialsFile == null) {
     return [];
   }
 
@@ -267,9 +254,8 @@ async function listCredentialsNotes(projectFolder: string): Promise<MigrationNot
     pickFields(iosCredentials?.['distributionCertificate']),
     'path',
   );
-  const hasCertificatePath = certificatePath != null;
 
-  if (hasCertificatePath) {
+  if (certificatePath != null) {
     notes.push({
       level: 'manual',
       message: `credentials.json points to the certificate ${certificatePath}. Launch keeps signing in the keychain; make a certificate with launch credentials certificates create.`,
@@ -277,9 +263,8 @@ async function listCredentialsNotes(projectFolder: string): Promise<MigrationNot
   }
 
   const profilePath = pickOptionalString(iosCredentials, 'provisioningProfilePath');
-  const hasProfilePath = profilePath != null;
 
-  if (hasProfilePath) {
+  if (profilePath != null) {
     notes.push({
       level: 'manual',
       message: `credentials.json points to the profile ${profilePath}. Make an App Store profile with launch credentials profiles create.`,
@@ -288,9 +273,8 @@ async function listCredentialsNotes(projectFolder: string): Promise<MigrationNot
 
   const keystoreFields = pickFields(pickFields(credentialsFields['android'])?.['keystore']);
   const keystorePath = pickOptionalString(keystoreFields, 'keystorePath');
-  const hasKeystorePath = keystorePath != null;
 
-  if (hasKeystorePath) {
+  if (keystorePath != null) {
     const keyAlias = pickOptionalString(keystoreFields, 'keyAlias');
 
     notes.push({
@@ -307,9 +291,8 @@ async function loadExpoFields(
   notes: MigrationNote[],
 ): Promise<Record<string, unknown> | null> {
   const expoFields = await loadExpoAppFields(projectFolder);
-  const hasNoAppFile = expoFields == null;
 
-  if (hasNoAppFile) {
+  if (expoFields == null) {
     notes.push({
       level: 'manual',
       message:
@@ -320,9 +303,8 @@ async function loadExpoFields(
   }
 
   const owner = pickString(expoFields, 'owner');
-  const hasOwner = owner != null;
 
-  if (hasOwner) {
+  if (owner != null) {
     notes.push({ level: 'info', message: `Expo owner ${owner} is not used by Launch.` });
   }
 
@@ -342,9 +324,8 @@ async function loadExpoFields(
     pickFields(pickFields(expoFields['extra'])?.['eas']),
     'projectId',
   );
-  const hasProjectId = projectId != null;
 
-  if (hasProjectId) {
+  if (projectId != null) {
     notes.push({ level: 'info', message: `EAS project ID ${projectId} is not used by Launch.` });
   }
 

@@ -142,9 +142,7 @@ export async function loadLaunchSettings(settingsPath?: string): Promise<LaunchS
   const fields = requireFields(loaded, 'launch.config.ts module');
   const candidate = fields['default'];
 
-  const hasDefaultExport = candidate != null;
-
-  if (!hasDefaultExport) {
+  if (candidate == null) {
     throw new Error(`${fullPath} needs a default export with the launch settings.`);
   }
 
@@ -165,21 +163,16 @@ export function parseLaunchSettings(candidate: unknown): LaunchSettings {
 
   const settings: LaunchSettings = { name, projectPath };
   const appVersionSource = parseAppVersionSource(fields['appVersionSource']);
-  const hasAppVersionSource = appVersionSource != null;
 
-  if (hasAppVersionSource) {
+  if (appVersionSource != null) {
     settings.appVersionSource = appVersionSource;
   }
 
-  const hasIosApp = iosApp != null;
-
-  if (hasIosApp) {
+  if (iosApp != null) {
     settings.ios = iosApp;
   }
 
-  const hasAndroidApp = androidApp != null;
-
-  if (hasAndroidApp) {
+  if (androidApp != null) {
     settings.android = androidApp;
   }
 
@@ -187,9 +180,7 @@ export function parseLaunchSettings(candidate: unknown): LaunchSettings {
 }
 
 function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -203,134 +194,114 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
     scheme: requireString(fields, 'scheme', 'ios.scheme'),
     projectPath: requireString(fields, 'projectPath', 'ios.projectPath'),
   };
-  const hasReleaseType = releaseType != null;
 
-  if (hasReleaseType) {
+  if (releaseType != null) {
     iosApp.releaseType = releaseType;
   }
 
   const submissionDetails = parseSubmissionDetails(fields['submissionDetails']);
-  const hasSubmissionDetails = submissionDetails != null;
 
-  if (hasSubmissionDetails) {
+  if (submissionDetails != null) {
     iosApp.submissionDetails = submissionDetails;
   }
 
   const storeListing = parseAppleStoreListing(fields['listing']);
-  const hasStoreListing = storeListing != null;
 
-  if (hasStoreListing) {
+  if (storeListing != null) {
     iosApp.listing = storeListing;
   }
 
   const screenshots = parseAppleScreenshots(fields['screenshots']);
-  const hasScreenshots = screenshots != null;
 
-  if (hasScreenshots) {
+  if (screenshots != null) {
     iosApp.screenshots = screenshots;
   }
 
   const betaTesters = parseAppleBetaTesters(fields['testers']);
-  const hasBetaTesters = betaTesters != null;
 
-  if (hasBetaTesters) {
+  if (betaTesters != null) {
     iosApp.testers = betaTesters;
   }
 
   const testflightSettings = parseTestFlightSettings(fields['testflight']);
-  const hasTestFlightSettings = testflightSettings != null;
 
-  if (hasTestFlightSettings) {
+  if (testflightSettings != null) {
     iosApp.testflight = testflightSettings;
   }
 
   const inAppPurchases = parseAppleInAppPurchases(fields['inAppPurchases']);
-  const hasInAppPurchases = inAppPurchases != null;
 
-  if (hasInAppPurchases) {
+  if (inAppPurchases != null) {
     iosApp.inAppPurchases = inAppPurchases;
   }
 
   const subscriptionGroups = parseAppleSubscriptionGroups(fields['subscriptionGroups']);
-  const hasSubscriptionGroups = subscriptionGroups != null;
 
-  if (hasSubscriptionGroups) {
+  if (subscriptionGroups != null) {
     iosApp.subscriptionGroups = subscriptionGroups;
   }
 
   const appPrice = parseAppleAppPrice(fields['price']);
-  const hasAppPrice = appPrice != null;
 
-  if (hasAppPrice) {
+  if (appPrice != null) {
     iosApp.price = appPrice;
   }
 
   const appleCountries = parseAppleCountries(fields['countries']);
-  const hasAppleCountries = appleCountries != null;
 
-  if (hasAppleCountries) {
+  if (appleCountries != null) {
     iosApp.countries = appleCountries;
   }
 
-  const hasVendorNumber = fields['vendorNumber'] != null;
-
-  if (hasVendorNumber) {
+  if (fields['vendorNumber'] != null) {
     iosApp.vendorNumber = requireString(fields, 'vendorNumber', 'ios.vendorNumber');
   }
 
   const appleAccessibility = parseAppleAccessibility(fields['accessibility']);
-  const hasAppleAccessibility = appleAccessibility != null;
 
-  if (hasAppleAccessibility) {
+  if (appleAccessibility != null) {
     iosApp.accessibility = appleAccessibility;
   }
 
   const appleWalletIds = parseAppleWalletIds(fields['walletIds']);
-  const hasAppleWalletIds = appleWalletIds != null;
 
-  if (hasAppleWalletIds) {
+  if (appleWalletIds != null) {
     iosApp.walletIds = appleWalletIds;
   }
 
   const appleEuDistribution = parseAppleEuDistribution(fields['euDistribution']);
-  const hasAppleEuDistribution = appleEuDistribution != null;
 
-  if (hasAppleEuDistribution) {
+  if (appleEuDistribution != null) {
     iosApp.euDistribution = appleEuDistribution;
   }
 
   const appleAppEvents = parseAppleAppEvents(fields['appEvents']);
-  const hasAppleAppEvents = appleAppEvents != null;
 
-  if (hasAppleAppEvents) {
+  if (appleAppEvents != null) {
     iosApp.appEvents = appleAppEvents;
   }
 
   const appleCustomProductPages = parseAppleCustomProductPages(fields['customProductPages']);
-  const hasAppleCustomProductPages = appleCustomProductPages != null;
 
-  if (hasAppleCustomProductPages) {
+  if (appleCustomProductPages != null) {
     iosApp.customProductPages = appleCustomProductPages;
   }
 
   const appleAppClip = parseAppleAppClip(fields['appClip']);
-  const hasAppleAppClip = appleAppClip != null;
 
-  if (hasAppleAppClip) {
+  if (appleAppClip != null) {
     iosApp.appClip = appleAppClip;
   }
 
   const appleGameCenter = parseAppleGameCenter(fields['gameCenter']);
-  const hasAppleGameCenter = appleGameCenter != null;
 
-  if (hasAppleGameCenter) {
+  if (appleGameCenter != null) {
     iosApp.gameCenter = appleGameCenter;
   }
 
   const appleExperiments = parseAppleExperiments(fields['experiments']);
-  const hasAppleExperiments = appleExperiments != null;
 
-  if (hasAppleExperiments) {
+  if (appleExperiments != null) {
     iosApp.experiments = appleExperiments;
   }
 
@@ -338,9 +309,7 @@ function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
 }
 
 function parseAndroidAppSettings(candidate: unknown): AndroidAppSettings | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -355,63 +324,52 @@ function parseAndroidAppSettings(candidate: unknown): AndroidAppSettings | null 
     track: requireString(fields, 'track', 'android.track'),
     projectPath: requireString(fields, 'projectPath', 'android.projectPath'),
   };
-  const hasReleaseNotes = releaseNotes != null;
 
-  if (hasReleaseNotes) {
+  if (releaseNotes != null) {
     androidApp.releaseNotes = releaseNotes;
   }
 
-  const hasRolloutFraction = rolloutFraction != null;
-
-  if (hasRolloutFraction) {
+  if (rolloutFraction != null) {
     androidApp.rolloutFraction = rolloutFraction;
   }
 
   const storeListing = parsePlayStoreListing(fields['listing']);
-  const hasStoreListing = storeListing != null;
 
-  if (hasStoreListing) {
+  if (storeListing != null) {
     androidApp.listing = storeListing;
   }
 
   const storeImages = parsePlayStoreImages(fields['images']);
-  const hasStoreImages = storeImages != null;
 
-  if (hasStoreImages) {
+  if (storeImages != null) {
     androidApp.images = storeImages;
   }
 
-  const hasDataSafety = fields['dataSafety'] != null;
-
-  if (hasDataSafety) {
+  if (fields['dataSafety'] != null) {
     androidApp.dataSafety = requireString(fields, 'dataSafety', 'android.dataSafety');
   }
 
   const playTesters = parsePlayTesters(fields['testers']);
-  const hasPlayTesters = playTesters != null;
 
-  if (hasPlayTesters) {
+  if (playTesters != null) {
     androidApp.testers = playTesters;
   }
 
   const oneTimeProducts = parsePlayOneTimeProducts(fields['oneTimeProducts']);
-  const hasOneTimeProducts = oneTimeProducts != null;
 
-  if (hasOneTimeProducts) {
+  if (oneTimeProducts != null) {
     androidApp.oneTimeProducts = oneTimeProducts;
   }
 
   const subscriptions = parsePlaySubscriptions(fields['subscriptions']);
-  const hasSubscriptions = subscriptions != null;
 
-  if (hasSubscriptions) {
+  if (subscriptions != null) {
     androidApp.subscriptions = subscriptions;
   }
 
   const playCountries = parsePlayCountries(fields['countries']);
-  const hasPlayCountries = playCountries != null;
 
-  if (hasPlayCountries) {
+  if (playCountries != null) {
     androidApp.countries = playCountries;
   }
 
@@ -451,9 +409,8 @@ export function isLocalAppVersionSource(settings: LaunchSettings): boolean {
 
 export function requireIosApp(settings: LaunchSettings): IosAppSettings {
   const iosApp = settings.ios;
-  const hasNoIosApp = iosApp == null;
 
-  if (hasNoIosApp) {
+  if (iosApp == null) {
     throw new Error('launch.config.ts has no ios block.');
   }
 
@@ -462,9 +419,8 @@ export function requireIosApp(settings: LaunchSettings): IosAppSettings {
 
 export function requireAndroidApp(settings: LaunchSettings): AndroidAppSettings {
   const androidApp = settings.android;
-  const hasNoAndroidApp = androidApp == null;
 
-  if (hasNoAndroidApp) {
+  if (androidApp == null) {
     throw new Error('launch.config.ts has no android block.');
   }
 
@@ -472,9 +428,7 @@ export function requireAndroidApp(settings: LaunchSettings): AndroidAppSettings 
 }
 
 function parseReleaseNotes(candidate: unknown): Record<string, string> | null {
-  const hasReleaseNotes = candidate != null;
-
-  if (!hasReleaseNotes) {
+  if (candidate == null) {
     return null;
   }
 
@@ -495,9 +449,7 @@ function parseReleaseNotes(candidate: unknown): Record<string, string> | null {
 }
 
 function parseRolloutFraction(candidate: unknown): number | null {
-  const hasRolloutFraction = candidate != null;
-
-  if (!hasRolloutFraction) {
+  if (candidate == null) {
     return null;
   }
 

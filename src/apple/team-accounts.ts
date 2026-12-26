@@ -81,9 +81,8 @@ export async function listSandboxTesters(client: TeamAccountsClient): Promise<Sa
 
 function pickRoles(user: AppleResource): string[] | null {
   const roles = user.attributes?.['roles'];
-  const hasRoleList = Array.isArray(roles);
 
-  if (!hasRoleList) {
+  if (!Array.isArray(roles)) {
     return null;
   }
 
@@ -94,9 +93,8 @@ function pickRoles(user: AppleResource): string[] | null {
 
 function pickFlag(user: AppleResource, name: string): boolean | null {
   const flag = user.attributes?.[name];
-  const isFlag = typeof flag == 'boolean';
 
-  if (!isFlag) {
+  if (typeof flag != 'boolean') {
     return null;
   }
 

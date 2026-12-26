@@ -39,9 +39,7 @@ export interface KeychainRunner {
 
 export const macosKeychainRunner: KeychainRunner = {
   run(command, commandArguments, runSettings) {
-    const isMacOs = process.platform == 'darwin';
-
-    if (!isMacOs) {
+    if (process.platform != 'darwin') {
       throw new Error('The keychain needs macOS. Use the LAUNCH_* environment variables instead.');
     }
 
@@ -55,17 +53,13 @@ export async function loadAppleCredentials(
 ): Promise<AppleCredentials> {
   const environmentCredentials = pickEnvironmentAppleCredentials(environment);
 
-  const hasEnvironmentCredentials = environmentCredentials != null;
-
-  if (hasEnvironmentCredentials) {
+  if (environmentCredentials != null) {
     return environmentCredentials;
   }
 
   const stored = await getKeychainSecret(runner, 'apple');
 
-  const hasStoredCredentials = stored != null;
-
-  if (!hasStoredCredentials) {
+  if (stored == null) {
     throw new Error(
       'No Apple key. Run launch init, or set LAUNCH_APPLE_KEY_ID, LAUNCH_APPLE_ISSUER_ID and LAUNCH_APPLE_PRIVATE_KEY.',
     );
@@ -132,21 +126,15 @@ export function parseAppleCredentials(savedCredentials: string): AppleCredential
   const issuerId = pickString(fields, 'issuerId');
   const privateKey = pickString(fields, 'privateKey');
 
-  const hasKeyId = keyId != null;
-
-  if (!hasKeyId) {
+  if (keyId == null) {
     throw new Error('The stored Apple key needs keyId.');
   }
 
-  const hasIssuerId = issuerId != null;
-
-  if (!hasIssuerId) {
+  if (issuerId == null) {
     throw new Error('The stored Apple key needs issuerId.');
   }
 
-  const hasPrivateKey = privateKey != null;
-
-  if (!hasPrivateKey) {
+  if (privateKey == null) {
     throw new Error('The stored Apple key needs privateKey.');
   }
 
@@ -194,9 +182,8 @@ export async function loadUploadKeystore(
   environment: NodeJS.ProcessEnv = process.env,
 ): Promise<FoundUploadKeystore | null> {
   const environmentKeystore = pickEnvironmentUploadKeystore(environment);
-  const hasEnvironmentKeystore = environmentKeystore != null;
 
-  if (hasEnvironmentKeystore) {
+  if (environmentKeystore != null) {
     return { uploadKeystore: environmentKeystore, storedIn: 'environment' };
   }
 
@@ -208,9 +195,8 @@ export async function loadUploadKeystore(
   }
 
   const storedKeystore = await getKeychainSecret(runner, getUploadKeystoreAccount(packageName));
-  const hasStoredKeystore = storedKeystore != null;
 
-  if (!hasStoredKeystore) {
+  if (storedKeystore == null) {
     return null;
   }
 
@@ -319,29 +305,23 @@ export async function getKeychainSecret(
   account: string,
 ): Promise<string | null> {
   const storedSecret = await findStoredSecret(runner, account);
-  const hasStoredSecret = storedSecret != null;
 
-  if (!hasStoredSecret) {
+  if (storedSecret == null) {
     return null;
   }
 
-  const isEncodedSecret = storedSecret.startsWith(ENCODED_SECRET_PREFIX);
-
-  if (isEncodedSecret) {
+  if (storedSecret.startsWith(ENCODED_SECRET_PREFIX)) {
     return decodeBase64(storedSecret.slice(ENCODED_SECRET_PREFIX.length));
   }
 
-  const isSecretInParts = storedSecret.startsWith(SECRET_PARTS_PREFIX);
-
-  if (!isSecretInParts) {
+  if (!storedSecret.startsWith(SECRET_PARTS_PREFIX)) {
     // Saved by hand or by an older Launch, so it is the plain secret.
     return storedSecret;
   }
 
   const savedParts = parseSecretPartsMarker(storedSecret);
-  const hasSavedParts = savedParts != null;
 
-  if (!hasSavedParts) {
+  if (savedParts == null) {
     throw new Error(`The keychain item ${account} has a broken part list. Run launch init again.`);
   }
 
@@ -351,9 +331,8 @@ export async function getKeychainSecret(
     const partAccount = getSecretPartAccount(account, savedParts.saveId, partNumber);
     // biome-ignore lint/performance/noAwaitInLoops: one part at a time, so a missing part stops at a known part.
     const encodedPart = await findStoredSecret(runner, partAccount);
-    const hasEncodedPart = encodedPart != null;
 
-    if (!hasEncodedPart) {
+    if (encodedPart == null) {
       throw new Error(`The keychain is missing ${partAccount}. Run launch init again.`);
     }
 
@@ -375,17 +354,14 @@ export async function saveKeychainSecret(
 ): Promise<void> {
   const previousParts = await findSavedSecretParts(runner, account);
   const encodedSecret = Buffer.from(secret, 'utf8').toString('base64');
-  const isShortSecret = encodedSecret.length <= SECRET_PART_LENGTH;
 
-  if (isShortSecret) {
+  if (encodedSecret.length <= SECRET_PART_LENGTH) {
     await saveStoredSecret(runner, account, `${ENCODED_SECRET_PREFIX}${encodedSecret}`);
   } else {
     await saveSecretInParts(runner, account, encodedSecret);
   }
 
-  const hasPreviousParts = previousParts != null;
-
-  if (hasPreviousParts) {
+  if (previousParts != null) {
     await deleteSecretParts(runner, account, previousParts);
   }
 }
@@ -407,9 +383,7 @@ async function saveSecretInParts(
     encodedParts.push(encodedSecret.slice(partStart, partStart + SECRET_PART_LENGTH));
   }
 
-  const isOverPartLimit = encodedParts.length > SECRET_PART_LIMIT;
-
-  if (isOverPartLimit) {
+  if (encodedParts.length > SECRET_PART_LIMIT) {
     throw new Error(`The secret for ${account} is too large to save in the keychain.`);
   }
 
@@ -428,9 +402,8 @@ async function findSavedSecretParts(
   account: string,
 ): Promise<SavedSecretParts | null> {
   const storedSecret = await findStoredSecret(runner, account);
-  const hasStoredSecret = storedSecret != null;
 
-  if (!hasStoredSecret) {
+  if (storedSecret == null) {
     return null;
   }
 
@@ -442,17 +415,15 @@ const secretPartsMarkerPattern = /^parts:([0-9a-f-]+):([1-9][0-9]*)$/;
 
 function parseSecretPartsMarker(storedSecret: string): SavedSecretParts | null {
   const markerParts = secretPartsMarkerPattern.exec(storedSecret);
-  const isPartsMarker = markerParts != null;
 
-  if (!isPartsMarker) {
+  if (markerParts == null) {
     return null;
   }
 
   const [, saveId, partCount] = markerParts;
   const savedPartCount = Number(partCount);
-  const isOverPartLimit = savedPartCount > SECRET_PART_LIMIT;
 
-  if (isOverPartLimit) {
+  if (savedPartCount > SECRET_PART_LIMIT) {
     return null;
   }
 
@@ -484,9 +455,7 @@ async function findStoredSecret(runner: KeychainRunner, account: string): Promis
 
     return securityCommand.stdout;
   } catch (error) {
-    const isSecretMissing = pickCommandExitCode(error) == KEYCHAIN_SECRET_MISSING_EXIT_CODE;
-
-    if (isSecretMissing) {
+    if (pickCommandExitCode(error) == KEYCHAIN_SECRET_MISSING_EXIT_CODE) {
       return null;
     }
 
@@ -503,9 +472,8 @@ async function saveStoredSecret(
   assertKeychainAccount(account);
 
   const saveCommandLine = `add-generic-password -s ${KEYCHAIN_SERVICE} -a ${account} -w ${storedSecret} -U`;
-  const isLineTooLong = saveCommandLine.length > SECURITY_LINE_LIMIT;
 
-  if (isLineTooLong) {
+  if (saveCommandLine.length > SECURITY_LINE_LIMIT) {
     throw new Error(`The keychain item ${account} is too long to save.`);
   }
 
@@ -551,9 +519,7 @@ async function deleteStoredSecret(runner: KeychainRunner, account: string): Prom
       account,
     ]);
   } catch (error) {
-    const isSecretMissing = pickCommandExitCode(error) == KEYCHAIN_SECRET_MISSING_EXIT_CODE;
-
-    if (isSecretMissing) {
+    if (pickCommandExitCode(error) == KEYCHAIN_SECRET_MISSING_EXIT_CODE) {
       return;
     }
 
@@ -566,9 +532,7 @@ async function deleteStoredSecret(runner: KeychainRunner, account: string): Prom
 const keychainAccountPattern = /^[A-Za-z0-9._:-]+$/;
 
 function assertKeychainAccount(account: string): void {
-  const isSafeAccount = keychainAccountPattern.test(account);
-
-  if (!isSafeAccount) {
+  if (!keychainAccountPattern.test(account)) {
     throw new Error(
       `The keychain account ${JSON.stringify(account)} may only use letters, digits, dots, underscores, colons, and dashes.`,
     );

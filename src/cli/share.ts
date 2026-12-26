@@ -81,9 +81,7 @@ async function getAabToShare(
   requestedAabPath: string | undefined,
   androidApp: AndroidAppSettings,
 ): Promise<string> {
-  const hasRequestedAab = requestedAabPath != null;
-
-  if (hasRequestedAab) {
+  if (requestedAabPath != null) {
     return requestedAabPath;
   }
 

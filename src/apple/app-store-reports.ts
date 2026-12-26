@@ -26,21 +26,15 @@ const LINE_BREAK = /\r?\n/;
 
 /** The report length a date asks for: a day, a month, or a year; null for any other date. */
 export function findSalesReportFrequency(reportDate: string): SalesReportFrequency | null {
-  const isDay = REPORT_DAY.test(reportDate);
-
-  if (isDay) {
+  if (REPORT_DAY.test(reportDate)) {
     return 'DAILY';
   }
 
-  const isMonth = REPORT_MONTH.test(reportDate);
-
-  if (isMonth) {
+  if (REPORT_MONTH.test(reportDate)) {
     return 'MONTHLY';
   }
 
-  const isYear = REPORT_YEAR.test(reportDate);
-
-  if (isYear) {
+  if (REPORT_YEAR.test(reportDate)) {
     return 'YEARLY';
   }
 
@@ -57,9 +51,8 @@ export async function getSalesReport(
   reportDate: string,
 ): Promise<AppStoreReport> {
   const frequency = findSalesReportFrequency(reportDate);
-  const hasFrequency = frequency != null;
 
-  if (!hasFrequency) {
+  if (frequency == null) {
     throw new Error(
       `Sales report date ${reportDate} is not a day (YYYY-MM-DD), month (YYYY-MM), or year (YYYY).`,
     );
@@ -81,9 +74,7 @@ export async function getFinanceReport(
   vendorNumber: string,
   fiscalMonth: string,
 ): Promise<AppStoreReport> {
-  const isFiscalMonth = REPORT_MONTH.test(fiscalMonth);
-
-  if (!isFiscalMonth) {
+  if (!REPORT_MONTH.test(fiscalMonth)) {
     throw new Error(`Finance report month ${fiscalMonth} is not an Apple fiscal month (YYYY-MM).`);
   }
 
@@ -100,9 +91,8 @@ function splitReportColumns(reportFile: string): Pick<AppStoreReport, 'columns' 
     return line.length > 0;
   });
   const [headerLine, ...reportFileLines] = filledLines;
-  const hasHeaderLine = headerLine != null;
 
-  if (!hasHeaderLine) {
+  if (headerLine == null) {
     return { columns: [], reportLines: [] };
   }
 

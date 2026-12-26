@@ -91,9 +91,7 @@ export async function replyToPlayReview(
   reviewId: string,
   replyComment: string,
 ): Promise<ReviewReply> {
-  const isReplyTooLong = replyComment.length > PLAY_REPLY_LIMIT;
-
-  if (isReplyTooLong) {
+  if (replyComment.length > PLAY_REPLY_LIMIT) {
     throw new Error(`A Play reply can have at most ${PLAY_REPLY_LIMIT} characters.`);
   }
 
@@ -113,9 +111,8 @@ export async function replyToPlayReview(
 /** Play keeps the reviewer's words first and the developer reply after them. */
 function createStoreReview(playReview: PlayReview): StoreReview {
   const reviewId = playReview.reviewId;
-  const hasNoReviewId = reviewId == null;
 
-  if (hasNoReviewId) {
+  if (reviewId == null) {
     throw new Error('Google Play returned a review without an ID.');
   }
 
@@ -128,9 +125,8 @@ function createStoreReview(playReview: PlayReview): StoreReview {
   })?.developerComment;
   const developerReply = developerComment?.text;
   let reply: ReviewReply | null = null;
-  const hasReply = developerReply != null;
 
-  if (hasReply) {
+  if (developerReply != null) {
     reply = {
       comment: developerReply,
       repliedAt: pickTimestampDate(developerComment?.lastModified),
@@ -150,9 +146,8 @@ function createStoreReview(playReview: PlayReview): StoreReview {
 /** An ISO 8601 date from Play's seconds since 1970, or null when Play sent none. */
 function pickTimestampDate(timestamp: PlayTimestamp | undefined): string | null {
   const seconds = timestamp?.seconds;
-  const hasNoSeconds = seconds == null;
 
-  if (hasNoSeconds) {
+  if (seconds == null) {
     return null;
   }
 

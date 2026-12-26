@@ -245,9 +245,8 @@ export async function loadFastlaneSetup(projectFolder: string): Promise<Migrated
 /** A fastlane file from the fastlane folder, or from the project folder when it is not there. */
 async function loadFastlaneFile(projectFolder: string, fileName: string): Promise<string | null> {
   const fastlaneFolderFile = await loadOptionalFile(join(projectFolder, 'fastlane', fileName));
-  const isInFastlaneFolder = fastlaneFolderFile != null;
 
-  if (isInFastlaneFolder) {
+  if (fastlaneFolderFile != null) {
     return fastlaneFolderFile;
   }
 
@@ -256,9 +255,7 @@ async function loadFastlaneFile(projectFolder: string, fileName: string): Promis
 
 /** The quoted string a Ruby setting line sets, or null when the line is missing or not a plain string. */
 function pickRubyString(rubyCode: string | null, settingName: string): string | null {
-  const hasNoRubyCode = rubyCode == null;
-
-  if (hasNoRubyCode) {
+  if (rubyCode == null) {
     return null;
   }
 
@@ -275,9 +272,7 @@ function pickRubyString(rubyCode: string | null, settingName: string): string | 
 }
 
 function pickFastfileScheme(fastfile: string | null): string | null {
-  const hasNoFastfile = fastfile == null;
-
-  if (hasNoFastfile) {
+  if (fastfile == null) {
     return null;
   }
 
@@ -306,9 +301,8 @@ function listAccountNotes(appfile: string | null, supplyfile: string | null): Mi
     pickRubyString(supplyfile, 'json_key') ??
     pickRubyString(supplyfile, 'json_key_file') ??
     pickRubyString(appfile, 'json_key_file');
-  const hasPlayKeyPath = playKeyPath != null;
 
-  if (hasPlayKeyPath) {
+  if (playKeyPath != null) {
     notes.push({
       level: 'manual',
       message: `fastlane reads the Play service account key ${playKeyPath}. Save that key in the macOS keychain with launch init; the file was not copied.`,
@@ -320,9 +314,7 @@ function listAccountNotes(appfile: string | null, supplyfile: string | null): Mi
 
 // The Matchfile git_url can hold an access token, so only the type and storage mode are read.
 function listCodeSigningNotes(matchfile: string | null): MigrationNote[] {
-  const hasNoMatchfile = matchfile == null;
-
-  if (hasNoMatchfile) {
+  if (matchfile == null) {
     return [];
   }
 
@@ -338,9 +330,7 @@ function listCodeSigningNotes(matchfile: string | null): MigrationNote[] {
 }
 
 function listLaneNotes(fastfile: string | null): MigrationNote[] {
-  const hasNoFastfile = fastfile == null;
-
-  if (hasNoFastfile) {
+  if (fastfile == null) {
     return [];
   }
 
@@ -360,9 +350,8 @@ function listLaneNotes(fastfile: string | null): MigrationNote[] {
           return actionPattern.test(lane.laneCode);
         },
       );
-      const isGroupCalled = filteringCalledActionNames.length > 0;
 
-      if (isGroupCalled) {
+      if (filteringCalledActionNames.length > 0) {
         hasKnownAction = true;
         notes.push({
           level: actionGroup.level,
@@ -376,9 +365,7 @@ function listLaneNotes(fastfile: string | null): MigrationNote[] {
     }
   }
 
-  const hasCustomLanes = customLaneNames.length > 0;
-
-  if (hasCustomLanes) {
+  if (customLaneNames.length > 0) {
     notes.push({
       level: 'manual',
       message: `Lanes ${customLaneNames.join(', ')} run steps Launch does not know. Keep them in fastlane or move them to a script.`,
@@ -389,9 +376,7 @@ function listLaneNotes(fastfile: string | null): MigrationNote[] {
 }
 
 function pickLaneName(lane: FastlaneLane): string {
-  const hasPlatform = lane.platform != null;
-
-  if (hasPlatform) {
+  if (lane.platform != null) {
     return `${lane.platform} ${lane.name}`;
   }
 
@@ -464,16 +449,13 @@ async function loadAppleListing(metadataFolder: string): Promise<AppleStoreListi
 
   for (const [localeIndex, locale] of filteringLocales.entries()) {
     const localeListing = localeListings[localeIndex];
-    const hasLocaleListing = localeListing != null;
 
-    if (hasLocaleListing) {
+    if (localeListing != null) {
       appleListing[locale] = localeListing;
     }
   }
 
-  const hasNoListing = Object.keys(appleListing).length == 0;
-
-  if (hasNoListing) {
+  if (Object.keys(appleListing).length == 0) {
     return null;
   }
 
@@ -487,17 +469,15 @@ async function loadAppleLocaleListing(localeFolder: string): Promise<AppleLocale
   await Promise.all([
     ...APP_INFO_LISTING_FILES.map(async function loadAppInfoField(listingFile) {
       const fieldWords = await loadListingFile(join(localeFolder, listingFile.fileName));
-      const hasFieldWords = fieldWords != null;
 
-      if (hasFieldWords) {
+      if (fieldWords != null) {
         appInfo[listingFile.field] = fieldWords;
       }
     }),
     ...VERSION_LISTING_FILES.map(async function loadVersionField(listingFile) {
       const fieldWords = await loadListingFile(join(localeFolder, listingFile.fileName));
-      const hasFieldWords = fieldWords != null;
 
-      if (hasFieldWords) {
+      if (fieldWords != null) {
         appStoreVersion[listingFile.field] = fieldWords;
       }
     }),
@@ -541,25 +521,20 @@ async function loadPlayListing(androidMetadataFolder: string): Promise<PlayStore
           const fieldWords = await loadListingFile(
             join(androidMetadataFolder, locale, listingFile.fileName),
           );
-          const hasFieldWords = fieldWords != null;
 
-          if (hasFieldWords) {
+          if (fieldWords != null) {
             localeListing[listingFile.field] = fieldWords;
           }
         }),
       );
 
-      const hasLocaleListing = Object.keys(localeListing).length > 0;
-
-      if (hasLocaleListing) {
+      if (Object.keys(localeListing).length > 0) {
         playListing[locale] = localeListing;
       }
     }),
   );
 
-  const hasNoListing = Object.keys(playListing).length == 0;
-
-  if (hasNoListing) {
+  if (Object.keys(playListing).length == 0) {
     return null;
   }
 

@@ -98,9 +98,8 @@ export async function approveLaunchPlan(
   const filteringChangedPlans = surfacePlans.filter(function hasStoreChanges(surfacePlan) {
     return surfacePlan.changes.length > 0;
   });
-  const hasNoChangedPlans = filteringChangedPlans.length == 0;
 
-  if (hasNoChangedPlans) {
+  if (filteringChangedPlans.length == 0) {
     return [];
   }
 
@@ -109,9 +108,8 @@ export async function approveLaunchPlan(
       return surfacePlan.manualBlockers.length > 0;
     },
   );
-  const hasBlockedPlans = filteringBlockedPlans.length > 0;
 
-  if (hasBlockedPlans) {
+  if (filteringBlockedPlans.length > 0) {
     const blockedSurfaceNames = filteringBlockedPlans
       .map(function pickSurfaceName(surfacePlan) {
         return surfacePlan.surface;

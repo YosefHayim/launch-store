@@ -42,9 +42,8 @@ export async function runDoctor(
   const checks: DoctorCheck[] = [];
   const runner = dependencies.runner ?? childProcessRunner;
   const iosApp = settings.ios;
-  const hasIosApp = iosApp != null;
 
-  if (hasIosApp) {
+  if (iosApp != null) {
     checks.push(await checkCommand('xcode', 'Xcode', 'xcodebuild', ['-version'], runner));
     checks.push(await checkNativeFolder('ios.project', 'iOS project', iosApp.projectPath, 'ios'));
     checks.push(
@@ -67,9 +66,8 @@ export async function runDoctor(
   }
 
   const androidApp = settings.android;
-  const hasAndroidApp = androidApp != null;
 
-  if (hasAndroidApp) {
+  if (androidApp != null) {
     checks.push(await checkCommand('java', 'Java', 'java', ['-version'], runner));
     checks.push(
       await checkNativeFolder(
@@ -105,9 +103,8 @@ async function checkCommand(
     const firstPrintedLine = printedLines.find(function hasPrintedText(line) {
       return line.trim().length > 0;
     });
-    const hasNoPrintedLine = firstPrintedLine == null;
 
-    if (hasNoPrintedLine) {
+    if (firstPrintedLine == null) {
       return { code, label, status: 'ok', detail: 'available' };
     }
 

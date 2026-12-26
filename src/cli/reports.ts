@@ -94,18 +94,16 @@ function parseReportsTask(words: readonly string[]): ReportsTask {
 export async function runReportsCommand(request: ReportsCommandRequest): Promise<void> {
   const settings = request.settings ?? (await loadLaunchSettings(request.settingsPath));
   const reportsTask = request.reportsTask;
-  const isPlayVitalsTask = reportsTask.action == 'vitals';
 
-  if (isPlayVitalsTask) {
+  if (reportsTask.action == 'vitals') {
     await reportPlayVitals(request, requireAndroidApp(settings).packageName);
 
     return;
   }
 
   const vendorNumber = requireIosApp(settings).vendorNumber;
-  const hasNoVendorNumber = vendorNumber == null;
 
-  if (hasNoVendorNumber) {
+  if (vendorNumber == null) {
     throw new Error(
       'Set ios.vendorNumber in launch.config.ts (App Store Connect > Payments and Financial Reports).',
     );

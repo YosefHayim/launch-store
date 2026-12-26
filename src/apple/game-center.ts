@@ -223,9 +223,7 @@ interface GameCenterResourceWrite {
 }
 
 export function parseAppleGameCenter(candidate: unknown): AppleGameCenter | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -308,9 +306,8 @@ function parseAchievements(
 
 function requireTrueOrFalse(fields: Record<string, unknown>, name: string, label: string): boolean {
   const plannedSwitch = fields[name];
-  const isBoolean = typeof plannedSwitch == 'boolean';
 
-  if (!isBoolean) {
+  if (typeof plannedSwitch != 'boolean') {
     throw new Error(`${label} must be true or false.`);
   }
 
@@ -347,9 +344,7 @@ function parseAchievementLocalizations(
     };
   }
 
-  const hasNoLocales = Object.keys(localizations).length == 0;
-
-  if (hasNoLocales) {
+  if (Object.keys(localizations).length == 0) {
     throw new Error(`${label} must have at least one locale.`);
   }
 
@@ -417,37 +412,29 @@ function parseLeaderboardLocalizations(
       localeLabel,
     );
     const { name, description, formatterSuffix, formatterSuffixSingular } = localizationFields;
-    const hasNoName = name == null;
 
-    if (hasNoName) {
+    if (name == null) {
       throw new Error(`${localeLabel}.name is required.`);
     }
 
     const localization: GameCenterLeaderboardLocalization = { name };
-    const hasDescription = description != null;
 
-    if (hasDescription) {
+    if (description != null) {
       localization.description = description;
     }
 
-    const hasFormatterSuffix = formatterSuffix != null;
-
-    if (hasFormatterSuffix) {
+    if (formatterSuffix != null) {
       localization.formatterSuffix = formatterSuffix;
     }
 
-    const hasFormatterSuffixSingular = formatterSuffixSingular != null;
-
-    if (hasFormatterSuffixSingular) {
+    if (formatterSuffixSingular != null) {
       localization.formatterSuffixSingular = formatterSuffixSingular;
     }
 
     localizations[locale] = localization;
   }
 
-  const hasNoLocales = Object.keys(localizations).length == 0;
-
-  if (hasNoLocales) {
+  if (Object.keys(localizations).length == 0) {
     throw new Error(`${label} must have at least one locale.`);
   }
 
@@ -477,9 +464,8 @@ async function planAppleGameCenter(
   const liveDetail = await findGameCenterDetail(client, app.id);
   const changes: StoreChange[] = [];
   const resourceWrites: GameCenterResourceWrite[] = [];
-  const isGameCenterOff = liveDetail == null;
 
-  if (isGameCenterOff) {
+  if (liveDetail == null) {
     changes.push({ field: 'enabled', live: null, planned: 'true' });
   }
 
@@ -500,17 +486,15 @@ async function planAppleGameCenter(
     for (const planned of plannedResources) {
       const liveResource = liveResources.get(planned.vendorIdentifier) ?? null;
       let live: LiveGameCenterResource | null = null;
-      const hasLiveResource = liveResource != null;
 
-      if (hasLiveResource) {
+      if (liveResource != null) {
         // biome-ignore lint/performance/noAwaitInLoops: one resource at a time keeps a failure easy to trace.
         live = await getLiveGameCenterResource(client, kind, liveResource);
       }
 
       const resourceWrite = planResourceWrite(kind, planned, live, changes);
-      const hasResourceWrite = resourceWrite != null;
 
-      if (hasResourceWrite) {
+      if (resourceWrite != null) {
         resourceWrites.push(resourceWrite);
       }
     }
@@ -518,9 +502,8 @@ async function planAppleGameCenter(
 
   async function applyChanges(): Promise<void> {
     let detailId: string;
-    const hasLiveDetail = liveDetail != null;
 
-    if (hasLiveDetail) {
+    if (liveDetail != null) {
       detailId = liveDetail.id;
     } else {
       detailId = await createGameCenterDetail(client, app.id);
@@ -583,21 +566,16 @@ function listPlannedLeaderboards(plannedGameCenter: AppleGameCenter): PlannedGam
     for (const [locale, localization] of Object.entries(leaderboard.localizations)) {
       const localeFields: GameCenterLocaleFields = { name: localization.name };
       const { description, formatterSuffix, formatterSuffixSingular } = localization;
-      const hasDescription = description != null;
 
-      if (hasDescription) {
+      if (description != null) {
         localeFields['description'] = description;
       }
 
-      const hasFormatterSuffix = formatterSuffix != null;
-
-      if (hasFormatterSuffix) {
+      if (formatterSuffix != null) {
         localeFields['formatterSuffix'] = formatterSuffix;
       }
 
-      const hasFormatterSuffixSingular = formatterSuffixSingular != null;
-
-      if (hasFormatterSuffixSingular) {
+      if (formatterSuffixSingular != null) {
         localeFields['formatterSuffixSingular'] = formatterSuffixSingular;
       }
 
@@ -630,9 +608,8 @@ function planResourceWrite(
   changes: StoreChange[],
 ): GameCenterResourceWrite | null {
   const resourceLabel = `${kind.settingsKey}.${planned.vendorIdentifier}`;
-  const isArchived = live?.resource.attributes?.['archived'] == true;
 
-  if (isArchived) {
+  if (live?.resource.attributes?.['archived'] == true) {
     throw new Error(
       `The Game Center ${kind.displayName} "${planned.vendorIdentifier}" is archived. Unarchive it in App Store Connect or remove it from ${APPLE_GAME_CENTER_LABEL}, then run sync again.`,
     );
@@ -742,9 +719,7 @@ async function findGameCenterDetail(
 
     return pickSingleResource(detailDocument);
   } catch (error) {
-    const isMissing = isMissingResource(error);
-
-    if (isMissing) {
+    if (isMissingResource(error)) {
       return null;
     }
 
@@ -784,9 +759,8 @@ async function listLiveResources(
 
     for (const liveResource of pickResources(pageDocument)) {
       const vendorIdentifier = pickAttribute(liveResource, 'vendorIdentifier');
-      const hasVendorIdentifier = vendorIdentifier != null;
 
-      if (hasVendorIdentifier) {
+      if (vendorIdentifier != null) {
         liveResources.set(vendorIdentifier, liveResource);
       }
     }
@@ -804,9 +778,8 @@ async function getLiveGameCenterResource(
 ): Promise<LiveGameCenterResource> {
   const version = await findLatestVersion(client, kind, resource.id);
   let localizations: LiveResourcesByKey = new Map();
-  const hasVersion = version != null;
 
-  if (hasVersion) {
+  if (version != null) {
     localizations = await listVersionLocalizations(client, kind, version.id);
   }
 
@@ -816,9 +789,8 @@ async function getLiveGameCenterResource(
 /** The version number of a live version, or 0 when Apple sent none. */
 function pickVersionNumber(liveVersion: AppleResource): number {
   const versionNumber = liveVersion.attributes?.['version'];
-  const isNumber = typeof versionNumber == 'number';
 
-  if (!isNumber) {
+  if (typeof versionNumber != 'number') {
     return 0;
   }
 
@@ -871,9 +843,8 @@ async function listVersionLocalizations(
 
   for (const liveLocalization of pickResources(localizationsDocument)) {
     const locale = pickAttribute(liveLocalization, 'locale');
-    const hasLocale = locale != null;
 
-    if (hasLocale) {
+    if (locale != null) {
       liveLocalizations.set(locale, liveLocalization);
     }
   }
@@ -892,9 +863,8 @@ async function saveGameCenterResource(
   resourceWrite: GameCenterResourceWrite,
 ): Promise<void> {
   const { kind, planned, live, createsVersion } = resourceWrite;
-  const isNewResource = live == null;
 
-  if (isNewResource) {
+  if (live == null) {
     await createGameCenterResource(client, detailId, kind, planned);
 
     return;
@@ -905,16 +875,13 @@ async function saveGameCenterResource(
 
   for (const attributeName of listChangedAttributeNames(planned.attributes, live.resource)) {
     const plannedAttribute = planned.attributes[attributeName];
-    const hasPlannedAttribute = plannedAttribute != null;
 
-    if (hasPlannedAttribute) {
+    if (plannedAttribute != null) {
       changedAttributes[attributeName] = plannedAttribute;
     }
   }
 
-  const hasChangedAttributes = Object.keys(changedAttributes).length > 0;
-
-  if (hasChangedAttributes) {
+  if (Object.keys(changedAttributes).length > 0) {
     await client.request('PATCH', `${APPLE_API_V2}/${kind.types.parent}/${resourceId}`, {
       data: { type: kind.types.parent, id: resourceId, attributes: changedAttributes },
     });
@@ -933,9 +900,8 @@ async function saveGameCenterResource(
   }
 
   const liveVersion = live.version;
-  const hasLiveVersion = liveVersion != null;
 
-  if (hasLiveVersion) {
+  if (liveVersion != null) {
     await saveVersionLocalizations(client, kind, liveVersion.id, {
       plannedLocales: planned.localizations,
       liveLocalizations: live.localizations,
@@ -967,9 +933,8 @@ async function createGameCenterResource(
   });
   const resourceId = pickCreatedResource(createdDocument).id;
   const firstVersion = await findLatestVersion(client, kind, resourceId);
-  const hasNoFirstVersion = firstVersion == null;
 
-  if (hasNoFirstVersion) {
+  if (firstVersion == null) {
     throw new Error(
       `App Store Connect created the Game Center ${kind.displayName} "${planned.vendorIdentifier}" without a version. Add its text in App Store Connect, then run sync again.`,
     );
@@ -1027,9 +992,8 @@ async function saveVersionLocalizations(
 
   for (const [locale, plannedFields] of Object.entries(plannedLocales)) {
     const liveLocalization = liveLocalizations.get(locale) ?? null;
-    const hasLiveLocalization = liveLocalization != null;
 
-    if (!hasLiveLocalization) {
+    if (liveLocalization == null) {
       // biome-ignore lint/performance/noAwaitInLoops: one locale at a time keeps a failure easy to trace.
       await client.request('POST', `${APPLE_API_V2}/${localizationType}`, {
         data: {
@@ -1046,16 +1010,13 @@ async function saveVersionLocalizations(
 
     for (const fieldName of listChangedLocaleFieldNames(plannedFields, liveLocalization)) {
       const plannedField = plannedFields[fieldName];
-      const hasPlannedField = plannedField != null;
 
-      if (hasPlannedField) {
+      if (plannedField != null) {
         changedFields[fieldName] = plannedField;
       }
     }
 
-    const hasChangedFields = Object.keys(changedFields).length > 0;
-
-    if (hasChangedFields) {
+    if (Object.keys(changedFields).length > 0) {
       await client.request('PATCH', `${APPLE_API_V2}/${localizationType}/${liveLocalization.id}`, {
         data: { type: localizationType, id: liveLocalization.id, attributes: changedFields },
       });

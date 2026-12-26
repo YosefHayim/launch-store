@@ -55,9 +55,8 @@ export async function loadExpoAppFields(
   projectFolder: string,
 ): Promise<Record<string, unknown> | null> {
   const appFile = await loadOptionalFile(join(projectFolder, 'app.json'));
-  const hasNoAppFile = appFile == null;
 
-  if (hasNoAppFile) {
+  if (appFile == null) {
     return null;
   }
 

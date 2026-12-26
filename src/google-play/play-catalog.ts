@@ -99,9 +99,8 @@ export function listListingChanges(
     for (const fieldName of LISTING_FIELDS) {
       const liveField = liveListing?.[fieldName] ?? null;
       const plannedField = plannedListing[fieldName];
-      const isFieldChanged = liveField != plannedField;
 
-      if (isFieldChanged) {
+      if (liveField != plannedField) {
         changes.push({
           field: `${productId}.${language}.${fieldName}`,
           live: liveField,
@@ -200,9 +199,7 @@ export function requireOtherRegionsPrice(
 }
 
 export function requireRegionsVersion(version: string | null | undefined, label: string): string {
-  const hasNoVersion = version == null;
-
-  if (hasNoVersion) {
+  if (version == null) {
     throw new Error(`Play returned no regions version for ${label}.`);
   }
 

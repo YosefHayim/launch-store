@@ -55,9 +55,8 @@ export async function runDoctorCommand(request: DoctorCommandRequest): Promise<v
   const filteringPassedChecks = checks.filter(function isPassed(check) {
     return check.status == 'ok';
   });
-  const hasPassedChecks = filteringPassedChecks.length > 0;
 
-  if (hasPassedChecks) {
+  if (filteringPassedChecks.length > 0) {
     const passedLines = filteringPassedChecks.map(function describePassedCheck(check) {
       return `✓ ${check.label}: ${check.detail}`;
     });
@@ -79,9 +78,8 @@ export async function runDoctorCommand(request: DoctorCommandRequest): Promise<v
   });
 
   const failedCount = countFailedChecks(checks);
-  const hasNoFailures = failedCount == 0;
 
-  if (hasNoFailures) {
+  if (failedCount == 0) {
     ui.outro('Ready to upload.');
 
     return;

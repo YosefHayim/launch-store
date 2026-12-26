@@ -10,16 +10,13 @@ export interface ChangeApproval {
 }
 
 export async function confirmChange(approval: ChangeApproval, message: string): Promise<void> {
-  const isAlreadyApproved = approval.yes;
-
-  if (isAlreadyApproved) {
+  if (approval.yes) {
     return;
   }
 
   const confirmation = approval.confirmation;
-  const hasNoConfirmation = confirmation == null;
 
-  if (hasNoConfirmation) {
+  if (confirmation == null) {
     throw new Error('Confirmation is required. Pass --yes or inject a confirmation handler.');
   }
 

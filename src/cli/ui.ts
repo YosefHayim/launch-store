@@ -120,9 +120,7 @@ function showOutro(message: string): void {
 }
 
 function showNote(message: string, title?: string): void {
-  const hasTitle = title != null;
-
-  if (hasTitle) {
+  if (title != null) {
     note(removeTerminalControls(message), removeTerminalControls(title));
 
     return;
@@ -149,9 +147,8 @@ async function askQuestion(
       return pickShownProblem(findAnswerProblem?.(answer.trim()) ?? null);
     },
   };
-  const hasSuggestedAnswer = suggestedAnswer != null;
 
-  if (hasSuggestedAnswer) {
+  if (suggestedAnswer != null) {
     questionPrompt.initialValue = removeTerminalControls(suggestedAnswer);
   }
 
@@ -178,9 +175,8 @@ async function askOptionalQuestion(
       return pickShownProblem(findAnswerProblem?.(answer.trim()) ?? null);
     },
   };
-  const hasSuggestedAnswer = suggestedAnswer != null;
 
-  if (hasSuggestedAnswer) {
+  if (suggestedAnswer != null) {
     questionPrompt.initialValue = removeTerminalControls(suggestedAnswer);
   }
 
@@ -228,9 +224,8 @@ async function askSelect(
     message: removeTerminalControls(message),
     options: choices.map(createClackOption),
   };
-  const hasChosenValue = chosenValue != null;
 
-  if (hasChosenValue) {
+  if (chosenValue != null) {
     selectPrompt.initialValue = chosenValue;
   }
 
@@ -254,9 +249,7 @@ async function chooseMany(
 
   rejectCancellation(answer, message);
 
-  const isChoiceList = Array.isArray(answer);
-
-  if (!isChoiceList) {
+  if (!Array.isArray(answer)) {
     throw new Error(`Expected a list of choices at ${message}.`);
   }
 
@@ -264,9 +257,7 @@ async function chooseMany(
 }
 
 function createClackOption(option: PromptOption): { value: string; label: string } {
-  const hasHint = option.hint != null;
-
-  if (hasHint) {
+  if (option.hint != null) {
     return {
       value: option.value,
       label: removeTerminalControls(`${option.label} — ${option.hint}`),
@@ -278,9 +269,7 @@ function createClackOption(option: PromptOption): { value: string; label: string
 
 /** The problem as the prompt shows it under the answer; clack reads undefined as no problem. */
 function pickShownProblem(problem: string | null): string | undefined {
-  const hasProblem = problem != null;
-
-  if (!hasProblem) {
+  if (problem == null) {
     return undefined;
   }
 
@@ -300,9 +289,7 @@ const brailleDotFrames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧'
 
 // @see https://bomb.sh/docs/clack/packages/prompts/#spinner
 async function waitFor<Loaded>(message: string, load: () => Promise<Loaded>): Promise<Loaded> {
-  const isTerminal = isTTY(process.stdout);
-
-  if (!isTerminal) {
+  if (!isTTY(process.stdout)) {
     return load();
   }
 
@@ -318,9 +305,7 @@ async function waitFor<Loaded>(message: string, load: () => Promise<Loaded>): Pr
 }
 
 function assertInteractive(kind: string): void {
-  const isTerminal = isTTY(process.stdin);
-
-  if (!isTerminal) {
+  if (!isTTY(process.stdin)) {
     throw new Error(
       `${kind} needs a terminal. Pass flags or set the LAUNCH_* environment variables.`,
     );
@@ -342,9 +327,7 @@ function requireTypedAnswer(answer: unknown, label: string): string {
 function requireYesNoAnswer(answer: unknown, label: string): boolean {
   rejectCancellation(answer, label);
 
-  const isBooleanAnswer = typeof answer == 'boolean';
-
-  if (!isBooleanAnswer) {
+  if (typeof answer != 'boolean') {
     throw new Error(`Expected a yes or no answer at ${label}.`);
   }
 

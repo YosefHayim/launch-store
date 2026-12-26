@@ -43,16 +43,14 @@ async function planPlayDataSafety(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const androidApp = settings.android;
-  const hasNoAndroidApp = androidApp == null;
 
-  if (hasNoAndroidApp) {
+  if (androidApp == null) {
     return null;
   }
 
   const dataSafetyPath = androidApp.dataSafety;
-  const hasNoDataSafety = dataSafetyPath == null;
 
-  if (hasNoDataSafety) {
+  if (dataSafetyPath == null) {
     return null;
   }
 

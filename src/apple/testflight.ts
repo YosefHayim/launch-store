@@ -68,23 +68,18 @@ interface BetaFeedbackTester {
 }
 
 export function parseTestFlightSettings(candidate: unknown): TestFlightSettings | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
   const fields = requireKnownFields(candidate, ['whatToTest', 'groups'], TESTFLIGHT_LABEL);
   const testflightSettings: TestFlightSettings = {};
-  const hasWhatToTest = fields['whatToTest'] != null;
 
-  if (hasWhatToTest) {
+  if (fields['whatToTest'] != null) {
     testflightSettings.whatToTest = requireWhatToTest(fields['whatToTest']);
   }
 
-  const hasGroups = fields['groups'] != null;
-
-  if (hasGroups) {
+  if (fields['groups'] != null) {
     testflightSettings.groups = requireStringList(fields['groups'], `${TESTFLIGHT_LABEL}.groups`);
   }
 
@@ -145,18 +140,16 @@ export async function submitToTestFlight(
   const plannedGroupNames = testflightSettings?.groups;
   let addedGroupNames: string[] = [];
   let groupIds: string[] = [];
-  const hasPlannedGroups = plannedGroupNames != null;
 
-  if (hasPlannedGroups) {
+  if (plannedGroupNames != null) {
     groupIds = await findBetaGroupIds(client, appId, plannedGroupNames);
     addedGroupNames = plannedGroupNames;
   }
 
   const whatToTest = testflightSettings?.whatToTest;
   let updatedWhatToTestLocales: string[] = [];
-  const hasWhatToTest = whatToTest != null;
 
-  if (hasWhatToTest) {
+  if (whatToTest != null) {
     updatedWhatToTestLocales = await updateWhatToTest(client, buildId, whatToTest);
   }
 
@@ -225,9 +218,8 @@ export async function getBetaCrashLog(
     `/betaFeedbackCrashSubmissions/${encodeURIComponent(feedbackId)}/crashLog?fields[betaCrashLogs]=logText`,
   );
   const crashLog = pickAttribute(pickSingleResource(crashLogDocument), 'logText');
-  const hasNoCrashLog = crashLog == null;
 
-  if (hasNoCrashLog) {
+  if (crashLog == null) {
     throw new Error(`TestFlight feedback ${feedbackId} has no crash log.`);
   }
 
@@ -243,9 +235,8 @@ async function findBetaGroupIds(
 
   return groupNames.map(function requireGroupId(groupName) {
     const groupId = groupIdsByName.get(groupName);
-    const hasNoGroup = groupId == null;
 
-    if (hasNoGroup) {
+    if (groupId == null) {
       throw new Error(
         `TestFlight group ${groupName} does not exist. Add it to ios.testers and run launch sync, or create it in App Store Connect.`,
       );
@@ -268,9 +259,8 @@ async function updateWhatToTest(
     const liveLocalization = liveLocalizations.find(function isSameLocale(localization) {
       return pickAttribute(localization, 'locale') == locale;
     });
-    const hasNoLiveLocalization = liveLocalization == null;
 
-    if (hasNoLiveLocalization) {
+    if (liveLocalization == null) {
       // biome-ignore lint/performance/noAwaitInLoops: one locale at a time, so a failure stops at a known locale.
       await createBetaBuildLocalization(client, buildId, locale, plannedNotes);
       updatedLocales.push(locale);
@@ -421,9 +411,8 @@ function pickFeedbackTester(feedbackResource: AppleResource): BetaFeedbackTester
 
 function listScreenshotUrls(feedbackResource: AppleResource): string[] {
   const screenshots = feedbackResource.attributes?.['screenshots'];
-  const isScreenshotList = Array.isArray(screenshots);
 
-  if (!isScreenshotList) {
+  if (!Array.isArray(screenshots)) {
     return [];
   }
 
@@ -432,16 +421,14 @@ function listScreenshotUrls(feedbackResource: AppleResource): string[] {
 
   for (const screenshotCandidate of screenshotCandidates) {
     const screenshotFields = pickFields(screenshotCandidate);
-    const hasScreenshotFields = screenshotFields != null;
 
-    if (!hasScreenshotFields) {
+    if (screenshotFields == null) {
       continue;
     }
 
     const screenshotUrl = pickString(screenshotFields, 'url');
-    const hasScreenshotUrl = screenshotUrl != null;
 
-    if (hasScreenshotUrl) {
+    if (screenshotUrl != null) {
       screenshotUrls.push(screenshotUrl);
     }
   }

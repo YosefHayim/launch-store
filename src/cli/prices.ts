@@ -131,9 +131,8 @@ async function listAppleRegionPrices(
 
   return equalizedPrices.map(function describeEqualizedPrice(equalizedPrice) {
     let price = equalizedPrice.customerPrice;
-    const hasCurrency = equalizedPrice.currency != null;
 
-    if (hasCurrency) {
+    if (equalizedPrice.currency != null) {
       price = `${equalizedPrice.customerPrice} ${equalizedPrice.currency}`;
     }
 

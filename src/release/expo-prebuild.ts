@@ -41,9 +41,8 @@ export async function findNativeFolder(
   const absoluteAppProjectPath = resolve(appProjectPath);
   const folderPath = join(absoluteAppProjectPath, platform);
   const folderStatus = await findNativeFolderStatus(folderPath);
-  const isFolderMissing = folderStatus == 'missing';
 
-  if (!isFolderMissing) {
+  if (folderStatus != 'missing') {
     return {
       platform,
       appProjectPath: absoluteAppProjectPath,
@@ -77,9 +76,8 @@ export async function listFoldersToCreate(
   // Checked one at a time, in release order, so the prompt lists them in that order.
   for (const platform of platforms) {
     const appProjectPath = pickAppProjectPath(settings, platform);
-    const hasNoApp = appProjectPath == null;
 
-    if (hasNoApp) {
+    if (appProjectPath == null) {
       continue;
     }
 
@@ -106,9 +104,8 @@ export async function createMissingNativeFolders(
   approval: PrebuildApproval,
 ): Promise<void> {
   const foldersToCreate = await listFoldersToCreate(settings, platforms);
-  const hasNoFoldersToCreate = foldersToCreate.length == 0;
 
-  if (hasNoFoldersToCreate) {
+  if (foldersToCreate.length == 0) {
     return;
   }
 
@@ -149,9 +146,8 @@ async function runExpoPrebuild(nativeFolder: NativeFolder, runner: CommandRunner
   }
 
   const folderStatus = await findNativeFolderStatus(nativeFolder.folderPath);
-  const isFolderCreated = folderStatus == 'present';
 
-  if (!isFolderCreated) {
+  if (folderStatus != 'present') {
     throw new Error(
       `Expo prebuild finished, but ${nativeFolder.folderPath} is still not a folder.`,
     );
@@ -161,9 +157,8 @@ async function runExpoPrebuild(nativeFolder: NativeFolder, runner: CommandRunner
 async function findNativeFolderStatus(folderPath: string): Promise<NativeFolderStatus> {
   try {
     const folderStats = await stat(folderPath);
-    const isFolder = folderStats.isDirectory();
 
-    if (isFolder) {
+    if (folderStats.isDirectory()) {
       return 'present';
     }
 
@@ -215,9 +210,8 @@ async function findExpoPrebuildSupport(appProjectPath: string): Promise<ExpoPreb
 
 function hasDeclaredExpo(dependencyList: unknown): boolean {
   const dependencyVersions = pickFields(dependencyList);
-  const hasDependencyVersions = dependencyVersions != null;
 
-  if (!hasDependencyVersions) {
+  if (dependencyVersions == null) {
     return false;
   }
 
@@ -251,9 +245,8 @@ function pickErrorTail(errorMessage: string): string {
   // The runner glues the start of stderr onto this line, so it is capped too.
   const stopReason = firstLine.slice(0, ERROR_TAIL_CHARACTER_LIMIT);
   const lastLines = laterLines.slice(-ERROR_TAIL_LINE_LIMIT).join('\n');
-  const isTooLong = lastLines.length > ERROR_TAIL_CHARACTER_LIMIT;
 
-  if (isTooLong) {
+  if (lastLines.length > ERROR_TAIL_CHARACTER_LIMIT) {
     return `${stopReason}\n${lastLines.slice(-ERROR_TAIL_CHARACTER_LIMIT)}`;
   }
 

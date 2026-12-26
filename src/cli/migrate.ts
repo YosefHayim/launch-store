@@ -233,9 +233,7 @@ function listNoteLines(notes: MigrationNote[]): string[] {
 
   for (const section of MIGRATION_REPORT_SECTIONS) {
     for (const note of notes) {
-      const isInSection = note.level == section.level;
-
-      if (isInSection) {
+      if (note.level == section.level) {
         noteLines.push(`[${section.label}] ${note.message}`);
       }
     }
@@ -268,9 +266,8 @@ function createMigrationReport(
     const filteringSectionNotes = notes.filter(function isInSection(note) {
       return note.level == section.level;
     });
-    const hasSectionNotes = filteringSectionNotes.length > 0;
 
-    if (hasSectionNotes) {
+    if (filteringSectionNotes.length > 0) {
       reportLines.push('', `## ${section.title}`, '');
 
       for (const note of filteringSectionNotes) {

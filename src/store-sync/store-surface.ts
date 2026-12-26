@@ -128,9 +128,8 @@ export function createStoreAccess(dependencies: StoreAccessDependencies = {}): S
   // One App Store Connect client serves the JSON API and the report downloads.
   function loadAppleClient(): Promise<AppleClient> {
     const startedAppleClientLoading = appleClientLoading;
-    const hasStartedAppleClientLoading = startedAppleClientLoading != null;
 
-    if (hasStartedAppleClientLoading) {
+    if (startedAppleClientLoading != null) {
       return startedAppleClientLoading;
     }
 
