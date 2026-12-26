@@ -10,11 +10,13 @@ import { findBuildUploadFailure } from '#src/apple/build-upload-failure';
 import { findBuild } from '#src/apple/builds';
 import type { AppleRequestClient } from '#src/apple/client';
 import { type AppleResource, pickCreatedResource } from '#src/apple/documents';
-import { pickFields, requireFields, pickString } from '#src/unknown-fields';
+import { pickErrorMessage, pickFields, requireFields, pickString } from '#src/unknown-fields';
 
 const BUILD_POLL_INTERVAL_MILLISECONDS = 5000;
-// One check every 5 seconds for 30 minutes.
+// One check every 5 seconds for about 30 minutes.
 const BUILD_POLL_ATTEMPTS = 360;
+// A dropped connection may fail a few checks before it comes back.
+const FAILED_CHECKS_LIMIT = 5;
 // Apple throttles upload parts, so at most this many go up together.
 const UPLOAD_PARTS_PER_BATCH = 4;
 
@@ -145,19 +147,39 @@ export async function waitForBuild({
   const interval = dependencies.pollIntervalMilliseconds ?? BUILD_POLL_INTERVAL_MILLISECONDS;
   const sleep = dependencies.sleep ?? setTimeout;
   let remainingChecks = dependencies.pollAttempts ?? BUILD_POLL_ATTEMPTS;
+  let failedChecksInARow = 0;
 
   while (remainingChecks > 0) {
     // biome-ignore lint/performance/noAwaitInLoops: each check waits for the one before.
-    const processedBuild = await findBuild({ client, appId, version, buildNumber });
+    const buildCheck = await checkUploadedBuild({
+      client,
+      appId,
+      version,
+      buildNumber,
+      buildUploadId,
+    });
 
-    if (processedBuild != null) {
-      return { id: processedBuild.id, version };
-    }
+    switch (buildCheck.outcome) {
+      case 'ready':
+        return { id: buildCheck.buildId, version };
+      case 'refused':
+        throw new Error(buildCheck.reason);
+      case 'processing':
+        failedChecksInARow = 0;
+        break;
+      case 'check-failed':
+        failedChecksInARow += 1;
 
-    const uploadFailure = await findBuildUploadFailure(client, buildUploadId);
+        if (failedChecksInARow == FAILED_CHECKS_LIMIT) {
+          const problem = pickErrorMessage(buildCheck.error);
 
-    if (uploadFailure != null) {
-      throw new Error(uploadFailure);
+          throw new Error(
+            `The build is uploaded, but launch cannot check it. Look in App Store Connect before you upload again. ${problem}`,
+            { cause: buildCheck.error },
+          );
+        }
+
+        break;
     }
 
     await sleep(interval);
@@ -165,8 +187,41 @@ export async function waitForBuild({
   }
 
   throw new Error(
-    'App Store Connect is still processing the uploaded build. Check it later with launch testflight status.',
+    'The build is uploaded, but Apple is still processing it. Look in App Store Connect before you upload again.',
   );
+}
+
+type UploadedBuildCheck =
+  | { outcome: 'ready'; buildId: string }
+  | { outcome: 'refused'; reason: string }
+  | { outcome: 'processing' }
+  | { outcome: 'check-failed'; error: unknown };
+
+/** One look at the uploaded build. A connection problem is an outcome, so the wait can go on. */
+async function checkUploadedBuild({
+  client,
+  appId,
+  version,
+  buildNumber,
+  buildUploadId,
+}: WaitForBuildOptions): Promise<UploadedBuildCheck> {
+  try {
+    const processedBuild = await findBuild({ client, appId, version, buildNumber });
+
+    if (processedBuild != null) {
+      return { outcome: 'ready', buildId: processedBuild.id };
+    }
+
+    const uploadFailure = await findBuildUploadFailure(client, buildUploadId);
+
+    if (uploadFailure != null) {
+      return { outcome: 'refused', reason: uploadFailure };
+    }
+
+    return { outcome: 'processing' };
+  } catch (error) {
+    return { outcome: 'check-failed', error };
+  }
 }
 
 interface PutUploadPartsOptions {

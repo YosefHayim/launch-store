@@ -173,7 +173,7 @@ test('a build Apple still processes after 30 minutes ends the wait', async funct
 
   await assert.rejects(waitForUploadedBuild(neverReadyStore, waits), {
     message:
-      'App Store Connect is still processing the uploaded build. Check it later with launch testflight status.',
+      'The build is uploaded, but Apple is still processing it. Look in App Store Connect before you upload again.',
   });
 
   const waitedMilliseconds = waits.reduce(function addWait(total, wait) {
@@ -181,6 +181,65 @@ test('a build Apple still processes after 30 minutes ends the wait', async funct
   }, 0);
 
   assert.equal(waitedMilliseconds, 30 * 60 * 1000);
+});
+
+/** An App Store Connect that cannot be reached for the given number of checks, then has the build. */
+function createUnreachableStore(unreachableChecks: number): AppleRequestClient {
+  let checks = 0;
+
+  return {
+    async request(): Promise<AppleDocument> {
+      checks += 1;
+
+      if (checks <= unreachableChecks) {
+        throw new Error('fetch failed');
+      }
+
+      return { data: [{ id: 'build-1', attributes: { processingState: 'VALID' } }] };
+    },
+  };
+}
+
+test('a short connection problem does not end the wait', async function reconnect(): Promise<void> {
+  const build = await waitForUploadedBuild(createUnreachableStore(4), []);
+
+  assert.equal(build.id, 'build-1');
+});
+
+test('a lasting connection problem ends the wait and says the build is uploaded', async function unreachable(): Promise<void> {
+  const waits: number[] = [];
+
+  await assert.rejects(waitForUploadedBuild(createUnreachableStore(5), waits), {
+    message:
+      'The build is uploaded, but launch cannot check it. Look in App Store Connect before you upload again. fetch failed',
+  });
+  assert.equal(waits.length, 4);
+});
+
+test('connection problems far apart do not add up', async function separateProblems(): Promise<void> {
+  let checks = 0;
+  const unsteadyStore: AppleRequestClient = {
+    async request(_method: string, path: string): Promise<AppleDocument> {
+      if (path.startsWith('/buildUploads/upload-1?')) {
+        return processingUpload;
+      }
+
+      checks += 1;
+
+      if (checks == 20) {
+        return { data: [{ id: 'build-1', attributes: { processingState: 'VALID' } }] };
+      }
+
+      if (checks % 2 == 0) {
+        throw new Error('fetch failed');
+      }
+
+      return { data: [] };
+    },
+  };
+  const build = await waitForUploadedBuild(unsteadyStore, []);
+
+  assert.equal(build.id, 'build-1');
 });
 
 test('an upload Apple rejects stops the wait and shows every reason', async function showReasons(): Promise<void> {
