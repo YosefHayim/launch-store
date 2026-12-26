@@ -104,9 +104,8 @@ export async function runSnapshotCommand(request: SnapshotCommandRequest): Promi
     request.ui.intro('launch snapshot list');
 
     const snapshotSummaries = snapshots.map(describeSnapshot);
-    const hasNoSnapshots = snapshotSummaries.length == 0;
 
-    if (hasNoSnapshots) {
+    if (snapshotSummaries.length == 0) {
       request.ui.outro('No snapshots yet. launch sync saves one before it changes a store.');
 
       return;

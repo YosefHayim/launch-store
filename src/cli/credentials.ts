@@ -241,9 +241,7 @@ export async function runCredentialsCommand(request: CredentialsCommandRequest):
     return;
   }
 
-  const hasNoteLines = credentialsReport.noteLines.length > 0;
-
-  if (hasNoteLines) {
+  if (credentialsReport.noteLines.length > 0) {
     request.ui.note(
       credentialsReport.noteLines.join('\n'),
       credentialsReport.noteTitle ?? undefined,
@@ -353,9 +351,8 @@ async function runProfilesTask(
       const iosApp = requireIosApp(settings);
       const launchHistory = await loadLaunchHistory(settings.projectPath);
       const savedSigning = launchHistory.signing?.ios;
-      const hasNoSavedSigning = savedSigning == null;
 
-      if (hasNoSavedSigning) {
+      if (savedSigning == null) {
         throw new Error(
           'No saved signing in .launch. Run launch credentials certificates create or launch upload first.',
         );
@@ -476,9 +473,7 @@ async function runKeystoreTask(
 
   switch (keystoreTask.action) {
     case 'status': {
-      const hasNoKeystore = foundKeystore == null;
-
-      if (hasNoKeystore) {
+      if (foundKeystore == null) {
         return {
           agentFields: { uploadKeystore: null },
           noteTitle: null,
@@ -560,9 +555,7 @@ function requireNoUploadKeystore(
   packageName: string,
   foundKeystore: FoundUploadKeystore | null,
 ): void {
-  const hasUploadKeystore = foundKeystore != null;
-
-  if (hasUploadKeystore) {
+  if (foundKeystore != null) {
     throw new Error(
       `An upload keystore for ${packageName} is already in the ${foundKeystore.storedIn}. Replacing it needs an upload key reset in Play Console.`,
     );
@@ -593,9 +586,8 @@ function createSigningDependencies(request: CredentialsCommandRequest): SigningD
     secrets: dependencies.secrets ?? macosKeychainRunner,
   };
   const homeDirectory = dependencies.homeDirectory;
-  const hasHomeDirectory = homeDirectory != null;
 
-  if (hasHomeDirectory) {
+  if (homeDirectory != null) {
     signingDependencies.homeDirectory = homeDirectory;
   }
 
@@ -619,9 +611,8 @@ async function forgetRevokedCertificate(
 ): Promise<void> {
   const launchHistory = await loadLaunchHistory(settings.projectPath);
   const savedSigning = launchHistory.signing?.ios;
-  const isSavedCertificateRevoked = savedSigning?.certificateId == certificateId;
 
-  if (isSavedCertificateRevoked) {
+  if (savedSigning?.certificateId == certificateId) {
     await saveLaunchHistory(settings.projectPath, { ...launchHistory, signing: {} });
   }
 }

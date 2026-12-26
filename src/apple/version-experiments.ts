@@ -80,9 +80,7 @@ interface ExperimentWrite {
 }
 
 export function parseAppleExperiments(candidate: unknown): AppleExperiments | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -117,12 +115,9 @@ function parseExperiment(candidate: unknown, label: string): AppleExperiment {
     treatments: parseTreatments(fields['treatments'], `${label}.treatments`),
   };
   const plannedStarted = fields['started'];
-  const hasStarted = plannedStarted != null;
 
-  if (hasStarted) {
-    const isBoolean = typeof plannedStarted == 'boolean';
-
-    if (!isBoolean) {
+  if (plannedStarted != null) {
+    if (typeof plannedStarted != 'boolean') {
       throw new Error(`${label}.started must be true or false.`);
     }
 
@@ -144,9 +139,8 @@ function parseTreatments(candidate: unknown, label: string): AppleExperimentTrea
       treatmentLabel,
     );
     const treatment: AppleExperimentTreatment = {};
-    const hasAppIconName = treatmentFields['appIconName'] != null;
 
-    if (hasAppIconName) {
+    if (treatmentFields['appIconName'] != null) {
       treatment.appIconName = requireString(
         treatmentFields,
         'appIconName',
@@ -157,9 +151,7 @@ function parseTreatments(candidate: unknown, label: string): AppleExperimentTrea
     treatments[treatmentName] = treatment;
   }
 
-  const hasNoTreatments = Object.keys(treatments).length == 0;
-
-  if (hasNoTreatments) {
+  if (Object.keys(treatments).length == 0) {
     throw new Error(`${label} must have at least one treatment.`);
   }
 
@@ -275,9 +267,8 @@ async function captureAppleExperiments(
   storeAccess: StoreAccess,
 ): Promise<CapturedStoreSettings> {
   const iosApp = settings.ios;
-  const hasNoIosApp = iosApp == null;
 
-  if (hasNoIosApp) {
+  if (iosApp == null) {
     throw new Error('launch.config.ts has no ios app, so there are no product page tests to save.');
   }
 
@@ -294,9 +285,8 @@ async function captureAppleExperiments(
     for (const [treatmentName, liveTreatment] of liveTreatments) {
       const treatment: AppleExperimentTreatment = {};
       const appIconName = pickAttribute(liveTreatment, 'appIconName');
-      const hasAppIconName = appIconName != null;
 
-      if (hasAppIconName) {
+      if (appIconName != null) {
         treatment.appIconName = appIconName;
       }
 
@@ -349,24 +339,20 @@ function listTestChanges(
   const planned = String(plannedExperiment.trafficProportion);
   const liveTrafficProportion = liveExperiment?.experiment.attributes?.['trafficProportion'];
   let live: string | null = null;
-  const hasLiveTrafficProportion = typeof liveTrafficProportion == 'number';
 
-  if (hasLiveTrafficProportion) {
+  if (typeof liveTrafficProportion == 'number') {
     live = String(liveTrafficProportion);
   }
 
-  const isTrafficChanged = planned != live;
-
-  if (isTrafficChanged) {
+  if (planned != live) {
     changes.push({ field: `${experimentName}.trafficProportion`, live, planned });
   }
 
   for (const [treatmentName, plannedTreatment] of Object.entries(plannedExperiment.treatments)) {
     const treatmentField = `${experimentName}.treatments.${treatmentName}`;
     const liveTreatment = liveExperiment?.treatments.get(treatmentName) ?? null;
-    const isNewTreatment = liveTreatment == null;
 
-    if (isNewTreatment) {
+    if (liveTreatment == null) {
       changes.push({ field: treatmentField, live: null, planned: treatmentName });
     }
 
@@ -434,9 +420,8 @@ async function listTreatments(
 
   for (const liveTreatment of pickResources(treatmentsDocument)) {
     const treatmentName = pickAttribute(liveTreatment, 'name');
-    const hasTreatmentName = treatmentName != null;
 
-    if (hasTreatmentName) {
+    if (treatmentName != null) {
       liveTreatments.set(treatmentName, liveTreatment);
     }
   }
@@ -454,9 +439,8 @@ async function saveExperiment(
   experimentWrite: ExperimentWrite,
 ): Promise<void> {
   const { experimentName, plannedExperiment, liveExperiment } = experimentWrite;
-  const hasNoLiveExperiment = liveExperiment == null;
 
-  if (hasNoLiveExperiment) {
+  if (liveExperiment == null) {
     const experimentId = await createExperiment(client, appId, experimentName, plannedExperiment);
 
     await saveTreatments(client, experimentId, plannedExperiment.treatments, new Map());
@@ -538,9 +522,8 @@ async function saveTreatments(
   for (const [treatmentName, plannedTreatment] of Object.entries(plannedTreatments)) {
     const plannedAppIconName = plannedTreatment.appIconName;
     const liveTreatment = liveTreatments.get(treatmentName) ?? null;
-    const hasLiveTreatment = liveTreatment != null;
 
-    if (hasLiveTreatment) {
+    if (liveTreatment != null) {
       const isAppIconChanged =
         plannedAppIconName != null &&
         plannedAppIconName != pickAttribute(liveTreatment, 'appIconName');
@@ -560,9 +543,8 @@ async function saveTreatments(
     }
 
     const treatmentAttributes: Record<string, string> = { name: treatmentName };
-    const hasAppIconName = plannedAppIconName != null;
 
-    if (hasAppIconName) {
+    if (plannedAppIconName != null) {
       treatmentAttributes['appIconName'] = plannedAppIconName;
     }
 

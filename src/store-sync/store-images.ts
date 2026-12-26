@@ -27,9 +27,7 @@ export function parseImageFilesByLanguage(
   candidate: unknown,
   rules: ImageListRules,
 ): ImageFilesByLanguage | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -56,16 +54,14 @@ export function parseImageFilesByLanguage(
 
 function getImageLimit(group: string, groupLabel: string, rules: ImageListRules): number {
   const imageLimitsByGroup = rules.imageLimitsByGroup;
-  const acceptsAnyGroup = imageLimitsByGroup == null;
 
-  if (acceptsAnyGroup) {
+  if (imageLimitsByGroup == null) {
     return rules.defaultImageLimit;
   }
 
   const imageLimit = imageLimitsByGroup.get(group);
-  const isKnownGroup = imageLimit != null;
 
-  if (!isKnownGroup) {
+  if (imageLimit == null) {
     const knownGroups = [...imageLimitsByGroup.keys()].join(', ');
 
     throw new Error(`${groupLabel} is not a known image group. Use one of: ${knownGroups}.`);
@@ -75,15 +71,11 @@ function getImageLimit(group: string, groupLabel: string, rules: ImageListRules)
 }
 
 function parseImageFileList(candidate: unknown, groupLabel: string, imageLimit: number): string[] {
-  const isFileList = Array.isArray(candidate);
-
-  if (!isFileList) {
+  if (!Array.isArray(candidate)) {
     throw new Error(`${groupLabel} must be a list of file paths.`);
   }
 
-  const isOverLimit = candidate.length > imageLimit;
-
-  if (isOverLimit) {
+  if (candidate.length > imageLimit) {
     throw new Error(`${groupLabel} allows at most ${String(imageLimit)} images.`);
   }
 
@@ -136,17 +128,13 @@ export function listImageGroupChanges(
 }
 
 function describeImageList(imageNames: readonly string[]): string | null {
-  const isEmpty = imageNames.length == 0;
-
-  if (isEmpty) {
+  if (imageNames.length == 0) {
     return null;
   }
 
   return imageNames
     .map(function shortenImageName(imageName) {
-      const isFullHash = imageName.length == SHA256_HEX_LENGTH;
-
-      if (isFullHash) {
+      if (imageName.length == SHA256_HEX_LENGTH) {
         return getShortFileHash(imageName);
       }
 

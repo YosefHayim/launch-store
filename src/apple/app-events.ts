@@ -135,9 +135,7 @@ interface AppEventWrite {
 }
 
 export function parseAppleAppEvents(candidate: unknown): AppleAppEvents | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -162,9 +160,8 @@ function parseAppEvent(candidate: unknown, label: string): AppleAppEvent {
     territorySchedules: parseSchedules(fields['territorySchedules'], `${label}.territorySchedules`),
     localizations: parseLocalizations(fields['localizations'], `${label}.localizations`),
   };
-  const hasPriority = fields['priority'] != null;
 
-  if (hasPriority) {
+  if (fields['priority'] != null) {
     appEvent.priority = requireChoice(
       fields['priority'],
       APP_EVENT_PRIORITIES,
@@ -172,9 +169,7 @@ function parseAppEvent(candidate: unknown, label: string): AppleAppEvent {
     );
   }
 
-  const hasDeepLink = fields['deepLink'] != null;
-
-  if (hasDeepLink) {
+  if (fields['deepLink'] != null) {
     appEvent.deepLink = requireString(fields, 'deepLink', `${label}.deepLink`);
   }
 
@@ -244,9 +239,7 @@ function parseLocalizations(candidate: unknown, label: string): AppEventLocaliza
     };
   }
 
-  const hasNoLocales = Object.keys(localizations).length == 0;
-
-  if (hasNoLocales) {
+  if (Object.keys(localizations).length == 0) {
     throw new Error(`${label} must have at least one locale.`);
   }
 
@@ -345,9 +338,8 @@ function listEventFieldChanges(
 ): StoreChange[] {
   const plannedLabels = createPlannedEventLabels(plannedEvent);
   let liveLabels: AppEventLabels | null = null;
-  const hasLiveEvent = liveEvent != null;
 
-  if (hasLiveEvent) {
+  if (liveEvent != null) {
     liveLabels = pickLiveEventLabels(liveEvent);
   }
 
@@ -380,9 +372,8 @@ function listLocalizationChanges(
     for (const fieldName of APP_EVENT_LOCALIZATION_FIELDS) {
       const planned = plannedLocalization[fieldName];
       const live = pickAttribute(liveLocalization, fieldName);
-      const isChanged = planned != live;
 
-      if (isChanged) {
+      if (planned != live) {
         changes.push({
           field: `${referenceName}.localizations.${locale}.${fieldName}`,
           live,
@@ -418,18 +409,16 @@ function createPlannedEventLabels(plannedEvent: AppleAppEvent): AppEventLabels {
 function pickLiveEventLabels(liveEvent: AppleResource): AppEventLabels {
   const liveSchedules = liveEvent.attributes?.['territorySchedules'];
   const scheduleLabels: string[] = [];
-  const hasLiveSchedules = Array.isArray(liveSchedules);
 
-  if (hasLiveSchedules) {
+  if (Array.isArray(liveSchedules)) {
     const listedSchedules: unknown[] = liveSchedules;
 
     for (const scheduleCandidate of listedSchedules) {
       const fields = requireFields(scheduleCandidate, 'App Store Connect territory schedule');
       const liveTerritories = fields['territories'];
       let territories: string[] = [];
-      const hasTerritories = Array.isArray(liveTerritories);
 
-      if (hasTerritories) {
+      if (Array.isArray(liveTerritories)) {
         territories = requireStringList(liveTerritories, 'App Store Connect territories');
       }
 
@@ -466,9 +455,7 @@ function createScheduleLabel(
 }
 
 function createUtcLabel(dateTime: string | null | undefined): string {
-  const hasNoDateTime = dateTime == null;
-
-  if (hasNoDateTime) {
+  if (dateTime == null) {
     return 'none';
   }
 
@@ -477,9 +464,7 @@ function createUtcLabel(dateTime: string | null | undefined): string {
 
 /** All schedules in one sorted line, or null when there are none. */
 function joinScheduleLabels(scheduleLabels: string[]): string | null {
-  const hasNoSchedules = scheduleLabels.length == 0;
-
-  if (hasNoSchedules) {
+  if (scheduleLabels.length == 0) {
     return null;
   }
 
@@ -504,9 +489,8 @@ async function listAppEvents(
 
     for (const liveEvent of pickResources(pageDocument)) {
       const referenceName = pickAttribute(liveEvent, 'referenceName');
-      const hasReferenceName = referenceName != null;
 
-      if (hasReferenceName) {
+      if (referenceName != null) {
         liveEvents.set(referenceName, liveEvent);
       }
     }
@@ -533,9 +517,8 @@ async function listEventLocalizations(
 
   for (const liveLocalization of pickResources(localizationsDocument)) {
     const locale = pickAttribute(liveLocalization, 'locale');
-    const hasLocale = locale != null;
 
-    if (hasLocale) {
+    if (locale != null) {
       liveLocalizations.set(locale, liveLocalization);
     }
   }
@@ -557,9 +540,8 @@ async function saveAppEvent(
   const eventAttributes = createEventAttributes(plannedEvent);
   let eventId: string;
   let liveLocalizations = eventWrite.liveLocalizations;
-  const hasLiveEvent = liveEvent != null;
 
-  if (hasLiveEvent) {
+  if (liveEvent != null) {
     eventId = liveEvent.id;
 
     if (isEventChanged) {
@@ -595,16 +577,14 @@ function createEventAttributes(plannedEvent: AppleAppEvent): Record<string, unkn
     territorySchedules: plannedEvent.territorySchedules,
   };
   const plannedPriority = plannedEvent.priority;
-  const hasPriority = plannedPriority != null;
 
-  if (hasPriority) {
+  if (plannedPriority != null) {
     eventAttributes['priority'] = plannedPriority;
   }
 
   const plannedDeepLink = plannedEvent.deepLink;
-  const hasDeepLink = plannedDeepLink != null;
 
-  if (hasDeepLink) {
+  if (plannedDeepLink != null) {
     eventAttributes['deepLink'] = plannedDeepLink;
   }
 
@@ -625,9 +605,8 @@ async function saveEventLocalization(
 ): Promise<void> {
   const { name, shortDescription, longDescription } = plannedLocalization;
   const liveLocalization = liveLocalizations.get(locale);
-  const hasLiveLocalization = liveLocalization != null;
 
-  if (hasLiveLocalization) {
+  if (liveLocalization != null) {
     const isLocalizationChanged = APP_EVENT_LOCALIZATION_FIELDS.some(
       function isLocalizationFieldChanged(fieldName) {
         return plannedLocalization[fieldName] != pickAttribute(liveLocalization, fieldName);

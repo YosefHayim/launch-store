@@ -97,9 +97,7 @@ interface ProductUpsert {
 }
 
 export function parsePlayOneTimeProducts(candidate: unknown): PlayOneTimeProducts | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -138,9 +136,8 @@ export function createPlayOneTimeProductsClient(
           const productsRequest: androidpublisher_v3.Params$Resource$Monetization$Onetimeproducts$List =
             { packageName: productsPage.packageName, pageSize: productsPage.pageSize };
           const pageToken = productsPage.pageToken;
-          const hasPageToken = pageToken != null;
 
-          if (hasPageToken) {
+          if (pageToken != null) {
             productsRequest.pageToken = pageToken;
           }
 
@@ -179,16 +176,14 @@ async function planPlayOneTimeProducts(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const androidApp = settings.android;
-  const hasNoAndroidApp = androidApp == null;
 
-  if (hasNoAndroidApp) {
+  if (androidApp == null) {
     return null;
   }
 
   const plannedProducts = androidApp.oneTimeProducts;
-  const hasNoPlannedProducts = plannedProducts == null;
 
-  if (hasNoPlannedProducts) {
+  if (plannedProducts == null) {
     return null;
   }
 
@@ -240,9 +235,8 @@ async function listLiveProducts(
 
     for (const liveProduct of productsPage.data.oneTimeProducts ?? []) {
       const productId = liveProduct.productId;
-      const hasProductId = productId != null;
 
-      if (hasProductId) {
+      if (productId != null) {
         liveProductsById.set(productId, liveProduct);
       }
     }
@@ -287,9 +281,8 @@ function findLivePrice(liveProduct: OneTimeProduct | null, currency: string): st
     return regionPricing.price?.currencyCode == currency;
   });
   const livePrice = regionalPricing?.price;
-  const hasLivePrice = livePrice != null;
 
-  if (!hasLivePrice) {
+  if (livePrice == null) {
     return null;
   }
 
@@ -327,9 +320,7 @@ async function saveProduct(
     requestBody: productToSave,
   });
 
-  const isNewProduct = liveProduct == null;
-
-  if (isNewProduct) {
+  if (liveProduct == null) {
     await activateNewBuyOption(client, packageName, productId);
   }
 }
@@ -390,9 +381,8 @@ function setBuyOptionPrice(
   );
   const newRegionsPricing = { ...otherRegionsPrice, availability: 'AVAILABLE' };
   const liveBuyOption = findBuyOption(livePurchaseOptionList);
-  const hasNoLiveBuyOption = liveBuyOption == null;
 
-  if (hasNoLiveBuyOption) {
+  if (liveBuyOption == null) {
     const newBuyOption = {
       purchaseOptionId: NEW_BUY_OPTION_ID,
       buyOption: { legacyCompatible: true },
@@ -404,9 +394,7 @@ function setBuyOptionPrice(
   }
 
   return livePurchaseOptionList.map(function setPriceOnBuyOption(purchaseOption) {
-    const isLiveBuyOption = purchaseOption == liveBuyOption;
-
-    if (!isLiveBuyOption) {
+    if (purchaseOption != liveBuyOption) {
       return purchaseOption;
     }
 

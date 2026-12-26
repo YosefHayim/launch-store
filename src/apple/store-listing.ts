@@ -76,9 +76,7 @@ interface LocalizationParent {
 }
 
 export function parseAppleStoreListing(candidate: unknown): AppleStoreListing | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -89,9 +87,8 @@ export function parseAppleStoreListing(candidate: unknown): AppleStoreListing | 
     const localeLabel = `${STORE_LISTING_LABEL}.${locale}`;
     const localeFields = requireFields(localeCandidate, localeLabel);
     const localeListing: AppleLocaleListing = {};
-    const hasAppInfo = localeFields['appInfo'] != null;
 
-    if (hasAppInfo) {
+    if (localeFields['appInfo'] != null) {
       localeListing.appInfo = requireStringFields(
         localeFields['appInfo'],
         APP_INFO_LISTING_FIELDS,
@@ -99,9 +96,7 @@ export function parseAppleStoreListing(candidate: unknown): AppleStoreListing | 
       );
     }
 
-    const hasAppStoreVersion = localeFields['appStoreVersion'] != null;
-
-    if (hasAppStoreVersion) {
+    if (localeFields['appStoreVersion'] != null) {
       localeListing.appStoreVersion = requireStringFields(
         localeFields['appStoreVersion'],
         VERSION_LISTING_FIELDS,
@@ -127,16 +122,14 @@ async function planAppleStoreListing(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
-  const hasNoIosApp = iosApp == null;
 
-  if (hasNoIosApp) {
+  if (iosApp == null) {
     return null;
   }
 
   const storeListing = iosApp.listing;
-  const hasNoStoreListing = storeListing == null;
 
-  if (hasNoStoreListing) {
+  if (storeListing == null) {
     return null;
   }
 
@@ -168,9 +161,8 @@ async function planAppleStoreListing(
 
   async function applyChanges(): Promise<void> {
     const versionId = await getVersionIdToEdit(client, appleApp.id, editableVersion, settings);
-    const hasAppInfoChanges = appInfoChanges.length > 0;
 
-    if (hasAppInfoChanges) {
+    if (appInfoChanges.length > 0) {
       // A new version gets a new app info, so the plan's snapshot may be stale.
       const editableAppInfo = await getAppInfoSnapshot(client, appleApp.id);
 
@@ -189,9 +181,7 @@ async function planAppleStoreListing(
       });
     }
 
-    const hasVersionListingChanges = versionListingChanges.length > 0;
-
-    if (hasVersionListingChanges) {
+    if (versionListingChanges.length > 0) {
       // A new version copies the localizations of the version before it.
       const editableVersionLocalizations = await listVersionLocalizations(client, versionId);
 
@@ -219,9 +209,8 @@ async function captureAppleStoreListing(
   storeAccess: StoreAccess,
 ): Promise<CapturedStoreSettings> {
   const iosApp = settings.ios;
-  const hasNoIosApp = iosApp == null;
 
-  if (hasNoIosApp) {
+  if (iosApp == null) {
     throw new Error('launch.config.ts has no ios app, so there is no App Store listing to save.');
   }
 
@@ -260,9 +249,8 @@ function pickListingFields<ListingField extends string>(
 
   for (const listingFieldName of listingFieldNames) {
     const liveField = pickAttribute(localization, listingFieldName);
-    const hasLiveField = liveField != null;
 
-    if (hasLiveField) {
+    if (liveField != null) {
       listingFields[listingFieldName] = liveField;
     }
   }
@@ -273,9 +261,8 @@ function pickListingFields<ListingField extends string>(
 function listPlannedAppInfoListings(storeListing: AppleStoreListing): PlannedLocaleListing[] {
   return Object.entries(storeListing).flatMap(function pickAppInfoListing([locale, localeListing]) {
     const appInfoListing = localeListing.appInfo;
-    const hasNoAppInfoListing = appInfoListing == null;
 
-    if (hasNoAppInfoListing) {
+    if (appInfoListing == null) {
       return [];
     }
 
@@ -286,9 +273,8 @@ function listPlannedAppInfoListings(storeListing: AppleStoreListing): PlannedLoc
 function listPlannedVersionListings(storeListing: AppleStoreListing): PlannedLocaleListing[] {
   return Object.entries(storeListing).flatMap(function pickVersionListing([locale, localeListing]) {
     const versionListing = localeListing.appStoreVersion;
-    const hasNoVersionListing = versionListing == null;
 
-    if (hasNoVersionListing) {
+    if (versionListing == null) {
       return [];
     }
 
@@ -312,10 +298,8 @@ export async function listVersionLocalizations(
   client: AppleReleaseClient,
   versionId: string | null,
 ): Promise<Map<string, AppleResource>> {
-  const hasNoVersion = versionId == null;
-
   // ensureVersion creates the version during apply; until then it has no localizations.
-  if (hasNoVersion) {
+  if (versionId == null) {
     return new Map();
   }
 
@@ -334,9 +318,8 @@ async function listLocalizationsByLocale(
 
   for (const localization of pickResources(localizationsDocument)) {
     const locale = pickAttribute(localization, 'locale');
-    const hasLocale = locale != null;
 
-    if (hasLocale) {
+    if (locale != null) {
       localizationsByLocale.set(locale, localization);
     }
   }
@@ -410,15 +393,12 @@ async function saveLocalizations(
   for (const plannedListing of plannedListings) {
     const localization = localizationsByLocale.get(plannedListing.locale);
     const changedFields = listChangedFields(plannedListing, localization);
-    const hasNoChangedFields = changedFields.length == 0;
 
-    if (hasNoChangedFields) {
+    if (changedFields.length == 0) {
       continue;
     }
 
-    const hasLocalization = localization != null;
-
-    if (hasLocalization) {
+    if (localization != null) {
       const changedAttributes = Object.fromEntries(
         changedFields.map(function pickChangedAttribute(change) {
           return [change.field, change.planned];

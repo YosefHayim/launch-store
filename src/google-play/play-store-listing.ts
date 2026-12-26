@@ -51,9 +51,7 @@ export interface PlayStoreListingClient {
 }
 
 export function parsePlayStoreListing(candidate: unknown): PlayStoreListing | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -90,9 +88,8 @@ export function createPlayStoreListingClient(serviceAccountKey: string): PlaySto
         async list(listingLookup) {
           const listingsReply = await client.edits.listings.list(listingLookup);
           const listings = listingsReply.data.listings;
-          const hasNoListings = listings == null;
 
-          if (hasNoListings) {
+          if (listings == null) {
             return { data: {} };
           }
 
@@ -117,16 +114,14 @@ async function planPlayStoreListing(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const androidApp = settings.android;
-  const hasNoAndroidApp = androidApp == null;
 
-  if (hasNoAndroidApp) {
+  if (androidApp == null) {
     return null;
   }
 
   const storeListing = androidApp.listing;
-  const hasNoStoreListing = storeListing == null;
 
-  if (hasNoStoreListing) {
+  if (storeListing == null) {
     return null;
   }
 
@@ -147,9 +142,8 @@ async function planPlayStoreListing(
     for (const [language, plannedListing] of plannedListings) {
       const liveListing = editableListings.get(language);
       const languageChanges = listPlayListingChanges(language, plannedListing, liveListing);
-      const hasNoLanguageChanges = languageChanges.length == 0;
 
-      if (hasNoLanguageChanges) {
+      if (languageChanges.length == 0) {
         continue;
       }
 
@@ -199,9 +193,8 @@ async function listListingsInEdit(
 
   for (const listing of listingsReply.data.listings ?? []) {
     const language = listing.language;
-    const hasLanguage = language != null;
 
-    if (hasLanguage) {
+    if (language != null) {
       listingsByLanguage.set(language, listing);
     }
   }

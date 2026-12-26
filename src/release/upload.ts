@@ -109,15 +109,12 @@ function selectPlatformSettings(
 ): LaunchSettings {
   const { ios: _iosApp, android: _androidApp, ...sharedSettings } = settings;
   const selectedSettings: LaunchSettings = sharedSettings;
-  const isIosSelected = platforms.includes('ios');
 
-  if (isIosSelected) {
+  if (platforms.includes('ios')) {
     selectedSettings.ios = requireIosApp(settings);
   }
 
-  const isAndroidSelected = platforms.includes('android');
-
-  if (isAndroidSelected) {
+  if (platforms.includes('android')) {
     selectedSettings.android = requireAndroidApp(settings);
   }
 
@@ -146,9 +143,7 @@ export async function planUpload(
     };
   });
   const buildSteps = platforms.flatMap(function listPlatformSteps(platform) {
-    const isIosPlatform = platform == 'ios';
-
-    if (isIosPlatform) {
+    if (platform == 'ios') {
       return listIosUploadSteps(settings.ios, nextBuildNumbers.ios);
     }
 
@@ -284,9 +279,8 @@ async function requirePassingChecks(
   const filteringFailedChecks = checks.filter(function hasCheckFailed(check) {
     return check.status == 'fail';
   });
-  const hasFailedChecks = filteringFailedChecks.length > 0;
 
-  if (hasFailedChecks) {
+  if (filteringFailedChecks.length > 0) {
     const failureLines = filteringFailedChecks
       .map(function describeFailedCheck(check) {
         return `- ${check.label}: ${check.detail}`;
@@ -367,9 +361,8 @@ async function pickSigningToReuse(
   const existingSigning = signingHistory.existingSigning;
   const launchHistory = await loadLaunchHistory(signingHistory.settings.projectPath);
   const savedSigning = launchHistory.signing?.ios;
-  const hasNoSavedSigning = savedSigning == null;
 
-  if (hasNoSavedSigning) {
+  if (savedSigning == null) {
     return existingSigning;
   }
 
@@ -415,9 +408,8 @@ async function uploadAndroid(
     `Version code ${versionCode}`,
     `Track ${PLAY_INTERNAL_TRACK}`,
   ];
-  const hasMappingFile = mappingPath != null;
 
-  if (hasMappingFile) {
+  if (mappingPath != null) {
     details.push(`R8 mapping file ${mappingPath} uploaded for crash reports`);
   }
 

@@ -90,9 +90,8 @@ export async function saveStoreSnapshot(
   for (const [surfaceIndex, surface] of filteringChangingSurfaces.entries()) {
     const capturedPart = capturedParts[surfaceIndex];
     const surfaceIdentity = { store: surface.store, surface: surface.name };
-    const isUncaptured = capturedPart == null;
 
-    if (isUncaptured) {
+    if (capturedPart == null) {
       snapshot.uncapturedSurfaces.push(surfaceIdentity);
 
       continue;
@@ -191,9 +190,7 @@ export async function planSnapshotRestore(
   let liveSettings: CapturedStoreSettings = {};
 
   for (const livePart of liveParts) {
-    const hasLivePart = livePart != null;
-
-    if (hasLivePart) {
+    if (livePart != null) {
       liveSettings = mergeCapturedSettings(liveSettings, livePart);
     }
   }
@@ -237,9 +234,8 @@ export function mergeSavedPlatform(
   savedPlatform: unknown,
 ): object | undefined {
   const savedFields = pickFields(savedPlatform);
-  const hasNoSavedFields = savedFields == null;
 
-  if (hasNoSavedFields) {
+  if (savedFields == null) {
     return platformSettings;
   }
 
@@ -249,16 +245,14 @@ export function mergeSavedPlatform(
 /** Object paths that exist in the live store but not in the saved snapshot. Lists are compared whole. */
 function listPathsAddedSince(saved: unknown, live: unknown, path: string): string[] {
   const liveFields = pickFields(live);
-  const hasNoLiveFields = liveFields == null;
 
-  if (hasNoLiveFields) {
+  if (liveFields == null) {
     return [];
   }
 
   const savedFields = pickFields(saved);
-  const hasNoSavedFields = savedFields == null;
 
-  if (hasNoSavedFields) {
+  if (savedFields == null) {
     return [path];
   }
 
@@ -270,9 +264,7 @@ function listPathsAddedSince(saved: unknown, live: unknown, path: string): strin
       fieldPath = `${path}.${fieldName}`;
     }
 
-    const isAddedField = savedFields[fieldName] == null;
-
-    if (isAddedField) {
+    if (savedFields[fieldName] == null) {
       return [fieldPath];
     }
 
@@ -285,9 +277,7 @@ async function loadSnapshotFile(
   snapshotId: string,
 ): Promise<Record<string, unknown>> {
   // The ID becomes a file name, so only the ID shape launch writes is allowed.
-  const isSnapshotId = SNAPSHOT_ID_PATTERN.test(snapshotId);
-
-  if (!isSnapshotId) {
+  if (!SNAPSHOT_ID_PATTERN.test(snapshotId)) {
     throw new Error(`${snapshotId} is not a snapshot ID. List them with launch snapshot list.`);
   }
 
@@ -319,9 +309,7 @@ function parseSnapshotSummary(snapshotFields: Record<string, unknown>): StoreSna
 }
 
 function parseSurfaceIdentities(candidate: unknown, label: string): SurfaceIdentity[] {
-  const isList = Array.isArray(candidate);
-
-  if (!isList) {
+  if (!Array.isArray(candidate)) {
     throw new Error(`${label} must be a list.`);
   }
 

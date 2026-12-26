@@ -46,9 +46,7 @@ export interface PlayCountriesClient {
 
 /** Two-letter country codes such as US or GB, as Play Console names them. */
 export function parsePlayCountries(candidate: unknown): string[] | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -86,16 +84,14 @@ async function planPlayCountries(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const androidApp = settings.android;
-  const hasNoAndroidApp = androidApp == null;
 
-  if (hasNoAndroidApp) {
+  if (androidApp == null) {
     return null;
   }
 
   const plannedCountries = androidApp.countries;
-  const hasNoPlannedCountries = plannedCountries == null;
 
-  if (hasNoPlannedCountries) {
+  if (plannedCountries == null) {
     return null;
   }
 
@@ -110,9 +106,8 @@ async function planPlayCountries(
   });
   const liveList = listLiveCountries(liveAvailability.data).join(', ');
   const plannedList = [...plannedCountries].sort().join(', ');
-  const isCountriesChanged = liveList != plannedList;
 
-  if (!isCountriesChanged) {
+  if (liveList == plannedList) {
     return {
       surface: playCountriesSurface.name,
       store: playCountriesSurface.store,
@@ -123,9 +118,8 @@ async function planPlayCountries(
   }
 
   let liveLabel: string | null = null;
-  const hasLiveCountries = liveList.length > 0;
 
-  if (hasLiveCountries) {
+  if (liveList.length > 0) {
     liveLabel = liveList;
   }
 
@@ -144,17 +138,15 @@ function listLiveCountries(liveAvailability: TrackCountryAvailability): string[]
 
   for (const trackCountry of liveAvailability.countries ?? []) {
     const countryCode = trackCountry.countryCode;
-    const hasCountryCode = countryCode != null;
 
-    if (hasCountryCode) {
+    if (countryCode != null) {
       liveCountries.push(countryCode);
     }
   }
 
   liveCountries.sort();
-  const isRestOfWorldOn = liveAvailability.restOfWorld == true;
 
-  if (isRestOfWorldOn) {
+  if (liveAvailability.restOfWorld == true) {
     liveCountries.push(REST_OF_WORLD);
   }
 

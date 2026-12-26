@@ -47,9 +47,7 @@ export interface PlayTestersClient {
 }
 
 export function parsePlayTesters(candidate: unknown): PlayTesters | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -96,16 +94,14 @@ async function planPlayTesters(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const androidApp = settings.android;
-  const hasNoAndroidApp = androidApp == null;
 
-  if (hasNoAndroidApp) {
+  if (androidApp == null) {
     return null;
   }
 
   const playTesters = androidApp.testers;
-  const hasNoPlayTesters = playTesters == null;
 
-  if (hasNoPlayTesters) {
+  if (playTesters == null) {
     return null;
   }
 
@@ -141,9 +137,7 @@ async function planPlayTesters(
     );
 
     for (const [track, googleGroups] of plannedTracks) {
-      const isTrackChanged = changedTracks.has(track);
-
-      if (!isTrackChanged) {
+      if (!changedTracks.has(track)) {
         continue;
       }
 
@@ -181,9 +175,8 @@ function createTrackChange(
 ): StoreChange {
   const liveList = [...liveGroups].sort().join(', ');
   const plannedList = [...plannedGroups].sort().join(', ');
-  const hasNoLiveGroups = liveList.length == 0;
 
-  if (hasNoLiveGroups) {
+  if (liveList.length == 0) {
     return { field: track, live: null, planned: plannedList };
   }
 

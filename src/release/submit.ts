@@ -115,9 +115,8 @@ async function submitAndroid(
 ): Promise<AppSubmission> {
   const app = requireAndroidApp(settings);
   const fromTrack = dependencies.playFromTrack ?? PLAY_INTERNAL_TRACK;
-  const isAlreadyOnTargetTrack = app.track == fromTrack;
 
-  if (isAlreadyOnTargetTrack) {
+  if (app.track == fromTrack) {
     return {
       platform: 'android',
       submitted: false,
@@ -167,9 +166,8 @@ async function findNewestVersionCodeOnTrack(
   const versionCodes = playTrack.releases.flatMap(function listWholeVersionCodes(release) {
     return release.versionCodes.map(Number).filter(Number.isInteger);
   });
-  const hasNoVersionCodes = versionCodes.length == 0;
 
-  if (hasNoVersionCodes) {
+  if (versionCodes.length == 0) {
     throw new Error(
       `The ${track} track has no version code. Run launch upload --platform android first.`,
     );
@@ -179,9 +177,7 @@ async function findNewestVersionCodeOnTrack(
 }
 
 function describeRolloutPercent(fraction: number | undefined): string {
-  const isFullRollout = fraction == null;
-
-  if (isFullRollout) {
+  if (fraction == null) {
     return '100%';
   }
 

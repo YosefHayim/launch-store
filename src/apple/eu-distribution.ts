@@ -46,23 +46,18 @@ interface LiveAppDistribution {
 }
 
 export function parseAppleEuDistribution(candidate: unknown): AppleEuDistribution | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
   const fields = requireKnownFields(candidate, EU_DISTRIBUTION_FIELDS, APPLE_EU_DISTRIBUTION_LABEL);
   const euDistribution: AppleEuDistribution = {};
-  const hasDomains = fields['domains'] != null;
 
-  if (hasDomains) {
+  if (fields['domains'] != null) {
     euDistribution.domains = parseDistributionDomainNames(fields['domains']);
   }
 
-  const hasPublicKey = fields['publicKey'] != null;
-
-  if (hasPublicKey) {
+  if (fields['publicKey'] != null) {
     euDistribution.publicKey = requireString(
       fields,
       'publicKey',
@@ -70,9 +65,7 @@ export function parseAppleEuDistribution(candidate: unknown): AppleEuDistributio
     );
   }
 
-  const hasCatalogUrl = fields['catalogUrl'] != null;
-
-  if (hasCatalogUrl) {
+  if (fields['catalogUrl'] != null) {
     euDistribution.catalogUrl = requireString(
       fields,
       'catalogUrl',
@@ -118,24 +111,20 @@ async function planAppleEuDistribution(
   const changes: StoreChange[] = [];
   const missingDomains: DistributionDomainNames = {};
   const plannedDomains = plannedDistribution.domains;
-  const hasPlannedDomains = plannedDomains != null;
 
-  if (hasPlannedDomains) {
+  if (plannedDomains != null) {
     const liveDomains = await listDistributionDomains(client);
 
     for (const [domain, plannedName] of Object.entries(plannedDomains)) {
       const liveName = liveDomains.get(domain) ?? null;
-      const isMissingDomain = liveName == null;
 
-      if (isMissingDomain) {
+      if (liveName == null) {
         changes.push({ field: `domains.${domain}`, live: null, planned: plannedName });
         missingDomains[domain] = plannedName;
         continue;
       }
 
-      const isRenamed = liveName != plannedName;
-
-      if (isRenamed) {
+      if (liveName != plannedName) {
         throw new Error(
           `Apple cannot rename the web distribution domain ${domain} from "${liveName}" to "${plannedName}". Delete it in App Store Connect, then run sync again.`,
         );
@@ -149,9 +138,7 @@ async function planAppleEuDistribution(
     plannedPublicKey != null && plannedPublicKey != appDistribution.publicKey;
 
   if (isPublicKeyChanged) {
-    const hasLivePublicKey = appDistribution.publicKey != null;
-
-    if (hasLivePublicKey) {
+    if (appDistribution.publicKey != null) {
       throw new Error(
         'Apple cannot replace the alternative distribution key of this app. Delete it in App Store Connect, then run sync again.',
       );
@@ -214,17 +201,15 @@ async function captureAppleEuDistribution(
   const client = await storeAccess.getAppleClient();
   const euDistribution: AppleEuDistribution = {};
   const plannedDomains = plannedDistribution.domains;
-  const hasPlannedDomains = plannedDomains != null;
 
-  if (hasPlannedDomains) {
+  if (plannedDomains != null) {
     const liveDomains = await listDistributionDomains(client);
     const liveDomainNames: DistributionDomainNames = {};
 
     for (const domain of Object.keys(plannedDomains)) {
       const liveName = liveDomains.get(domain);
-      const hasLiveName = liveName != null;
 
-      if (hasLiveName) {
+      if (liveName != null) {
         liveDomainNames[domain] = liveName;
       }
     }
@@ -234,16 +219,14 @@ async function captureAppleEuDistribution(
 
   const appDistribution = await getLiveAppDistribution(client, iosApp.bundleId);
   const livePublicKey = appDistribution.publicKey;
-  const hasLivePublicKey = livePublicKey != null;
 
-  if (hasLivePublicKey) {
+  if (livePublicKey != null) {
     euDistribution.publicKey = livePublicKey;
   }
 
   const liveCatalogUrl = pickAttribute(appDistribution.catalog, 'catalogUrl');
-  const hasLiveCatalogUrl = liveCatalogUrl != null;
 
-  if (hasLiveCatalogUrl) {
+  if (liveCatalogUrl != null) {
     euDistribution.catalogUrl = liveCatalogUrl;
   }
 
@@ -308,9 +291,7 @@ async function getOptionalAppResource(
 
     return pickSingleResource(appResourceDocument);
   } catch (error) {
-    const isAbsent = isMissingResource(error);
-
-    if (isAbsent) {
+    if (isMissingResource(error)) {
       return null;
     }
 
@@ -355,9 +336,8 @@ async function saveCatalogUrl(
   catalogUrl: string,
 ): Promise<void> {
   const liveCatalog = appDistribution.catalog;
-  const hasLiveCatalog = liveCatalog != null;
 
-  if (hasLiveCatalog) {
+  if (liveCatalog != null) {
     await client.request('PATCH', `/marketplaceSearchDetails/${liveCatalog.id}`, {
       data: { type: 'marketplaceSearchDetails', id: liveCatalog.id, attributes: { catalogUrl } },
     });

@@ -166,9 +166,7 @@ export async function runTestFlightCommand(request: TestFlightCommandRequest): P
         return;
       }
 
-      const hasNoFeedback = betaFeedback.length == 0;
-
-      if (hasNoFeedback) {
+      if (betaFeedback.length == 0) {
         request.ui.outro('No tester feedback yet.');
 
         return;
@@ -203,16 +201,14 @@ function describeSubmitQuestion(iosApp: IosAppSettings, buildLabel: string): str
   const questionLines = [`Submit ${buildLabel} to TestFlight beta review?`];
   const testflightSettings = iosApp.testflight;
   const whatToTest = testflightSettings?.whatToTest;
-  const hasWhatToTest = whatToTest != null;
 
-  if (hasWhatToTest) {
+  if (whatToTest != null) {
     questionLines.push(`What to test: ${Object.keys(whatToTest).join(', ')}`);
   }
 
   const groupNames = testflightSettings?.groups;
-  const hasGroupNames = groupNames != null;
 
-  if (hasGroupNames) {
+  if (groupNames != null) {
     questionLines.push(`Groups that get the build: ${groupNames.join(', ')}`);
   }
 
@@ -223,17 +219,14 @@ function describeTestFlightStatus(testflightStatus: TestFlightStatus): string {
   // Local consts let TypeScript narrow each field through the named checks below.
   const { betaReviewState: betaReviewStatus, submittedAt, whatToTest } = testflightStatus;
   const statusLines: string[] = [];
-  const isSubmitted = betaReviewStatus != null;
 
-  if (isSubmitted) {
+  if (betaReviewStatus != null) {
     statusLines.push(`Beta review: ${betaReviewStatus}`);
   } else {
     statusLines.push('Beta review: not submitted. Run launch testflight submit.');
   }
 
-  const hasSubmittedAt = submittedAt != null;
-
-  if (hasSubmittedAt) {
+  if (submittedAt != null) {
     statusLines.push(`Submitted: ${submittedAt}`);
   }
 
@@ -252,15 +245,12 @@ function describeTestFlightSubmission(testflightSubmission: TestFlightSubmission
     isAlreadySubmitted,
   } = testflightSubmission;
   const submissionLines: string[] = [];
-  const hasUpdatedWhatToTest = updatedWhatToTestLocales.length > 0;
 
-  if (hasUpdatedWhatToTest) {
+  if (updatedWhatToTestLocales.length > 0) {
     submissionLines.push(`Updated what to test: ${updatedWhatToTestLocales.join(', ')}`);
   }
 
-  const hasAddedGroups = addedGroupNames.length > 0;
-
-  if (hasAddedGroups) {
+  if (addedGroupNames.length > 0) {
     submissionLines.push(`Groups: ${addedGroupNames.join(', ')}`);
   }
 
@@ -277,30 +267,26 @@ function describeBetaFeedback(feedback: BetaFeedback): string {
   // Local consts let TypeScript narrow each field through the named checks below.
   const { id, kind, createdAt, comment, tester, screenshotUrls } = feedback;
   const headerParts = [id, kind];
-  const hasCreatedAt = createdAt != null;
 
-  if (hasCreatedAt) {
+  if (createdAt != null) {
     headerParts.push(createdAt);
   }
 
   const testerEmail = tester.email;
-  const hasTesterEmail = testerEmail != null;
 
-  if (hasTesterEmail) {
+  if (testerEmail != null) {
     headerParts.push(testerEmail);
   }
 
   const deviceModel = tester.deviceModel;
-  const hasDeviceModel = deviceModel != null;
 
-  if (hasDeviceModel) {
+  if (deviceModel != null) {
     headerParts.push(deviceModel);
   }
 
   const feedbackLines = [headerParts.join('  ')];
-  const hasComment = comment != null;
 
-  if (hasComment) {
+  if (comment != null) {
     feedbackLines.push(comment);
   }
 

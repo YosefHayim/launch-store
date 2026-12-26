@@ -72,9 +72,7 @@ interface CustomProductPageWrite {
 }
 
 export function parseAppleCustomProductPages(candidate: unknown): AppleCustomProductPages | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -97,21 +95,16 @@ function parseCustomProductPage(candidate: unknown, label: string): AppleCustomP
     localizations: parseLocalizations(fields['localizations'], `${label}.localizations`),
   };
   const plannedVisible = fields['visible'];
-  const hasVisible = plannedVisible != null;
 
-  if (hasVisible) {
-    const isBoolean = typeof plannedVisible == 'boolean';
-
-    if (!isBoolean) {
+  if (plannedVisible != null) {
+    if (typeof plannedVisible != 'boolean') {
       throw new Error(`${label}.visible must be true or false.`);
     }
 
     customProductPage.visible = plannedVisible;
   }
 
-  const hasDeepLink = fields['deepLink'] != null;
-
-  if (hasDeepLink) {
+  if (fields['deepLink'] != null) {
     customProductPage.deepLink = requireString(fields, 'deepLink', `${label}.deepLink`);
   }
 
@@ -139,9 +132,7 @@ function parseLocalizations(candidate: unknown, label: string): CustomProductPag
     };
   }
 
-  const hasNoLocales = Object.keys(localizations).length == 0;
-
-  if (hasNoLocales) {
+  if (Object.keys(localizations).length == 0) {
     throw new Error(`${label} must have at least one locale.`);
   }
 
@@ -227,9 +218,8 @@ async function planAppleCustomProductPages(
 /** Whether the page shows on the App Store, as the text a plan shows, or null when it is not known. */
 function pickLiveVisible(livePage: LiveCustomProductPage | null): string | null {
   const liveVisible = livePage?.page.attributes?.['visible'];
-  const isBoolean = typeof liveVisible == 'boolean';
 
-  if (!isBoolean) {
+  if (typeof liveVisible != 'boolean') {
     return null;
   }
 
@@ -242,18 +232,16 @@ function listVisibleChanges(
   livePage: LiveCustomProductPage | null,
 ): StoreChange[] {
   const plannedVisible = plannedPage.visible;
-  // A field left out of the settings file keeps its store value.
-  const hasNoPlannedVisible = plannedVisible == null;
 
-  if (hasNoPlannedVisible) {
+  // A field left out of the settings file keeps its store value.
+  if (plannedVisible == null) {
     return [];
   }
 
   const planned = String(plannedVisible);
   const live = pickLiveVisible(livePage);
-  const isChanged = planned != live;
 
-  if (!isChanged) {
+  if (planned == live) {
     return [];
   }
 
@@ -278,9 +266,8 @@ function listVersionChanges(
   for (const [locale, plannedLocalization] of Object.entries(plannedPage.localizations)) {
     const planned = plannedLocalization.promotionalText;
     const live = pickAttribute(livePage?.localizations.get(locale), 'promotionalText');
-    const isChanged = planned != live;
 
-    if (isChanged) {
+    if (planned != live) {
       changes.push({
         field: `${pageName}.localizations.${locale}.promotionalText`,
         live,
@@ -310,9 +297,8 @@ async function listCustomProductPages(
 
     for (const livePage of pickResources(pageDocument)) {
       const pageName = pickAttribute(livePage, 'name');
-      const hasPageName = pageName != null;
 
-      if (hasPageName) {
+      if (pageName != null) {
         livePages.set(pageName, livePage);
       }
     }
@@ -347,9 +333,8 @@ async function getLiveCustomProductPage(
   });
   const version = editableVersion ?? currentVersion ?? null;
   let localizations = new Map<string, AppleResource>();
-  const hasVersion = version != null;
 
-  if (hasVersion) {
+  if (version != null) {
     localizations = await listVersionLocalizations(client, version.id);
   }
 
@@ -372,9 +357,8 @@ async function listVersionLocalizations(
 
   for (const liveLocalization of pickResources(localizationsDocument)) {
     const locale = pickAttribute(liveLocalization, 'locale');
-    const hasLocale = locale != null;
 
-    if (hasLocale) {
+    if (locale != null) {
       liveLocalizations.set(locale, liveLocalization);
     }
   }
@@ -393,9 +377,8 @@ async function saveCustomProductPage(
 ): Promise<void> {
   const { pageName, plannedPage, livePage } = pageWrite;
   let pageId: string;
-  const hasLivePage = livePage != null;
 
-  if (hasLivePage) {
+  if (livePage != null) {
     pageId = livePage.page.id;
     await saveVersionChanges(client, plannedPage, livePage);
   } else {
@@ -403,9 +386,8 @@ async function saveCustomProductPage(
   }
 
   const visibleChanges = listVisibleChanges(pageName, plannedPage, livePage);
-  const isVisibleChanged = visibleChanges.length > 0;
 
-  if (isVisibleChanged) {
+  if (visibleChanges.length > 0) {
     await client.request('PATCH', `/appCustomProductPages/${pageId}`, {
       data: {
         type: 'appCustomProductPages',
@@ -431,9 +413,8 @@ async function createCustomProductPage(
   };
   const versionAttributes: Record<string, string> = {};
   const plannedDeepLink = plannedPage.deepLink;
-  const hasDeepLink = plannedDeepLink != null;
 
-  if (hasDeepLink) {
+  if (plannedDeepLink != null) {
     versionAttributes['deepLink'] = plannedDeepLink;
   }
 
@@ -479,9 +460,8 @@ async function saveVersionChanges(
   livePage: LiveCustomProductPage,
 ): Promise<void> {
   const liveVersion = livePage.version;
-  const hasNoVersion = liveVersion == null;
 
-  if (hasNoVersion) {
+  if (liveVersion == null) {
     throw new Error(
       `The custom product page ${livePage.page.id} has no version. Create one in App Store Connect, then run sync again.`,
     );
@@ -522,13 +502,9 @@ async function saveVersionLocalization(
   localizationWrite: { promotionalText: string; liveLocalization: AppleResource | null },
 ): Promise<void> {
   const { promotionalText: promotionalMessage, liveLocalization } = localizationWrite;
-  const hasLiveLocalization = liveLocalization != null;
 
-  if (hasLiveLocalization) {
-    const isPromotionalMessageChanged =
-      promotionalMessage != pickAttribute(liveLocalization, 'promotionalText');
-
-    if (isPromotionalMessageChanged) {
+  if (liveLocalization != null) {
+    if (promotionalMessage != pickAttribute(liveLocalization, 'promotionalText')) {
       await client.request('PATCH', `/appCustomProductPageLocalizations/${liveLocalization.id}`, {
         data: {
           type: 'appCustomProductPageLocalizations',

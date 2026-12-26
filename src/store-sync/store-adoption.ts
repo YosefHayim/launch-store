@@ -48,9 +48,7 @@ export async function planStoreAdoption(
   let capturedSettings: CapturedStoreSettings = {};
 
   for (const capturedPart of capturedParts) {
-    const hasCapturedPart = capturedPart != null;
-
-    if (hasCapturedPart) {
+    if (capturedPart != null) {
       capturedSettings = mergeCapturedSettings(capturedSettings, capturedPart);
     }
   }
@@ -70,29 +68,23 @@ export async function planStoreAdoption(
 
 /** A surface can capture when it reads live settings and its app, and any IDs it needs, are declared. */
 function canCaptureLiveSettings(settings: LaunchSettings, surface: StoreSurface): boolean {
-  const hasNoCapture = surface.captureLiveSettings == null;
-
-  if (hasNoCapture) {
+  if (surface.captureLiveSettings == null) {
     return false;
   }
 
-  const isGoogleSurface = surface.store == 'google';
-
-  if (isGoogleSurface) {
+  if (surface.store == 'google') {
     return settings.android != null;
   }
 
   const iosApp = settings.ios;
-  const hasNoIosApp = iosApp == null;
 
-  if (hasNoIosApp) {
+  if (iosApp == null) {
     return false;
   }
 
   const declaredIdField = DECLARED_ID_FIELDS.get(surface);
-  const needsNoDeclaredIds = declaredIdField == null;
 
-  if (needsNoDeclaredIds) {
+  if (declaredIdField == null) {
     return true;
   }
 

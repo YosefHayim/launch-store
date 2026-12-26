@@ -161,9 +161,7 @@ interface SubscriptionPricing {
 }
 
 export function parsePlaySubscriptions(candidate: unknown): PlaySubscriptions | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -190,9 +188,7 @@ function parseSubscription(candidate: unknown, label: string): PlaySubscription 
     basePlans[basePlanId] = parseBasePlan(basePlanCandidate, `${basePlansLabel}.${basePlanId}`);
   }
 
-  const hasNoBasePlans = Object.keys(basePlans).length == 0;
-
-  if (hasNoBasePlans) {
+  if (Object.keys(basePlans).length == 0) {
     throw new Error(`${basePlansLabel} needs at least one base plan.`);
   }
 
@@ -208,9 +204,8 @@ function parseBasePlan(candidate: unknown, label: string): PlayBasePlan {
     period: requireString(basePlanFields, 'period', `${label}.period`),
     price: parsePlayPrice(basePlanFields['price'], `${label}.price`),
   };
-  const hasFreeTrial = basePlanFields['freeTrial'] != null;
 
-  if (hasFreeTrial) {
+  if (basePlanFields['freeTrial'] != null) {
     basePlan.freeTrial = requireString(basePlanFields, 'freeTrial', `${label}.freeTrial`);
   }
 
@@ -228,9 +223,8 @@ export function createPlaySubscriptionsClient(serviceAccountKey: string): PlaySu
           const subscriptionsRequest: androidpublisher_v3.Params$Resource$Monetization$Subscriptions$List =
             { packageName: subscriptionsPage.packageName, pageSize: subscriptionsPage.pageSize };
           const pageToken = subscriptionsPage.pageToken;
-          const hasPageToken = pageToken != null;
 
-          if (hasPageToken) {
+          if (pageToken != null) {
             subscriptionsRequest.pageToken = pageToken;
           }
 
@@ -256,9 +250,8 @@ export function createPlaySubscriptionsClient(serviceAccountKey: string): PlaySu
                   pageSize: offersPage.pageSize,
                 };
               const pageToken = offersPage.pageToken;
-              const hasPageToken = pageToken != null;
 
-              if (hasPageToken) {
+              if (pageToken != null) {
                 offersRequest.pageToken = pageToken;
               }
 
@@ -296,16 +289,14 @@ async function planPlaySubscriptions(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const androidApp = settings.android;
-  const hasNoAndroidApp = androidApp == null;
 
-  if (hasNoAndroidApp) {
+  if (androidApp == null) {
     return null;
   }
 
   const plannedSubscriptions = androidApp.subscriptions;
-  const hasNoPlannedSubscriptions = plannedSubscriptions == null;
 
-  if (hasNoPlannedSubscriptions) {
+  if (plannedSubscriptions == null) {
     return null;
   }
 
@@ -363,9 +354,8 @@ async function listLiveSubscriptions(
 
     for (const liveSubscription of subscriptionsPage.data.subscriptions ?? []) {
       const productId = liveSubscription.productId;
-      const hasProductId = productId != null;
 
-      if (hasProductId) {
+      if (productId != null) {
         liveSubscriptionsById.set(productId, liveSubscription);
       }
     }
@@ -383,9 +373,8 @@ async function listLiveTrialOffers(
   liveSubscription: Subscription | null,
 ): Promise<SubscriptionOffer[]> {
   const productId = liveSubscription?.productId;
-  const hasNoLiveSubscription = productId == null;
 
-  if (hasNoLiveSubscription) {
+  if (productId == null) {
     return [];
   }
 
@@ -433,9 +422,8 @@ function createSubscriptionUpsert(
   for (const [basePlanId, plannedBasePlan] of Object.entries(plannedSubscription.basePlans)) {
     const fieldPrefix = `${productId}.${basePlanId}`;
     const liveBasePlan = findBasePlan(liveSubscription?.basePlans ?? [], basePlanId);
-    const isNewBasePlan = liveBasePlan == null;
 
-    if (isNewBasePlan) {
+    if (liveBasePlan == null) {
       changes.push({ field: `${fieldPrefix}.period`, live: null, planned: plannedBasePlan.period });
       basePlanSteps.newBasePlanIds.push(basePlanId);
     } else {
@@ -444,35 +432,31 @@ function createSubscriptionUpsert(
 
     const livePrice = findLivePrice(liveBasePlan, plannedBasePlan.price.currency);
     const plannedPriceLabel = describeMoney(createMoney(plannedBasePlan.price, fieldPrefix));
-    const isPriceChanged = livePrice != plannedPriceLabel;
 
-    if (isPriceChanged) {
+    if (livePrice != plannedPriceLabel) {
       changes.push({ field: `${fieldPrefix}.price`, live: livePrice, planned: plannedPriceLabel });
       basePlanSteps.pricedBasePlanIds.push(basePlanId);
     }
 
     const plannedTrial = plannedBasePlan.freeTrial;
-    const hasPlannedTrial = plannedTrial != null;
 
-    if (!hasPlannedTrial) {
+    if (plannedTrial == null) {
       continue;
     }
 
     const liveTrialOffer = liveTrialOffers.find(function isBasePlanTrial(liveOffer) {
       return liveOffer.basePlanId == basePlanId;
     });
-    const hasNoLiveTrial = liveTrialOffer == null;
 
-    if (hasNoLiveTrial) {
+    if (liveTrialOffer == null) {
       changes.push({ field: `${fieldPrefix}.freeTrial`, live: null, planned: plannedTrial });
       basePlanSteps.missingTrialBasePlanIds.push(basePlanId);
       continue;
     }
 
     const liveTrial = liveTrialOffer.phases?.[0]?.duration ?? null;
-    const isTrialChanged = liveTrial != plannedTrial;
 
-    if (isTrialChanged) {
+    if (liveTrial != plannedTrial) {
       throw new Error(
         `${fieldPrefix}.freeTrial is ${liveTrial} in Play, not ${plannedTrial}. launch does not edit offers: change or delete offer ${FREE_TRIAL_OFFER_ID} in Play Console.`,
       );
@@ -497,9 +481,8 @@ function requireSamePeriod(
   fieldPrefix: string,
 ): void {
   const livePeriod = liveBasePlan.autoRenewingBasePlanType?.billingPeriodDuration ?? null;
-  const isPeriodChanged = livePeriod != plannedBasePlan.period;
 
-  if (isPeriodChanged) {
+  if (livePeriod != plannedBasePlan.period) {
     throw new Error(
       `${fieldPrefix}.period is ${livePeriod} in Play, not ${plannedBasePlan.period}. Play cannot change a base plan period: add a new base plan instead.`,
     );
@@ -517,9 +500,8 @@ function findLivePrice(liveBasePlan: BasePlan | null, currency: string): string 
     },
   );
   const livePrice = basePlanRegion?.price;
-  const hasLivePrice = livePrice != null;
 
-  if (!hasLivePrice) {
+  if (livePrice == null) {
     return null;
   }
 
@@ -597,9 +579,8 @@ async function convertBasePlanPrices(
 
   for (const basePlanId of basePlanSteps.pricedBasePlanIds) {
     const plannedPrice = plannedSubscription.basePlans[basePlanId]?.price;
-    const hasNoPlannedPrice = plannedPrice == null;
 
-    if (hasNoPlannedPrice) {
+    if (plannedPrice == null) {
       continue;
     }
 
@@ -617,16 +598,14 @@ async function convertBasePlanPrices(
   }
 
   const convertedRegionsVersion = regionsVersion;
-  const hasConvertedRegionsVersion = convertedRegionsVersion != null;
 
-  if (hasConvertedRegionsVersion) {
+  if (convertedRegionsVersion != null) {
     return { convertedPricesByBasePlanId, regionsVersion: convertedRegionsVersion };
   }
 
   const firstBasePlan = Object.values(plannedSubscription.basePlans)[0];
-  const hasNoBasePlan = firstBasePlan == null;
 
-  if (hasNoBasePlan) {
+  if (firstBasePlan == null) {
     throw new Error(`${SUBSCRIPTIONS_LABEL}.${productId} needs at least one base plan.`);
   }
 
@@ -649,9 +628,8 @@ function mergeBasePlans(
 ): BasePlan[] {
   const basePlansToSave = liveBasePlans.map(function setConvertedPrice(liveBasePlan) {
     const convertedPrice = convertedPricesByBasePlanId.get(liveBasePlan.basePlanId ?? '');
-    const hasNoConvertedPrice = convertedPrice == null;
 
-    if (hasNoConvertedPrice) {
+    if (convertedPrice == null) {
       return liveBasePlan;
     }
 
@@ -704,9 +682,8 @@ async function createFreeTrialOffer(
   const regionCodes = (basePlan.regionalConfigs ?? []).flatMap(
     function pickRegionCode(basePlanRegion) {
       const regionCode = basePlanRegion.regionCode;
-      const hasRegionCode = regionCode != null;
 
-      if (!hasRegionCode) {
+      if (regionCode == null) {
         return [];
       }
 

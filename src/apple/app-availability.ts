@@ -38,9 +38,7 @@ interface TerritoryAvailability {
 
 /** Territory codes such as USA or GBR, as App Store Connect names them. */
 export function parseAppleCountries(candidate: unknown): string[] | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -58,16 +56,14 @@ async function planAppleCountries(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
-  const hasNoIosApp = iosApp == null;
 
-  if (hasNoIosApp) {
+  if (iosApp == null) {
     return null;
   }
 
   const plannedCountries = iosApp.countries;
-  const hasNoPlannedCountries = plannedCountries == null;
 
-  if (hasNoPlannedCountries) {
+  if (plannedCountries == null) {
     return null;
   }
 
@@ -75,9 +71,8 @@ async function planAppleCountries(
   const appleApp = await client.findApp(iosApp.bundleId);
   const plannedTerritories = new Set(plannedCountries);
   const appAvailabilityId = await findAppAvailabilityId(client, appleApp.id);
-  const hasNoAppAvailability = appAvailabilityId == null;
 
-  if (hasNoAppAvailability) {
+  if (appAvailabilityId == null) {
     return planFirstAppAvailability(client, appleApp.id, plannedTerritories);
   }
 
@@ -161,9 +156,7 @@ function requireKnownTerritories(
   const knownTerritories = new Set(appleTerritories);
 
   for (const territory of plannedTerritories) {
-    const isKnownTerritory = knownTerritories.has(territory);
-
-    if (!isKnownTerritory) {
+    if (!knownTerritories.has(territory)) {
       throw new Error(
         `${APPLE_COUNTRIES_LABEL}: Apple has no territory ${territory}. Use a three-letter code such as USA.`,
       );
@@ -182,17 +175,14 @@ async function findAppAvailabilityId(
   try {
     const availabilityDocument = await client.request('GET', `/apps/${appId}/appAvailabilityV2`);
     const appAvailability = pickSingleResource(availabilityDocument);
-    const hasNoAppAvailability = appAvailability == null;
 
-    if (hasNoAppAvailability) {
+    if (appAvailability == null) {
       return null;
     }
 
     return appAvailability.id;
   } catch (error) {
-    const hasNoAppAvailability = isMissingResource(error);
-
-    if (hasNoAppAvailability) {
+    if (isMissingResource(error)) {
       return null;
     }
 

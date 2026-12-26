@@ -39,9 +39,7 @@ interface WalletIdWrite {
 }
 
 export function parseAppleWalletIds(candidate: unknown): AppleWalletIds | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -50,9 +48,8 @@ export function parseAppleWalletIds(candidate: unknown): AppleWalletIds | null {
 
   for (const kind of WALLET_ID_KINDS) {
     const kindCandidate = fields[kind];
-    const hasKind = kindCandidate != null;
 
-    if (hasKind) {
+    if (kindCandidate != null) {
       walletIds[kind] = parseWalletIdNames(kindCandidate, `${APPLE_WALLET_IDS_LABEL}.${kind}`);
     }
   }
@@ -83,9 +80,8 @@ async function planAppleWalletIds(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const plannedWalletIds = settings.ios?.walletIds;
-  const hasNoPlannedWalletIds = plannedWalletIds == null;
 
-  if (hasNoPlannedWalletIds) {
+  if (plannedWalletIds == null) {
     return null;
   }
 
@@ -95,9 +91,8 @@ async function planAppleWalletIds(
 
   for (const kind of WALLET_ID_KINDS) {
     const plannedNames = plannedWalletIds[kind];
-    const hasNoPlannedNames = plannedNames == null;
 
-    if (hasNoPlannedNames) {
+    if (plannedNames == null) {
       continue;
     }
 
@@ -108,16 +103,13 @@ async function planAppleWalletIds(
       const liveWalletId = liveWalletIds.get(identifier) ?? null;
       let liveName: string | null = null;
       let liveId: string | null = null;
-      const hasLiveWalletId = liveWalletId != null;
 
-      if (hasLiveWalletId) {
+      if (liveWalletId != null) {
         liveName = pickWalletIdName(liveWalletId);
         liveId = liveWalletId.id;
       }
 
-      const isChanged = liveName != plannedName;
-
-      if (isChanged) {
+      if (liveName != plannedName) {
         changes.push({ field: `${kind}.${identifier}`, live: liveName, planned: plannedName });
         walletIdWrites.push({ kind, identifier, plannedName, liveId });
       }
@@ -146,9 +138,8 @@ async function captureAppleWalletIds(
   storeAccess: StoreAccess,
 ): Promise<CapturedStoreSettings> {
   const plannedWalletIds = settings.ios?.walletIds;
-  const hasNoPlannedWalletIds = plannedWalletIds == null;
 
-  if (hasNoPlannedWalletIds) {
+  if (plannedWalletIds == null) {
     throw new Error('launch.config.ts has no ios.walletIds, so there are no Wallet IDs to save.');
   }
 
@@ -157,9 +148,8 @@ async function captureAppleWalletIds(
 
   for (const kind of WALLET_ID_KINDS) {
     const plannedNames = plannedWalletIds[kind];
-    const hasNoPlannedNames = plannedNames == null;
 
-    if (hasNoPlannedNames) {
+    if (plannedNames == null) {
       continue;
     }
 
@@ -169,9 +159,8 @@ async function captureAppleWalletIds(
 
     for (const [identifier, liveWalletId] of liveWalletIds) {
       const liveName = pickWalletIdName(liveWalletId);
-      const hasLiveName = liveName != null;
 
-      if (hasLiveName) {
+      if (liveName != null) {
         liveNames[identifier] = liveName;
       }
     }
@@ -184,9 +173,8 @@ async function captureAppleWalletIds(
 
 function pickWalletIdName(walletId: AppleResource): string | null {
   const liveName = walletId.attributes?.['name'];
-  const hasLiveName = typeof liveName == 'string';
 
-  if (hasLiveName) {
+  if (typeof liveName == 'string') {
     return liveName;
   }
 
@@ -204,9 +192,8 @@ async function listWalletIds(
   identifiers: readonly string[],
 ): Promise<Map<string, AppleResource>> {
   const liveWalletIds = new Map<string, AppleResource>();
-  const hasNoIdentifiers = identifiers.length == 0;
 
-  if (hasNoIdentifiers) {
+  if (identifiers.length == 0) {
     return liveWalletIds;
   }
 
@@ -241,9 +228,8 @@ async function saveWalletId(
   walletIdWrite: WalletIdWrite,
 ): Promise<void> {
   const { kind, identifier, plannedName, liveId } = walletIdWrite;
-  const hasLiveId = liveId != null;
 
-  if (hasLiveId) {
+  if (liveId != null) {
     await client.request('PATCH', `/${kind}/${liveId}`, {
       data: { type: kind, id: liveId, attributes: { name: plannedName } },
     });

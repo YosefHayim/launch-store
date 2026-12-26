@@ -99,9 +99,8 @@ export async function getUploadCertificateFingerprint(
     // A line such as "SHA256: 1A:2B:...:9F"; the fingerprint is the colon-separated hex pairs.
     const fingerprintLine = /SHA256:\s*([0-9A-F]{2}(?::[0-9A-F]{2})+)/.exec(keystoreListing.stdout);
     const fingerprint = fingerprintLine?.[1];
-    const hasFingerprint = fingerprint != null;
 
-    if (!hasFingerprint) {
+    if (fingerprint == null) {
       throw new Error(`keytool listed no SHA-256 fingerprint for ${uploadKeystore.keyAlias}.`);
     }
 

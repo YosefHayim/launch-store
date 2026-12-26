@@ -81,9 +81,7 @@ export async function ensureSigning(
   dependencies: SigningDependencies,
   existing?: SigningAssets,
 ): Promise<SigningAssets> {
-  const hasExistingSigning = existing != null;
-
-  if (hasExistingSigning) {
+  if (existing != null) {
     return existing;
   }
 
@@ -189,9 +187,9 @@ export async function createDistributionCertificate(
 
     // Matches a quote, backslash, or line break, any of which would end the quoted
     // `security -i` path early.
-    const isQuotablePath = !/["\\\n]/.test(identityPath);
+    const breaksQuotedPath = /["\\\n]/.test(identityPath);
 
-    if (!isQuotablePath) {
+    if (breaksQuotedPath) {
       throw new Error(
         `The signing work folder ${identityPath} has a quote, backslash, or line break.`,
       );
@@ -278,9 +276,8 @@ async function installProfile(
 
 function parseProfileUuid(profileDump: string): string {
   const uuid = findFirstStringAfterKey(profileDump, 'UUID');
-  const isUuidMissing = uuid == null;
 
-  if (isUuidMissing) {
+  if (uuid == null) {
     throw new Error('Could not read the UUID from the provisioning profile.');
   }
 
@@ -290,9 +287,8 @@ function parseProfileUuid(profileDump: string): string {
 function parseProfileTeamId(profileDump: string): string {
   // TeamIdentifier is an array; the team ID is its first string.
   const teamId = findFirstStringAfterKey(profileDump, 'TeamIdentifier');
-  const isTeamIdMissing = teamId == null;
 
-  if (isTeamIdMissing) {
+  if (teamId == null) {
     throw new Error('Could not read the team ID from the provisioning profile.');
   }
 
@@ -307,32 +303,28 @@ function parseProfileTeamId(profileDump: string): string {
 function findFirstStringAfterKey(profileDump: string, keyName: string): string | null {
   const keyTag = `<key>${keyName}</key>`;
   const keyStart = profileDump.indexOf(keyTag);
-  const hasKey = keyStart != -1;
 
-  if (!hasKey) {
+  if (keyStart == -1) {
     return null;
   }
 
   const stringOpenTag = '<string>';
   const stringStart = profileDump.indexOf(stringOpenTag, keyStart + keyTag.length);
-  const hasString = stringStart != -1;
 
-  if (!hasString) {
+  if (stringStart == -1) {
     return null;
   }
 
   const keyStringStart = stringStart + stringOpenTag.length;
   const keyStringEnd = profileDump.indexOf('</string>', keyStringStart);
-  const hasClosingTag = keyStringEnd != -1;
 
-  if (!hasClosingTag) {
+  if (keyStringEnd == -1) {
     return null;
   }
 
   const keyString = profileDump.slice(keyStringStart, keyStringEnd).trim();
-  const hasKeyString = keyString.length > 0;
 
-  if (!hasKeyString) {
+  if (keyString.length == 0) {
     return null;
   }
 

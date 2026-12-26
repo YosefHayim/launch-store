@@ -103,16 +103,14 @@ async function planAppleScreenshots(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
-  const hasNoIosApp = iosApp == null;
 
-  if (hasNoIosApp) {
+  if (iosApp == null) {
     return null;
   }
 
   const screenshots = iosApp.screenshots;
-  const hasNoScreenshots = screenshots == null;
 
-  if (hasNoScreenshots) {
+  if (screenshots == null) {
     return null;
   }
 
@@ -124,9 +122,8 @@ async function planAppleScreenshots(
     listPlannedScreenshotGroups(settings.projectPath, screenshots),
   ]);
   let editableVersionId: string | null = null;
-  const hasEditableVersion = editableVersion != null;
 
-  if (hasEditableVersion) {
+  if (editableVersion != null) {
     editableVersionId = editableVersion.id;
   }
 
@@ -170,9 +167,8 @@ async function planAppleScreenshots(
         plannedGroup.placementGroup,
       );
       const groupChanges = listPlacementGroupChanges(plannedGroup, placedScreenshots);
-      const hasNoGroupChanges = groupChanges.length == 0;
 
-      if (hasNoGroupChanges) {
+      if (groupChanges.length == 0) {
         continue;
       }
 
@@ -227,9 +223,8 @@ async function listScreenshotChanges(
     plannedGroups.map(async function listGroupChanges(plannedGroup) {
       const localization = versionLocalizations.get(plannedGroup.locale);
       let placedScreenshots: PlacedScreenshot[] = [];
-      const hasLocalization = localization != null;
 
-      if (hasLocalization) {
+      if (localization != null) {
         placedScreenshots = await listPlacedScreenshots(
           client,
           localization.id,
@@ -270,9 +265,8 @@ async function listPlacedScreenshots(
     `/appStoreVersionLocalizations/${localizationId}/placements?filter[placementType]=${PLACEMENT_TYPE}&filter[placementGroup]=${encodeURIComponent(placementGroup)}&include=image&fields[appAssetLibraryImages]=referenceName&sort=placementGroupPosition&limit=${String(SCREENSHOTS_PER_GROUP)}`,
   );
   const placementList: unknown = placementsDocument.data;
-  const hasPlacementList = Array.isArray(placementList);
 
-  if (!hasPlacementList) {
+  if (!Array.isArray(placementList)) {
     return [];
   }
 
@@ -290,9 +284,8 @@ async function listPlacedScreenshots(
     const imageAttributes = pickFields(image?.['attributes']);
     const referenceName = pickString(imageAttributes ?? {}, 'referenceName');
     let imageName = `image ${String(imageId)}`;
-    const hasReferenceName = referenceName != null;
 
-    if (hasReferenceName) {
+    if (referenceName != null) {
       imageName = referenceName;
     }
 
@@ -308,9 +301,8 @@ async function getLocalizationIdToEdit(
   versionId: string,
 ): Promise<string> {
   const localization = editableLocalizations.get(locale);
-  const hasLocalization = localization != null;
 
-  if (hasLocalization) {
+  if (localization != null) {
     return localization.id;
   }
 
@@ -334,9 +326,8 @@ async function getLocalizationIdToEdit(
 async function getAssetLibraryId(client: AppleReleaseClient, appId: string): Promise<string> {
   const assetLibraryDocument = await client.request('GET', `/apps/${appId}/assetLibrary`);
   const assetLibrary = pickSingleResource(assetLibraryDocument);
-  const hasNoAssetLibrary = assetLibrary == null;
 
-  if (hasNoAssetLibrary) {
+  if (assetLibrary == null) {
     throw new Error('App Store Connect returned no asset library for this app.');
   }
 
@@ -353,18 +344,16 @@ async function uploadGroupImages(
 
   for (const [position, imageHash] of plannedGroup.imageHashes.entries()) {
     const knownImageId = imageIdsByHash.get(imageHash);
-    const hasKnownImage = knownImageId != null;
 
-    if (hasKnownImage) {
+    if (knownImageId != null) {
       imageIds.push(knownImageId);
 
       continue;
     }
 
     const filePath = plannedGroup.filePaths[position];
-    const hasNoFilePath = filePath == null;
 
-    if (hasNoFilePath) {
+    if (filePath == null) {
       throw new Error(
         `No file for screenshot ${String(position)} of ${plannedGroup.placementGroup}.`,
       );
@@ -387,9 +376,8 @@ async function getLibraryImageId(
   imageHash: string,
 ): Promise<string> {
   const libraryImage = await findLibraryImage(assetLibraryUpload, imageHash);
-  const hasLibraryImage = libraryImage != null;
 
-  if (hasLibraryImage) {
+  if (libraryImage != null) {
     await waitForReadyImage(assetLibraryUpload, libraryImage);
 
     return libraryImage.id;
@@ -447,9 +435,8 @@ async function uploadLibraryImage(
   });
   const reservedImage = pickCreatedResource(reserved);
   const operations = pickUploadOperations(reservedImage);
-  const hasNoUploadParts = operations.length == 0;
 
-  if (hasNoUploadParts) {
+  if (operations.length == 0) {
     throw new Error(
       `App Store Connect reserved ${basename(filePath)} but returned no upload parts.`,
     );
@@ -544,9 +531,7 @@ async function replacePlacements(
     placementIds.push(pickCreatedResource(created).id);
   }
 
-  const hasNoPlacements = placementIds.length == 0;
-
-  if (hasNoPlacements) {
+  if (placementIds.length == 0) {
     return;
   }
 

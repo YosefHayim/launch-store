@@ -59,9 +59,7 @@ export async function saveLastUpload(
     lastUpload: { at: new Date().toISOString(), results: uploadReports },
   };
 
-  const hasSigning = signing != null;
-
-  if (hasSigning) {
+  if (signing != null) {
     nextHistory.signing = { ...history.signing, ios: signing };
   }
 
@@ -75,23 +73,20 @@ function getLaunchHistoryPath(projectPath: string): string {
 function parseLaunchHistory(candidate: unknown): LaunchHistory {
   const history: LaunchHistory = {};
   const fields = pickFields(candidate);
-  const hasFields = fields != null;
 
-  if (!hasFields) {
+  if (fields == null) {
     return history;
   }
 
   const signing = parseIosSigning(fields['signing']);
-  const hasSigning = signing != null;
 
-  if (hasSigning) {
+  if (signing != null) {
     history.signing = { ios: signing };
   }
 
   const lastUpload = parseSavedUpload(fields['lastUpload']);
-  const hasLastUpload = lastUpload != null;
 
-  if (hasLastUpload) {
+  if (lastUpload != null) {
     history.lastUpload = lastUpload;
   }
 
@@ -100,16 +95,14 @@ function parseLaunchHistory(candidate: unknown): LaunchHistory {
 
 function parseIosSigning(candidate: unknown): SigningAssets | null {
   const signingFields = pickFields(candidate);
-  const hasSigningFields = signingFields != null;
 
-  if (!hasSigningFields) {
+  if (signingFields == null) {
     return null;
   }
 
   const fields = pickFields(signingFields['ios']);
-  const hasIosFields = fields != null;
 
-  if (!hasIosFields) {
+  if (fields == null) {
     return null;
   }
 
@@ -143,9 +136,8 @@ function parseIosSigning(candidate: unknown): SigningAssets | null {
 
 function parseSavedUpload(candidate: unknown): SavedUpload | null {
   const fields = pickFields(candidate);
-  const hasFields = fields != null;
 
-  if (!hasFields) {
+  if (fields == null) {
     return null;
   }
 
@@ -161,9 +153,8 @@ function parseSavedUpload(candidate: unknown): SavedUpload | null {
 
   for (const savedReport of savedReports) {
     const uploadReport = parseUploadReport(savedReport);
-    const hasUploadReport = uploadReport != null;
 
-    if (!hasUploadReport) {
+    if (uploadReport == null) {
       return null;
     }
 
@@ -175,9 +166,8 @@ function parseSavedUpload(candidate: unknown): SavedUpload | null {
 
 function parseUploadReport(candidate: unknown): UploadReport | null {
   const fields = pickFields(candidate);
-  const hasFields = fields != null;
 
-  if (!hasFields) {
+  if (fields == null) {
     return null;
   }
 
@@ -189,9 +179,8 @@ function parseUploadReport(candidate: unknown): UploadReport | null {
   }
 
   const artifact = pickString(fields, 'artifact');
-  const hasArtifact = artifact != null;
 
-  if (!hasArtifact) {
+  if (artifact == null) {
     return null;
   }
 
@@ -204,18 +193,15 @@ function parseUploadReport(candidate: unknown): UploadReport | null {
   }
 
   const savedDetails = fields['details'];
-  const hasDetailList = Array.isArray(savedDetails);
 
-  if (!hasDetailList) {
+  if (!Array.isArray(savedDetails)) {
     return null;
   }
 
   const details: string[] = [];
 
   for (const detail of savedDetails) {
-    const isDetailString = typeof detail == 'string';
-
-    if (!isDetailString) {
+    if (typeof detail != 'string') {
       return null;
     }
 

@@ -48,9 +48,8 @@ async function releaseIos(
     dependencies.appleClient ?? (await createAppleClient(dependencies.appleCredentials));
   const appleApp = await client.findApp(app.bundleId);
   const editableVersion = await client.findEditableVersion(appleApp.id, app.version);
-  const hasEditableVersion = editableVersion != null;
 
-  if (!hasEditableVersion) {
+  if (editableVersion == null) {
     throw new Error(
       `App Store Connect has no version ${app.version} waiting for release. Run launch submit first.`,
     );

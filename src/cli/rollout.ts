@@ -89,9 +89,8 @@ export async function runRolloutCommand(request: RolloutCommandRequest): Promise
   const out = request.out ?? console.log;
   const rolloutAction = request.action;
   const isAgentReportRequested = request.isAgentReportRequested == true;
-  const isStatusAction = rolloutAction == 'status';
 
-  if (isStatusAction) {
+  if (rolloutAction == 'status') {
     const statusReader = request.statusReader ?? getLiveStatus;
     const status = await statusReader(settings);
 
@@ -111,9 +110,8 @@ export async function runRolloutCommand(request: RolloutCommandRequest): Promise
   }
 
   const platform = request.platform;
-  const hasNoPlatform = platform == null;
 
-  if (hasNoPlatform) {
+  if (platform == null) {
     throw new Error('--platform is required for rollout changes.');
   }
 
@@ -124,9 +122,8 @@ export async function runRolloutCommand(request: RolloutCommandRequest): Promise
 
   const rolloutDependencies: RolloutDependencies = {};
   const versionCode = request.versionCode;
-  const hasVersionCode = versionCode != null;
 
-  if (hasVersionCode) {
+  if (versionCode != null) {
     rolloutDependencies.versionCode = versionCode;
   }
 
@@ -145,9 +142,7 @@ export async function runRolloutCommand(request: RolloutCommandRequest): Promise
     request.ui.warn(`${blocker.code}: ${blocker.label} — ${blocker.detail} (${blocker.source})`);
   });
 
-  const hasStoreChange = change.changed;
-
-  if (hasStoreChange) {
+  if (change.changed) {
     request.ui.outro('Rollout updated.');
 
     return;
@@ -160,18 +155,16 @@ function printRolloutStatus(ui: CliUi, status: LiveStatus): void {
   ui.intro('launch rollout status');
 
   const iosStatus = status.ios;
-  const hasIosStatus = iosStatus != null;
 
-  if (hasIosStatus) {
+  if (iosStatus != null) {
     ui.step(
       `ios ${iosStatus.version ?? 'unknown'}: ${iosStatus.phasedReleaseState ?? 'no phased release'}`,
     );
   }
 
   const playTrack = status.android;
-  const hasPlayTrack = playTrack != null;
 
-  if (hasPlayTrack) {
+  if (playTrack != null) {
     ui.step(`android ${playTrack.track}: ${describePlayReleases(playTrack)}`);
   }
 

@@ -93,9 +93,7 @@ interface InAppPurchaseUpsert {
 }
 
 export function parseAppleInAppPurchases(candidate: unknown): AppleInAppPurchases | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -154,16 +152,14 @@ async function planAppleInAppPurchases(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
-  const hasNoIosApp = iosApp == null;
 
-  if (hasNoIosApp) {
+  if (iosApp == null) {
     return null;
   }
 
   const plannedProducts = iosApp.inAppPurchases;
-  const hasNoPlannedProducts = plannedProducts == null;
 
-  if (hasNoPlannedProducts) {
+  if (plannedProducts == null) {
     return null;
   }
 
@@ -232,9 +228,8 @@ async function listLiveProducts(
 
   for (const liveProduct of pickResources(productsDocument)) {
     const productId = pickAttribute(liveProduct, 'productId');
-    const hasProductId = productId != null;
 
-    if (hasProductId) {
+    if (productId != null) {
       liveProductsByProductId.set(productId, {
         id: liveProduct.id,
         referenceName: pickAttribute(liveProduct, 'name'),
@@ -252,15 +247,11 @@ async function getLiveInAppPurchase(
   productId: string,
   plannedProduct: AppleInAppPurchase,
 ): Promise<LiveInAppPurchase | null> {
-  const isNewProduct = liveSummary == null;
-
-  if (isNewProduct) {
+  if (liveSummary == null) {
     return null;
   }
 
-  const isTypeChanged = liveSummary.type != plannedProduct.type;
-
-  if (isTypeChanged) {
+  if (liveSummary.type != plannedProduct.type) {
     throw new Error(
       `${IN_APP_PURCHASES_LABEL}.${productId}.type is ${plannedProduct.type}, but App Store Connect has ${liveSummary.type}. Apple cannot change the type of a product; use a new product ID.`,
     );
@@ -292,9 +283,8 @@ async function listLiveLocalizations(
 
   for (const liveLocalization of pickResources(localizationsDocument)) {
     const locale = pickAttribute(liveLocalization, 'locale');
-    const hasLocale = locale != null;
 
-    if (hasLocale) {
+    if (locale != null) {
       localizationsByLocale.set(locale, {
         id: liveLocalization.id,
         name: pickAttribute(liveLocalization, 'name'),
@@ -317,9 +307,8 @@ async function getLivePrice(
   territory: string,
 ): Promise<string | null> {
   const priceSchedule = await getPriceSchedule(client, inAppPurchaseId);
-  const hasNoPriceSchedule = priceSchedule == null;
 
-  if (hasNoPriceSchedule) {
+  if (priceSchedule == null) {
     return null;
   }
 
@@ -338,9 +327,8 @@ async function getLivePrice(
       return hasStarted && hasNotEnded;
     },
   );
-  const hasNoCurrentPrice = currentPrice == null;
 
-  if (hasNoCurrentPrice) {
+  if (currentPrice == null) {
     return null;
   }
 
@@ -364,9 +352,7 @@ async function getPriceSchedule(
 
     return pickSingleResource(scheduleDocument);
   } catch (error) {
-    const hasNoSchedule = isMissingResource(error);
-
-    if (hasNoSchedule) {
+    if (isMissingResource(error)) {
       return null;
     }
 
@@ -381,16 +367,14 @@ function listProductChanges(
 ): InAppPurchaseUpsert {
   const changes: StoreChange[] = [];
   const changedLocales: string[] = [];
-  const isNewProduct = liveProduct == null;
 
-  if (isNewProduct) {
+  if (liveProduct == null) {
     changes.push({ field: `${productId}.type`, live: null, planned: plannedProduct.type });
   }
 
   const liveReferenceName = liveProduct?.referenceName ?? null;
-  const isReferenceNameChanged = liveReferenceName != plannedProduct.referenceName;
 
-  if (isReferenceNameChanged) {
+  if (liveReferenceName != plannedProduct.referenceName) {
     changes.push({
       field: `${productId}.referenceName`,
       live: liveReferenceName,
@@ -434,9 +418,8 @@ function listProductChanges(
 
   if (isPriceChanged) {
     let livePriceLabel: string | null = null;
-    const hasLivePrice = livePrice != null;
 
-    if (hasLivePrice) {
+    if (livePrice != null) {
       livePriceLabel = `${livePrice} ${plannedPrice.territory}`;
     }
 
@@ -499,9 +482,8 @@ async function saveInAppPurchase(
 
   for (const locale of productUpsert.changedLocales) {
     const plannedLocalization = plannedProduct.localizations[locale];
-    const hasPlannedLocalization = plannedLocalization != null;
 
-    if (hasPlannedLocalization) {
+    if (plannedLocalization != null) {
       const liveLocalization = liveProduct?.localizationsByLocale.get(locale) ?? null;
 
       // biome-ignore lint/performance/noAwaitInLoops: one locale at a time, so a failure stops at a known locale.
@@ -515,9 +497,7 @@ async function saveInAppPurchase(
     }
   }
 
-  const hasPricePoint = pricePointId != null;
-
-  if (hasPricePoint) {
+  if (pricePointId != null) {
     await setBasePrice(client, inAppPurchaseId, plannedProduct.price.territory, pricePointId);
   }
 }
@@ -529,9 +509,8 @@ async function getInAppPurchaseIdToEdit(
   productUpsert: InAppPurchaseUpsert,
 ): Promise<string> {
   const liveProduct = productUpsert.liveProduct;
-  const hasLiveProduct = liveProduct != null;
 
-  if (hasLiveProduct) {
+  if (liveProduct != null) {
     return liveProduct.id;
   }
 
@@ -570,9 +549,8 @@ async function findPricePointId(
 
     return customerPrice != null && Number(customerPrice) == plannedAmount;
   });
-  const hasNoPricePoint = pricePoint == null;
 
-  if (hasNoPricePoint) {
+  if (pricePoint == null) {
     throw new Error(
       `${IN_APP_PURCHASES_LABEL}.${productId}.price: Apple has no ${plannedPrice.amount} price in ${plannedPrice.territory}. Pick an Apple price tier.`,
     );
@@ -592,9 +570,7 @@ async function saveLocalization(
   liveLocalization: LiveLocalization | null,
   plannedLocalization: InAppPurchaseLocalization,
 ): Promise<void> {
-  const isNewLocalization = liveLocalization == null;
-
-  if (isNewLocalization) {
+  if (liveLocalization == null) {
     await client.request('POST', '/inAppPurchaseLocalizations', {
       data: {
         type: 'inAppPurchaseLocalizations',

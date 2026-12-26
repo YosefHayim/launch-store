@@ -83,9 +83,7 @@ interface AppClipWrite {
 }
 
 export function parseAppleAppClip(candidate: unknown): AppleAppClip | null {
-  const isMissing = candidate == null;
-
-  if (isMissing) {
+  if (candidate == null) {
     return null;
   }
 
@@ -96,9 +94,8 @@ export function parseAppleAppClip(candidate: unknown): AppleAppClip | null {
       `${APPLE_APP_CLIP_LABEL}.localizations`,
     ),
   };
-  const hasAction = fields['action'] != null;
 
-  if (hasAction) {
+  if (fields['action'] != null) {
     appClip.action = requireChoice(
       fields['action'],
       APP_CLIP_ACTIONS,
@@ -126,9 +123,7 @@ function parseLocalizations(candidate: unknown, label: string): AppClipLocalizat
     };
   }
 
-  const hasNoLocales = Object.keys(localizations).length == 0;
-
-  if (hasNoLocales) {
+  if (Object.keys(localizations).length == 0) {
     throw new Error(`${label} must have at least one locale.`);
   }
 
@@ -159,9 +154,8 @@ async function planAppleAppClip(
     findAppClip(client, app.id),
     client.findEditableVersion(app.id, iosApp.version),
   ]);
-  const hasNoEditableVersion = editableVersion == null;
 
-  if (hasNoEditableVersion) {
+  if (editableVersion == null) {
     throw new Error(
       `App Store Connect has no version ${iosApp.version} to attach the App Clip card to. Create the version in App Store Connect or run launch submit, then run sync again.`,
     );
@@ -216,9 +210,8 @@ function listAppClipChanges(
   for (const [locale, plannedLocalization] of Object.entries(plannedAppClip.localizations)) {
     const planned = plannedLocalization.subtitle;
     const live = pickAttribute(liveExperience.localizations.get(locale), 'subtitle');
-    const isChanged = planned != live;
 
-    if (isChanged) {
+    if (planned != live) {
       changes.push({ field: `localizations.${locale}.subtitle`, live, planned });
     }
   }
@@ -236,9 +229,8 @@ async function findAppClip(client: AppleReleaseClient, appId: string): Promise<A
     `/apps/${appId}/appClips?fields[appClips]=bundleId&limit=1`,
   );
   const [appClip] = pickResources(appClipsDocument);
-  const hasNoAppClip = appClip == null;
 
-  if (hasNoAppClip) {
+  if (appClip == null) {
     throw new Error(
       'App Store Connect has no App Clip for this app. Upload a build that contains the App Clip first, then run sync again.',
     );
@@ -257,9 +249,8 @@ async function getLiveAppClipExperience(
   versionId: string,
 ): Promise<LiveAppClipExperience> {
   const experience = await findVersionExperience(client, versionId);
-  const hasNoExperience = experience == null;
 
-  if (hasNoExperience) {
+  if (experience == null) {
     return { experience: null, localizations: new Map() };
   }
 
@@ -281,9 +272,7 @@ async function findVersionExperience(
 
     return pickSingleResource(experienceDocument);
   } catch (error) {
-    const isMissing = isMissingResource(error);
-
-    if (isMissing) {
+    if (isMissingResource(error)) {
       return null;
     }
 
@@ -307,9 +296,8 @@ async function listExperienceLocalizations(
 
   for (const liveLocalization of pickResources(localizationsDocument)) {
     const locale = pickAttribute(liveLocalization, 'locale');
-    const hasLocale = locale != null;
 
-    if (hasLocale) {
+    if (locale != null) {
       liveLocalizations.set(locale, liveLocalization);
     }
   }
@@ -331,9 +319,8 @@ async function saveAppClipExperience(
   const liveExperienceResource = liveExperience.experience;
   const plannedAction = plannedAppClip.action;
   let experienceId: string;
-  const hasLiveExperience = liveExperienceResource != null;
 
-  if (hasLiveExperience) {
+  if (liveExperienceResource != null) {
     experienceId = liveExperienceResource.id;
     const isActionChanged =
       plannedAction != null && plannedAction != pickAttribute(liveExperienceResource, 'action');
@@ -384,12 +371,9 @@ async function saveExperienceLocalization(
   localizationWrite: { subtitle: string; liveLocalization: AppleResource | null },
 ): Promise<void> {
   const { subtitle, liveLocalization } = localizationWrite;
-  const hasLiveLocalization = liveLocalization != null;
 
-  if (hasLiveLocalization) {
-    const isSubtitleChanged = subtitle != pickAttribute(liveLocalization, 'subtitle');
-
-    if (isSubtitleChanged) {
+  if (liveLocalization != null) {
+    if (subtitle != pickAttribute(liveLocalization, 'subtitle')) {
       await client.request(
         'PATCH',
         `/appClipDefaultExperienceLocalizations/${liveLocalization.id}`,

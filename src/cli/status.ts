@@ -70,16 +70,12 @@ export async function runStatusCommand(request: StatusCommandRequest): Promise<v
 
   request.ui.intro('launch status');
 
-  const isReadinessRequested = request.readiness == true;
-
-  if (isReadinessRequested) {
+  if (request.readiness == true) {
     blockers.forEach(function printBlocker(blocker) {
       request.ui.warn(`${blocker.code}: ${blocker.label} — ${blocker.detail}`);
     });
 
-    const hasNoBlockers = blockers.length == 0;
-
-    if (hasNoBlockers) {
+    if (blockers.length == 0) {
       request.ui.outro('No manual blockers found.');
 
       return;
@@ -92,9 +88,7 @@ export async function runStatusCommand(request: StatusCommandRequest): Promise<v
 
   printLastUpload(request.ui, history);
 
-  const hasLiveStatus = live != null;
-
-  if (hasLiveStatus) {
+  if (live != null) {
     printLiveStatus(request.ui, live);
   }
 
@@ -105,9 +99,7 @@ async function loadRequestedLiveStatus(
   request: StatusCommandRequest,
   settings: LaunchSettings,
 ): Promise<LiveStatus | null> {
-  const isLiveRequested = request.live == true;
-
-  if (!isLiveRequested) {
+  if (request.live != true) {
     return null;
   }
 
@@ -117,15 +109,11 @@ async function loadRequestedLiveStatus(
 }
 
 function pickStatusMode(request: StatusCommandRequest): StatusMode {
-  const isReadinessRequested = request.readiness == true;
-
-  if (isReadinessRequested) {
+  if (request.readiness == true) {
     return 'readiness';
   }
 
-  const isLiveRequested = request.live == true;
-
-  if (isLiveRequested) {
+  if (request.live == true) {
     return 'live';
   }
 
@@ -134,9 +122,8 @@ function pickStatusMode(request: StatusCommandRequest): StatusMode {
 
 function printLastUpload(ui: CliUi, history: LaunchHistory): void {
   const lastUpload = history.lastUpload;
-  const hasLastUpload = lastUpload != null;
 
-  if (!hasLastUpload) {
+  if (lastUpload == null) {
     ui.warn('No uploads recorded yet.');
 
     return;
@@ -145,9 +132,8 @@ function printLastUpload(ui: CliUi, history: LaunchHistory): void {
   ui.step(`Last upload: ${lastUpload.at}`);
   lastUpload.results.forEach(function printUploadReport(uploadReport) {
     let uploadStage = 'uploaded';
-    const isSubmitted = uploadReport.submitted;
 
-    if (isSubmitted) {
+    if (uploadReport.submitted) {
       uploadStage = 'submitted';
     }
 
@@ -160,9 +146,8 @@ function printLastUpload(ui: CliUi, history: LaunchHistory): void {
 
 function printLiveStatus(ui: CliUi, live: LiveStatus): void {
   const iosStatus = live.ios;
-  const hasIosStatus = iosStatus != null;
 
-  if (hasIosStatus) {
+  if (iosStatus != null) {
     ui.step(
       `iOS ${iosStatus.version ?? 'unknown'}: ${iosStatus.appStoreState ?? 'unknown'}` +
         ` · build ${iosStatus.buildNumber ?? 'none'} (${iosStatus.buildProcessingState ?? 'unknown'})`,
@@ -170,9 +155,8 @@ function printLiveStatus(ui: CliUi, live: LiveStatus): void {
   }
 
   const androidTracks = live.androidTracks;
-  const hasAndroidTracks = androidTracks != null;
 
-  if (hasAndroidTracks) {
+  if (androidTracks != null) {
     androidTracks.forEach(function printPlayTrack(playTrack) {
       ui.step(`Android ${playTrack.track}: ${describePlayReleases(playTrack)}`);
     });
@@ -180,9 +164,7 @@ function printLiveStatus(ui: CliUi, live: LiveStatus): void {
 }
 
 export function describePlayReleases(playTrack: PlayTrackStatus): string {
-  const hasNoReleases = playTrack.releases.length == 0;
-
-  if (hasNoReleases) {
+  if (playTrack.releases.length == 0) {
     return 'no active releases';
   }
 

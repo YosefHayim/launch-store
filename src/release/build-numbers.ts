@@ -56,9 +56,8 @@ export async function listNextBuildNumbers(
   let ios: number | null = null;
   let android: number | null = null;
   const iosApp = settings.ios;
-  const hasIosApp = iosApp != null;
 
-  if (hasIosApp) {
+  if (iosApp != null) {
     const client = await createAppleClient(dependencies.appleCredentials, dependencies.appleFetch);
     const appleApp = await client.findApp(iosApp.bundleId);
 
@@ -66,9 +65,8 @@ export async function listNextBuildNumbers(
   }
 
   const androidApp = settings.android;
-  const hasAndroidApp = androidApp != null;
 
-  if (hasAndroidApp) {
+  if (androidApp != null) {
     const loadServiceAccountKey = dependencies.loadServiceAccountKey ?? loadGoogleCredentials;
     const serviceAccountKey = await loadServiceAccountKey(androidApp.packageName);
     const createPlayEditClient = dependencies.createPlayEditClient ?? createPlayClient;
@@ -94,9 +92,7 @@ export async function findNextIosBuildNumber(
   iosApp: IosAppSettings,
   settings: LaunchSettings,
 ): Promise<number> {
-  const isLocalSource = isLocalAppVersionSource(settings);
-
-  if (isLocalSource) {
+  if (isLocalAppVersionSource(settings)) {
     return iosApp.buildNumber;
   }
 
@@ -107,18 +103,15 @@ export async function findNextIosBuildNumber(
   const buildNumbers = pickResources(builds).flatMap(function listWholeBuildNumber(build) {
     // A build number such as 12.1 counts by its first part.
     const buildNumber = Number.parseInt(String(build.attributes?.['version']), 10);
-    const isWholeNumber = Number.isInteger(buildNumber);
 
-    if (isWholeNumber) {
+    if (Number.isInteger(buildNumber)) {
       return [buildNumber];
     }
 
     return [];
   });
 
-  const hasNoBuilds = buildNumbers.length == 0;
-
-  if (hasNoBuilds) {
+  if (buildNumbers.length == 0) {
     return iosApp.buildNumber;
   }
 
@@ -136,20 +129,16 @@ export async function findNextPlayVersionCode(
   settings: LaunchSettings,
 ): Promise<number> {
   let versionCode = androidApp.versionCode;
-  const isLocalSource = isLocalAppVersionSource(settings);
 
-  if (!isLocalSource) {
+  if (!isLocalAppVersionSource(settings)) {
     const highestVersionCode = await findHighestPlayVersionCode(client, androidApp.packageName);
-    const hasUploadedVersionCode = highestVersionCode != null;
 
-    if (hasUploadedVersionCode) {
+    if (highestVersionCode != null) {
       versionCode = Math.max(versionCode, highestVersionCode + 1);
     }
   }
 
-  const isAboveHighestVersionCode = versionCode > HIGHEST_PLAY_VERSION_CODE;
-
-  if (isAboveHighestVersionCode) {
+  if (versionCode > HIGHEST_PLAY_VERSION_CODE) {
     throw new Error(
       `Version code ${String(versionCode)} is above ${String(HIGHEST_PLAY_VERSION_CODE)}, the highest Play accepts.`,
     );
@@ -171,27 +160,24 @@ export async function requireUploadedBuild(
 ): Promise<UploadedBuild> {
   let wantedBuildNumber: number | null = null;
   let wantedBuild = `for version ${iosApp.version}`;
-  const isLocalSource = isLocalAppVersionSource(settings);
 
-  if (isLocalSource) {
+  if (isLocalAppVersionSource(settings)) {
     wantedBuildNumber = iosApp.buildNumber;
     wantedBuild = `${iosApp.version} (build ${String(iosApp.buildNumber)})`;
   }
 
   // findBuild returns only builds App Store Connect finished processing.
   const build = await client.findBuild(appId, iosApp.version, wantedBuildNumber);
-  const hasNoBuild = build == null;
 
-  if (hasNoBuild) {
+  if (build == null) {
     throw new Error(
       `No processed build ${wantedBuild} in App Store Connect. Run launch upload --platform ios first.`,
     );
   }
 
   const buildNumber = pickAttribute(build, 'version');
-  const hasNoBuildNumber = buildNumber == null;
 
-  if (hasNoBuildNumber) {
+  if (buildNumber == null) {
     throw new Error(`App Store Connect returned build ${build.id} with no build number.`);
   }
 

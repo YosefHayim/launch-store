@@ -126,9 +126,8 @@ async function checkReadiness(
     }
 
     const manualStepUrl = finding.manualStepUrl;
-    const hasManualStep = manualStepUrl != null;
 
-    if (hasManualStep) {
+    if (manualStepUrl != null) {
       return {
         code,
         label,
@@ -181,9 +180,8 @@ async function checkVersionReadiness(
   const version = versions.find(function isPlannedVersion(candidate) {
     return pickAttribute(candidate, 'versionString') == plannedVersion;
   });
-  const hasNoPlannedVersion = version == null;
 
-  if (hasNoPlannedVersion) {
+  if (version == null) {
     return [
       privacyCheck,
       {
@@ -234,9 +232,8 @@ function findPrivacyReadiness(versions: AppleResource[]): ReadinessFinding {
 
 function findCopyrightReadiness(version: AppleResource): ReadinessFinding {
   const copyright = pickAttribute(version, 'copyright');
-  const hasCopyright = copyright != null;
 
-  if (hasCopyright) {
+  if (copyright != null) {
     return { isReady: true, detail: copyright };
   }
 
@@ -253,9 +250,8 @@ async function findDemoAccountReadiness(
   versionId: string,
 ): Promise<ReadinessFinding> {
   const reviewDetail = await getDemoAccountReviewDetail(client, versionId);
-  const hasNoReviewDetail = reviewDetail == null;
 
-  if (hasNoReviewDetail) {
+  if (reviewDetail == null) {
     return {
       isReady: false,
       detail:
@@ -295,9 +291,7 @@ async function getDemoAccountReviewDetail(
 
     return pickSingleResource(reviewDetailDocument);
   } catch (error) {
-    const isReviewDetailMissing = isMissingResource(error);
-
-    if (isReviewDetailMissing) {
+    if (isMissingResource(error)) {
       return null;
     }
 
@@ -311,9 +305,8 @@ async function findScreenshotReadiness(
   versionId: string,
 ): Promise<ReadinessFinding> {
   const localizationsByLocale = await listVersionLocalizations(client, versionId);
-  const hasNoLocalization = localizationsByLocale.size == 0;
 
-  if (hasNoLocalization) {
+  if (localizationsByLocale.size == 0) {
     return {
       isReady: false,
       detail: 'The version has no localizations. Set ios.storeListing and run launch sync.',
@@ -344,9 +337,8 @@ async function findScreenshotReadiness(
     .map(function pickLocale(localeScreenshots) {
       return localeScreenshots.locale;
     });
-  const hasEveryLocaleScreenshots = filteringLocalesWithoutScreenshots.length == 0;
 
-  if (hasEveryLocaleScreenshots) {
+  if (filteringLocalesWithoutScreenshots.length == 0) {
     return { isReady: true, detail: 'Every locale has 6.7" or 6.5" iPhone screenshots.' };
   }
 
@@ -389,9 +381,8 @@ async function findExportComplianceReadiness(
     `/builds?filter[app]=${appId}&sort=-uploadedDate&limit=1&fields[builds]=version,usesNonExemptEncryption`,
   );
   const latestBuild = pickResources(buildsDocument)[0];
-  const hasNoBuild = latestBuild == null;
 
-  if (hasNoBuild) {
+  if (latestBuild == null) {
     return {
       isReady: false,
       detail:
@@ -400,10 +391,8 @@ async function findExportComplianceReadiness(
   }
 
   const buildNumber = pickAttribute(latestBuild, 'version') ?? latestBuild.id;
-  const isEncryptionAnswered =
-    typeof latestBuild.attributes?.['usesNonExemptEncryption'] == 'boolean';
 
-  if (isEncryptionAnswered) {
+  if (typeof latestBuild.attributes?.['usesNonExemptEncryption'] == 'boolean') {
     return { isReady: true, detail: `Build ${buildNumber} answers export compliance.` };
   }
 
@@ -464,9 +453,8 @@ async function findProductReadiness(
     }),
     ...listIncompleteSubscriptionIds(subscriptionGroupsDocument.included),
   ];
-  const hasNoIncompleteProduct = incompleteProductIds.length == 0;
 
-  if (hasNoIncompleteProduct) {
+  if (incompleteProductIds.length == 0) {
     return { isReady: true, detail: 'No in-app product is missing metadata.' };
   }
 
@@ -478,9 +466,7 @@ async function findProductReadiness(
 
 /** Subscription product IDs, from a document's included list, that Apple marks as missing metadata. */
 function listIncompleteSubscriptionIds(includedList: unknown): string[] {
-  const isIncludedList = Array.isArray(includedList);
-
-  if (!isIncludedList) {
+  if (!Array.isArray(includedList)) {
     return [];
   }
 

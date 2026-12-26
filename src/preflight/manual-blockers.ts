@@ -57,9 +57,7 @@ export function listManualBlockers(
 function listBlockersForSettings(settings: LaunchSettings): ManualBlocker[] {
   const blockers: ManualBlocker[] = [];
 
-  const hasIosApp = settings.ios != null;
-
-  if (hasIosApp) {
+  if (settings.ios != null) {
     blockers.push(
       {
         code: 'ASC_API_KEY',
@@ -110,9 +108,7 @@ function listBlockersForSettings(settings: LaunchSettings): ManualBlocker[] {
     );
   }
 
-  const hasAndroidApp = settings.android != null;
-
-  if (hasAndroidApp) {
+  if (settings.android != null) {
     blockers.push(
       {
         code: 'PLAY_APP_RECORD',

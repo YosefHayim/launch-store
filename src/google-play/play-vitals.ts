@@ -95,9 +95,8 @@ async function listDailyRates(
   const metricSetUrl = `${PLAY_REPORTING_URL}/apps/${encodeURIComponent(packageName)}/${metricSet.name}`;
   const freshnessReply = await client.request({ url: metricSetUrl, method: 'GET' });
   const endDay = findLatestDailyEnd(freshnessReply.data, metricSet.name);
-  const hasNoFinishedDay = endDay == null;
 
-  if (hasNoFinishedDay) {
+  if (endDay == null) {
     return [];
   }
 
@@ -139,9 +138,8 @@ function findLatestDailyEnd(
     return pickFields(freshness)?.['aggregationPeriod'] == 'DAILY';
   });
   const latestEndTime = pickFields(pickFields(dailyFreshness)?.['latestEndTime']);
-  const hasNoLatestEndTime = latestEndTime == null;
 
-  if (hasNoLatestEndTime) {
+  if (latestEndTime == null) {
     return null;
   }
 
@@ -197,17 +195,15 @@ function pickMetric(reportedMetrics: unknown, metricName: string): number | null
     return pickFields(reportedMetric)?.['metric'] == metricName;
   });
   const metricDecimal = pickFields(pickFields(namedMetric)?.['decimalValue']);
-  const hasNoMetricDecimal = metricDecimal == null;
 
-  if (hasNoMetricDecimal) {
+  if (metricDecimal == null) {
     return null;
   }
 
   const decimalDigits = pickString(metricDecimal, 'value');
-  const isEmptyDecimal = decimalDigits == null;
 
   // JSON leaves out an empty decimal string, and the Decimal type reads it as 0.
-  if (isEmptyDecimal) {
+  if (decimalDigits == null) {
     return 0;
   }
 
@@ -215,9 +211,7 @@ function pickMetric(reportedMetrics: unknown, metricName: string): number | null
 }
 
 function pickList(candidate: unknown): unknown[] {
-  const isList = Array.isArray(candidate);
-
-  if (isList) {
+  if (Array.isArray(candidate)) {
     return candidate;
   }
 

@@ -96,9 +96,8 @@ export async function compileIos(
   const ipa = files.find(function nameEndsWithIpa(name) {
     return name.endsWith('.ipa');
   });
-  const ipaMissing = ipa == null;
 
-  if (ipaMissing) {
+  if (ipa == null) {
     throw new Error(`xcodebuild finished but no .ipa was found in ${ipaFolder}.`);
   }
 
@@ -122,9 +121,7 @@ export async function compileAndroid(
 
   await stampGradleVersion(join(androidDirectory, 'app'), app.version, versionCode);
 
-  const hasUploadKeystore = uploadKeystore != null;
-
-  if (hasUploadKeystore) {
+  if (uploadKeystore != null) {
     await runSignedGradleBundle(androidDirectory, uploadKeystore, runner);
   } else {
     await runner.run('./gradlew', ['bundleRelease'], { cwd: androidDirectory });
@@ -135,9 +132,8 @@ export async function compileAndroid(
   const aab = files.find(function nameEndsWithAab(name) {
     return name.endsWith('.aab');
   });
-  const aabMissing = aab == null;
 
-  if (aabMissing) {
+  if (aab == null) {
     throw new Error(`Gradle finished but no .aab was found in ${bundleFolder}.`);
   }
 
@@ -264,9 +260,8 @@ async function requireArchivedBuildNumber(
   const appName = archivedNames.find(function nameEndsWithApp(name) {
     return name.endsWith('.app');
   });
-  const hasNoApp = appName == null;
 
-  if (hasNoApp) {
+  if (appName == null) {
     throw new Error(`xcodebuild finished but no .app was found in ${applicationsFolder}.`);
   }
 
@@ -280,9 +275,8 @@ async function requireArchivedBuildNumber(
     plistPath,
   ]);
   const archivedBuildNumber = archived.stdout.trim();
-  const isExpectedBuildNumber = archivedBuildNumber == String(buildNumber);
 
-  if (!isExpectedBuildNumber) {
+  if (archivedBuildNumber != String(buildNumber)) {
     throw new Error(
       `The archive has build number ${archivedBuildNumber}, not ${String(buildNumber)}. Set CFBundleVersion to $(CURRENT_PROJECT_VERSION) in the app's Info.plist.`,
     );
@@ -359,18 +353,16 @@ async function findIosProject(directory: string): Promise<NativeProject> {
   const workspace = entries.find(function directoryEndsWithWorkspace(folder) {
     return folder.isDirectory() && folder.name.endsWith('.xcworkspace');
   });
-  const workspaceFound = workspace != null;
 
-  if (workspaceFound) {
+  if (workspace != null) {
     return { flag: '-workspace', name: workspace.name };
   }
 
   const project = entries.find(function directoryEndsWithProject(folder) {
     return folder.isDirectory() && folder.name.endsWith('.xcodeproj');
   });
-  const projectFound = project != null;
 
-  if (projectFound) {
+  if (project != null) {
     return { flag: '-project', name: project.name };
   }
 

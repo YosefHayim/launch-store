@@ -95,9 +95,8 @@ export async function uploadIpa(
   const reservedFile = pickCreatedResource(reserved);
   // The reservation response contains the pre-signed PUT parts for the IPA.
   const operations = pickUploadOperations(reservedFile);
-  const hasNoUploadParts = operations.length == 0;
 
-  if (hasNoUploadParts) {
+  if (operations.length == 0) {
     throw new Error('App Store Connect reserved the IPA but returned no upload parts.');
   }
 
@@ -185,10 +184,9 @@ async function putChunk(
   fetchImpl: typeof fetch,
 ): Promise<void> {
   let length = operation.length;
-  // A zero length means "send the rest of the file from this offset".
-  const isRestOfFile = operation.length == 0;
 
-  if (isRestOfFile) {
+  // A zero length means "send the rest of the file from this offset".
+  if (operation.length == 0) {
     length = fileSize - operation.offset;
   }
 
@@ -205,9 +203,7 @@ async function putChunk(
     throw new Error(`Could not upload a file part to ${operation.url}.`, { cause: error });
   }
 
-  const isUploadAccepted = partUploadReply.ok;
-
-  if (!isUploadAccepted) {
+  if (!partUploadReply.ok) {
     throw new Error(
       `App Store Connect file part upload failed (${String(partUploadReply.status)}).`,
     );
@@ -229,9 +225,8 @@ async function readFileRange(filePath: string, offset: number, length: number): 
 
 export function pickUploadOperations(resource: AppleResource): UploadOperation[] {
   const candidate = resource.attributes?.['uploadOperations'];
-  const hasUploadOperations = Array.isArray(candidate);
 
-  if (!hasUploadOperations) {
+  if (!Array.isArray(candidate)) {
     return [];
   }
 
@@ -241,9 +236,8 @@ export function pickUploadOperations(resource: AppleResource): UploadOperation[]
 function parseUploadOperation(candidate: unknown): UploadOperation {
   const fields = requireFields(candidate, 'App Store Connect upload part');
   const url = pickString(fields, 'url');
-  const hasNoUrl = url == null;
 
-  if (hasNoUrl) {
+  if (url == null) {
     throw new Error('App Store Connect returned an upload part with no URL.');
   }
 
@@ -258,17 +252,15 @@ function parseUploadOperation(candidate: unknown): UploadOperation {
 
 function parseUploadHeaders(candidate: unknown): Record<string, string> {
   const headers: Record<string, string> = {};
-  const hasHeaderList = Array.isArray(candidate);
 
-  if (!hasHeaderList) {
+  if (!Array.isArray(candidate)) {
     return headers;
   }
 
   for (const header of candidate) {
     const headerFields = pickFields(header);
-    const hasNoHeaderFields = headerFields == null;
 
-    if (hasNoHeaderFields) {
+    if (headerFields == null) {
       continue;
     }
 
@@ -285,9 +277,7 @@ function parseUploadHeaders(candidate: unknown): Record<string, string> {
 }
 
 function pickNumber(candidate: unknown): number | null {
-  const isNumber = typeof candidate == 'number';
-
-  if (isNumber) {
+  if (typeof candidate == 'number') {
     return candidate;
   }
 

@@ -103,9 +103,8 @@ export function createPlayStoreImagesClient(serviceAccountKey: string): PlayStor
         async list(imageListLookup) {
           const imagesReply = await client.edits.images.list(imageListLookup);
           const images = imagesReply.data.images;
-          const hasNoImages = images == null;
 
-          if (hasNoImages) {
+          if (images == null) {
             return { data: {} };
           }
 
@@ -133,16 +132,14 @@ async function planPlayStoreImages(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const androidApp = settings.android;
-  const hasNoAndroidApp = androidApp == null;
 
-  if (hasNoAndroidApp) {
+  if (androidApp == null) {
     return null;
   }
 
   const storeImages = androidApp.images;
-  const hasNoStoreImages = storeImages == null;
 
-  if (hasNoStoreImages) {
+  if (storeImages == null) {
     return null;
   }
 
@@ -178,9 +175,8 @@ async function planPlayStoreImages(
         { packageName, editId },
         plannedGroup,
       );
-      const hasNoImageTypeChanges = imageTypeChanges.length == 0;
 
-      if (hasNoImageTypeChanges) {
+      if (imageTypeChanges.length == 0) {
         continue;
       }
 

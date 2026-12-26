@@ -47,9 +47,8 @@ export async function getAppleReview(
     `/customerReviews/${encodeURIComponent(reviewId)}?include=response`,
   );
   const reviewFields = pickFields(reviewDocument.data);
-  const hasNoReview = reviewFields == null;
 
-  if (hasNoReview) {
+  if (reviewFields == null) {
     throw new Error(`App Store Connect has no review ${reviewId}.`);
   }
 
@@ -85,9 +84,8 @@ function createStoreReview(
   reviewFields: Record<string, unknown>,
 ): StoreReview {
   const reviewId = reviewFields['id'];
-  const isReviewIdMissing = typeof reviewId != 'string';
 
-  if (isReviewIdMissing) {
+  if (typeof reviewId != 'string') {
     throw new Error('App Store Connect returned a review without an ID.');
   }
 
@@ -104,9 +102,8 @@ function createStoreReview(
 function pickRating(reviewFields: Record<string, unknown>): number | null {
   const attributes = pickFields(reviewFields['attributes']);
   const rating = attributes?.['rating'];
-  const isRatingNumber = typeof rating == 'number';
 
-  if (!isRatingNumber) {
+  if (typeof rating != 'number') {
     return null;
   }
 
@@ -119,16 +116,13 @@ function joinReviewWords(reviewFields: Record<string, unknown>): string | null {
 
   for (const attributeName of ['title', 'body']) {
     const reviewPart = pickListedAttribute(reviewFields, attributeName);
-    const hasReviewPart = reviewPart != null;
 
-    if (hasReviewPart) {
+    if (reviewPart != null) {
       reviewParts.push(reviewPart);
     }
   }
 
-  const hasNoReviewParts = reviewParts.length == 0;
-
-  if (hasNoReviewParts) {
+  if (reviewParts.length == 0) {
     return null;
   }
 
@@ -141,16 +135,14 @@ function findIncludedReply(
 ): ReviewReply | null {
   const replyId = pickRelationshipId(reviewFields, 'response');
   const replyFields = findIncludedResource(reviewsDocument, 'customerReviewResponses', replyId);
-  const hasNoReplyFields = replyFields == null;
 
-  if (hasNoReplyFields) {
+  if (replyFields == null) {
     return null;
   }
 
   const replyComment = pickListedAttribute(replyFields, 'responseBody');
-  const hasNoReplyComment = replyComment == null;
 
-  if (hasNoReplyComment) {
+  if (replyComment == null) {
     return null;
   }
 

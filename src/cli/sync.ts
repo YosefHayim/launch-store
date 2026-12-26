@@ -164,9 +164,7 @@ export function printSurfacePlans(
   ui.intro(`launch ${command}`);
 
   for (const surfacePlan of surfacePlans) {
-    const hasNoChanges = surfacePlan.changes.length == 0;
-
-    if (hasNoChanges) {
+    if (surfacePlan.changes.length == 0) {
       ui.step(`${surfacePlan.store} ${surfacePlan.surface}: up to date`);
     }
 
