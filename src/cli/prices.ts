@@ -1,3 +1,5 @@
+import { parseArgs } from 'node:util';
+
 import { findAppPricePointId, listEqualizedAppPrices } from '#src/apple/prices';
 import {
   createMoney,
@@ -13,6 +15,8 @@ import {
   type Platform,
 } from '#src/settings/launch-settings';
 import { createStoreAccess, type StoreAccess } from '#src/store-sync/store-surface';
+import { isPriceAmount } from '#src/unknown-fields';
+import { parsePlatformFlag, rejectExtraWords, usageError } from '#src/cli/command-arguments';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 
 /** A price such as 0.99 with the territory (USA) on iOS or the currency (USD) on Android. */
@@ -34,6 +38,38 @@ export interface PricesCommandRequest {
 interface RegionPrice {
   region: string;
   price: string;
+}
+
+export function parsePricesArguments(commandArguments: string[]) {
+  const { values: flags, positionals: words } = parseArgs({
+    args: commandArguments,
+    allowPositionals: true,
+    options: {
+      config: { type: 'string' },
+      platform: { type: 'string' },
+      json: { type: 'boolean', default: false },
+    },
+  });
+  const [amount, priceCode] = words;
+
+  if (amount == null || !isPriceAmount(amount) || priceCode == null) {
+    throw usageError('prices needs an amount and a territory or currency, such as 0.99 USA.');
+  }
+
+  rejectExtraWords(words, 2);
+
+  const platform = parsePlatformFlag(flags.platform);
+
+  if (platform == null) {
+    throw usageError('prices needs --platform ios or android.');
+  }
+
+  return {
+    basePrice: { amount, priceCode },
+    platform,
+    settingsPath: flags.config,
+    isAgentReportRequested: flags.json,
+  };
 }
 
 /** Lists what the base price becomes in every other region. It changes nothing in the stores. */

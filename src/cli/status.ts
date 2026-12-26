@@ -1,9 +1,12 @@
+import { parseArgs } from 'node:util';
+
 import { loadLaunchSettings } from '#src/settings/launch-settings';
 import { getLiveStatus, type LiveStatus } from '#src/release/live-status';
 import { listManualBlockers } from '#src/preflight/manual-blockers';
 import { loadLaunchHistory, type LaunchHistory } from '#src/release/launch-history';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { PlayTrackStatus } from '#src/google-play/play-releases';
+import { usageError } from '#src/cli/command-arguments';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 
 export interface StatusCommandRequest {
@@ -19,6 +22,29 @@ export interface StatusCommandRequest {
 }
 
 type StatusMode = 'readiness' | 'live' | 'local';
+
+export function parseStatusArguments(commandArguments: string[]) {
+  const { values: flags } = parseArgs({
+    args: commandArguments,
+    options: {
+      config: { type: 'string' },
+      live: { type: 'boolean', default: false },
+      readiness: { type: 'boolean', default: false },
+      json: { type: 'boolean', default: false },
+    },
+  });
+
+  if (flags.live && flags.readiness) {
+    throw usageError('Use --live or --readiness, not both.');
+  }
+
+  return {
+    settingsPath: flags.config,
+    live: flags.live,
+    readiness: flags.readiness,
+    isAgentReportRequested: flags.json,
+  };
+}
 
 export async function runStatusCommand(request: StatusCommandRequest): Promise<void> {
   const settings = request.settings ?? (await loadLaunchSettings(request.settingsPath));

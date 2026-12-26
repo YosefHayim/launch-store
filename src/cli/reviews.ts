@@ -1,3 +1,5 @@
+import { parseArgs } from 'node:util';
+
 import { getAppleReview, listAppleReviews, replyToAppleReview } from '#src/apple/customer-reviews';
 import { confirmChange } from '#src/confirm-change';
 import { getPlayReview, listPlayReviews, replyToPlayReview } from '#src/google-play/play-reviews';
@@ -10,6 +12,7 @@ import {
 } from '#src/settings/launch-settings';
 import type { ReviewReply, StoreReview } from '#src/store-review';
 import { createStoreAccess, type StoreAccess } from '#src/store-sync/store-surface';
+import { parsePlatformFlag, rejectExtraWords, usageError } from '#src/cli/command-arguments';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 
 /** What launch reviews does: list the newest, show one, or reply to one. */
@@ -39,6 +42,62 @@ export interface ReviewsCommandRequest {
   yes: boolean;
   isAgentReportRequested?: boolean;
   storeAccess?: StoreAccess;
+}
+
+export function parseReviewsArguments(commandArguments: string[]) {
+  const { values: flags, positionals: words } = parseArgs({
+    args: commandArguments,
+    allowPositionals: true,
+    options: {
+      config: { type: 'string' },
+      platform: { type: 'string' },
+      yes: { type: 'boolean', short: 'y', default: false },
+      json: { type: 'boolean', default: false },
+    },
+  });
+  const reviewsTask = parseReviewsTask(words);
+  const platform = parsePlatformFlag(flags.platform);
+
+  if (platform == null) {
+    throw usageError('reviews needs --platform ios or android.');
+  }
+
+  return {
+    reviewsTask,
+    platform,
+    settingsPath: flags.config,
+    yes: flags.yes,
+    isAgentReportRequested: flags.json,
+  };
+}
+
+function parseReviewsTask(words: readonly string[]): ReviewsTask {
+  const [action, reviewId, replyComment] = words;
+
+  switch (action) {
+    case 'list':
+      rejectExtraWords(words, 1);
+
+      return { action };
+    case 'get':
+      rejectExtraWords(words, 2);
+
+      if (reviewId == null) {
+        throw usageError('reviews get needs a review ID.');
+      }
+
+      return { action, reviewId };
+    case 'reply':
+      rejectExtraWords(words, 3);
+
+      if (reviewId == null || replyComment == null || replyComment.trim() == '') {
+        throw usageError('reviews reply needs a review ID and the reply in quotes.');
+      }
+
+      return { action, reviewId, replyComment };
+    default:
+      throw usageError('reviews needs list, get, or reply.');
+  }
 }
 
 /** Reads customer reviews, or replies to one after a confirmation, since a reply is public. */

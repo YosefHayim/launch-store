@@ -1,4 +1,5 @@
 import { access } from 'node:fs/promises';
+import { parseArgs } from 'node:util';
 
 import { childProcessRunner } from '#src/command-runner';
 import { confirmChange } from '#src/confirm-change';
@@ -19,6 +20,25 @@ export interface ShareCommandRequest {
   aabPath?: string | undefined;
   yes: boolean;
   isAgentReportRequested?: boolean;
+}
+
+export function parseShareArguments(commandArguments: string[]) {
+  const { values: flags } = parseArgs({
+    args: commandArguments,
+    options: {
+      config: { type: 'string' },
+      aab: { type: 'string' },
+      yes: { type: 'boolean', short: 'y', default: false },
+      json: { type: 'boolean', default: false },
+    },
+  });
+
+  return {
+    settingsPath: flags.config,
+    aabPath: flags.aab,
+    yes: flags.yes,
+    isAgentReportRequested: flags.json,
+  };
 }
 
 /** Builds the release AAB, or takes --aab, and uploads it to Play internal app sharing. */

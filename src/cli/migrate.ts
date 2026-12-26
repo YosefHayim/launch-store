@@ -4,6 +4,7 @@
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 
 import { loadEasSetup } from '#src/migrate/eas-setup';
 import { loadFastlaneSetup } from '#src/migrate/fastlane-setup';
@@ -18,6 +19,7 @@ import {
   type LaunchSettings,
   parseLaunchSettings,
 } from '#src/settings/launch-settings';
+import { rejectExtraWords, usageError } from '#src/cli/command-arguments';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 
 export type MigratedToolName = 'eas' | 'fastlane';
@@ -52,6 +54,42 @@ const MIGRATION_REPORT_SECTIONS: MigrationReportSection[] = [
 
 const SETTINGS_FILE_NAME = 'launch.config.ts';
 const MIGRATION_REPORT_FILE_NAME = 'migration-report.md';
+
+export function parseMigrateArguments(commandArguments: string[]) {
+  const { values: flags, positionals: words } = parseArgs({
+    args: commandArguments,
+    allowPositionals: true,
+    options: {
+      out: { type: 'string' },
+      'dry-run': { type: 'boolean', default: false },
+      force: { type: 'boolean', default: false },
+      json: { type: 'boolean', default: false },
+    },
+  });
+  const migratedTool = parseMigratedToolName(words[0]);
+
+  rejectExtraWords(words, 1);
+
+  return {
+    migratedTool,
+    migrationTarget: {
+      outFolder: flags.out ?? null,
+      dryRun: flags['dry-run'],
+      force: flags.force,
+    },
+    isAgentReportRequested: flags.json,
+  };
+}
+
+function parseMigratedToolName(toolName: string | undefined): MigratedToolName {
+  switch (toolName) {
+    case 'eas':
+    case 'fastlane':
+      return toolName;
+    default:
+      throw usageError('migrate needs eas or fastlane.');
+  }
+}
 
 export async function runMigrateCommand(request: MigrateCommandRequest): Promise<void> {
   const out = request.out ?? console.log;

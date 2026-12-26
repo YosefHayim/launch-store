@@ -1,3 +1,5 @@
+import { parseArgs } from 'node:util';
+
 import { loadLaunchSettings } from '#src/settings/launch-settings';
 import { runDoctor, type DoctorCheck } from '#src/preflight/doctor';
 import { listManualBlockers } from '#src/preflight/manual-blockers';
@@ -11,6 +13,18 @@ export interface DoctorCommandRequest {
   settings?: LaunchSettings;
   settingsPath?: string | undefined;
   checks?: (settings: LaunchSettings) => Promise<DoctorCheck[]>;
+}
+
+export function parseDoctorArguments(commandArguments: string[]) {
+  const { values: flags } = parseArgs({
+    args: commandArguments,
+    options: {
+      config: { type: 'string' },
+      json: { type: 'boolean', default: false },
+    },
+  });
+
+  return { settingsPath: flags.config, isAgentReportRequested: flags.json };
 }
 
 export async function runDoctorCommand(request: DoctorCommandRequest): Promise<void> {

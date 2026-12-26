@@ -3,6 +3,7 @@
 // Every change asks first; passwords and private keys never reach the output.
 
 import { readFile } from 'node:fs/promises';
+import { parseArgs } from 'node:util';
 
 import {
   deleteProvisioningProfile,
@@ -46,6 +47,7 @@ import {
   type LaunchSettings,
 } from '#src/settings/launch-settings';
 import { createStoreAccess, type StoreAccess } from '#src/store-sync/store-surface';
+import { rejectExtraWords, usageError } from '#src/cli/command-arguments';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 
 export type CredentialsTask =
@@ -90,6 +92,137 @@ interface UploadKeystoreStatus {
   storedIn: FoundUploadKeystore['storedIn'];
   keyAlias: string;
   sha256Fingerprint: string;
+}
+
+export function parseCredentialsArguments(commandArguments: string[]) {
+  const { values: flags, positionals: words } = parseArgs({
+    args: commandArguments,
+    allowPositionals: true,
+    options: {
+      config: { type: 'string' },
+      yes: { type: 'boolean', short: 'y', default: false },
+      json: { type: 'boolean', default: false },
+    },
+  });
+
+  return {
+    credentialsTask: parseCredentialsTask(words),
+    settingsPath: flags.config,
+    yes: flags.yes,
+    isAgentReportRequested: flags.json,
+  };
+}
+
+function parseCredentialsTask(words: readonly string[]): CredentialsTask {
+  const [kind, ...taskWords] = words;
+
+  switch (kind) {
+    case 'certificates':
+      return parseCertificatesTask(taskWords);
+    case 'profiles':
+      return parseProfilesTask(taskWords);
+    case 'devices':
+      return parseDevicesTask(taskWords);
+    case 'keystore':
+      return parseKeystoreTask(taskWords);
+    default:
+      throw usageError('credentials needs certificates, profiles, devices, or keystore.');
+  }
+}
+
+function parseCertificatesTask(taskWords: readonly string[]): CredentialsTask {
+  const [action, certificateId] = taskWords;
+
+  switch (action) {
+    case 'list':
+    case 'create':
+      rejectExtraWords(taskWords, 1);
+
+      return { kind: 'certificates', action };
+    case 'revoke':
+      rejectExtraWords(taskWords, 2);
+
+      if (certificateId == null) {
+        throw usageError('credentials certificates revoke needs a certificate ID.');
+      }
+
+      return { kind: 'certificates', action, certificateId };
+    default:
+      throw usageError('credentials certificates needs list, create, or revoke.');
+  }
+}
+
+function parseProfilesTask(taskWords: readonly string[]): CredentialsTask {
+  const [action, profileId] = taskWords;
+
+  switch (action) {
+    case 'list':
+    case 'create':
+      rejectExtraWords(taskWords, 1);
+
+      return { kind: 'profiles', action };
+    case 'delete':
+      rejectExtraWords(taskWords, 2);
+
+      if (profileId == null) {
+        throw usageError('credentials profiles delete needs a profile ID.');
+      }
+
+      return { kind: 'profiles', action, profileId };
+    default:
+      throw usageError('credentials profiles needs list, create, or delete.');
+  }
+}
+
+function parseDevicesTask(taskWords: readonly string[]): CredentialsTask {
+  const [action, deviceNameOrId, udid] = taskWords;
+
+  switch (action) {
+    case 'list':
+      rejectExtraWords(taskWords, 1);
+
+      return { kind: 'devices', action };
+    case 'register':
+      rejectExtraWords(taskWords, 3);
+
+      if (deviceNameOrId == null || udid == null) {
+        throw usageError('credentials devices register needs a name and a UDID.');
+      }
+
+      return { kind: 'devices', action, deviceRegistration: { name: deviceNameOrId, udid } };
+    case 'disable':
+      rejectExtraWords(taskWords, 2);
+
+      if (deviceNameOrId == null) {
+        throw usageError('credentials devices disable needs a device ID.');
+      }
+
+      return { kind: 'devices', action, deviceId: deviceNameOrId };
+    default:
+      throw usageError('credentials devices needs list, register, or disable.');
+  }
+}
+
+function parseKeystoreTask(taskWords: readonly string[]): CredentialsTask {
+  const [action, keystorePath] = taskWords;
+
+  switch (action) {
+    case 'status':
+    case 'create':
+      rejectExtraWords(taskWords, 1);
+
+      return { kind: 'keystore', action };
+    case 'import':
+      rejectExtraWords(taskWords, 2);
+
+      if (keystorePath == null) {
+        throw usageError('credentials keystore import needs a keystore file.');
+      }
+
+      return { kind: 'keystore', action, keystorePath };
+    default:
+      throw usageError('credentials keystore needs status, create, or import.');
+  }
 }
 
 export async function runCredentialsCommand(request: CredentialsCommandRequest): Promise<void> {

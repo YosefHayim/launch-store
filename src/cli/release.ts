@@ -1,6 +1,9 @@
+import { parseArgs } from 'node:util';
+
 import { loadLaunchSettings } from '#src/settings/launch-settings';
 import type { Platform } from '#src/settings/launch-settings';
 import { releaseApp, type AppRelease } from '#src/release/release';
+import { parsePlatformFlag } from '#src/cli/command-arguments';
 import { pickPlatforms } from '#src/cli/upload';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 
@@ -11,6 +14,25 @@ export interface ReleaseCommandRequest {
   platform?: Platform | undefined;
   yes: boolean;
   isAgentReportRequested?: boolean;
+}
+
+export function parseReleaseArguments(commandArguments: string[]) {
+  const { values: flags } = parseArgs({
+    args: commandArguments,
+    options: {
+      config: { type: 'string' },
+      platform: { type: 'string' },
+      yes: { type: 'boolean', short: 'y', default: false },
+      json: { type: 'boolean', default: false },
+    },
+  });
+
+  return {
+    settingsPath: flags.config,
+    platform: parsePlatformFlag(flags.platform),
+    yes: flags.yes,
+    isAgentReportRequested: flags.json,
+  };
 }
 
 export async function runReleaseCommand(request: ReleaseCommandRequest): Promise<void> {

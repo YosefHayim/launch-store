@@ -11,7 +11,78 @@ import {
   defineConfig,
   loadLaunchSettings,
   createLaunchSettingsFileCode,
+  type AndroidAppSettings,
+  type IosAppSettings,
 } from '#src/settings/launch-settings';
+
+test('a written settings file keeps every iOS and Android setting', function keepEverySetting(): void {
+  // Required makes this test stop compiling when a new setting is missing here.
+  const iosApp: Required<IosAppSettings> = {
+    name: 'Demo',
+    bundleId: 'com.demo.app',
+    version: '1.0.0',
+    buildNumber: 3,
+    scheme: 'Demo',
+    projectPath: '.',
+    releaseType: 'manual',
+    submissionDetails: { reviewNotes: 'No sign-in needed.' },
+    listing: {},
+    screenshots: {},
+    testers: { Friends: ['tester@example.com'] },
+    testflight: { whatToTest: { 'en-US': 'Try the new menu.' }, groups: ['Friends'] },
+    inAppPurchases: {},
+    subscriptionGroups: {},
+    price: { territory: 'USA', amount: '0.99' },
+    countries: ['USA'],
+    vendorNumber: '12345678',
+    accessibility: {},
+    walletIds: {},
+    euDistribution: {},
+    appEvents: {},
+    customProductPages: {},
+    appClip: { localizations: {} },
+    gameCenter: {},
+    experiments: {},
+  };
+  const androidApp: Required<AndroidAppSettings> = {
+    name: 'Demo',
+    packageName: 'com.demo.app',
+    version: '1.0.0',
+    versionCode: 7,
+    track: 'production',
+    projectPath: '.',
+    releaseNotes: { 'en-US': 'New menu.' },
+    rolloutFraction: 0.5,
+    listing: {},
+    images: {},
+    dataSafety: 'data-safety.csv',
+    testers: { alpha: ['testers@example.com'] },
+    oneTimeProducts: {},
+    subscriptions: {},
+    countries: ['US'],
+  };
+  const settingsFileCode = createLaunchSettingsFileCode({
+    name: 'Demo',
+    projectPath: '.',
+    appVersionSource: 'local',
+    ios: iosApp,
+    android: androidApp,
+  });
+  const [iosFileCode = '', androidFileCode = ''] = settingsFileCode.split('  android: {');
+
+  assert.ok(iosFileCode.includes('  appVersionSource: "local",'));
+
+  for (const [settingName, setting] of Object.entries(iosApp)) {
+    assert.ok(iosFileCode.includes(`    ${settingName}: ${JSON.stringify(setting)},`), settingName);
+  }
+
+  for (const [settingName, setting] of Object.entries(androidApp)) {
+    assert.ok(
+      androidFileCode.includes(`    ${settingName}: ${JSON.stringify(setting)},`),
+      settingName,
+    );
+  }
+});
 
 test('defineConfig validates both platforms', function validateBothPlatforms(): void {
   const settings = defineConfig({

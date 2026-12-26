@@ -1,5 +1,7 @@
 // launch plan shows what launch sync would change in the stores; launch sync applies it.
 
+import { parseArgs } from 'node:util';
+
 import { loadLaunchSettings, type LaunchSettings } from '#src/settings/launch-settings';
 import { saveStoreSnapshot } from '#src/store-sync/store-snapshots';
 import { createStoreAccess, type SurfacePlan } from '#src/store-sync/store-surface';
@@ -23,6 +25,48 @@ export interface SyncCommandRequest {
   settings?: LaunchSettings;
   settingsPath?: string | undefined;
   dependencies?: LaunchPlanDependencies;
+}
+
+export function parsePlanArguments(commandArguments: string[]) {
+  const { values: flags } = parseArgs({
+    args: commandArguments,
+    options: {
+      config: { type: 'string' },
+      json: { type: 'boolean', default: false },
+    },
+  });
+  const command: SyncCommand = 'plan';
+
+  return {
+    command,
+    settingsPath: flags.config,
+    yes: false,
+    isAgentReportRequested: flags.json,
+  };
+}
+
+export function parseSyncArguments(commandArguments: string[]) {
+  const { values: flags } = parseArgs({
+    args: commandArguments,
+    options: {
+      config: { type: 'string' },
+      'dry-run': { type: 'boolean', default: false },
+      yes: { type: 'boolean', short: 'y', default: false },
+      json: { type: 'boolean', default: false },
+    },
+  });
+  let command: SyncCommand = 'sync';
+
+  if (flags['dry-run']) {
+    command = 'plan';
+  }
+
+  return {
+    command,
+    settingsPath: flags.config,
+    yes: flags.yes,
+    isAgentReportRequested: flags.json,
+  };
 }
 
 export async function runSyncCommand(request: SyncCommandRequest): Promise<void> {

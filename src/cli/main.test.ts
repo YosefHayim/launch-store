@@ -36,7 +36,7 @@ test('runCli rejects --dry-run outside upload, sync, and migrate', async functio
     function parseBadDryRun() {
       return runCli(['plan', '--dry-run']);
     },
-    { message: '--dry-run is only available for upload, sync, and migrate.' },
+    { code: 'ERR_PARSE_ARGS_UNKNOWN_OPTION' },
   );
 });
 
@@ -54,7 +54,7 @@ test('runCli rejects --force outside migrate', async function badForce(): Promis
     function parseBadForce() {
       return runCli(['plan', '--force']);
     },
-    { message: '--force is only available for migrate.' },
+    { code: 'ERR_PARSE_ARGS_UNKNOWN_OPTION' },
   );
 });
 
@@ -63,7 +63,7 @@ test('runCli rejects --out outside migrate', async function badOut(): Promise<vo
     function parseBadOut() {
       return runCli(['plan', '--out', 'launch']);
     },
-    { message: '--out is only available for migrate.' },
+    { code: 'ERR_PARSE_ARGS_UNKNOWN_OPTION' },
   );
 });
 
@@ -72,10 +72,7 @@ test('runCli rejects --yes on a read-only command', async function badYes(): Pro
     function parseBadYes() {
       return runCli(['plan', '--yes']);
     },
-    {
-      message:
-        '--yes is only available for upload, share, submit, release, reviews, rollout, sync, snapshot, adopt, testflight, and credentials.',
-    },
+    { code: 'ERR_PARSE_ARGS_UNKNOWN_OPTION' },
   );
 });
 
@@ -138,10 +135,7 @@ test('runCli keeps team read only', async function teamRejectsYes(): Promise<voi
     function runTeamWithYes() {
       return runCli(['team', 'users', '--yes']);
     },
-    {
-      message:
-        '--yes is only available for upload, share, submit, release, reviews, rollout, sync, snapshot, adopt, testflight, and credentials.',
-    },
+    { code: 'ERR_PARSE_ARGS_UNKNOWN_OPTION' },
   );
 });
 
@@ -159,7 +153,7 @@ test('runCli rejects a missing config value', async function rejectMissingSettin
     function parseMissingSettingsPath() {
       return runCli(['doctor', '--config']);
     },
-    { message: '--config needs a path.' },
+    { code: 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE' },
   );
 });
 
@@ -168,7 +162,7 @@ test('runCli rejects live status on other commands', async function badLive(): P
     function parseBadLive() {
       return runCli(['doctor', '--live']);
     },
-    { message: '--live is only available for status.' },
+    { code: 'ERR_PARSE_ARGS_UNKNOWN_OPTION' },
   );
 });
 
@@ -186,7 +180,7 @@ test('runCli rejects --from-track outside submit', async function badFromTrack()
     function parseBadFromTrack() {
       return runCli(['plan', '--from-track', 'beta']);
     },
-    { message: '--from-track is only available for submit.' },
+    { code: 'ERR_PARSE_ARGS_UNKNOWN_OPTION' },
   );
 });
 
@@ -195,7 +189,7 @@ test('runCli rejects --from-track without a track name', async function missingF
     function parseMissingFromTrack() {
       return runCli(['submit', '--from-track']);
     },
-    { message: '--from-track needs a Play track name.' },
+    { code: 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE' },
   );
 });
 
@@ -213,7 +207,7 @@ test('runCli rejects --aab outside share', async function badAab(): Promise<void
     function parseBadAab() {
       return runCli(['upload', '--aab', 'app.aab']);
     },
-    { message: '--aab is only available for share.' },
+    { code: 'ERR_PARSE_ARGS_UNKNOWN_OPTION' },
   );
 });
 
@@ -222,7 +216,7 @@ test('runCli rejects --aab without a path', async function missingAab(): Promise
     function parseMissingAab() {
       return runCli(['share', '--aab']);
     },
-    { message: '--aab needs a path.' },
+    { code: 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE' },
   );
 });
 
