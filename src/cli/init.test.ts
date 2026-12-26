@@ -429,6 +429,27 @@ describe('runInitCommand', function describeInitCommand() {
     assert.equal(await readFile(mainSettingsPath, 'utf8'), mainFileCode);
   });
 
+  it('stops before the first question when the folder of --config does not exist', async function rejectMissingFolder() {
+    const initProject = await createInitProject();
+    const scriptedUi = createScriptedUi(createFirstRunAnswers(initProject));
+    const memoryKeychain = createMemoryKeychain();
+
+    await assert.rejects(
+      runInitCommand({
+        ui: scriptedUi.ui,
+        cwd: initProject.projectFolder,
+        settingsPath: 'settings/launch.config.ts',
+        keychainRunner: memoryKeychain.keychainRunner,
+        listAppleApps: listDemoApps,
+      }),
+      {
+        message: `The folder ${join(initProject.projectFolder, 'settings')} does not exist. Create it, then run launch init again.`,
+      },
+    );
+    assert.deepEqual(scriptedUi.askedQuestions, []);
+    assert.equal(memoryKeychain.storedSecrets.size, 0);
+  });
+
   it('names the file it would replace when that file does not load', async function nameBrokenSettingsFile() {
     const initProject = await createInitProject();
     const brokenFileCode = 'export default {};\n';
