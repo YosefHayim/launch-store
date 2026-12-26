@@ -6,13 +6,15 @@ import { open, readFile, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 
+import { findBuildUploadFailure } from '#src/apple/build-upload-failure';
 import { findBuild } from '#src/apple/builds';
 import type { AppleRequestClient } from '#src/apple/client';
-import { type AppleResource, pickCreatedResource, pickAttribute } from '#src/apple/documents';
+import { type AppleResource, pickCreatedResource } from '#src/apple/documents';
 import { pickFields, requireFields, pickString } from '#src/unknown-fields';
 
-const BUILD_POLL_ATTEMPTS = 30;
 const BUILD_POLL_INTERVAL_MILLISECONDS = 5000;
+// One check every 5 seconds for 30 minutes.
+const BUILD_POLL_ATTEMPTS = 360;
 // Apple throttles upload parts, so at most this many go up together.
 const UPLOAD_PARTS_PER_BATCH = 4;
 
@@ -45,6 +47,7 @@ export interface ProcessedBuild {
 }
 
 /**
+ * Returns the id of the build upload, which waitForBuild needs.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-builduploads
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-builduploadfiles
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-builduploadfiles-_id_
@@ -53,7 +56,7 @@ export async function uploadIpa(
   client: AppleRequestClient,
   uploadRequest: IpaUploadRequest,
   dependencies: IpaUploadDependencies = {},
-): Promise<void> {
+): Promise<string> {
   const created = await client.request('POST', '/buildUploads', {
     data: {
       type: 'buildUploads',
@@ -116,6 +119,8 @@ export async function uploadIpa(
       },
     },
   });
+
+  return buildUpload.id;
 }
 
 interface WaitForBuildOptions {
@@ -123,42 +128,45 @@ interface WaitForBuildOptions {
   appId: string;
   version: string;
   buildNumber: number;
+  /** The id uploadIpa returned. */
+  buildUploadId: string;
   dependencies?: IpaUploadDependencies | undefined;
 }
 
-/** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds */
+/** Waits until Apple has processed the uploaded build, and stops when Apple refuses it. */
 export async function waitForBuild({
   client,
   appId,
   version,
   buildNumber,
+  buildUploadId,
   dependencies = {},
 }: WaitForBuildOptions): Promise<ProcessedBuild> {
-  const attempts = dependencies.pollAttempts ?? BUILD_POLL_ATTEMPTS;
   const interval = dependencies.pollIntervalMilliseconds ?? BUILD_POLL_INTERVAL_MILLISECONDS;
   const sleep = dependencies.sleep ?? setTimeout;
+  let remainingChecks = dependencies.pollAttempts ?? BUILD_POLL_ATTEMPTS;
 
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    // Each poll needs the previous result; parallel polling would not make sense.
-    // biome-ignore lint/performance/noAwaitInLoops: polling is intentionally sequential.
-    const build = await findBuild({ client, appId, version, buildNumber });
-    const processingStatus = pickAttribute(build, 'processingState');
-    const isBuildReady = build != null && processingStatus == 'VALID';
+  while (remainingChecks > 0) {
+    // biome-ignore lint/performance/noAwaitInLoops: each check waits for the one before.
+    const processedBuild = await findBuild({ client, appId, version, buildNumber });
 
-    if (isBuildReady) {
-      return { id: build.id, version };
+    if (processedBuild != null) {
+      return { id: processedBuild.id, version };
     }
 
-    const hasBuildFailed = processingStatus == 'FAILED' || processingStatus == 'INVALID';
+    const uploadFailure = await findBuildUploadFailure(client, buildUploadId);
 
-    if (hasBuildFailed) {
-      throw new Error(`App Store Connect could not process the build (${processingStatus}).`);
+    if (uploadFailure != null) {
+      throw new Error(uploadFailure);
     }
 
     await sleep(interval);
+    remainingChecks -= 1;
   }
 
-  throw new Error('Timed out waiting for App Store Connect to process the build.');
+  throw new Error(
+    'App Store Connect is still processing the uploaded build. Check it later with launch testflight status.',
+  );
 }
 
 interface PutUploadPartsOptions {
