@@ -157,7 +157,16 @@ test('an unquoted reply is refused, not published as its first word', function r
   );
 });
 
-test('a word too many is refused by every command', async function refuseExtraWords(): Promise<void> {
+test('an empty reply is never published', function refuseEmptyReply(): void {
+  assert.throws(
+    function replyWithOnlySpaces() {
+      parseReviewsArguments(['reply', 'review-1', '  ', '--platform', 'ios']);
+    },
+    { message: 'reviews reply needs a review ID and the reply in quotes.' },
+  );
+});
+
+test('a word too many is refused by every command',async function refuseExtraWords(): Promise<void> {
   const commandsWithExtraWord = [
     ['init', 'extra'],
     ['doctor', 'extra'],
