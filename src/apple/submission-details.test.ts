@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { AppleDocument, AppleReleaseClient, AppleResource } from '#src/apple/client';
+import type { AppleDocument, AppleResource } from '#src/apple/documents';
+import type { AppleReleaseClient } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
-import { parseSubmissionDetails, submissionDetailsSurface } from '#src/apple/submission-details';
+import { parseSubmissionDetails } from '#src/apple/submission-details/settings';
+import { submissionDetailsSurface } from '#src/apple/submission-details/surface';
 
 interface SentRequest {
   method: string;

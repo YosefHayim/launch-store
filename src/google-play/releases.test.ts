@@ -4,15 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import {
-  getPlayTrack,
-  listPlayTracks,
-  promotePlayRelease,
-  releaseToPlay,
-  setPlayRollout,
-  type PlayEditClient,
-  type PlayRelease,
-} from '#src/google-play/releases';
+import { getPlayTrack, listPlayTracks } from '#src/google-play/tracks';
+import { promotePlayRelease, releaseToPlay, setPlayRollout } from '#src/google-play/releases';
+import type { PlayEditClient, PlayRelease } from '#src/google-play/client';
 
 test('releaseToPlay uploads to the internal track, validates, and commits', async function release(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-play-'));

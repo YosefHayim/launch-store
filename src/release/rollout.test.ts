@@ -1,14 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type {
-  AppleDocument,
-  AppleLiveStatus,
-  ApplePhasedRelease,
-  AppleReleaseClient,
-  AppleResource,
-} from '#src/apple/client';
-import type { PlayEditClient, PlayRelease } from '#src/google-play/releases';
+import type { AppleDocument, AppleResource } from '#src/apple/documents';
+import type { AppleLiveStatus, ApplePhasedRelease, AppleReleaseClient } from '#src/apple/client';
+import type { PlayEditClient, PlayRelease } from '#src/google-play/client';
 import { changeRollout } from '#src/release/rollout';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { AppleDocument, AppleReleaseClient } from '#src/apple/client';
+import type { AppleDocument } from '#src/apple/documents';
+import type { AppleReleaseClient } from '#src/apple/client';
+import { appleSubscriptionsSurface } from '#src/apple/subscriptions/surface';
 import {
-  appleSubscriptionsSurface,
   parseAppleSubscriptionGroups,
   type AppleSubscription,
-} from '#src/apple/subscriptions';
+} from '#src/apple/subscriptions/settings';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 

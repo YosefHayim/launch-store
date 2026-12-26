@@ -3,10 +3,9 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
+import { getBetaCrashLog, listBetaFeedback } from '#src/apple/testflight-feedback';
 import {
-  getBetaCrashLog,
   getTestFlightStatus,
-  listBetaFeedback,
   parseTestFlightSettings,
   submitToTestFlight,
 } from '#src/apple/testflight';

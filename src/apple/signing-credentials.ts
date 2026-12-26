@@ -1,13 +1,8 @@
 // The signing pieces of the Apple Developer account: certificates, provisioning profiles,
 // and the test devices that development and ad hoc profiles install on.
 
-import {
-  listAllAppleResources,
-  pickAttribute,
-  pickCreatedResource,
-  type AppleReleaseClient,
-  type AppleResource,
-} from '#src/apple/client';
+import { listAllAppleResources, type AppleReleaseClient } from '#src/apple/client';
+import { pickAttribute, pickCreatedResource, type AppleResource } from '#src/apple/documents';
 
 /** The most certificates, profiles, or devices Apple returns in one page. */
 const SIGNING_PAGE_SIZE = 200;

@@ -4,16 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import type { AppleAppClip } from '#src/apple/app-clips';
-import type { AppleGameCenter } from '#src/apple/game-center';
-import type { AppleExperiments } from '#src/apple/version-experiments';
-import {
-  defineConfig,
-  loadLaunchSettings,
-  createLaunchSettingsFileCode,
-  type AndroidAppSettings,
-  type IosAppSettings,
-} from '#src/settings/launch-settings';
+import type { AppleAppClip } from '#src/apple/app-clips/settings';
+import type { AppleGameCenter } from '#src/apple/game-center/settings';
+import type { AppleExperiments } from '#src/apple/version-experiments/settings';
+import { defineConfig, loadLaunchSettings } from '#src/settings/launch-settings';
+import { createLaunchSettingsFileCode } from '#src/settings/settings-file';
+import type { AndroidAppSettings } from '#src/settings/android-app';
+import type { IosAppSettings } from '#src/settings/ios-app';
 
 test('a written settings file keeps every iOS and Android setting', function keepEverySetting(): void {
   // Required makes this test stop compiling when a new setting is missing here.

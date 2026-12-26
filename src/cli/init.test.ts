@@ -5,17 +5,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
-import {
-  type AppStoreApp,
-  createAppIdSuggestion,
-  createPackageNameSuggestion,
-  runInitCommand,
-} from '#src/cli/init';
+import type { AppStoreApp } from '#src/cli/init/session';
+import { createAppIdSuggestion, createPackageNameSuggestion } from '#src/cli/init/app-ids';
+import { runInitCommand } from '#src/cli/init/command';
 import { runCli } from '#src/cli/main';
 import type { CliUi, FindAnswerProblem } from '#src/cli/ui';
-import { getKeychainSecret, parseAppleCredentials, saveKeychainSecret } from '#src/keychain';
+import { getKeychainSecret, saveKeychainSecret } from '#src/keychain';
+import { parseAppleCredentials } from '#src/store-credentials';
 import { createMemoryKeychain } from '#src/keychain.fake';
-import { createLaunchSettingsFileCode, loadLaunchSettings } from '#src/settings/launch-settings';
+import { createLaunchSettingsFileCode } from '#src/settings/settings-file';
+import { loadLaunchSettings } from '#src/settings/launch-settings';
 
 describe('createAppIdSuggestion', function describeAppIdSuggestion() {
   it('reverses the domain and adds the app name', function suggestFromDomain() {
@@ -573,6 +572,77 @@ describe('runInitCommand', function describeInitCommand() {
 
     assert.equal(settings.ios?.bundleId, 'io.acme.demo');
     assert.equal(settings.android?.packageName, 'io.acme.demo');
+  });
+
+  it('refuses a bundle ID the App Store would not accept', async function rejectBadBundleId() {
+    const initProject = await createInitProject();
+
+    for (const refusedBundleId of ['demo', 'com.acme_labs.demo', 'com..demo']) {
+      const firstRunAnswers = createFirstRunAnswers(initProject);
+
+      firstRunAnswers['iOS bundle ID'] = refusedBundleId;
+
+      // biome-ignore lint/performance/noAwaitInLoops: one refused ID at a time names the ID that failed.
+      await assert.rejects(
+        runInitCommand({
+          ui: createScriptedUi(firstRunAnswers).ui,
+          cwd: initProject.projectFolder,
+          keychainRunner: createMemoryKeychain().keychainRunner,
+          async listAppleApps() {
+            return [];
+          },
+        }),
+        {
+          message:
+            'Use letters, digits, and hyphens, in two or more parts split by dots, such as com.acme.demo.',
+        },
+      );
+    }
+  });
+
+  it('refuses a package name Google Play would not accept', async function rejectBadPackageName() {
+    const initProject = await createInitProject();
+
+    for (const refusedPackageName of ['demo', 'com.1acme.demo', 'com.acme-labs.demo']) {
+      const firstRunAnswers = createFirstRunAnswers(initProject);
+
+      firstRunAnswers['Android package name'] = refusedPackageName;
+
+      // biome-ignore lint/performance/noAwaitInLoops: one refused name at a time names the one that failed.
+      await assert.rejects(
+        runInitCommand({
+          ui: createScriptedUi(firstRunAnswers).ui,
+          cwd: initProject.projectFolder,
+          keychainRunner: createMemoryKeychain().keychainRunner,
+          listAppleApps: listDemoApps,
+        }),
+        {
+          message:
+            'Use two or more parts split by dots. Each part starts with a letter and holds only letters, digits, and underscores, such as com.acme.demo.',
+        },
+      );
+    }
+  });
+
+  it('suggests no Key ID when the file name does not hold one', async function skipKeyIdSuggestion() {
+    const initProject = await createInitProject();
+    const firstRunAnswers = createFirstRunAnswers(initProject);
+    const renamedKeyPath = join(initProject.projectFolder, 'AuthKey_my-key.p8');
+
+    await writeFile(renamedKeyPath, FAKE_PRIVATE_KEY);
+    firstRunAnswers['Path to the App Store Connect API key'] = renamedKeyPath;
+
+    await assert.rejects(
+      runInitCommand({
+        ui: createScriptedUi(firstRunAnswers).ui,
+        cwd: initProject.projectFolder,
+        keychainRunner: createMemoryKeychain().keychainRunner,
+        listAppleApps: listDemoApps,
+      }),
+      function isKeyIdAnswerMissing(error: Error) {
+        return error.message.startsWith('Key ID') && error.message.endsWith('needs an answer.');
+      },
+    );
   });
 });
 

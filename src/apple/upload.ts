@@ -6,8 +6,8 @@ import { open, readFile, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 
-import type { AppleDocument, AppleResource } from '#src/apple/client';
-import { pickCreatedResource, pickAttribute } from '#src/apple/client';
+import type { AppleDocument, AppleResource } from '#src/apple/documents';
+import { pickCreatedResource, pickAttribute } from '#src/apple/documents';
 import { pickFields, requireFields, pickString } from '#src/unknown-fields';
 
 const BUILD_POLL_ATTEMPTS = 30;

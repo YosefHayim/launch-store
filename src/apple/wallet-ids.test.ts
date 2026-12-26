@@ -8,7 +8,8 @@ import {
   parseAppleWalletIds,
   type AppleWalletIds,
 } from '#src/apple/wallet-ids';
-import type { IosAppSettings, LaunchSettings } from '#src/settings/launch-settings';
+import type { IosAppSettings } from '#src/settings/ios-app';
+import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { parseDocument } from '#src/unknown-fields';

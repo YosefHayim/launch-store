@@ -7,10 +7,10 @@ import { setTimeout } from 'node:timers/promises';
 import {
   createAppleClient,
   type AppleClient,
-  type AppleCredentials,
   type AppleReleaseClient,
   type AppleReportsClient,
 } from '#src/apple/client';
+import type { AppleCredentials } from '#src/apple/token';
 import {
   createPlayDataSafetyClient,
   type PlayDataSafetyClient,
@@ -24,28 +24,22 @@ import { createPlayCountriesClient, type PlayCountriesClient } from '#src/google
 import {
   createPlayOneTimeProductsClient,
   type PlayOneTimeProductsClient,
-} from '#src/google-play/one-time-products';
+} from '#src/google-play/one-time-products/live-state';
 import {
   createPlaySubscriptionsClient,
   type PlaySubscriptionsClient,
-} from '#src/google-play/subscriptions';
+} from '#src/google-play/subscriptions/live-state';
 import { createPlayReviewsClient, type PlayReviewsClient } from '#src/google-play/reviews';
 import { createPlayVitalsClient, type PlayVitalsClient } from '#src/google-play/vitals';
 import {
   createPlayStoreListingClient,
   type PlayStoreListingClient,
 } from '#src/google-play/store-listing';
-import {
-  loadDemoAccountPassword,
-  loadGoogleCredentials,
-  macosKeychainRunner,
-  type KeychainRunner,
-} from '#src/keychain';
-import type {
-  AndroidAppSettings,
-  IosAppSettings,
-  LaunchSettings,
-} from '#src/settings/launch-settings';
+import { loadDemoAccountPassword, loadGoogleCredentials } from '#src/store-credentials';
+import { macosKeychainRunner, type KeychainRunner } from '#src/keychain';
+import type { AndroidAppSettings } from '#src/settings/android-app';
+import type { IosAppSettings } from '#src/settings/ios-app';
+import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { ManualBlocker } from '#src/preflight/manual-blockers';
 
 export type StoreName = ManualBlocker['store'];

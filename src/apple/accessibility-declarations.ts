@@ -2,12 +2,8 @@
 // launch.config.ts. Each device family lists the features the app supports; the
 // features left out are published as not supported. Families left out stay as they are.
 
-import {
-  pickCreatedResource,
-  pickResources,
-  type AppleReleaseClient,
-  type AppleResource,
-} from '#src/apple/client';
+import { pickCreatedResource, pickResources, type AppleResource } from '#src/apple/documents';
+import type { AppleReleaseClient } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   CapturedStoreSettings,

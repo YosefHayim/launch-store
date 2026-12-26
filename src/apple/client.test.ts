@@ -3,7 +3,8 @@ import test, { mock } from 'node:test';
 
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
 import { parseDocument, requireFields } from '#src/unknown-fields';
-import { AppleClient, signAppleToken } from '#src/apple/client';
+import { AppleClient } from '#src/apple/client';
+import { signAppleToken } from '#src/apple/token';
 
 const credentials = createTestAppleCredentials();
 

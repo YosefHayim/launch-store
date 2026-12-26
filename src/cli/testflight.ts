@@ -5,10 +5,12 @@ import { parseArgs } from 'node:util';
 
 import {
   getBetaCrashLog,
-  getTestFlightStatus,
   listBetaFeedback,
-  submitToTestFlight,
   type BetaFeedback,
+} from '#src/apple/testflight-feedback';
+import {
+  getTestFlightStatus,
+  submitToTestFlight,
   type TestFlightStatus,
   type TestFlightSubmission,
 } from '#src/apple/testflight';
@@ -17,9 +19,9 @@ import { requireUploadedBuild } from '#src/release/build-numbers';
 import {
   loadLaunchSettings,
   requireIosApp,
-  type IosAppSettings,
   type LaunchSettings,
 } from '#src/settings/launch-settings';
+import type { IosAppSettings } from '#src/settings/ios-app';
 import { createStoreAccess, type StoreAccess } from '#src/store-sync/store-surface';
 import { rejectExtraWords, usageError } from '#src/cli/command-arguments';
 import { type CliUi, printAgentReport } from '#src/cli/ui';

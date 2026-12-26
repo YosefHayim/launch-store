@@ -5,11 +5,11 @@ import type { androidpublisher_v3 } from '@googleapis/androidpublisher';
 
 import {
   parsePlaySubscriptions,
-  playSubscriptionsSurface,
   type PlaySubscription,
   type PlaySubscriptions,
-  type PlaySubscriptionsClient,
-} from '#src/google-play/subscriptions';
+} from '#src/google-play/subscriptions/settings';
+import { playSubscriptionsSurface } from '#src/google-play/subscriptions/surface';
+import type { PlaySubscriptionsClient } from '#src/google-play/subscriptions/live-state';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import type { SurfacePlan } from '#src/store-sync/store-surface';

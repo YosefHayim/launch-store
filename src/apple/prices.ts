@@ -5,7 +5,6 @@
 import {
   findIncludedCustomerPrice,
   findIncludedResource,
-  isMissingResource,
   listDocumentResources,
   pickAttribute,
   pickListedAttribute,
@@ -13,8 +12,8 @@ import {
   pickRelationshipId,
   pickResources,
   pickSingleResource,
-  type AppleReleaseClient,
-} from '#src/apple/client';
+} from '#src/apple/documents';
+import { isMissingResource, type AppleReleaseClient } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   StoreAccess,

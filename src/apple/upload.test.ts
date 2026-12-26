@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { requireFields, pickString } from '#src/unknown-fields';
-import type { AppleDocument } from '#src/apple/client';
+import type { AppleDocument } from '#src/apple/documents';
 import { uploadIpa, waitForBuild, type AppleUploadClient } from '#src/apple/upload';
 
 test('uploadIpa sends reserved chunks and commits the checksum', async function upload(): Promise<void> {

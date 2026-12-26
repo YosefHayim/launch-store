@@ -2,29 +2,24 @@
 
 import {
   createAppleClient,
-  pickAttribute,
-  type AppleCredentials,
   type ApplePhasedRelease,
   type AppleReleaseClient,
   type PhasedReleaseChange,
 } from '#src/apple/client';
+import { pickAttribute } from '#src/apple/documents';
+import type { AppleCredentials } from '#src/apple/token';
+import { createPlayClient, type PlayEditClient, type PlayRelease } from '#src/google-play/client';
 import {
-  createPlayClient,
   setPlayRollout,
-  type PlayEditClient,
-  type PlayRelease,
   type PlayRolloutRequest,
   type PlayRolloutStatus,
 } from '#src/google-play/releases';
-import { loadGoogleCredentials } from '#src/keychain';
+import { loadGoogleCredentials } from '#src/store-credentials';
 import { PLAY_ROLLOUT_SCHEDULE, type ManualBlocker } from '#src/preflight/manual-blockers';
 import { requireAndroidApp, requireIosApp } from '#src/settings/launch-settings';
-import type {
-  AndroidAppSettings,
-  IosAppSettings,
-  LaunchSettings,
-  Platform,
-} from '#src/settings/launch-settings';
+import type { AndroidAppSettings } from '#src/settings/android-app';
+import type { IosAppSettings } from '#src/settings/ios-app';
+import type { LaunchSettings, Platform } from '#src/settings/launch-settings';
 
 export type RolloutChangeAction = 'hold' | 'resume' | 'complete' | 'schedule';
 

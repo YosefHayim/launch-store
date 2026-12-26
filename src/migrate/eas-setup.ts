@@ -7,18 +7,16 @@
 
 import { basename, join } from 'node:path';
 
-import { safeName } from '#src/cli/init';
+import { safeName } from '#src/cli/init/app-ids';
 import {
   loadExpoAppFields,
   loadOptionalFile,
   type MigratedSetup,
   type MigrationNote,
 } from '#src/migrate/migrated-setup';
-import type {
-  AndroidAppSettings,
-  IosAppSettings,
-  LaunchSettings,
-} from '#src/settings/launch-settings';
+import type { AndroidAppSettings } from '#src/settings/android-app';
+import type { IosAppSettings } from '#src/settings/ios-app';
+import type { LaunchSettings } from '#src/settings/launch-settings';
 import {
   parseDocument,
   pickFields,

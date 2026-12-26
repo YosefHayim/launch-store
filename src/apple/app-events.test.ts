@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import { appleAppEventsSurface } from '#src/apple/app-events/surface';
 import {
-  appleAppEventsSurface,
   parseAppleAppEvents,
   type AppleAppEvent,
   type AppleAppEvents,
-} from '#src/apple/app-events';
+} from '#src/apple/app-events/settings';
 import { AppleClient } from '#src/apple/client';
-import type { IosAppSettings, LaunchSettings } from '#src/settings/launch-settings';
+import type { IosAppSettings } from '#src/settings/ios-app';
+import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { parseDocument } from '#src/unknown-fields';
@@ -355,6 +356,19 @@ describe('Apple in-app events', function describeAppleAppEvents() {
       /"summer-cup" is APPROVED/,
     );
     assert.deepEqual(listSentChanges(), []);
+  });
+
+  it('takes schedule dates in time zones ahead of and behind UTC', function acceptTimeZones() {
+    const travelSchedule = {
+      ...SUMMER_SCHEDULE,
+      eventStart: '2027-06-02T09:00:00+02:00',
+      eventEnd: '2027-06-09T09:00:00-07:00',
+    };
+    const appEvents = parseAppleAppEvents({
+      'summer-cup': { ...createSummerCup(), territorySchedules: [travelSchedule] },
+    });
+
+    assert.deepEqual(appEvents?.['summer-cup']?.territorySchedules, [travelSchedule]);
   });
 
   it('rejects unknown fields, unknown badges, and dates with no time zone', function rejectInvalidAppEvents() {

@@ -3,7 +3,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-import type { UploadReport } from '#src/release/upload';
+import type { UploadReport } from '#src/release/upload-plan';
 import type { SigningAssets } from '#src/apple/signing';
 import { pickFields, parseDocument, pickString } from '#src/unknown-fields';
 

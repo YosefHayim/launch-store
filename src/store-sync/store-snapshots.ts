@@ -4,6 +4,7 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
+import { fitsDigitShape } from '#src/character-checks';
 import { parseLaunchSettings, type LaunchSettings } from '#src/settings/launch-settings';
 import type {
   CapturedStoreSettings,
@@ -27,7 +28,7 @@ const SNAPSHOT_FOLDER = ['.launch', 'snapshots'] as const;
 const STORE_NAMES: readonly StoreName[] = ['apple', 'google'];
 
 // A snapshot ID is an ISO time with ":" and "." swapped for "-", such as 2026-12-07T10-55-31-751Z.
-const SNAPSHOT_ID_PATTERN = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{3}Z$/;
+const SNAPSHOT_ID_SHAPE = '0000-00-00T00-00-00-000Z';
 
 /** One surface of one store, such as apple storeListing. */
 export interface SurfaceIdentity {
@@ -137,7 +138,7 @@ export async function listStoreSnapshots(projectPath: string): Promise<StoreSnap
       return fileName.slice(0, -'.json'.length);
     })
     .filter(function isSnapshotId(snapshotId) {
-      return SNAPSHOT_ID_PATTERN.test(snapshotId);
+      return fitsDigitShape(snapshotId, SNAPSHOT_ID_SHAPE);
     })
     .sort();
   const snapshotFields = await Promise.all(
@@ -273,7 +274,7 @@ async function loadSnapshotFile(
   snapshotId: string,
 ): Promise<Record<string, unknown>> {
   // The ID becomes a file name, so only the ID shape launch writes is allowed.
-  if (!SNAPSHOT_ID_PATTERN.test(snapshotId)) {
+  if (!fitsDigitShape(snapshotId, SNAPSHOT_ID_SHAPE)) {
     throw new Error(`${snapshotId} is not a snapshot ID. List them with launch snapshot list.`);
   }
 

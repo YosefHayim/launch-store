@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, it, mock, type Mock } from 'node:test'
 
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
 import type { CommandRunner } from '#src/command-runner';
-import type { PlayEditClient } from '#src/google-play/releases';
+import type { PlayEditClient } from '#src/google-play/client';
 import { runDoctor, type DoctorCheck } from '#src/preflight/doctor';
 import { listManualBlockers } from '#src/preflight/manual-blockers';
 import type { LaunchSettings } from '#src/settings/launch-settings';

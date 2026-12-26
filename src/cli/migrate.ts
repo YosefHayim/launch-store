@@ -14,11 +14,8 @@ import {
   type MigrationNote,
   type MigrationNoteLevel,
 } from '#src/migrate/migrated-setup';
-import {
-  createLaunchSettingsFileCode,
-  type LaunchSettings,
-  parseLaunchSettings,
-} from '#src/settings/launch-settings';
+import { createLaunchSettingsFileCode } from '#src/settings/settings-file';
+import { type LaunchSettings, parseLaunchSettings } from '#src/settings/launch-settings';
 import { rejectExtraWords, usageError } from '#src/cli/command-arguments';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 

@@ -4,9 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { compileAndroid, compileIos, findAndroidMappingFile } from '#src/release/compile-app';
+import { compileAndroid, findAndroidMappingFile } from '#src/release/compile-android';
+import { compileIos } from '#src/release/compile-ios';
 import type { CommandRunner } from '#src/command-runner';
-import type { AndroidAppSettings, IosAppSettings } from '#src/settings/launch-settings';
+import type { AndroidAppSettings } from '#src/settings/android-app';
+import type { IosAppSettings } from '#src/settings/ios-app';
 
 const signing = {
   bundleIdId: 'bundle-1',

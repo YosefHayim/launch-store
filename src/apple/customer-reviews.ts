@@ -3,14 +3,14 @@
 
 import {
   type AppleDocument,
-  type AppleReleaseClient,
   findIncludedResource,
   listDocumentResources,
   pickCreatedResource,
   pickAttribute,
   pickListedAttribute,
   pickRelationshipId,
-} from '#src/apple/client';
+} from '#src/apple/documents';
+import type { AppleReleaseClient } from '#src/apple/client';
 import type { ReviewReply, StoreReview } from '#src/store-review';
 import { pickFields } from '#src/unknown-fields';
 

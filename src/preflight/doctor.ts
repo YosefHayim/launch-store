@@ -1,10 +1,11 @@
 // Preflight checks. Everything automatable is checked; unavoidable UI steps are named.
 
-import { createAppleClient, type AppleClient, type AppleCredentials } from '#src/apple/client';
+import { createAppleClient, type AppleClient } from '#src/apple/client';
+import type { AppleCredentials } from '#src/apple/token';
 import { childProcessRunner } from '#src/command-runner';
 import type { CommandRunner } from '#src/command-runner';
-import { createPlayClient, type PlayEditClient } from '#src/google-play/releases';
-import { loadAppleCredentials, loadGoogleCredentials } from '#src/keychain';
+import { createPlayClient, type PlayEditClient } from '#src/google-play/client';
+import { loadAppleCredentials, loadGoogleCredentials } from '#src/store-credentials';
 import { checkAppleReadiness, checkPlayReadiness } from '#src/preflight/store-readiness';
 import { findNativeFolder, getExpoBinaryPath, type NativeFolder } from '#src/release/expo-prebuild';
 import type { LaunchSettings, Platform } from '#src/settings/launch-settings';

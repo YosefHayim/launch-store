@@ -1,13 +1,8 @@
 // The people on the App Store Connect team with their roles, and the sandbox Apple Accounts
 // that buy in-app purchases in test builds. Both lists are read only.
 
-import {
-  APPLE_API_V2,
-  listAllAppleResources,
-  pickAttribute,
-  type AppleReleaseClient,
-  type AppleResource,
-} from '#src/apple/client';
+import { APPLE_API_V2, listAllAppleResources, type AppleReleaseClient } from '#src/apple/client';
+import { pickAttribute, type AppleResource } from '#src/apple/documents';
 
 /** The most users or sandbox testers Apple returns in one page. */
 const ACCOUNTS_PAGE_SIZE = 200;

@@ -12,7 +12,8 @@ import { createMemoryKeychain } from '#src/keychain.fake';
 import { loadLaunchHistory, saveLaunchHistory } from '#src/release/launch-history';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { parseDocument, requireFields } from '#src/unknown-fields';
-import { runCredentialsCommand, type CredentialsTask } from '#src/cli/credentials';
+import { runCredentialsCommand } from '#src/cli/credentials/command';
+import type { CredentialsTask } from '#src/cli/credentials/task';
 import { createQuietUi } from '#src/cli/ui.fake';
 
 const STORE_PASSWORD = 'store-password-secret';

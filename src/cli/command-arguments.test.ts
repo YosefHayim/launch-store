@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { parseAdoptArguments } from '#src/cli/adopt';
 import { isUsageError } from '#src/cli/command-arguments';
-import { parseCredentialsArguments } from '#src/cli/credentials';
+import { parseCredentialsArguments } from '#src/cli/credentials/task';
 import { parseDoctorArguments } from '#src/cli/doctor';
 import { main, runCli } from '#src/cli/main';
 import { parseMigrateArguments } from '#src/cli/migrate';

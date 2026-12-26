@@ -4,13 +4,11 @@ import { parseArgs } from 'node:util';
 import { childProcessRunner } from '#src/command-runner';
 import { confirmChange } from '#src/confirm-change';
 import { createPlayAppSharingClient, uploadSharedBundle } from '#src/google-play/app-sharing';
-import { loadGoogleCredentials, loadUploadKeystore } from '#src/keychain';
-import { compileAndroid } from '#src/release/compile-app';
-import {
-  loadLaunchSettings,
-  requireAndroidApp,
-  type AndroidAppSettings,
-} from '#src/settings/launch-settings';
+import { loadGoogleCredentials } from '#src/store-credentials';
+import { loadUploadKeystore } from '#src/saved-upload-keystore';
+import { compileAndroid } from '#src/release/compile-android';
+import { loadLaunchSettings, requireAndroidApp } from '#src/settings/launch-settings';
+import type { AndroidAppSettings } from '#src/settings/android-app';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 
 export interface ShareCommandRequest {

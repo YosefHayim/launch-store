@@ -2,12 +2,8 @@
 // beta group name, the tester emails. Launch only adds groups and testers; it never
 // removes a tester, so a tester someone added by hand stays.
 
-import {
-  pickAttribute,
-  pickCreatedResource,
-  pickResources,
-  type AppleReleaseClient,
-} from '#src/apple/client';
+import { pickAttribute, pickCreatedResource, pickResources } from '#src/apple/documents';
+import type { AppleReleaseClient } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   StoreAccess,

@@ -3,11 +3,8 @@
 
 import { appleEuDistributionSurface } from '#src/apple/eu-distribution';
 import { appleWalletIdsSurface } from '#src/apple/wallet-ids';
-import {
-  parseLaunchSettings,
-  type IosAppSettings,
-  type LaunchSettings,
-} from '#src/settings/launch-settings';
+import { parseLaunchSettings, type LaunchSettings } from '#src/settings/launch-settings';
+import type { IosAppSettings } from '#src/settings/ios-app';
 import {
   mergeCapturedSettings,
   mergeSavedPlatform,
