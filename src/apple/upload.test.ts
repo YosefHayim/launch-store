@@ -7,7 +7,8 @@ import test from 'node:test';
 
 import { requireFields, pickString } from '#src/unknown-fields';
 import type { AppleDocument } from '#src/apple/documents';
-import { uploadIpa, waitForBuild, type AppleUploadClient } from '#src/apple/upload';
+import type { AppleRequestClient } from '#src/apple/client';
+import { uploadIpa, waitForBuild } from '#src/apple/upload';
 
 test('uploadIpa sends reserved chunks and commits the checksum', async function upload(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-upload-'));
@@ -16,7 +17,7 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
   await writeFile(ipaPath, bytes);
   const uploaded: { part: string; bytes: Buffer }[] = [];
   let commitDocument: Record<string, unknown> | null = null;
-  const client: AppleUploadClient = {
+  const client: AppleRequestClient = {
     async request(method: string, path: string, document?: unknown): Promise<AppleDocument> {
       const isUploadCreation = method == 'POST' && path == '/buildUploads';
 
@@ -55,9 +56,6 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
       commitDocument = requireFields(document, 'commit document');
 
       return { data: [] };
-    },
-    async findBuild() {
-      return null;
     },
   };
   async function fakeFetch(
@@ -119,20 +117,17 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
 
 test('waitForBuild polls until the build is valid', async function wait(): Promise<void> {
   let findCalls = 0;
-  const client: AppleUploadClient = {
+  const client: AppleRequestClient = {
     async request(): Promise<AppleDocument> {
-      return { data: [] };
-    },
-    async findBuild() {
       findCalls += 1;
 
       const isFirstPoll = findCalls == 1;
 
       if (isFirstPoll) {
-        return { id: 'build-1', attributes: { processingState: 'PROCESSING' } };
+        return { data: [{ id: 'build-1', attributes: { processingState: 'PROCESSING' } }] };
       }
 
-      return { id: 'build-2', attributes: { processingState: 'VALID' } };
+      return { data: [{ id: 'build-2', attributes: { processingState: 'VALID' } }] };
     },
   };
   const build = await waitForBuild({

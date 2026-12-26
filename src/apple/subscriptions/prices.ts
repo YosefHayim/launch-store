@@ -5,7 +5,7 @@ import {
   pickResources,
   type AppleDocument,
 } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import { type SubscriptionUpsert, hasFieldChange } from '#src/apple/subscriptions/changes';
 
 /** The price point and equalization lists allow at most 8000 per page, enough for every territory. */
@@ -19,7 +19,7 @@ export interface EqualPricePoint {
 
 /** The price point of every territory for the planned price, or none when the price did not change. */
 export async function listChangedEqualPrices(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   subscriptionId: string,
   subscriptionUpsert: SubscriptionUpsert,
 ): Promise<EqualPricePoint[]> {
@@ -44,7 +44,7 @@ export async function listChangedEqualPrices(
  * trial has no price, so its territories come from the base price.
  */
 export async function listNewOfferPrices(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   subscriptionId: string,
   subscriptionUpsert: SubscriptionUpsert,
 ): Promise<EqualPricePoint[]> {
@@ -73,7 +73,7 @@ export async function listNewOfferPrices(
 }
 
 interface FindPricePointIdOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   subscriptionId: string;
   label: string;
   territory: string;
@@ -116,7 +116,7 @@ export async function findPricePointId({
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-subscriptionpricepoints-_id_-equalizations
  */
 export async function listEqualPricePoints(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   baseTerritory: string,
   basePricePointId: string,
 ): Promise<EqualPricePoint[]> {

@@ -1,11 +1,11 @@
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import type { AppleResource } from '#src/apple/documents';
 import type { AppInfoSnapshot } from '#src/apple/submission-details/live-state';
 import type { PlannedAttribute } from '#src/apple/submission-details/changes';
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-ageratingdeclarations-_id_ */
 export async function updateAgeRating(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appInfo: AppInfoSnapshot,
   plannedAttributes: readonly PlannedAttribute[],
 ): Promise<void> {
@@ -26,7 +26,7 @@ export async function updateAgeRating(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appinfos-_id_ */
 export async function updateCategories(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appInfoId: string,
   plannedAttributes: readonly PlannedAttribute[],
 ): Promise<void> {
@@ -53,7 +53,7 @@ function createCategoryLinkage(
 }
 
 interface SaveReviewDetailOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   versionId: string;
   reviewDetail: AppleResource | null;
   plannedAttributes: readonly PlannedAttribute[];

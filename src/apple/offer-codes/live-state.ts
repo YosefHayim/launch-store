@@ -5,7 +5,7 @@ import {
   pickListedAttribute,
   pickResources,
 } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import type { ApplePrice } from '#src/apple/prices';
 import { createOfferTermsLabel } from '#src/apple/subscriptions/changes';
 import {
@@ -40,7 +40,7 @@ export interface LiveOfferCode {
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-subscriptiongroups-_id_-subscriptions
  */
 export async function listLiveSubscriptionIds(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<Map<string, string>> {
   const groupsDocument = await client.request(
@@ -75,7 +75,7 @@ export async function listLiveSubscriptionIds(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-subscriptions-_id_-offercodes
  */
 export async function listLiveOfferCodes(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   subscriptionId: string,
   basePrice: ApplePrice,
 ): Promise<Map<string, LiveOfferCode>> {
@@ -140,7 +140,7 @@ function listEligibilities(candidate: unknown): string[] {
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-subscriptionoffercodes-_id_-prices */
 async function getLiveOfferAmount(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   offerCodeId: string,
   territory: string,
 ): Promise<string | null> {
@@ -164,7 +164,7 @@ async function getLiveOfferAmount(
 
 /** Live custom codes, each as one label such as "500 codes until 2027-01-31". */
 export async function listLiveCustomCodes(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   offerCodeId: string,
 ): Promise<[string, string][]> {
   const customCodesDocument = await client.request(
@@ -196,7 +196,7 @@ export async function listLiveCustomCodes(
  * its territories come from the base price.
  */
 export async function listOfferPrices(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   subscriptionId: string,
   plannedOfferCode: PlannedOfferCode,
 ): Promise<EqualPricePoint[]> {

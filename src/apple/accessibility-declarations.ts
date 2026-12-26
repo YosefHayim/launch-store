@@ -2,8 +2,9 @@
 // launch.config.ts. Each device family lists the features the app supports; the
 // features left out are published as not supported. Families left out stay as they are.
 
+import { findApp } from '#src/apple/apps';
 import { pickCreatedResource, pickResources, type AppleResource } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   CapturedStoreSettings,
@@ -112,7 +113,7 @@ async function planAppleAccessibility(
   }
 
   const client = await storeAccess.getAppleClient();
-  const appleApp = await client.findApp(iosApp.bundleId);
+  const appleApp = await findApp(client, iosApp.bundleId);
   const liveDeclarations = await listFamilyDeclarations(client, appleApp.id);
   const changes: StoreChange[] = [];
   const changedFamilies: PlannedFamily[] = [];
@@ -165,7 +166,7 @@ async function captureAppleAccessibility(
   }
 
   const client = await storeAccess.getAppleClient();
-  const appleApp = await client.findApp(iosApp.bundleId);
+  const appleApp = await findApp(client, iosApp.bundleId);
   const liveDeclarations = await listFamilyDeclarations(client, appleApp.id);
   const accessibility: AppleAccessibility = {};
 
@@ -222,7 +223,7 @@ function pickSupportLabel(isSupported: boolean): string {
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-accessibilitydeclarations
  */
 async function listFamilyDeclarations(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<Map<AppleDeviceFamily, FamilyDeclarations>> {
   // Each family has at most one draft and one published declaration, so one page holds them all.
@@ -261,7 +262,7 @@ async function listFamilyDeclarations(
 }
 
 interface PublishDeclarationOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   appId: string;
   changedFamily: PlannedFamily;
   draft: AppleResource | null;

@@ -1,4 +1,4 @@
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import type { AppleCredentials } from '#src/apple/token';
 import type { IpaUploadDependencies } from '#src/apple/upload';
 import type { ChangeConfirmation } from '#src/confirm-change';
@@ -30,7 +30,7 @@ export interface UploadDependencies {
   yes?: boolean;
   confirmation?: ChangeConfirmation;
   appleCredentials?: AppleCredentials;
-  appleClient?: AppleReleaseClient;
+  appleClient?: AppleRequestClient;
   loadServiceAccountKey?: (packageName: string) => Promise<string>;
   createPlayEditClient?: (serviceAccountKey: string) => PlayEditClient;
   upload?: IpaUploadDependencies;

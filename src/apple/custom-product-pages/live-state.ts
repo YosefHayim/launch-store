@@ -4,7 +4,7 @@ import {
   pickResources,
   type AppleResource,
 } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 
 /**
  * The page version states in which the deep link and text can still change.
@@ -27,7 +27,7 @@ export interface LiveCustomProductPage {
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-appcustomproductpages
  */
 export async function listCustomProductPages(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<Map<string, AppleResource>> {
   const livePages = new Map<string, AppleResource>();
@@ -58,7 +58,7 @@ export async function listCustomProductPages(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appcustomproductpages-_id_-appcustomproductpageversions
  */
 export async function getLiveCustomProductPage(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   page: AppleResource,
 ): Promise<LiveCustomProductPage> {
   const versionsDocument = await client.request(
@@ -89,7 +89,7 @@ export async function getLiveCustomProductPage(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appcustomproductpageversions-_id_-appcustomproductpagelocalizations
  */
 async function listVersionLocalizations(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   versionId: string,
 ): Promise<Map<string, AppleResource>> {
   const localizationsDocument = await client.request(

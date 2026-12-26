@@ -1,4 +1,4 @@
-import { APPLE_API_V2, type AppleReleaseClient } from '#src/apple/client';
+import { APPLE_API_V2, type AppleRequestClient } from '#src/apple/client';
 import {
   pickAttribute,
   pickNextPageUrl,
@@ -20,7 +20,7 @@ export interface LiveExperiment {
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-appstoreversionexperimentsv2
  */
 export async function listIosExperiments(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<Map<string, AppleResource>> {
   const liveExperiments = new Map<string, AppleResource>();
@@ -51,7 +51,7 @@ export async function listIosExperiments(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v2-appstoreversionexperiments-_id_-appstoreversionexperimenttreatments
  */
 export async function listTreatments(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   experimentId: string,
 ): Promise<Map<string, AppleResource>> {
   const treatmentsDocument = await client.request(

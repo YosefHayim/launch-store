@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { createDemoAppStore } from '#src/apple/apple-api.fake';
 import type { AppleDocument } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import { appleSubscriptionsSurface } from '#src/apple/subscriptions/surface';
 import {
   parseAppleSubscriptionGroups,
@@ -18,7 +19,7 @@ interface SentRequest {
 }
 
 interface FakeAppleStore {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   sentRequests: SentRequest[];
 }
 
@@ -183,10 +184,8 @@ function pickCreatedId(path: string): string {
 
 function createFakeAppleStore(liveDocumentsByPath: Map<string, AppleDocument>): FakeAppleStore {
   const sentRequests: SentRequest[] = [];
-  const client: AppleReleaseClient = {
-    async findApp() {
-      return { id: 'app-1', attributes: {} };
-    },
+  const client = createDemoAppStore({
+    versions: [],
     async request(method: string, path: string, document?: unknown): Promise<AppleDocument> {
       const isRead = method == 'GET';
 
@@ -220,49 +219,7 @@ function createFakeAppleStore(liveDocumentsByPath: Map<string, AppleDocument>): 
 
       throw new Error(`Unexpected GET ${path}`);
     },
-    async findBuild() {
-      return null;
-    },
-    async getPhasedRelease() {
-      return null;
-    },
-    async createPhasedRelease() {
-      throw new Error('subscriptions must not create a phased release.');
-    },
-    async updatePhasedRelease() {
-      throw new Error('subscriptions must not change a phased release.');
-    },
-    async getStoreStatus(appId, version) {
-      return {
-        appId,
-        version,
-        appStoreState: null,
-        releaseType: null,
-        buildNumber: null,
-        buildProcessingState: null,
-        reviewState: null,
-        phasedReleaseState: null,
-      };
-    },
-    async ensureVersion() {
-      throw new Error('subscriptions must not create a version.');
-    },
-    async submitForReview() {
-      throw new Error('subscriptions must not submit for review.');
-    },
-    async findOrCreateBundleId() {
-      throw new Error('subscriptions must not touch bundle ids.');
-    },
-    async createCertificate() {
-      throw new Error('subscriptions must not create certificates.');
-    },
-    async createProfile() {
-      throw new Error('subscriptions must not create profiles.');
-    },
-    async findEditableVersion() {
-      return null;
-    },
-  };
+  });
 
   return { client, sentRequests };
 }

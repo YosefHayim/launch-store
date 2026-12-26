@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 
+import { findApp } from '#src/apple/apps';
 import { getAppleReview, listAppleReviews, replyToAppleReview } from '#src/apple/customer-reviews';
 import { confirmChange } from '#src/confirm-change';
 import { getPlayReview, listPlayReviews, replyToPlayReview } from '#src/google-play/reviews';
@@ -193,7 +194,7 @@ async function listReviews(
     case 'ios': {
       const iosApp = requireIosApp(settings);
       const client = await storeAccess.getAppleClient();
-      const appleApp = await client.findApp(iosApp.bundleId);
+      const appleApp = await findApp(client, iosApp.bundleId);
 
       return listAppleReviews(client, appleApp.id);
     }

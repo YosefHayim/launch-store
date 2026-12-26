@@ -2,6 +2,7 @@
 // app's own price, which launch keeps in line with ios.price in launch.config.ts.
 // Apple sells at fixed price tiers and sets equal prices in the other territories.
 
+import { findApp } from '#src/apple/apps';
 import {
   findIncludedCustomerPrice,
   findIncludedResource,
@@ -13,7 +14,7 @@ import {
   pickResources,
   pickSingleResource,
 } from '#src/apple/documents';
-import { isMissingResource, type AppleReleaseClient } from '#src/apple/client';
+import { isMissingResource, type AppleRequestClient } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   StoreAccess,
@@ -93,7 +94,7 @@ async function planAppleAppPrice(
   }
 
   const client = await storeAccess.getAppleClient();
-  const appleApp = await client.findApp(iosApp.bundleId);
+  const appleApp = await findApp(client, iosApp.bundleId);
   const livePrice = await getLiveAppPrice(client, appleApp.id, plannedPrice.territory);
   const isPriceChanged = livePrice == null || Number(livePrice) != Number(plannedPrice.amount);
   const changes: StoreChange[] = [];
@@ -151,7 +152,7 @@ function createPriceChange(livePrice: string | null, plannedPrice: ApplePrice): 
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apppriceschedules-_id_-manualprices
  */
 async function getLiveAppPrice(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
   territory: string,
 ): Promise<string | null> {
@@ -190,7 +191,7 @@ async function getLiveAppPrice(
 }
 
 async function getAppPriceSchedule(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<{ id: string } | null> {
   try {
@@ -212,7 +213,7 @@ async function getAppPriceSchedule(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-apppricepoints
  */
 export async function findAppPricePointId(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
   plannedPrice: ApplePrice,
 ): Promise<string> {
@@ -246,7 +247,7 @@ export async function findAppPricePointId(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v3-apppricepoints-_id_-equalizations
  */
 export async function listEqualizedAppPrices(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   pricePointId: string,
 ): Promise<EqualizedApplePrice[]> {
   const equalizedPrices: EqualizedApplePrice[] = [];
@@ -285,7 +286,7 @@ export async function listEqualizedAppPrices(
 }
 
 interface SetAppPriceOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   appId: string;
   territory: string;
   pricePointId: string;

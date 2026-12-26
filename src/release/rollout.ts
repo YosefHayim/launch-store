@@ -1,11 +1,15 @@
 // Rollout control: hold, resume, complete, or schedule the current release on one store.
 
+import { findApp } from '#src/apple/apps';
+import { findEditableVersion } from '#src/apple/app-versions';
 import {
-  createAppleClient,
+  getPhasedRelease,
+  updatePhasedRelease,
+  createPhasedRelease,
   type ApplePhasedRelease,
-  type AppleReleaseClient,
   type PhasedReleaseChange,
-} from '#src/apple/client';
+} from '#src/apple/phased-release';
+import { createAppleClient, type AppleRequestClient } from '#src/apple/client';
 import { pickAttribute } from '#src/apple/documents';
 import type { AppleCredentials } from '#src/apple/token';
 import { createPlayClient, type PlayEditClient, type PlayRelease } from '#src/google-play/client';
@@ -33,7 +37,7 @@ export interface RolloutChange {
 
 export interface RolloutDependencies {
   appleCredentials?: AppleCredentials;
-  appleClient?: AppleReleaseClient;
+  appleClient?: AppleRequestClient;
   loadServiceAccountKey?: (packageName: string) => Promise<string>;
   createPlayEditClient?: (serviceAccountKey: string) => PlayEditClient;
   versionCode?: string;
@@ -67,8 +71,8 @@ async function changeIosRollout(
 ): Promise<RolloutChange> {
   const client =
     dependencies.appleClient ?? (await createAppleClient(dependencies.appleCredentials));
-  const storeApp = await client.findApp(app.bundleId);
-  const version = await client.findEditableVersion(storeApp.id, app.version);
+  const storeApp = await findApp(client, app.bundleId);
+  const version = await findEditableVersion(client, storeApp.id, app.version);
   const hasNoConfiguredVersion =
     version == null || pickAttribute(version, 'versionString') != app.version;
 
@@ -76,7 +80,7 @@ async function changeIosRollout(
     throw new Error(`No App Store Connect version ${app.version} for ${app.bundleId}.`);
   }
 
-  const phasedRelease = await client.getPhasedRelease(version.id);
+  const phasedRelease = await getPhasedRelease(client, version.id);
 
   if (action == 'schedule') {
     return scheduleIosPhasedRelease(client, version.id, phasedRelease);
@@ -99,7 +103,7 @@ async function changeIosRollout(
     });
   }
 
-  const updatedRelease = await client.updatePhasedRelease(phasedRelease.id, targetStatus);
+  const updatedRelease = await updatePhasedRelease(client, phasedRelease.id, targetStatus);
 
   return createRolloutChange({
     platform: 'ios',
@@ -110,7 +114,7 @@ async function changeIosRollout(
 }
 
 async function scheduleIosPhasedRelease(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   versionId: string,
   phasedRelease: ApplePhasedRelease | null,
 ): Promise<RolloutChange> {
@@ -123,7 +127,7 @@ async function scheduleIosPhasedRelease(
     });
   }
 
-  const created = await client.createPhasedRelease(versionId);
+  const created = await createPhasedRelease(client, versionId);
 
   return createRolloutChange({
     platform: 'ios',

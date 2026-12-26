@@ -3,6 +3,7 @@
 
 import { parseArgs } from 'node:util';
 
+import { findApp } from '#src/apple/apps';
 import {
   getBetaCrashLog,
   listBetaFeedback,
@@ -119,7 +120,7 @@ export async function runTestFlightCommand(
 
   switch (testflightTask.action) {
     case 'status': {
-      const appleApp = await client.findApp(iosApp.bundleId);
+      const appleApp = await findApp(client, iosApp.bundleId);
       const build = await requireUploadedBuild({ client, appId: appleApp.id, iosApp, settings });
       const testflightStatus = await getTestFlightStatus(client, build.id);
 
@@ -135,7 +136,7 @@ export async function runTestFlightCommand(
       return;
     }
     case 'submit': {
-      const appleApp = await client.findApp(iosApp.bundleId);
+      const appleApp = await findApp(client, iosApp.bundleId);
       const build = await requireUploadedBuild({ client, appId: appleApp.id, iosApp, settings });
 
       await confirmChange(
@@ -162,7 +163,7 @@ export async function runTestFlightCommand(
       return;
     }
     case 'feedback': {
-      const appleApp = await client.findApp(iosApp.bundleId);
+      const appleApp = await findApp(client, iosApp.bundleId);
       const betaFeedback = await listBetaFeedback(client, appleApp.id);
 
       if (isAgentReportRequested) {

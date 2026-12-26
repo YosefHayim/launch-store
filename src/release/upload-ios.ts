@@ -1,3 +1,4 @@
+import { findApp } from '#src/apple/apps';
 import { createAppleClient } from '#src/apple/client';
 import { ensureSigning, hasStoredIdentity } from '#src/apple/signing';
 import type { SigningAssets } from '#src/apple/signing';
@@ -37,7 +38,7 @@ export async function uploadIos({
 }: UploadIosOptions): Promise<UploadedIosBuild> {
   const client =
     dependencies.appleClient ?? (await createAppleClient(dependencies.appleCredentials));
-  const appleApp = await client.findApp(app.bundleId);
+  const appleApp = await findApp(client, app.bundleId);
   const secrets = dependencies.secrets ?? macosKeychainRunner;
   const signingToReuse = await pickSigningToReuse(signingHistory, secrets);
   const signing = await ensureSigning({

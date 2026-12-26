@@ -5,10 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
+import { createDemoAppStore } from '#src/apple/apple-api.fake';
 import { appleScreenshotsSurface } from '#src/apple/app-screenshots/surface';
 import { parseAppleScreenshots } from '#src/apple/app-screenshots/settings';
 import type { AppleDocument } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { getShortFileHash } from '#src/store-sync/store-images';
@@ -20,7 +21,7 @@ interface SentRequest {
 }
 
 interface FakeAppleStore {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   sentRequests: SentRequest[];
 }
 
@@ -191,48 +192,15 @@ function createFakeAppleStore(firstHash: string): FakeAppleStore {
     throw new Error(`App Store Connect GET ${path} failed (404).`);
   }
 
-  const client: AppleReleaseClient = {
-    async findApp() {
-      return { id: 'app-1', attributes: {} };
-    },
-    request,
-    async findBuild() {
-      return null;
-    },
-    async getPhasedRelease() {
-      return null;
-    },
-    async createPhasedRelease() {
-      throw new Error('screenshots must not create a phased release.');
-    },
-    async updatePhasedRelease() {
-      throw new Error('screenshots must not change a phased release.');
-    },
-    async getStoreStatus() {
-      throw new Error('screenshots must not read the store status.');
-    },
-    async ensureVersion() {
-      throw new Error('screenshots must edit the version that already exists.');
-    },
-    async submitForReview() {
-      throw new Error('screenshots must not submit for review.');
-    },
-    async findOrCreateBundleId() {
-      throw new Error('screenshots must not touch bundle ids.');
-    },
-    async createCertificate() {
-      throw new Error('screenshots must not create certificates.');
-    },
-    async createProfile() {
-      throw new Error('screenshots must not create profiles.');
-    },
-    async findEditableVersion() {
-      return {
+  const client = createDemoAppStore({
+    versions: [
+      {
         id: 'version-1',
         attributes: { versionString: '1.0.0', appStoreState: 'PREPARE_FOR_SUBMISSION' },
-      };
-    },
-  };
+      },
+    ],
+    request,
+  });
 
   return { client, sentRequests };
 }

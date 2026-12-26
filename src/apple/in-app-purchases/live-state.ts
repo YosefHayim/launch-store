@@ -1,4 +1,4 @@
-import { APPLE_API_V2, isMissingResource, type AppleReleaseClient } from '#src/apple/client';
+import { APPLE_API_V2, isMissingResource, type AppleRequestClient } from '#src/apple/client';
 import {
   findIncludedCustomerPrice,
   listDocumentResources,
@@ -37,7 +37,7 @@ interface LiveProductSummary {
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-inapppurchasesv2 */
 export async function listLiveProducts(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
   productIds: string[],
 ): Promise<Map<string, LiveProductSummary>> {
@@ -66,7 +66,7 @@ export async function listLiveProducts(
 }
 
 interface GetLiveInAppPurchaseOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   liveSummary: LiveProductSummary | undefined;
   productId: string;
   plannedProduct: AppleInAppPurchase;
@@ -103,7 +103,7 @@ export async function getLiveInAppPurchase({
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v2-inapppurchases-_id_-inapppurchaselocalizations */
 async function listLiveLocalizations(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   inAppPurchaseId: string,
 ): Promise<Map<string, LiveLocalization>> {
   const localizationsDocument = await client.request(
@@ -133,7 +133,7 @@ async function listLiveLocalizations(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-inapppurchasepriceschedules-_id_-manualprices
  */
 async function getLivePrice(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   inAppPurchaseId: string,
   territory: string,
 ): Promise<string | null> {
@@ -172,7 +172,7 @@ async function getLivePrice(
 }
 
 async function getPriceSchedule(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   inAppPurchaseId: string,
 ): Promise<{ id: string } | null> {
   try {

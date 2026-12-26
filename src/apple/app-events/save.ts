@@ -1,5 +1,5 @@
 import { pickAttribute, pickCreatedResource, type AppleResource } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import {
   type AppleAppEvent,
   type AppEventLocalization,
@@ -22,7 +22,7 @@ export interface AppEventWrite {
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appevents-_id_
  */
 export async function saveAppEvent(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
   eventWrite: AppEventWrite,
 ): Promise<void> {
@@ -88,7 +88,7 @@ function createEventAttributes(plannedEvent: AppleAppEvent): Record<string, unkn
 }
 
 interface SaveEventLocalizationOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   eventId: string;
   locale: string;
   plannedLocalization: AppEventLocalization;

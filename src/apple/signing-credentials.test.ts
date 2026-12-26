@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
-import { AppleClient } from '#src/apple/client';
+import { AppleClient, type AppleRequestClient } from '#src/apple/client';
 import {
+  createCertificate,
+  createProfile,
   deleteProvisioningProfile,
   disableDevice,
+  findOrCreateBundleId,
   listDevices,
   listProvisioningProfiles,
   listSigningCertificates,
@@ -233,5 +236,47 @@ describe('signing credentials', function describeSigningCredentials() {
         },
       },
     ]);
+  });
+
+  it('registers the bundle ID when the developer account does not have it', async function registersBundleId() {
+    const sentDocuments: unknown[] = [];
+    const accountWithoutBundleId: AppleRequestClient = {
+      async request(method, _path, document) {
+        if (method == 'GET') {
+          return { data: [] };
+        }
+
+        sentDocuments.push(document);
+
+        return { data: { type: 'bundleIds', id: 'bundle-new', attributes: {} } };
+      },
+    };
+    const bundleIdId = await findOrCreateBundleId(accountWithoutBundleId, 'com.demo.app', 'Demo');
+
+    assert.equal(bundleIdId, 'bundle-new');
+    assert.deepEqual(sentDocuments, [
+      {
+        data: {
+          type: 'bundleIds',
+          attributes: { name: 'Demo', identifier: 'com.demo.app', platform: 'IOS' },
+        },
+      },
+    ]);
+  });
+
+  it('stops when Apple returns a certificate or profile without its file', async function rejectsMissingFile() {
+    const accountWithoutFiles: AppleRequestClient = {
+      async request() {
+        return { data: { id: 'created-1', attributes: {} } };
+      },
+    };
+    const profileRequest = { name: 'Demo', bundleIdId: 'bundle-1', certificateId: 'cert-1' };
+
+    await assert.rejects(createCertificate(accountWithoutFiles, 'csr'), {
+      message: 'App Store Connect created a certificate without certificateContent.',
+    });
+    await assert.rejects(createProfile(accountWithoutFiles, profileRequest), {
+      message: 'App Store Connect created a profile without profileContent.',
+    });
   });
 });

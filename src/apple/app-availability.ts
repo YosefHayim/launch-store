@@ -2,7 +2,8 @@
 // The list is the full set: the app goes on sale in each listed territory, off sale in
 // every other one, and stays off sale in territories Apple adds later.
 
-import { APPLE_API_V2, isMissingResource, type AppleReleaseClient } from '#src/apple/client';
+import { findApp } from '#src/apple/apps';
+import { APPLE_API_V2, isMissingResource, type AppleRequestClient } from '#src/apple/client';
 import {
   listDocumentResources,
   pickNextPageUrl,
@@ -66,7 +67,7 @@ async function planAppleCountries(
   }
 
   const client = await storeAccess.getAppleClient();
-  const appleApp = await client.findApp(iosApp.bundleId);
+  const appleApp = await findApp(client, iosApp.bundleId);
   const plannedTerritories = new Set(plannedCountries);
   const appAvailabilityId = await findAppAvailabilityId(client, appleApp.id);
 
@@ -114,7 +115,7 @@ async function planAppleCountries(
 
 /** An app that has never been on sale has no availability yet, so the first one is created whole. */
 async function planFirstAppAvailability(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
   plannedTerritories: Set<string>,
 ): Promise<SurfacePlan> {
@@ -167,7 +168,7 @@ function requireKnownTerritories(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-appavailabilityv2
  */
 async function findAppAvailabilityId(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<string | null> {
   try {
@@ -190,7 +191,7 @@ async function findAppAvailabilityId(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v2-appavailabilities-_id_-territoryavailabilities */
 async function listTerritoryAvailabilities(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appAvailabilityId: string,
 ): Promise<TerritoryAvailability[]> {
   const territoryAvailabilities: TerritoryAvailability[] = [];
@@ -222,7 +223,7 @@ async function listTerritoryAvailabilities(
 }
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-territories */
-async function listTerritories(client: AppleReleaseClient): Promise<string[]> {
+async function listTerritories(client: AppleRequestClient): Promise<string[]> {
   const territories: string[] = [];
   let pageUrl: string | null = `/territories?fields[territories]=currency&limit=${LIST_PAGE_SIZE}`;
 
@@ -242,7 +243,7 @@ async function listTerritories(client: AppleReleaseClient): Promise<string[]> {
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-territoryavailabilities-_id_ */
 async function setTerritoryOnSale(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   territoryAvailabilityId: string,
   isOnSale: boolean,
 ): Promise<void> {
@@ -256,7 +257,7 @@ async function setTerritoryOnSale(
 }
 
 interface CreateAppAvailabilityOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   appId: string;
   territories: readonly string[];
   plannedTerritories: Set<string>;

@@ -5,7 +5,7 @@ import {
   type AppleResource,
 } from '#src/apple/documents';
 import { pickFields, pickString } from '#src/unknown-fields';
-import type { TestFlightClient } from '#src/apple/testflight';
+import type { AppleRequestClient } from '#src/apple/client';
 
 /** Newest tester feedback launch shows from each feedback list. */
 const BETA_FEEDBACK_PAGE_SIZE = 50;
@@ -27,7 +27,7 @@ interface BetaFeedbackTester {
 
 /** Screenshot and crash feedback from testers, newest first. */
 export async function listBetaFeedback(
-  client: TestFlightClient,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<BetaFeedback[]> {
   const [screenshotFeedback, crashFeedback] = await Promise.all([
@@ -53,7 +53,7 @@ export async function listBetaFeedback(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-betafeedbackcrashsubmissions-_id_-crashlog */
 export async function getBetaCrashLog(
-  client: TestFlightClient,
+  client: AppleRequestClient,
   feedbackId: string,
 ): Promise<string> {
   const crashLogDocument = await client.request(
@@ -71,7 +71,7 @@ export async function getBetaCrashLog(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-betafeedbackscreenshotsubmissions */
 async function listScreenshotFeedback(
-  client: TestFlightClient,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<BetaFeedback[]> {
   const feedbackDocument = await client.request(
@@ -92,7 +92,10 @@ async function listScreenshotFeedback(
 }
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-betafeedbackcrashsubmissions */
-async function listCrashFeedback(client: TestFlightClient, appId: string): Promise<BetaFeedback[]> {
+async function listCrashFeedback(
+  client: AppleRequestClient,
+  appId: string,
+): Promise<BetaFeedback[]> {
   const feedbackDocument = await client.request(
     'GET',
     `/apps/${appId}/betaFeedbackCrashSubmissions?fields[betaFeedbackCrashSubmissions]=createdDate,comment,email,deviceModel,osVersion&sort=-createdDate&limit=${BETA_FEEDBACK_PAGE_SIZE}`,

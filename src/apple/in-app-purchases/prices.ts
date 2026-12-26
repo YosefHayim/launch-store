@@ -1,4 +1,4 @@
-import { APPLE_API_V2, type AppleReleaseClient } from '#src/apple/client';
+import { APPLE_API_V2, type AppleRequestClient } from '#src/apple/client';
 import { pickAttribute, pickResources } from '#src/apple/documents';
 import type { ApplePrice } from '#src/apple/prices';
 import type { InAppPurchaseUpsert } from '#src/apple/in-app-purchases/changes';
@@ -9,7 +9,7 @@ const PRICE_POINTS_PAGE_SIZE = 8000;
 
 /** The price tier to set, or null when the price did not change. */
 export async function findChangedPricePointId(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   inAppPurchaseId: string,
   productUpsert: InAppPurchaseUpsert,
 ): Promise<string | null> {
@@ -31,7 +31,7 @@ export async function findChangedPricePointId(
 }
 
 interface FindPricePointIdOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   inAppPurchaseId: string;
   productId: string;
   plannedPrice: ApplePrice;

@@ -5,6 +5,7 @@
 // and it never edits an introductory offer, because Apple does not allow that. Offer
 // codes are read here with their subscription and synced by offer-codes.ts.
 
+import { findApp } from '#src/apple/apps';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess, StoreSurface, SurfacePlan } from '#src/store-sync/store-surface';
 import { listLiveGroupIds, getLiveGroup } from '#src/apple/subscriptions/live-state';
@@ -34,7 +35,7 @@ async function planAppleSubscriptions(
   }
 
   const client = await storeAccess.getAppleClient();
-  const appleApp = await client.findApp(iosApp.bundleId);
+  const appleApp = await findApp(client, iosApp.bundleId);
   const liveGroupIdsByName = await listLiveGroupIds(client, appleApp.id);
   const groupUpserts = await Promise.all(
     Object.entries(plannedGroups).map(async function findGroupUpsert([groupName, plannedGroup]) {

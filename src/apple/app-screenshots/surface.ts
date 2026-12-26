@@ -3,6 +3,8 @@
 // image goes to the app's asset library once, named by its sha256 hash, and is then
 // placed on the version localization.
 
+import { findApp } from '#src/apple/apps';
+import { findEditableVersion } from '#src/apple/app-versions';
 import { listVersionLocalizations } from '#src/apple/store-listing/live-state';
 import { getAppInfoSnapshot, getVersionIdToEdit } from '#src/apple/submission-details/live-state';
 import { listVersionChanges, listVersionEditBlockers } from '#src/apple/submission-details/changes';
@@ -47,10 +49,10 @@ async function planAppleScreenshots(
   }
 
   const client = await storeAccess.getAppleClient();
-  const appleApp = await client.findApp(iosApp.bundleId);
+  const appleApp = await findApp(client, iosApp.bundleId);
   const [appInfo, editableVersion, plannedGroups] = await Promise.all([
     getAppInfoSnapshot(client, appleApp.id),
-    client.findEditableVersion(appleApp.id, iosApp.version),
+    findEditableVersion(client, appleApp.id, iosApp.version),
     listPlannedScreenshotGroups(settings.projectPath, screenshots),
   ]);
   let editableVersionId: string | null = null;

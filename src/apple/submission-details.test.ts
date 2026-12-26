@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { createDemoAppStore } from '#src/apple/apple-api.fake';
 import type { AppleDocument, AppleResource } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { parseSubmissionDetails } from '#src/apple/submission-details/settings';
@@ -15,15 +16,14 @@ interface SentRequest {
 }
 
 interface AppleStoreSetup {
-  editableVersion: AppleResource | null;
+  versions: AppleResource[];
   appInfosDocument: AppleDocument;
   reviewDetailDocument: AppleDocument | null;
 }
 
 interface FakeAppleStore {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   sentRequests: SentRequest[];
-  createdVersions: string[];
 }
 
 const settings: LaunchSettings = {
@@ -86,17 +86,17 @@ const preparingVersion: AppleResource = {
 
 function createFakeAppleStore(storeSetup: AppleStoreSetup): FakeAppleStore {
   const sentRequests: SentRequest[] = [];
-  const createdVersions: string[] = [];
-  let editableVersion = storeSetup.editableVersion;
-  const client: AppleReleaseClient = {
-    async findApp() {
-      return { id: 'app-1', attributes: {} };
-    },
+  const client = createDemoAppStore({
+    versions: storeSetup.versions,
     async request(method: string, path: string, document?: unknown): Promise<AppleDocument> {
       const isRead = method == 'GET';
 
       if (!isRead) {
         sentRequests.push({ method, path, document });
+
+        if (path == '/appStoreVersions') {
+          return { data: { type: 'appStoreVersions', id: 'version-new', attributes: {} } };
+        }
 
         return { data: { type: 'stored', id: 'stored-1', attributes: {} } };
       }
@@ -116,59 +116,14 @@ function createFakeAppleStore(storeSetup: AppleStoreSetup): FakeAppleStore {
 
       throw new Error(`App Store Connect GET ${path} failed (404).`);
     },
-    async findBuild() {
-      return null;
-    },
-    async getPhasedRelease() {
-      return null;
-    },
-    async createPhasedRelease() {
-      throw new Error('submission details must not create a phased release.');
-    },
-    async updatePhasedRelease() {
-      throw new Error('submission details must not change a phased release.');
-    },
-    async getStoreStatus(appId, version) {
-      return {
-        appId,
-        version,
-        appStoreState: null,
-        releaseType: null,
-        buildNumber: null,
-        buildProcessingState: null,
-        reviewState: null,
-        phasedReleaseState: null,
-      };
-    },
-    async ensureVersion(_appId, versionString) {
-      createdVersions.push(versionString);
-      editableVersion = { id: 'version-new', attributes: { versionString } };
+  });
 
-      return 'version-new';
-    },
-    async submitForReview() {
-      throw new Error('submission details must not submit for review.');
-    },
-    async findOrCreateBundleId() {
-      throw new Error('submission details must not touch bundle ids.');
-    },
-    async createCertificate() {
-      throw new Error('submission details must not create certificates.');
-    },
-    async createProfile() {
-      throw new Error('submission details must not create profiles.');
-    },
-    async findEditableVersion() {
-      return editableVersion;
-    },
-  };
-
-  return { client, sentRequests, createdVersions };
+  return { client, sentRequests };
 }
 
 test('submission details plan lists only the fields that differ and hides the demo password', async function planSubmissionDetailChanges(): Promise<void> {
   const appleStore = createFakeAppleStore({
-    editableVersion: preparingVersion,
+    versions: [preparingVersion],
     appInfosDocument: editableAppInfosDocument,
     reviewDetailDocument: null,
   });
@@ -216,7 +171,7 @@ test('submission details plan lists only the fields that differ and hides the de
 
 test('submission details apply patches the age rating and categories and creates the review detail', async function applySubmissionDetailChanges(): Promise<void> {
   const appleStore = createFakeAppleStore({
-    editableVersion: preparingVersion,
+    versions: [preparingVersion],
     appInfosDocument: editableAppInfosDocument,
     reviewDetailDocument: null,
   });
@@ -256,12 +211,11 @@ test('submission details apply patches the age rating and categories and creates
       relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: 'version-1' } } },
     },
   });
-  assert.equal(appleStore.createdVersions.length, 0);
 });
 
 test('submission details apply patches an existing review detail', async function patchExistingReviewDetail(): Promise<void> {
   const appleStore = createFakeAppleStore({
-    editableVersion: preparingVersion,
+    versions: [preparingVersion],
     appInfosDocument: editableAppInfosDocument,
     reviewDetailDocument: {
       data: { type: 'appStoreReviewDetails', id: 'review-1', attributes: { notes: 'Old notes.' } },
@@ -278,23 +232,21 @@ test('submission details apply patches an existing review detail', async functio
   assert.ok(surfacePlan != null);
   await surfacePlan.applyChanges();
 
-  const reviewDetailRoutes = appleStore.sentRequests.filter(
-    function isReviewDetailRequest(sentRequest) {
-      return sentRequest.path.includes('appStoreReviewDetails');
-    },
-  );
-
   assert.deepEqual(
-    reviewDetailRoutes.map(function pickRoute(sentRequest) {
+    appleStore.sentRequests.map(function pickRoute(sentRequest) {
       return `${sentRequest.method} ${sentRequest.path}`;
     }),
-    ['PATCH /appStoreReviewDetails/review-1'],
+    [
+      'PATCH /ageRatingDeclarations/age-1',
+      'PATCH /appInfos/info-1',
+      'PATCH /appStoreReviewDetails/review-1',
+    ],
   );
 });
 
 test('submission details create the version first when none is open', async function createMissingVersion(): Promise<void> {
   const appleStore = createFakeAppleStore({
-    editableVersion: null,
+    versions: [],
     appInfosDocument: editableAppInfosDocument,
     reviewDetailDocument: null,
   });
@@ -315,7 +267,33 @@ test('submission details create the version first when none is open', async func
 
   await surfacePlan.applyChanges();
 
-  assert.deepEqual(appleStore.createdVersions, ['1.0.0']);
+  assert.deepEqual(
+    appleStore.sentRequests.map(function pickRoute(sentRequest) {
+      return `${sentRequest.method} ${sentRequest.path}`;
+    }),
+    [
+      'POST /appStoreVersions',
+      'PATCH /appStoreVersions/version-new',
+      'PATCH /ageRatingDeclarations/age-1',
+      'PATCH /appInfos/info-1',
+      'POST /appStoreReviewDetails',
+    ],
+  );
+  assert.deepEqual(appleStore.sentRequests[0], {
+    method: 'POST',
+    path: '/appStoreVersions',
+    document: {
+      data: {
+        type: 'appStoreVersions',
+        attributes: {
+          platform: 'IOS',
+          versionString: '1.0.0',
+          releaseType: 'AFTER_APPROVAL',
+        },
+        relationships: { app: { data: { type: 'apps', id: 'app-1' } } },
+      },
+    },
+  });
 
   const reviewDetailRequest = appleStore.sentRequests.at(-1);
 
@@ -324,10 +302,12 @@ test('submission details create the version first when none is open', async func
 
 test('submission details block changes while another version is open', async function blockOtherVersion(): Promise<void> {
   const appleStore = createFakeAppleStore({
-    editableVersion: {
-      id: 'version-2',
-      attributes: { versionString: '2.0.0', appStoreState: 'PREPARE_FOR_SUBMISSION' },
-    },
+    versions: [
+      {
+        id: 'version-2',
+        attributes: { versionString: '2.0.0', appStoreState: 'PREPARE_FOR_SUBMISSION' },
+      },
+    ],
     appInfosDocument: editableAppInfosDocument,
     reviewDetailDocument: null,
   });
@@ -350,7 +330,7 @@ test('submission details block changes while another version is open', async fun
 
 test('submission details plan is null when the settings declare none', async function skipUndeclaredSurface(): Promise<void> {
   const appleStore = createFakeAppleStore({
-    editableVersion: preparingVersion,
+    versions: [preparingVersion],
     appInfosDocument: editableAppInfosDocument,
     reviewDetailDocument: null,
   });
@@ -365,7 +345,7 @@ test('submission details plan is null when the settings declare none', async fun
 
 test('submission details fail when the required demo password is missing', async function rejectMissingDemoPassword(): Promise<void> {
   const appleStore = createFakeAppleStore({
-    editableVersion: preparingVersion,
+    versions: [preparingVersion],
     appInfosDocument: editableAppInfosDocument,
     reviewDetailDocument: null,
   });

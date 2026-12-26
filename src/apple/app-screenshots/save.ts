@@ -2,7 +2,7 @@ import { stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 
 import { pickCreatedResource, type AppleResource } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import { pickUploadOperations, putUploadParts } from '#src/apple/upload';
 import {
   type AssetLibraryUpload,
@@ -15,7 +15,7 @@ import {
 } from '#src/apple/app-screenshots/live-state';
 
 interface GetLocalizationIdToEditOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   editableLocalizations: Map<string, AppleResource>;
   locale: string;
   versionId: string;
@@ -160,7 +160,7 @@ async function uploadLibraryImage(
 }
 
 interface ReplacePlacementsOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   localizationId: string;
   placementGroup: string;
   placementSwap: { placedScreenshots: readonly PlacedScreenshot[]; imageIds: readonly string[] };

@@ -1,4 +1,4 @@
-import { isMissingResource, type AppleReleaseClient } from '#src/apple/client';
+import { isMissingResource, type AppleRequestClient } from '#src/apple/client';
 import {
   pickAttribute,
   pickResources,
@@ -17,7 +17,7 @@ export interface LiveAppClipExperience {
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-appclips
  */
 export async function findAppClip(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<AppleResource> {
   const appClipsDocument = await client.request(
@@ -41,7 +41,7 @@ export async function findAppClip(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversions-_id_-appclipdefaultexperience
  */
 export async function getLiveAppClipExperience(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   versionId: string,
 ): Promise<LiveAppClipExperience> {
   const experience = await findVersionExperience(client, versionId);
@@ -57,7 +57,7 @@ export async function getLiveAppClipExperience(
 
 /** The version's default App Clip experience, or null when Apple has none for it. */
 async function findVersionExperience(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   versionId: string,
 ): Promise<AppleResource | null> {
   try {
@@ -81,7 +81,7 @@ async function findVersionExperience(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appclipdefaultexperiences-_id_-appclipdefaultexperiencelocalizations
  */
 async function listExperienceLocalizations(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   experienceId: string,
 ): Promise<Map<string, AppleResource>> {
   const localizationsDocument = await client.request(

@@ -1,6 +1,24 @@
 export { AppleClient, createAppleClient } from '#src/apple/client';
 export { signAppleToken } from '#src/apple/token';
-export type { AppleLiveStatus, ApplePhasedRelease, AppleReportsClient } from '#src/apple/client';
+export type { AppleReportsClient, AppleRequestClient } from '#src/apple/client';
+export { findApp } from '#src/apple/apps';
+export { ensureVersion, findEditableVersion } from '#src/apple/app-versions';
+export { findBuild } from '#src/apple/builds';
+export {
+  createPhasedRelease,
+  getPhasedRelease,
+  updatePhasedRelease,
+} from '#src/apple/phased-release';
+export type { AppleDocument, AppleResource } from '#src/apple/documents';
+export type { ApplePhasedRelease, PhasedReleaseChange } from '#src/apple/phased-release';
+export { submitForReview } from '#src/apple/review-submission';
+export {
+  createCertificate,
+  createProfile,
+  findOrCreateBundleId,
+} from '#src/apple/signing-credentials';
+export { getStoreStatus } from '#src/apple/store-status';
+export type { AppleLiveStatus } from '#src/apple/store-status';
 export { runDoctor } from '#src/preflight/doctor';
 export { ensureSigning } from '#src/apple/signing';
 export { uploadIpa, waitForBuild } from '#src/apple/upload';

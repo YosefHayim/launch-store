@@ -4,14 +4,14 @@ import {
   pickResources,
   type AppleResource,
 } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 
 /**
  * Every in-app event of the app, keyed by reference name.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-appevents
  */
 export async function listAppEvents(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<Map<string, AppleResource>> {
   const liveEvents = new Map<string, AppleResource>();
@@ -41,7 +41,7 @@ export async function listAppEvents(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appevents-_id_-localizations
  */
 export async function listEventLocalizations(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   eventId: string,
 ): Promise<Map<string, AppleResource>> {
   const localizationsDocument = await client.request(

@@ -6,6 +6,7 @@
 // and stops while Apple is reviewing one. launch never deletes or archives anything, and images,
 // groups, sets, challenges, recurrence, and the review submission stay in App Store Connect.
 
+import { findApp } from '#src/apple/apps';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   StoreAccess,
@@ -76,7 +77,7 @@ async function planAppleGameCenter(
   }
 
   const client = await storeAccess.getAppleClient();
-  const app = await client.findApp(iosApp.bundleId);
+  const app = await findApp(client, iosApp.bundleId);
   const liveDetail = await findGameCenterDetail(client, app.id);
   const changes: StoreChange[] = [];
   const resourceWrites: GameCenterResourceWrite[] = [];

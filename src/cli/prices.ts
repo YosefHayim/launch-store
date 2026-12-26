@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 
+import { findApp } from '#src/apple/apps';
 import { findAppPricePointId, listEqualizedAppPrices } from '#src/apple/prices';
 import {
   createMoney,
@@ -122,7 +123,7 @@ async function listAppleRegionPrices(
 ): Promise<RegionPrice[]> {
   const iosApp = requireIosApp(settings);
   const client = await storeAccess.getAppleClient();
-  const appleApp = await client.findApp(iosApp.bundleId);
+  const appleApp = await findApp(client, iosApp.bundleId);
   const pricePointId = await findAppPricePointId(client, appleApp.id, {
     territory: basePrice.priceCode,
     amount: basePrice.amount,

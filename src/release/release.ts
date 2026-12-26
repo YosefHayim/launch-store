@@ -1,7 +1,9 @@
 // launch release: publish an iOS version that App Review approved and that waits for
 // the developer (releaseType 'manual'). Google Play has no API for this step.
 
-import { createAppleClient, type AppleReleaseClient } from '#src/apple/client';
+import { findApp } from '#src/apple/apps';
+import { findEditableVersion } from '#src/apple/app-versions';
+import { createAppleClient, type AppleRequestClient } from '#src/apple/client';
 import { pickAttribute } from '#src/apple/documents';
 import type { AppleCredentials } from '#src/apple/token';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
@@ -17,7 +19,7 @@ export interface AppRelease {
 
 export interface ReleaseDependencies {
   appleCredentials?: AppleCredentials;
-  appleClient?: AppleReleaseClient;
+  appleClient?: AppleRequestClient;
 }
 
 interface ReleaseAppOptions {
@@ -51,8 +53,8 @@ async function releaseIos(
 ): Promise<AppRelease> {
   const client =
     dependencies.appleClient ?? (await createAppleClient(dependencies.appleCredentials));
-  const appleApp = await client.findApp(app.bundleId);
-  const editableVersion = await client.findEditableVersion(appleApp.id, app.version);
+  const appleApp = await findApp(client, app.bundleId);
+  const editableVersion = await findEditableVersion(client, appleApp.id, app.version);
 
   if (editableVersion == null) {
     throw new Error(

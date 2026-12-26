@@ -7,7 +7,7 @@ import { setTimeout } from 'node:timers/promises';
 import {
   createAppleClient,
   type AppleClient,
-  type AppleReleaseClient,
+  type AppleRequestClient,
   type AppleReportsClient,
 } from '#src/apple/client';
 import type { AppleCredentials } from '#src/apple/token';
@@ -61,7 +61,7 @@ export interface SurfacePlan {
 
 /** Store clients and secrets, created only when a surface needs them. */
 export interface StoreAccess {
-  getAppleClient(): Promise<AppleReleaseClient>;
+  getAppleClient(): Promise<AppleRequestClient>;
   getAppleReportsClient(): Promise<AppleReportsClient>;
   loadDemoAccountPassword(bundleId: string): Promise<string | null>;
   getPlayStoreListingClient(packageName: string): Promise<PlayStoreListingClient>;

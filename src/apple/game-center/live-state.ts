@@ -1,4 +1,4 @@
-import { APPLE_API_V2, isMissingResource, type AppleReleaseClient } from '#src/apple/client';
+import { APPLE_API_V2, isMissingResource, type AppleRequestClient } from '#src/apple/client';
 import {
   pickAttribute,
   pickNextPageUrl,
@@ -39,7 +39,7 @@ export interface LiveGameCenterResource {
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-gamecenterdetail
  */
 export async function findGameCenterDetail(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<AppleResource | null> {
   try {
@@ -61,7 +61,7 @@ export async function findGameCenterDetail(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-gamecenterdetails-_id_-gamecenterleaderboardsv2
  */
 export async function listLiveResources(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   detailId: string,
   kind: GameCenterKind,
 ): Promise<LiveResourcesByKey> {
@@ -88,7 +88,7 @@ export async function listLiveResources(
 }
 
 export async function getLiveGameCenterResource(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   kind: GameCenterKind,
   resource: AppleResource,
 ): Promise<LiveGameCenterResource> {
@@ -119,7 +119,7 @@ function pickVersionNumber(liveVersion: AppleResource): number {
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v2-gamecenterleaderboards-_id_-versions
  */
 export async function findLatestVersion(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   kind: GameCenterKind,
   resourceId: string,
 ): Promise<AppleResource | null> {
@@ -147,7 +147,7 @@ export async function findLatestVersion(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v2-gamecenterleaderboardversions-_id_-localizations
  */
 export async function listVersionLocalizations(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   kind: GameCenterKind,
   versionId: string,
 ): Promise<LiveResourcesByKey> {

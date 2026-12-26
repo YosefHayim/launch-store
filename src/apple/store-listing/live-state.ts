@@ -1,12 +1,12 @@
 import { pickAttribute, pickResources, type AppleResource } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 
 /** Both list endpoints allow at most 200 localizations per page. */
 const LOCALIZATION_PAGE_SIZE = 200;
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appinfos-_id_-appinfolocalizations */
 export function listAppInfoLocalizations(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appInfoId: string,
 ): Promise<Map<string, AppleResource>> {
   return listLocalizationsByLocale(
@@ -17,7 +17,7 @@ export function listAppInfoLocalizations(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversions-_id_-appstoreversionlocalizations */
 export async function listVersionLocalizations(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   versionId: string | null,
 ): Promise<Map<string, AppleResource>> {
   // ensureVersion creates the version during apply; until then it has no localizations.
@@ -32,7 +32,7 @@ export async function listVersionLocalizations(
 }
 
 async function listLocalizationsByLocale(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   path: string,
 ): Promise<Map<string, AppleResource>> {
   const localizationsDocument = await client.request('GET', path);

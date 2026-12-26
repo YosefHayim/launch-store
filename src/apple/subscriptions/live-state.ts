@@ -5,7 +5,7 @@ import {
   pickListedAttribute,
   pickResources,
 } from '#src/apple/documents';
-import type { AppleReleaseClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import { pickFields } from '#src/unknown-fields';
 import type { AppleSubscription, IntroductoryOffer } from '#src/apple/subscriptions/settings';
 
@@ -49,7 +49,7 @@ export interface LiveGroup {
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-subscriptiongroups */
 export async function listLiveGroupIds(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   appId: string,
 ): Promise<Map<string, string>> {
   const groupsDocument = await client.request(
@@ -74,7 +74,7 @@ export async function listLiveGroupIds(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-subscriptiongroups-_id_-subscriptions
  */
 export async function getLiveGroup(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   groupId: string | undefined,
 ): Promise<LiveGroup | null> {
   if (groupId == null) {
@@ -110,7 +110,7 @@ export async function getLiveGroup(
 
 /** Group and subscription localizations share one shape; description is null for a group. */
 async function listLiveLocalizations(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   localizationsPath: string,
 ): Promise<Map<string, LiveLocalization>> {
   const localizationsDocument = await client.request('GET', localizationsPath);
@@ -132,7 +132,7 @@ async function listLiveLocalizations(
 }
 
 export async function getLiveSubscription(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   summary: LiveSubscriptionSummary | undefined,
   plannedSubscription: AppleSubscription,
 ): Promise<LiveSubscription | null> {
@@ -163,7 +163,7 @@ export async function getLiveSubscription(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-subscriptions-_id_-prices
  */
 async function getLivePrice(
-  client: AppleReleaseClient,
+  client: AppleRequestClient,
   subscriptionId: string,
   territory: string,
 ): Promise<string | null> {
@@ -213,7 +213,7 @@ async function getLivePrice(
 }
 
 interface GetLiveOfferOptions {
-  client: AppleReleaseClient;
+  client: AppleRequestClient;
   subscriptionId: string;
   territory: string;
   plannedOffer: IntroductoryOffer | null;
