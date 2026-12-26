@@ -5,7 +5,6 @@ import { loadLaunchSettings } from '#src/settings/launch-settings';
 import { getLiveStatus, type LiveStatus } from '#src/release/live-status';
 import {
   changeRollout,
-  type RolloutChange,
   type RolloutChangeAction,
   type RolloutDependencies,
 } from '#src/release/rollout';
@@ -32,12 +31,7 @@ export interface RolloutCommandRequest {
   settings?: LaunchSettings;
   settingsPath?: string | undefined;
   statusReader?: (settings: LaunchSettings) => Promise<LiveStatus>;
-  changer?: (
-    settings: LaunchSettings,
-    action: RolloutChangeAction,
-    platform: Platform,
-    dependencies?: RolloutDependencies,
-  ) => Promise<RolloutChange>;
+  changer?: typeof changeRollout;
 }
 
 export function parseRolloutArguments(commandArguments: string[]) {
@@ -129,7 +123,12 @@ export async function runRolloutCommand(rolloutCommand: RolloutCommandRequest): 
   }
 
   const changer = rolloutCommand.changer ?? changeRollout;
-  const change = await changer(settings, rolloutAction, platform, rolloutDependencies);
+  const change = await changer({
+    settings,
+    action: rolloutAction,
+    platform,
+    dependencies: rolloutDependencies,
+  });
 
   if (isAgentReportRequested) {
     printAgentReport(out, 'rollout', { action: rolloutAction, result: change });

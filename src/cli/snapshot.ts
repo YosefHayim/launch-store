@@ -183,7 +183,7 @@ export async function runSnapshotCommand(snapshotCommand: SnapshotCommandRequest
   }
 
   // A restore is a sync too, so it saves the state it replaces.
-  const undoSnapshot = await saveStoreSnapshot(settings, approvedPlans, snapshotStores);
+  const undoSnapshot = await saveStoreSnapshot({ settings, approvedPlans, snapshotStores });
 
   await applyLaunchPlan(approvedPlans);
 

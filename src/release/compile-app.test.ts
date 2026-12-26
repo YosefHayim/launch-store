@@ -75,7 +75,12 @@ test('compileIos archives with the build number, exports, and returns the IPA', 
   const projectPath = await createIosProject('launch-ios-');
   const commands: string[][] = [];
   const runner = createXcodeRunner(commands, { CFBundleVersion: '7' });
-  const ipaPath = await compileIos(createIosApp(projectPath), 7, signing, runner);
+  const ipaPath = await compileIos({
+    app: createIosApp(projectPath),
+    buildNumber: 7,
+    signing,
+    runner,
+  });
   const archiveCommand = commands.find(function isArchive(command) {
     return command.includes('archive');
   });
@@ -103,7 +108,7 @@ test('compileIos writes the numbers into an Info.plist that does not refer to bu
 
   await mkdir(join(projectPath, 'ios', 'Demo'), { recursive: true });
   await writeFile(plistPath, '<plist/>');
-  await compileIos(createIosApp(projectPath), 7, signing, runner);
+  await compileIos({ app: createIosApp(projectPath), buildNumber: 7, signing, runner });
 
   const filteringPlistReplacements = commands.filter(function isPlistReplacement(command) {
     return command[1] == '-replace';
@@ -119,9 +124,12 @@ test('compileIos fails before export when the archive has another build number',
   const commands: string[][] = [];
   const runner = createXcodeRunner(commands, { CFBundleVersion: '1' });
 
-  await assert.rejects(compileIos(createIosApp(projectPath), 7, signing, runner), {
-    message: /archive has build number 1, not 7/,
-  });
+  await assert.rejects(
+    compileIos({ app: createIosApp(projectPath), buildNumber: 7, signing, runner }),
+    {
+      message: /archive has build number 1, not 7/,
+    },
+  );
 
   const hasExported = commands.some(function isExport(command) {
     return command.includes('-exportArchive');
@@ -188,7 +196,11 @@ test('compileAndroid stamps a Groovy build.gradle before the build', async funct
     GROOVY_DEFAULT_CONFIG,
   );
 
-  await compileAndroid(createAndroidApp(projectPath), 42, gradleRunner);
+  await compileAndroid({
+    app: createAndroidApp(projectPath),
+    versionCode: 42,
+    runner: gradleRunner,
+  });
 
   const stampedScript = await readFile(join(projectPath, 'android', 'app', 'build.gradle'), 'utf8');
 
@@ -202,7 +214,11 @@ test('compileAndroid stamps a Kotlin build.gradle.kts', async function stampKotl
     'android {\n  defaultConfig {\n    versionCode = 3\n    versionName = "0.9"\n  }\n}\n';
   const projectPath = await createAndroidProject('launch-kts-', 'build.gradle.kts', kotlinScript);
 
-  await compileAndroid(createAndroidApp(projectPath), 42, gradleRunner);
+  await compileAndroid({
+    app: createAndroidApp(projectPath),
+    versionCode: 42,
+    runner: gradleRunner,
+  });
 
   const stampedScript = await readFile(
     join(projectPath, 'android', 'app', 'build.gradle.kts'),
@@ -230,9 +246,12 @@ test('compileAndroid fails before Gradle when build.gradle has no version lines'
     },
   };
 
-  await assert.rejects(compileAndroid(createAndroidApp(projectPath), 42, runner), {
-    message: /needs written versionCode and versionName lines/,
-  });
+  await assert.rejects(
+    compileAndroid({ app: createAndroidApp(projectPath), versionCode: 42, runner }),
+    {
+      message: /needs written versionCode and versionName lines/,
+    },
+  );
   assert.equal(hasRunGradle, false);
 });
 
@@ -253,7 +272,11 @@ test('compileAndroid runs Gradle and returns the AAB', async function buildAndro
       return { stdout: '', stderr: '' };
     },
   };
-  const aabPath = await compileAndroid(createAndroidApp(projectPath), 1, runner);
+  const aabPath = await compileAndroid({
+    app: createAndroidApp(projectPath),
+    versionCode: 1,
+    runner,
+  });
 
   assert.ok(aabPath.endsWith('app-release.aab'));
 });
@@ -328,11 +351,16 @@ test('compileAndroid signs with the upload keystore and keeps its passwords off 
     },
   };
 
-  await compileAndroid(createAndroidApp(projectPath), 1, runner, {
-    keystore: Buffer.from('keystore-file').toString('base64'),
-    storePassword: 'store-password',
-    keyAlias: 'upload',
-    keyPassword: 'key-password',
+  await compileAndroid({
+    app: createAndroidApp(projectPath),
+    versionCode: 1,
+    runner,
+    uploadKeystore: {
+      keystore: Buffer.from('keystore-file').toString('base64'),
+      storePassword: 'store-password',
+      keyAlias: 'upload',
+      keyPassword: 'key-password',
+    },
   });
 
   const gradleCall = gradleCalls[0];

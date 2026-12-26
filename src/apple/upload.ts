@@ -128,14 +128,22 @@ export async function uploadIpa(
   });
 }
 
+interface WaitForBuildOptions {
+  client: AppleUploadClient;
+  appId: string;
+  version: string;
+  buildNumber: number;
+  dependencies?: IpaUploadDependencies | undefined;
+}
+
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds */
-export async function waitForBuild(
-  client: AppleUploadClient,
-  appId: string,
-  version: string,
-  buildNumber: number,
-  dependencies: IpaUploadDependencies = {},
-): Promise<ProcessedBuild> {
+export async function waitForBuild({
+  client,
+  appId,
+  version,
+  buildNumber,
+  dependencies = {},
+}: WaitForBuildOptions): Promise<ProcessedBuild> {
   const attempts = dependencies.pollAttempts ?? BUILD_POLL_ATTEMPTS;
   const interval = dependencies.pollIntervalMilliseconds ?? BUILD_POLL_INTERVAL_MILLISECONDS;
   const sleep = dependencies.sleep ?? setTimeout;

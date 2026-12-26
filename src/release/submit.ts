@@ -38,12 +38,19 @@ export interface SubmitDependencies {
   playFromTrack?: string;
 }
 
-export async function submitApp(
-  settings: LaunchSettings,
-  platform: Platform,
-  approval: ChangeApproval,
-  dependencies: SubmitDependencies = {},
-): Promise<AppSubmission> {
+interface SubmitAppOptions {
+  settings: LaunchSettings;
+  platform: Platform;
+  approval: ChangeApproval;
+  dependencies?: SubmitDependencies | undefined;
+}
+
+export async function submitApp({
+  settings,
+  platform,
+  approval,
+  dependencies = {},
+}: SubmitAppOptions): Promise<AppSubmission> {
   switch (platform) {
     case 'ios':
       return submitIos(settings, approval, dependencies);

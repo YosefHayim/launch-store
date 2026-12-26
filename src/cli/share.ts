@@ -89,10 +89,10 @@ async function getAabToShare(
 
   // Internal app sharing accepts a version code Play already has, so the settings number is enough.
   // @see https://support.google.com/googleplay/android-developer/answer/9844679
-  return compileAndroid(
-    androidApp,
-    androidApp.versionCode,
-    childProcessRunner,
-    foundKeystore?.uploadKeystore ?? null,
-  );
+  return compileAndroid({
+    app: androidApp,
+    versionCode: androidApp.versionCode,
+    runner: childProcessRunner,
+    uploadKeystore: foundKeystore?.uploadKeystore ?? null,
+  });
 }

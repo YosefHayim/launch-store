@@ -61,13 +61,20 @@ export interface SnapshotStores {
   surfaces: readonly StoreSurface[];
 }
 
+interface SaveStoreSnapshotOptions {
+  settings: LaunchSettings;
+  approvedPlans: readonly SurfacePlan[];
+  snapshotStores: SnapshotStores;
+  createdAt?: Date | undefined;
+}
+
 /** Reads the live store state of every surface about to change and saves it to a file. */
-export async function saveStoreSnapshot(
-  settings: LaunchSettings,
-  approvedPlans: readonly SurfacePlan[],
-  snapshotStores: SnapshotStores,
-  createdAt: Date = new Date(),
-): Promise<StoreSnapshotSummary> {
+export async function saveStoreSnapshot({
+  settings,
+  approvedPlans,
+  snapshotStores,
+  createdAt = new Date(),
+}: SaveStoreSnapshotOptions): Promise<StoreSnapshotSummary> {
   const changingSurfaces = snapshotStores.surfaces.filter(function isAboutToChange(surface) {
     return approvedPlans.some(function isSameSurface(surfacePlan) {
       return surfacePlan.store == surface.store && surfacePlan.surface == surface.name;

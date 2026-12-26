@@ -71,16 +71,23 @@ export interface AppStoreProfile {
   teamId: string;
 }
 
+interface EnsureSigningOptions {
+  client: SigningClient;
+  signingTarget: SigningTarget;
+  dependencies: SigningDependencies;
+  existing?: SigningAssets | undefined;
+}
+
 /**
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-certificates
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-profiles
  */
-export async function ensureSigning(
-  client: SigningClient,
-  signingTarget: SigningTarget,
-  dependencies: SigningDependencies,
-  existing?: SigningAssets,
-): Promise<SigningAssets> {
+export async function ensureSigning({
+  client,
+  signingTarget,
+  dependencies,
+  existing,
+}: EnsureSigningOptions): Promise<SigningAssets> {
   if (existing != null) {
     return existing;
   }

@@ -135,8 +135,14 @@ test('waitForBuild polls until the build is valid', async function wait(): Promi
       return { id: 'build-2', attributes: { processingState: 'VALID' } };
     },
   };
-  const build = await waitForBuild(client, 'app-1', '1.0.0', 1, {
-    sleep: async function noSleep(): Promise<void> {},
+  const build = await waitForBuild({
+    client,
+    appId: 'app-1',
+    version: '1.0.0',
+    buildNumber: 1,
+    dependencies: {
+      sleep: async function noSleep(): Promise<void> {},
+    },
   });
 
   assert.equal(build.id, 'build-2');

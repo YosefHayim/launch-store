@@ -84,13 +84,20 @@ export async function getPlayReview(
   return createStoreReview(reviewLookup.data);
 }
 
+interface ReplyToPlayReviewOptions {
+  client: PlayReviewsClient;
+  packageName: string;
+  reviewId: string;
+  replyComment: string;
+}
+
 /** Sets the reply, or replaces the earlier one. */
-export async function replyToPlayReview(
-  client: PlayReviewsClient,
-  packageName: string,
-  reviewId: string,
-  replyComment: string,
-): Promise<ReviewReply> {
+export async function replyToPlayReview({
+  client,
+  packageName,
+  reviewId,
+  replyComment,
+}: ReplyToPlayReviewOptions): Promise<ReviewReply> {
   if (replyComment.length > PLAY_REPLY_LIMIT) {
     throw new Error(`A Play reply can have at most ${PLAY_REPLY_LIMIT} characters.`);
   }

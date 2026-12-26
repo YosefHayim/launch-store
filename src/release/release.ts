@@ -20,12 +20,19 @@ export interface ReleaseDependencies {
   appleClient?: AppleReleaseClient;
 }
 
-export async function releaseApp(
-  settings: LaunchSettings,
-  platform: Platform,
-  approval: ChangeApproval,
-  dependencies: ReleaseDependencies = {},
-): Promise<AppRelease> {
+interface ReleaseAppOptions {
+  settings: LaunchSettings;
+  platform: Platform;
+  approval: ChangeApproval;
+  dependencies?: ReleaseDependencies | undefined;
+}
+
+export async function releaseApp({
+  settings,
+  platform,
+  approval,
+  dependencies = {},
+}: ReleaseAppOptions): Promise<AppRelease> {
   switch (platform) {
     case 'ios':
       return releaseIos(requireIosApp(settings), approval, dependencies);

@@ -33,12 +33,12 @@ export async function uploadAndroid({
     app.packageName,
     dependencies.secrets ?? macosKeychainRunner,
   );
-  const aabPath = await compileAndroid(
+  const aabPath = await compileAndroid({
     app,
-    nextVersionCode,
+    versionCode: nextVersionCode,
     runner,
-    foundKeystore?.uploadKeystore ?? null,
-  );
+    uploadKeystore: foundKeystore?.uploadKeystore ?? null,
+  });
   const mappingPath = await findAndroidMappingFile(app);
   const versionCode = await releaseToPlay(play, {
     app,

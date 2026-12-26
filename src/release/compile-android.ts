@@ -10,6 +10,13 @@ import type { CommandRunner } from '#src/command-runner';
 import type { UploadKeystore } from '#src/saved-upload-keystore';
 import { isPresent } from '#src/release/file-presence';
 
+interface CompileAndroidOptions {
+  app: AndroidAppSettings;
+  versionCode: number;
+  runner: CommandRunner;
+  uploadKeystore?: UploadKeystore | null | undefined;
+}
+
 /**
  * Stamps versionCode and versionName into the app's Gradle file, then runs Gradle's release
  * bundle. With an upload keystore, Gradle signs with it through the injected signing
@@ -17,12 +24,12 @@ import { isPresent } from '#src/release/file-presence';
  * @see https://developer.android.com/studio/publish/versioning
  * @see https://docs.fastlane.tools/actions/gradle/
  */
-export async function compileAndroid(
-  app: AndroidAppSettings,
-  versionCode: number,
-  runner: CommandRunner,
-  uploadKeystore: UploadKeystore | null = null,
-): Promise<string> {
+export async function compileAndroid({
+  app,
+  versionCode,
+  runner,
+  uploadKeystore = null,
+}: CompileAndroidOptions): Promise<string> {
   const androidDirectory = join(app.projectPath, 'android');
 
   await stampGradleVersion(join(androidDirectory, 'app'), app.version, versionCode);

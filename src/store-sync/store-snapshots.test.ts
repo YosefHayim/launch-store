@@ -47,7 +47,12 @@ describe('store snapshots', function describeStoreSnapshots() {
     const settings = createListingSettings(projectPath, 'New Name');
     const surfacePlans = await planLaunch(settings, snapshotStores);
 
-    const snapshot = await saveStoreSnapshot(settings, surfacePlans, snapshotStores, SNAPSHOT_TIME);
+    const snapshot = await saveStoreSnapshot({
+      settings,
+      approvedPlans: surfacePlans,
+      snapshotStores,
+      createdAt: SNAPSHOT_TIME,
+    });
     const snapshotFile = await readFile(
       join(projectPath, '.launch', 'snapshots', `${SNAPSHOT_ID}.json`),
       'utf8',
@@ -72,7 +77,12 @@ describe('store snapshots', function describeStoreSnapshots() {
       surfaces: [uncapturedSurface],
     });
 
-    const snapshot = await saveStoreSnapshot(settings, surfacePlans, snapshotStores, SNAPSHOT_TIME);
+    const snapshot = await saveStoreSnapshot({
+      settings,
+      approvedPlans: surfacePlans,
+      snapshotStores,
+      createdAt: SNAPSHOT_TIME,
+    });
 
     assert.deepEqual(snapshot.capturedSurfaces, []);
     assert.equal(fakeListingStore.captureLiveSettings.mock.callCount(), 0);
@@ -82,11 +92,21 @@ describe('store snapshots', function describeStoreSnapshots() {
     const settings = createListingSettings(projectPath, 'New Name');
     const surfacePlans = await planLaunch(settings, snapshotStores);
 
-    await saveStoreSnapshot(settings, surfacePlans, snapshotStores, SNAPSHOT_TIME);
+    await saveStoreSnapshot({
+      settings,
+      approvedPlans: surfacePlans,
+      snapshotStores,
+      createdAt: SNAPSHOT_TIME,
+    });
 
     await assert.rejects(
       function saveSameMillisecond() {
-        return saveStoreSnapshot(settings, surfacePlans, snapshotStores, SNAPSHOT_TIME);
+        return saveStoreSnapshot({
+          settings,
+          approvedPlans: surfacePlans,
+          snapshotStores,
+          createdAt: SNAPSHOT_TIME,
+        });
       },
       { code: 'EEXIST' },
     );
@@ -101,8 +121,18 @@ describe('store snapshots', function describeStoreSnapshots() {
     const surfacePlans = await planLaunch(settings, snapshotStores);
     const laterTime = new Date('2026-12-08T09:00:00.000Z');
 
-    await saveStoreSnapshot(settings, surfacePlans, snapshotStores, laterTime);
-    await saveStoreSnapshot(settings, surfacePlans, snapshotStores, SNAPSHOT_TIME);
+    await saveStoreSnapshot({
+      settings,
+      approvedPlans: surfacePlans,
+      snapshotStores,
+      createdAt: laterTime,
+    });
+    await saveStoreSnapshot({
+      settings,
+      approvedPlans: surfacePlans,
+      snapshotStores,
+      createdAt: SNAPSHOT_TIME,
+    });
 
     const snapshots = await listStoreSnapshots(projectPath);
     const snapshotIds = snapshots.map(function pickSnapshotId(snapshot) {
@@ -116,7 +146,12 @@ describe('store snapshots', function describeStoreSnapshots() {
     const settings = createListingSettings(projectPath, 'New Name');
     const surfacePlans = await planLaunch(settings, snapshotStores);
 
-    await saveStoreSnapshot(settings, surfacePlans, snapshotStores, SNAPSHOT_TIME);
+    await saveStoreSnapshot({
+      settings,
+      approvedPlans: surfacePlans,
+      snapshotStores,
+      createdAt: SNAPSHOT_TIME,
+    });
     await writeFile(join(projectPath, '.launch', 'snapshots', 'my-notes.json'), '{}');
 
     const snapshots = await listStoreSnapshots(projectPath);
@@ -140,7 +175,12 @@ describe('store snapshots', function describeStoreSnapshots() {
     const settings = createListingSettings(projectPath, 'New Name');
     const surfacePlans = await planLaunch(settings, snapshotStores);
 
-    await saveStoreSnapshot(settings, surfacePlans, snapshotStores, SNAPSHOT_TIME);
+    await saveStoreSnapshot({
+      settings,
+      approvedPlans: surfacePlans,
+      snapshotStores,
+      createdAt: SNAPSHOT_TIME,
+    });
     await surfacePlans[0]?.applyChanges();
     fakeListingStore.liveNames['he'] = 'דמו';
 

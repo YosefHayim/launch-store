@@ -58,11 +58,11 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
     },
   };
   const homeDirectory = await mkdtemp(join(tmpdir(), 'launch-home-'));
-  const assets = await ensureSigning(
+  const assets = await ensureSigning({
     client,
-    { appName: 'Demo', bundleId: 'com.demo.app' },
-    { runner, secrets: memoryKeychain.keychainRunner, homeDirectory },
-  );
+    signingTarget: { appName: 'Demo', bundleId: 'com.demo.app' },
+    dependencies: { runner, secrets: memoryKeychain.keychainRunner, homeDirectory },
+  });
 
   assert.equal(assets.bundleIdId, 'bundle-1');
   assert.equal(assets.teamId, 'TEAM1');

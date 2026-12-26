@@ -122,7 +122,7 @@ export async function runSyncCommand(syncCommand: SyncCommandRequest): Promise<v
   }
 
   // The snapshot is saved after approval, so a cancelled sync leaves none behind.
-  const snapshot = await saveStoreSnapshot(settings, approvedPlans, snapshotStores);
+  const snapshot = await saveStoreSnapshot({ settings, approvedPlans, snapshotStores });
 
   await applyLaunchPlan(approvedPlans);
 

@@ -87,12 +87,12 @@ function createAppleClientFake(
 
 test('submit ios attaches the processed build and submits it for review', async function submitIos(): Promise<void> {
   const appleCalls: string[] = [];
-  const appSubmission = await submitApp(
-    iosSettings,
-    'ios',
-    { yes: true },
-    { appleClient: createAppleClientFake(true, appleCalls) },
-  );
+  const appSubmission = await submitApp({
+    settings: iosSettings,
+    platform: 'ios',
+    approval: { yes: true },
+    dependencies: { appleClient: createAppleClientFake(true, appleCalls) },
+  });
 
   assert.deepEqual(appleCalls, [
     'findBuild',
@@ -111,12 +111,12 @@ test('submit ios stops when App Store Connect has no processed build', async fun
 
   await assert.rejects(
     function submitWithoutBuild() {
-      return submitApp(
-        iosSettings,
-        'ios',
-        { yes: true },
-        { appleClient: createAppleClientFake(false, appleCalls) },
-      );
+      return submitApp({
+        settings: iosSettings,
+        platform: 'ios',
+        approval: { yes: true },
+        dependencies: { appleClient: createAppleClientFake(false, appleCalls) },
+      });
     },
     {
       message:
@@ -132,12 +132,12 @@ test('submit ios in local mode asks for the exact settings build number', async 
 
   await assert.rejects(
     function submitWithoutExactBuild() {
-      return submitApp(
-        localSettings,
-        'ios',
-        { yes: true },
-        { appleClient: createAppleClientFake(false, appleCalls) },
-      );
+      return submitApp({
+        settings: localSettings,
+        platform: 'ios',
+        approval: { yes: true },
+        dependencies: { appleClient: createAppleClientFake(false, appleCalls) },
+      });
     },
     {
       message:
@@ -151,10 +151,10 @@ test('submit ios makes no store change when the confirmation is declined', async
 
   await assert.rejects(
     function declinedSubmission() {
-      return submitApp(
-        iosSettings,
-        'ios',
-        {
+      return submitApp({
+        settings: iosSettings,
+        platform: 'ios',
+        approval: {
           yes: false,
           confirmation: {
             async confirm() {
@@ -162,8 +162,8 @@ test('submit ios makes no store change when the confirmation is declined', async
             },
           },
         },
-        { appleClient: createAppleClientFake(true, appleCalls) },
-      );
+        dependencies: { appleClient: createAppleClientFake(true, appleCalls) },
+      });
     },
     { message: 'Cancelled.' },
   );
@@ -181,7 +181,12 @@ test('submit ios leaves an approved version for launch release', async function 
       };
     },
   };
-  const appSubmission = await submitApp(iosSettings, 'ios', { yes: true }, { appleClient });
+  const appSubmission = await submitApp({
+    settings: iosSettings,
+    platform: 'ios',
+    approval: { yes: true },
+    dependencies: { appleClient },
+  });
 
   assert.deepEqual(appleCalls, []);
   assert.deepEqual(appSubmission, {
@@ -208,16 +213,16 @@ function createAndroidSettings(track: string): LaunchSettings {
 }
 
 test('submit android on the internal track changes nothing', async function internalTrack(): Promise<void> {
-  const appSubmission = await submitApp(
-    createAndroidSettings('internal'),
-    'android',
-    { yes: true },
-    {
+  const appSubmission = await submitApp({
+    settings: createAndroidSettings('internal'),
+    platform: 'android',
+    approval: { yes: true },
+    dependencies: {
       async loadServiceAccountKey() {
         throw new Error('The internal track must not load Play credentials.');
       },
     },
-  );
+  });
 
   assert.deepEqual(appSubmission, {
     platform: 'android',
@@ -265,11 +270,11 @@ test('submit android promotes the chosen version code to the configured track', 
       async commit() {},
     },
   };
-  const appSubmission = await submitApp(
-    createAndroidSettings('production'),
-    'android',
-    { yes: true },
-    {
+  const appSubmission = await submitApp({
+    settings: createAndroidSettings('production'),
+    platform: 'android',
+    approval: { yes: true },
+    dependencies: {
       playVersionCode: '9',
       async loadServiceAccountKey() {
         return 'service-account-key';
@@ -278,7 +283,7 @@ test('submit android promotes the chosen version code to the configured track', 
         return playClient;
       },
     },
-  );
+  });
 
   assert.deepEqual(updatedTracks, ['production']);
   assert.deepEqual(updatedReleases, [
@@ -328,11 +333,11 @@ test('submit android promotes from the track given with --from-track', async fun
       async commit() {},
     },
   };
-  const appSubmission = await submitApp(
-    createAndroidSettings('production'),
-    'android',
-    { yes: true },
-    {
+  const appSubmission = await submitApp({
+    settings: createAndroidSettings('production'),
+    platform: 'android',
+    approval: { yes: true },
+    dependencies: {
       playFromTrack: 'beta',
       async loadServiceAccountKey() {
         return 'service-account-key';
@@ -341,7 +346,7 @@ test('submit android promotes from the track given with --from-track', async fun
         return playClient;
       },
     },
-  );
+  });
 
   // The first read finds the newest version code, the second promotes it.
   assert.deepEqual(readTracks, ['beta', 'beta']);

@@ -50,11 +50,11 @@ export async function runCertificatesTask(
         `Create a new Apple distribution certificate and App Store profile for ${iosApp.bundleId}?`,
       );
 
-      const signing = await ensureSigning(
+      const signing = await ensureSigning({
         client,
-        { appName: iosApp.name, bundleId: iosApp.bundleId },
-        createSigningDependencies(credentialsCommand),
-      );
+        signingTarget: { appName: iosApp.name, bundleId: iosApp.bundleId },
+        dependencies: createSigningDependencies(credentialsCommand),
+      });
 
       await saveIosSigning(settings, signing);
 
