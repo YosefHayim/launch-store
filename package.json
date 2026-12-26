@@ -56,7 +56,7 @@
     "format": "biome format --write .",
     "test": "node --conditions=development --test --experimental-strip-types src/*.test.ts src/*/*.test.ts",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
-    "prepare": "git config core.hooksPath .githooks"
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "@clack/prompts": "^1.8.1",
