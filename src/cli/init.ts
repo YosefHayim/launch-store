@@ -6,6 +6,7 @@ import { constants } from 'node:fs';
 import { open, stat, writeFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import { buffer } from 'node:stream/consumers';
+import { parseArgs } from 'node:util';
 
 import {
   type AppleCredentials,
@@ -43,6 +44,7 @@ import type { CliUi, PromptOption } from '#src/cli/ui';
 export interface InitCommandRequest {
   ui: CliUi;
   cwd?: string;
+  settingsPath?: string | undefined;
   keychainRunner?: KeychainRunner;
   listAppleApps?: ListAppleApps;
 }
@@ -59,6 +61,7 @@ export type ListAppleApps = (credentials: AppleCredentials) => Promise<AppStoreA
 interface InitSession {
   ui: CliUi;
   cwd: string;
+  settingsFileName: string;
   keychainRunner: KeychainRunner;
   listAppleApps: ListAppleApps;
 }
@@ -96,13 +99,24 @@ const RELEASE_CHOICES: PromptOption[] = [
   { value: 'manual', label: 'No, release manually' },
 ];
 
+export function parseInitArguments(commandArguments: string[]) {
+  const { values: flags } = parseArgs({
+    args: commandArguments,
+    options: { config: { type: 'string' } },
+  });
+
+  return { settingsPath: flags.config };
+}
+
 export async function runInitCommand(request: InitCommandRequest): Promise<LaunchSettings> {
   const ui = request.ui;
   const cwd = request.cwd ?? process.cwd();
-  const settingsPath = resolve(cwd, 'launch.config.ts');
+  const settingsPath = resolve(cwd, request.settingsPath ?? 'launch.config.ts');
+  const settingsFileName = basename(settingsPath);
   const session: InitSession = {
     ui,
     cwd,
+    settingsFileName,
     keychainRunner: request.keychainRunner ?? macosKeychainRunner,
     listAppleApps: request.listAppleApps ?? listAppStoreConnectApps,
   };
@@ -129,7 +143,7 @@ export async function runInitCommand(request: InitCommandRequest): Promise<Launc
   const isSettingsFileChanged = settingsFileCode != savedFileCode;
 
   if (!isSettingsFileChanged) {
-    ui.outro('launch.config.ts is unchanged.');
+    ui.outro(`${settingsFileName} is unchanged.`);
 
     return settings;
   }
@@ -152,9 +166,11 @@ async function loadSavedSettings(ui: CliUi, settingsPath: string): Promise<Launc
   try {
     return await loadLaunchSettings(settingsPath);
   } catch (error) {
-    ui.warn(`Could not load launch.config.ts: ${pickErrorMessage(error)}`);
+    const settingsFileName = basename(settingsPath);
 
-    const isStartOverChosen = await ui.confirm('Start over and replace launch.config.ts?');
+    ui.warn(`Could not load ${settingsFileName}: ${pickErrorMessage(error)}`);
+
+    const isStartOverChosen = await ui.confirm(`Start over and replace ${settingsFileName}?`);
 
     if (!isStartOverChosen) {
       throw new Error('Cancelled.');
@@ -245,7 +261,7 @@ async function changeSavedSettings(
   savedSettings: LaunchSettings,
 ): Promise<LaunchSettings> {
   const ui = session.ui;
-  const pickedParts = await askSettingsParts(ui, savedSettings);
+  const pickedParts = await askSettingsParts(session, savedSettings);
   const isNothingPicked = pickedParts.length == 0;
 
   if (isNothingPicked) {
@@ -302,7 +318,10 @@ async function changeSavedSettings(
   return settings;
 }
 
-async function askSettingsParts(ui: CliUi, savedSettings: LaunchSettings): Promise<SettingsPart[]> {
+async function askSettingsParts(
+  session: InitSession,
+  savedSettings: LaunchSettings,
+): Promise<SettingsPart[]> {
   const choices: PromptOption[] = [
     {
       value: 'project',
@@ -344,8 +363,8 @@ async function askSettingsParts(ui: CliUi, savedSettings: LaunchSettings): Promi
     choices.push({ value: 'addAndroid', label: 'Add the Android app' });
   }
 
-  const pickedPartNames = await ui.chooseMany(
-    'launch.config.ts exists. What do you want to change? (Space picks, Enter goes on)',
+  const pickedPartNames = await session.ui.chooseMany(
+    `${session.settingsFileName} exists. What do you want to change? (Space picks, Enter goes on)`,
     choices,
   );
 

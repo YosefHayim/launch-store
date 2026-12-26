@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -11,10 +11,11 @@ import {
   createPackageNameSuggestion,
   runInitCommand,
 } from '#src/cli/init';
+import { runCli } from '#src/cli/main';
 import type { CliUi, FindAnswerProblem } from '#src/cli/ui';
 import { getKeychainSecret, parseAppleCredentials, saveKeychainSecret } from '#src/keychain';
 import { createMemoryKeychain } from '#src/keychain.fake';
-import { loadLaunchSettings } from '#src/settings/launch-settings';
+import { createLaunchSettingsFileCode, loadLaunchSettings } from '#src/settings/launch-settings';
 
 describe('createAppIdSuggestion', function describeAppIdSuggestion() {
   it('reverses the domain and adds the app name', function suggestFromDomain() {
@@ -376,6 +377,72 @@ describe('runInitCommand', function describeInitCommand() {
     });
 
     assert.deepEqual(settings, firstSettings);
+  });
+
+  it('opens the settings file --config names', async function openNamedSettingsFile() {
+    const initProject = await createInitProject();
+    const settingsPath = join(initProject.projectFolder, 'other.config.ts');
+    const savedFileCode = createLaunchSettingsFileCode({
+      name: 'Demo',
+      projectPath: initProject.projectFolder,
+      ios: {
+        name: 'Demo',
+        bundleId: 'com.acme.demo',
+        version: '1.0.0',
+        buildNumber: 1,
+        scheme: 'Demo',
+        projectPath: initProject.projectFolder,
+      },
+    });
+    const scriptedUi = createScriptedUi({
+      'other.config.ts exists': ['project'],
+      'Project root': SUGGESTED_ANSWER,
+      'Project name': 'Renamed Demo',
+    });
+
+    await writeFile(settingsPath, savedFileCode);
+    await runCli(['init', '--config', settingsPath], { ui: scriptedUi.ui });
+
+    const settings = await readFile(settingsPath, 'utf8');
+
+    assert.ok(settings.includes('name: "Renamed Demo"'));
+  });
+
+  it('creates the named settings file and leaves launch.config.ts alone', async function createNamedSettingsFile() {
+    const initProject = await createInitProject();
+    const mainSettingsPath = join(initProject.projectFolder, 'launch.config.ts');
+    const mainFileCode = 'export default {};\n';
+
+    await writeFile(mainSettingsPath, mainFileCode);
+
+    const settings = await runInitCommand({
+      ui: createScriptedUi(createFirstRunAnswers(initProject)).ui,
+      cwd: initProject.projectFolder,
+      settingsPath: 'other.config.ts',
+      keychainRunner: createMemoryKeychain().keychainRunner,
+      listAppleApps: listDemoApps,
+    });
+    const savedSettings = await loadLaunchSettings(
+      join(initProject.projectFolder, 'other.config.ts'),
+    );
+
+    assert.deepEqual(savedSettings, settings);
+    assert.equal(await readFile(mainSettingsPath, 'utf8'), mainFileCode);
+  });
+
+  it('names the file it would replace when that file does not load', async function nameBrokenSettingsFile() {
+    const initProject = await createInitProject();
+    const brokenFileCode = 'export default {};\n';
+    const settingsPath = join(initProject.projectFolder, 'other.config.ts');
+    const scriptedUi = createScriptedUi({ 'Start over and replace other.config.ts?': false });
+
+    await writeFile(settingsPath, brokenFileCode);
+    await assert.rejects(
+      runInitCommand({ ui: scriptedUi.ui, settingsPath, listAppleApps: listDemoApps }),
+      { message: 'Cancelled.' },
+    );
+
+    assert.equal(await readFile(settingsPath, 'utf8'), brokenFileCode);
   });
 
   it('asks for the .p8 file again when the saved Apple key holds a path', async function replaceBrokenAppleKey() {
