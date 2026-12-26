@@ -1,9 +1,14 @@
 import { access } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 
-import { childProcessRunner } from '#src/command-runner';
+import { childProcessRunner, type CommandRunner } from '#src/command-runner';
 import { confirmChange } from '#src/confirm-change';
-import { createPlayAppSharingClient, uploadSharedBundle } from '#src/google-play/app-sharing';
+import {
+  createPlayAppSharingClient,
+  uploadSharedBundle,
+  type PlayAppSharingClient,
+} from '#src/google-play/app-sharing';
+import type { KeychainRunner } from '#src/keychain';
 import { loadGoogleCredentials } from '#src/store-credentials';
 import { loadUploadKeystore } from '#src/saved-upload-keystore';
 import { compileAndroid } from '#src/release/compile-android';
@@ -18,6 +23,14 @@ export interface ShareCommandRequest {
   aabPath?: string | undefined;
   yes: boolean;
   isAgentReportRequested?: boolean;
+  dependencies?: ShareDependencies;
+}
+
+interface ShareDependencies {
+  runner?: CommandRunner;
+  secrets?: KeychainRunner;
+  loadServiceAccountKey?: (packageName: string) => Promise<string>;
+  createAppSharingClient?: (serviceAccountKey: string) => PlayAppSharingClient;
 }
 
 export function parseShareArguments(commandArguments: string[]) {
@@ -50,7 +63,12 @@ export async function runShareCommand(shareCommand: ShareCommandRequest): Promis
     shareCommand.ui.intro('launch share');
   }
 
-  const aabPath = await getAabToShare(shareCommand.aabPath, androidApp);
+  const dependencies = { ...shareCommand.dependencies };
+  const aabPath = await getAabToShare({
+    requestedAabPath: shareCommand.aabPath,
+    androidApp,
+    dependencies,
+  });
 
   // Checked here so a missing --aab fails before the confirmation prompt.
   await access(aabPath);
@@ -59,8 +77,11 @@ export async function runShareCommand(shareCommand: ShareCommandRequest): Promis
     `Upload ${aabPath} to Play internal app sharing for ${androidApp.packageName}?`,
   );
 
-  const serviceAccountKey = await loadGoogleCredentials(androidApp.packageName);
-  const sharedBundle = await uploadSharedBundle(createPlayAppSharingClient(serviceAccountKey), {
+  const loadServiceAccountKey = dependencies.loadServiceAccountKey ?? loadGoogleCredentials;
+  const serviceAccountKey = await loadServiceAccountKey(androidApp.packageName);
+  const createAppSharingClient = dependencies.createAppSharingClient ?? createPlayAppSharingClient;
+  const appSharingClient = createAppSharingClient(serviceAccountKey);
+  const sharedBundle = await uploadSharedBundle(appSharingClient, {
     packageName: androidApp.packageName,
     aabPath,
   });
@@ -77,22 +98,29 @@ export async function runShareCommand(shareCommand: ShareCommandRequest): Promis
   );
 }
 
-async function getAabToShare(
-  requestedAabPath: string | undefined,
-  androidApp: AndroidAppSettings,
-): Promise<string> {
+interface AabToShareOptions {
+  requestedAabPath: string | undefined;
+  androidApp: AndroidAppSettings;
+  dependencies: ShareDependencies;
+}
+
+async function getAabToShare({
+  requestedAabPath,
+  androidApp,
+  dependencies,
+}: AabToShareOptions): Promise<string> {
   if (requestedAabPath != null) {
     return requestedAabPath;
   }
 
-  const foundKeystore = await loadUploadKeystore(androidApp.packageName);
+  const foundKeystore = await loadUploadKeystore(androidApp.packageName, dependencies.secrets);
 
   // Internal app sharing accepts a version code Play already has, so the settings number is enough.
   // @see https://support.google.com/googleplay/android-developer/answer/9844679
   return compileAndroid({
     app: androidApp,
     versionCode: androidApp.versionCode,
-    runner: childProcessRunner,
+    runner: dependencies.runner ?? childProcessRunner,
     uploadKeystore: foundKeystore?.uploadKeystore ?? null,
   });
 }

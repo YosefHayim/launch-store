@@ -16,6 +16,7 @@ export interface SubmitCommandRequest {
   fromTrack?: string | undefined;
   yes: boolean;
   isAgentReportRequested?: boolean;
+  dependencies?: SubmitDependencies;
 }
 
 export function parseSubmitArguments(commandArguments: string[]) {
@@ -46,7 +47,7 @@ export async function runSubmitCommand(submitCommand: SubmitCommandRequest): Pro
   const out = submitCommand.out ?? console.log;
   const platforms = pickPlatforms(settings, submitCommand.platform);
   const isAgentReportRequested = submitCommand.isAgentReportRequested == true;
-  const submitDependencies: SubmitDependencies = {};
+  const submitDependencies: SubmitDependencies = { ...submitCommand.dependencies };
   const versionCode = submitCommand.versionCode;
 
   if (versionCode != null) {

@@ -31,7 +31,7 @@ export interface RolloutCommandRequest {
   settings?: LaunchSettings;
   settingsPath?: string | undefined;
   statusReader?: (settings: LaunchSettings) => Promise<LiveStatus>;
-  changer?: typeof changeRollout;
+  dependencies?: RolloutDependencies;
 }
 
 export function parseRolloutArguments(commandArguments: string[]) {
@@ -115,15 +115,14 @@ export async function runRolloutCommand(rolloutCommand: RolloutCommandRequest): 
     `Change the ${platform} rollout (${rolloutAction})?`,
   );
 
-  const rolloutDependencies: RolloutDependencies = {};
+  const rolloutDependencies: RolloutDependencies = { ...rolloutCommand.dependencies };
   const versionCode = rolloutCommand.versionCode;
 
   if (versionCode != null) {
     rolloutDependencies.versionCode = versionCode;
   }
 
-  const changer = rolloutCommand.changer ?? changeRollout;
-  const change = await changer({
+  const change = await changeRollout({
     settings,
     action: rolloutAction,
     platform,
