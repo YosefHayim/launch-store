@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -231,6 +231,16 @@ async function createInitProject(): Promise<InitProject> {
   return { projectFolder, appleKeyPath, playKeyPath };
 }
 
+async function isPathPresent(filePath: string): Promise<boolean> {
+  try {
+    await stat(filePath);
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function listDemoApps(): Promise<AppStoreApp[]> {
   return [{ name: 'Demo', bundleId: 'com.acme.demo' }];
 }
@@ -427,6 +437,28 @@ describe('runInitCommand', function describeInitCommand() {
 
     assert.deepEqual(savedSettings, settings);
     assert.equal(await readFile(mainSettingsPath, 'utf8'), mainFileCode);
+  });
+
+  it('stops before the first question when the settings folder is missing', async function stopOnMissingFolder() {
+    const initProject = await createInitProject();
+    const settingsPath = join(initProject.projectFolder, 'missing', 'other.config.ts');
+    const scriptedUi = createScriptedUi({});
+    const memoryKeychain = createMemoryKeychain();
+
+    await assert.rejects(
+      runInitCommand({
+        ui: scriptedUi.ui,
+        cwd: initProject.projectFolder,
+        settingsPath,
+        keychainRunner: memoryKeychain.keychainRunner,
+        listAppleApps: listDemoApps,
+      }),
+      { message: /The folder for other\.config\.ts does not exist: .*missing$/ },
+    );
+
+    assert.deepEqual(scriptedUi.askedQuestions, []);
+    assert.equal(await getKeychainSecret(memoryKeychain.keychainRunner, 'apple'), null);
+    assert.equal(await isPathPresent(settingsPath), false);
   });
 
   it('names the file it would replace when that file does not load', async function nameBrokenSettingsFile() {

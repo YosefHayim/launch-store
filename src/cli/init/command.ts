@@ -3,7 +3,7 @@
 // user picks, with the saved answers filled in.
 
 import { stat, writeFile } from 'node:fs/promises';
-import { basename, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import type { AppleCredentials } from '#src/apple/token';
@@ -57,6 +57,8 @@ export async function runInitCommand(initCommand: InitCommandRequest): Promise<L
     keychainRunner: initCommand.keychainRunner ?? macosKeychainRunner,
     listAppleApps: initCommand.listAppleApps ?? listAppStoreConnectApps,
   };
+
+  await assertSettingsFolderPresent(settingsPath);
 
   ui.intro('launch init');
 
@@ -364,6 +366,26 @@ async function listAppStoreConnectApps(credentials: AppleCredentials): Promise<A
   }
 
   return appStoreApps;
+}
+
+/** Stops before any question when the folder for the settings file is missing or is a file. */
+async function assertSettingsFolderPresent(settingsPath: string): Promise<void> {
+  const settingsFolder = dirname(settingsPath);
+  let folderStats: Awaited<ReturnType<typeof stat>> | null = null;
+
+  try {
+    folderStats = await stat(settingsFolder);
+  } catch {
+    folderStats = null;
+  }
+
+  if (folderStats == null) {
+    throw new Error(`The folder for ${basename(settingsPath)} does not exist: ${settingsFolder}`);
+  }
+
+  if (!folderStats.isDirectory()) {
+    throw new Error(`The folder for ${basename(settingsPath)} is not a folder: ${settingsFolder}`);
+  }
 }
 
 async function isFilePresent(filePath: string): Promise<boolean> {
