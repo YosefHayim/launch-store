@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import type { AndroidAppSettings } from '#src/settings/android-app';
 import type { CommandRunner } from '#src/command-runner';
 import type { UploadKeystore } from '#src/saved-upload-keystore';
-import { isPresent } from '#src/release/native-project-files';
+import { isPresent } from '#src/release/file-presence';
 
 /**
  * Stamps versionCode and versionName into the app's Gradle file, then runs Gradle's release

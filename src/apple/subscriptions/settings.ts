@@ -1,4 +1,5 @@
 import { parseApplePrice, type ApplePrice } from '#src/apple/prices';
+import { fitsDigitShape } from '#src/character-checks';
 import {
   isPriceAmount,
   requireChoice,
@@ -361,8 +362,7 @@ function parseCustomOfferCodes(
       expires = requireString(customCodeFields, 'expires', `${customCodeLabel}.expires`);
     }
 
-    // A calendar date such as 2027-01-31.
-    const isCalendarDate = expires == null || /^\d{4}-\d{2}-\d{2}$/.test(expires);
+    const isCalendarDate = expires == null || fitsDigitShape(expires, '0000-00-00');
 
     if (!isCalendarDate) {
       throw new Error(`${customCodeLabel}.expires must be a date such as 2027-01-31.`);

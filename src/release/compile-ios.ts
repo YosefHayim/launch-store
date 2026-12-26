@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { IosAppSettings } from '#src/settings/ios-app';
 import type { CommandRunner } from '#src/command-runner';
 import type { SigningAssets } from '#src/apple/signing';
-import { isPresent } from '#src/release/native-project-files';
+import { isPresent } from '#src/release/file-presence';
 
 interface NativeProject {
   flag: '-workspace' | '-project';
