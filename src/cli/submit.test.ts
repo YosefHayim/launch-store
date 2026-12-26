@@ -7,8 +7,10 @@ import { createProjectFolder, saveSettingsFile } from '#src/cli/settings-folder.
 import { runSubmitCommand } from '#src/cli/submit';
 import { createQuietUi } from '#src/cli/ui.fake';
 import type { PlayEditClient } from '#src/google-play/client';
+import type { SubmitDependencies } from '#src/release/submit';
 
-test('--version-code and --from-track pick the Play release that launch submit promotes', async function promoteChosenRelease(testContext: TestContext) {
+/** An Android app whose beta track has version codes 7 and 9, and the promotions Play received. */
+async function createAndroidAppInBeta(testContext: TestContext) {
   const projectFolder = await createProjectFolder(testContext);
   const settingsPath = await saveSettingsFile(projectFolder, {
     name: 'Demo',
@@ -75,26 +77,52 @@ test('--version-code and --from-track pick the Play release that launch submit p
     },
   };
 
+  const dependencies: SubmitDependencies = {
+    async loadServiceAccountKey() {
+      return 'made-up-service-account';
+    },
+    createPlayEditClient() {
+      return playClient;
+    },
+  };
+
+  return { settingsPath, promotions, dependencies };
+}
+
+test('--version-code and --from-track pick the Play release that launch submit promotes', async function promoteChosenRelease(testContext: TestContext) {
+  const { settingsPath, promotions, dependencies } = await createAndroidAppInBeta(testContext);
+
   await runSubmitCommand({
     ui: createQuietUi(true),
     settingsPath,
     versionCode: '7',
     fromTrack: 'beta',
     yes: true,
-    dependencies: {
-      async loadServiceAccountKey() {
-        return 'made-up-service-account';
-      },
-      createPlayEditClient() {
-        return playClient;
-      },
-    },
+    dependencies,
   });
 
   assert.deepEqual(promotions, [{ track: 'production', versionCodes: [['7']] }]);
 });
 
-test('launch submit without --yes changes nothing in the store after a "no"', async function declinedSubmit(testContext: TestContext) {
+test('launch submit without --yes promotes nothing on Google Play after a "no"', async function declinedPromotion(testContext: TestContext) {
+  const { settingsPath, promotions, dependencies } = await createAndroidAppInBeta(testContext);
+
+  await assert.rejects(
+    function promoteAndSayNo() {
+      return runSubmitCommand({
+        ui: createQuietUi(false),
+        settingsPath,
+        fromTrack: 'beta',
+        yes: false,
+        dependencies,
+      });
+    },
+    { message: 'Cancelled.' },
+  );
+  assert.deepEqual(promotions, []);
+});
+
+test('launch submit without --yes changes nothing in App Store Connect after a "no"', async function declinedSubmit(testContext: TestContext) {
   const projectFolder = await createProjectFolder(testContext);
   const settingsPath = await saveSettingsFile(projectFolder, {
     name: 'Demo',

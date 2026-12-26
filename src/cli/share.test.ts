@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 
@@ -59,8 +59,22 @@ test('a shared build is signed with the saved upload keystore', async function s
           const isSignedWithAlias = commandArguments.includes(
             '-Pandroid.injected.signing.key.alias=upload-alias',
           );
+          const storeFileFlag = '-Pandroid.injected.signing.store.file=';
+          const storeFileArgument = commandArguments.find(function isStoreFile(commandArgument) {
+            return commandArgument.startsWith(storeFileFlag);
+          });
 
-          gradleRuns.push({ isSignedWithAlias, environment: runSettings?.environment });
+          assert.ok(storeFileArgument);
+
+          // The keystore file exists only while Gradle runs.
+          const keystorePath = storeFileArgument.slice(storeFileFlag.length);
+          const keystoreContents = await readFile(keystorePath, 'utf8');
+
+          gradleRuns.push({
+            isSignedWithAlias,
+            keystoreContents,
+            environment: runSettings?.environment,
+          });
 
           return { stdout: '', stderr: '' };
         },
@@ -85,6 +99,7 @@ test('a shared build is signed with the saved upload keystore', async function s
   assert.deepEqual(gradleRuns, [
     {
       isSignedWithAlias: true,
+      keystoreContents: 'keystore',
       environment: {
         'ORG_GRADLE_PROJECT_android.injected.signing.store.password': 'store-secret',
         'ORG_GRADLE_PROJECT_android.injected.signing.key.password': 'key-secret',
