@@ -166,12 +166,18 @@ test('an empty reply is never published', function refuseEmptyReply(): void {
   );
 });
 
-test('a word too many is refused by every command',async function refuseExtraWords(): Promise<void> {
+test('a word too many is refused by every command', async function refuseExtraWords(): Promise<void> {
   const commandsWithExtraWord = [
     ['init', 'extra'],
     ['doctor', 'extra'],
     ['upload', 'extra'],
+    ['share', 'extra'],
+    ['submit', 'extra'],
+    ['release', 'extra'],
+    ['status', 'extra'],
     ['plan', 'extra'],
+    ['sync', 'extra'],
+    ['adopt', 'extra'],
     ['prices', '0.99', 'USA', 'extra', '--platform', 'ios'],
     ['reviews', 'list', 'extra', '--platform', 'ios'],
     ['reviews', 'get', 'review-1', 'extra', '--platform', 'ios'],
