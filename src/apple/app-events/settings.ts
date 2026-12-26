@@ -1,3 +1,4 @@
+import { fitsDigitShape } from '#src/character-checks';
 import {
   requireChoice,
   requireFields,
@@ -153,8 +154,11 @@ function parseSchedules(candidate: unknown, label: string): AppEventSchedule[] {
 /** Reads a date and time with a time zone, so the event starts when the settings file says. */
 function requireDateTime(fields: Record<string, unknown>, name: string, label: string): string {
   const dateTime = requireString(fields, name, `${label}.${name}`);
-  // Ends in Z or in an offset such as +02:00.
-  const hasTimeZone = /(Z|[+-]\d{2}:\d{2})$/.test(dateTime);
+  const timeZoneOffset = dateTime.slice(-'+00:00'.length);
+  const hasTimeZone =
+    dateTime.endsWith('Z') ||
+    fitsDigitShape(timeZoneOffset, '+00:00') ||
+    fitsDigitShape(timeZoneOffset, '-00:00');
   const isDateTime = hasTimeZone && !Number.isNaN(Date.parse(dateTime));
 
   if (!isDateTime) {

@@ -8,6 +8,7 @@ import type {
   AppStoreVersionListing,
   VersionListingField,
 } from '#src/apple/store-listing/settings';
+import { DIGITS, hasOnlyCharacters, LETTERS, LOWERCASE_LETTERS } from '#src/character-checks';
 import type {
   PlayListing,
   PlayListingField,
@@ -146,11 +147,16 @@ export async function loadPlayListing(
   return playListing;
 }
 
+/** Whether it is a store locale such as en-US, de-DE, or zh-Hans, unlike default or review_information. */
 function isLocaleFolderName(folderName: string): boolean {
-  // A store locale such as en-US, de-DE, or zh-Hans; skips default, android, and review_information.
-  const localePattern = /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/;
+  const [language = '', ...regionParts] = folderName.split('-');
+  const hasLanguageLength = language.length == 2 || language.length == 3;
+  const isLanguage = hasLanguageLength && hasOnlyCharacters(language, LOWERCASE_LETTERS);
+  const hasOnlyRegionParts = regionParts.every(function isRegionPart(regionPart) {
+    return hasOnlyCharacters(regionPart, `${LETTERS}${DIGITS}`);
+  });
 
-  return localePattern.test(folderName);
+  return isLanguage && hasOnlyRegionParts;
 }
 
 /** One listing field file, trimmed, or null when it is missing or empty. */

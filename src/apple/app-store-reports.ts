@@ -1,6 +1,7 @@
 // Sales and finance reports from App Store Connect, split into named columns per line.
 
 import type { AppleReportsClient } from '#src/apple/client';
+import { fitsDigitShape } from '#src/character-checks';
 
 export type SalesReportFrequency = 'DAILY' | 'MONTHLY' | 'YEARLY';
 
@@ -12,29 +13,17 @@ export interface AppStoreReport {
   reportLines: Record<string, string>[];
 }
 
-// Matches a day such as 2026-12-01.
-const REPORT_DAY = /^\d{4}-\d{2}-\d{2}$/;
-
-// Matches a month such as 2026-12.
-const REPORT_MONTH = /^\d{4}-\d{2}$/;
-
-// Matches a year such as 2026.
-const REPORT_YEAR = /^\d{4}$/;
-
-// Matches a line break with or without the carriage return before it.
-const LINE_BREAK = /\r?\n/;
-
 /** The report length a date asks for: a day, a month, or a year; null for any other date. */
 export function findSalesReportFrequency(reportDate: string): SalesReportFrequency | null {
-  if (REPORT_DAY.test(reportDate)) {
+  if (fitsDigitShape(reportDate, '0000-00-00')) {
     return 'DAILY';
   }
 
-  if (REPORT_MONTH.test(reportDate)) {
+  if (fitsDigitShape(reportDate, '0000-00')) {
     return 'MONTHLY';
   }
 
-  if (REPORT_YEAR.test(reportDate)) {
+  if (fitsDigitShape(reportDate, '0000')) {
     return 'YEARLY';
   }
 
@@ -74,7 +63,7 @@ export async function getFinanceReport(
   vendorNumber: string,
   fiscalMonth: string,
 ): Promise<AppStoreReport> {
-  if (!REPORT_MONTH.test(fiscalMonth)) {
+  if (!fitsDigitShape(fiscalMonth, '0000-00')) {
     throw new Error(`Finance report month ${fiscalMonth} is not an Apple fiscal month (YYYY-MM).`);
   }
 
@@ -87,7 +76,8 @@ export async function getFinanceReport(
 
 /** Apple reports are tab-separated: the first line names the columns. */
 function splitReportColumns(reportFile: string): Pick<AppStoreReport, 'columns' | 'reportLines'> {
-  const filledLines = reportFile.split(LINE_BREAK).filter(function isFilledLine(line) {
+  const allLines = reportFile.replaceAll('\r\n', '\n').split('\n');
+  const filledLines = allLines.filter(function isFilledLine(line) {
     return line.length > 0;
   });
   const [headerLine, ...reportFileLines] = filledLines;

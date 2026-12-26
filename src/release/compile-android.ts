@@ -119,6 +119,23 @@ async function stampGradleVersion(
 ): Promise<void> {
   const gradlePath = await findGradleFile(appDirectory);
   const gradleScript = await readFile(gradlePath, 'utf8');
+  const stampedScript = replaceVersionLines(gradleScript, version, versionCode);
+
+  if (stampedScript == null) {
+    throw new Error(
+      `${gradlePath} needs written versionCode and versionName lines for launch to stamp.`,
+    );
+  }
+
+  await writeFile(gradlePath, stampedScript);
+}
+
+/** The Gradle script with the new version in it, or null when either version line is missing. */
+function replaceVersionLines(
+  gradleScript: string,
+  version: string,
+  versionCode: number,
+): string | null {
   // versionCode 12 (Groovy) or versionCode = 12 (Kotlin), at the start of a line.
   const versionCodeLine = /^(\s*versionCode\s*=?\s*)\d+/m;
   // versionName "1.0.0" (Groovy) or versionName = "1.0.0" (Kotlin), at the start of a line.
@@ -126,20 +143,16 @@ async function stampGradleVersion(
   const hasVersionLines = versionCodeLine.test(gradleScript) && versionNameLine.test(gradleScript);
 
   if (!hasVersionLines) {
-    throw new Error(
-      `${gradlePath} needs written versionCode and versionName lines for launch to stamp.`,
-    );
+    return null;
   }
 
-  const stampedScript = gradleScript
+  return gradleScript
     .replace(versionCodeLine, function stampVersionCode(_line, prefix: string) {
       return `${prefix}${String(versionCode)}`;
     })
     .replace(versionNameLine, function stampVersionName(_line, prefix: string) {
       return `${prefix}${JSON.stringify(version)}`;
     });
-
-  await writeFile(gradlePath, stampedScript);
 }
 
 async function findGradleFile(appDirectory: string): Promise<string> {

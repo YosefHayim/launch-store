@@ -96,9 +96,7 @@ export async function getUploadCertificateFingerprint(
         },
       },
     );
-    // A line such as "SHA256: 1A:2B:...:9F"; the fingerprint is the colon-separated hex pairs.
-    const fingerprintLine = /SHA256:\s*([0-9A-F]{2}(?::[0-9A-F]{2})+)/.exec(keystoreListing.stdout);
-    const fingerprint = fingerprintLine?.[1];
+    const fingerprint = findSha256Fingerprint(keystoreListing.stdout);
 
     if (fingerprint == null) {
       throw new Error(`keytool listed no SHA-256 fingerprint for ${uploadKeystore.keyAlias}.`);
@@ -108,4 +106,11 @@ export async function getUploadCertificateFingerprint(
   } finally {
     await rm(keystoreFolder, { recursive: true, force: true });
   }
+}
+
+function findSha256Fingerprint(keystoreListing: string): string | null {
+  // A line such as "SHA256: 1A:2B:...:9F"; the fingerprint is the colon-separated hex pairs.
+  const fingerprintLine = /SHA256:\s*([0-9A-F]{2}(?::[0-9A-F]{2})+)/.exec(keystoreListing);
+
+  return fingerprintLine?.[1] ?? null;
 }

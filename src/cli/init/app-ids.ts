@@ -1,10 +1,20 @@
 import type { AppleCredentials } from '#src/apple/token';
+import {
+  DIGITS,
+  hasOnlyCharacters,
+  keepCharacters,
+  LETTERS,
+  LOWERCASE_LETTERS,
+  removeLeadingCharacters,
+} from '#src/character-checks';
 import { pickErrorMessage } from '#src/unknown-fields';
 import type { CliUi, PromptOption } from '#src/cli/ui';
 import type { ExpoAppSettings, InitSession, AppStoreApp } from '#src/cli/init/session';
 
 /** A select value no bundle ID can have, since bundle IDs never hold a space. */
 const NEW_BUNDLE_ID_CHOICE = 'new bundle ID';
+
+const PACKAGE_NAME_CHARACTERS = `${LETTERS}${DIGITS}_`;
 
 interface BundleIdQuestion {
   appName: string;
@@ -129,10 +139,13 @@ async function findAppStoreApps(
 }
 
 function findBundleIdProblem(bundleId: string): string | null {
-  // Two or more parts split by dots, each of letters, digits, and hyphens, such as com.acme.demo
-  const bundleIdShape = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
+  const bundleIdParts = bundleId.split('.');
+  const hasOnlyValidParts = bundleIdParts.every(function isBundleIdPart(bundleIdPart) {
+    return hasOnlyCharacters(bundleIdPart, `${LETTERS}${DIGITS}-`);
+  });
+  const isBundleId = bundleIdParts.length >= 2 && hasOnlyValidParts;
 
-  if (!bundleIdShape.test(bundleId)) {
+  if (!isBundleId) {
     return 'Use letters, digits, and hyphens, in two or more parts split by dots, such as com.acme.demo.';
   }
 
@@ -183,12 +196,10 @@ export async function askPackageName(ui: CliUi, question: PackageNameQuestion): 
 /** The bundle ID as a package name, or null when too little of it is left to use. */
 export function createPackageNameSuggestion(bundleId: string): string | null {
   const packageParts = bundleId.split('.').map(function pickPackagePart(bundlePart) {
-    // Any character a package name part may not hold
-    const unusableCharacters = /[^a-zA-Z0-9_]/g;
-    // The digits and underscores at the start, since each part starts with a letter
-    const leadingNonLetters = /^[0-9_]+/;
+    const usableCharacters = keepCharacters(bundlePart, PACKAGE_NAME_CHARACTERS);
 
-    return bundlePart.replace(unusableCharacters, '').replace(leadingNonLetters, '');
+    // Each part of a package name starts with a letter.
+    return removeLeadingCharacters(usableCharacters, `${DIGITS}_`);
   });
   const usableParts = packageParts.filter(function isUsablePart(packagePart) {
     return packagePart.length > 0;
@@ -203,10 +214,15 @@ export function createPackageNameSuggestion(bundleId: string): string | null {
 }
 
 function findPackageNameProblem(packageName: string): string | null {
-  // Two or more parts split by dots, each starting with a letter, then letters, digits, or underscores
-  const packageNameShape = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/;
+  const packageNameParts = packageName.split('.');
+  const hasOnlyValidParts = packageNameParts.every(function isPackageNamePart(packageNamePart) {
+    const startsWithLetter = LETTERS.includes(packageNamePart.charAt(0));
 
-  if (!packageNameShape.test(packageName)) {
+    return startsWithLetter && hasOnlyCharacters(packageNamePart, PACKAGE_NAME_CHARACTERS);
+  });
+  const isPackageName = packageNameParts.length >= 2 && hasOnlyValidParts;
+
+  if (!isPackageName) {
     return 'Use two or more parts split by dots. Each part starts with a letter and holds only letters, digits, and underscores, such as com.acme.demo.';
   }
 
@@ -279,9 +295,8 @@ export function createAppIdSuggestion(domain: string, appName: string): string {
 }
 
 function listDomainIdParts(domain: string): string[] {
-  // A leading web address scheme, such as https://
-  const schemeStart = /^[a-z]+:\/\//;
-  const hostName = domain.trim().toLowerCase().replace(schemeStart, '').split('/')[0] ?? '';
+  const webAddress = domain.trim().toLowerCase();
+  const [hostName = ''] = removeWebScheme(webAddress).split('/');
   const hostParts = hostName.split('.');
 
   if (hostParts[0] == 'www') {
@@ -295,26 +310,24 @@ function listDomainIdParts(domain: string): string[] {
   });
 }
 
+/** The address without a scheme such as https:// at its start. */
+function removeWebScheme(webAddress: string): string {
+  const [scheme = '', ...addressParts] = webAddress.split('://');
+  const hasScheme = addressParts.length > 0 && hasOnlyCharacters(scheme, LOWERCASE_LETTERS);
+
+  if (!hasScheme) {
+    return webAddress;
+  }
+
+  return addressParts.join('://');
+}
+
 /** The word in lower-case letters and digits, starting with a letter. */
 function pickIdPart(word: string): string {
-  // The digits at the start, which no ID part may begin with.
-  const leadingDigits = /^[0-9]+/;
-
-  return safeName(word).replace(leadingDigits, '');
+  return removeLeadingCharacters(safeName(word), DIGITS);
 }
 
 /** The app name in lower-case letters and digits, as Xcode schemes and IDs use it. */
 export function safeName(appName: string): string {
-  const keptCharacters: string[] = [];
-
-  for (const character of appName.toLowerCase()) {
-    const isLetter = character >= 'a' && character <= 'z';
-    const isDigit = character >= '0' && character <= '9';
-
-    if (isLetter || isDigit) {
-      keptCharacters.push(character);
-    }
-  }
-
-  return keptCharacters.join('');
+  return keepCharacters(appName.toLowerCase(), `${LOWERCASE_LETTERS}${DIGITS}`);
 }

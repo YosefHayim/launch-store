@@ -185,9 +185,9 @@ export async function createDistributionCertificate(
 
     await saveKeychainSecret(secrets, identityAccount, identityP12);
 
-    // Matches a quote, backslash, or line break, any of which would end the quoted
-    // `security -i` path early.
-    const breaksQuotedPath = /["\\\n]/.test(identityPath);
+    // Any of these would end the quoted `security -i` path early.
+    const breaksQuotedPath =
+      identityPath.includes('"') || identityPath.includes('\\') || identityPath.includes('\n');
 
     if (breaksQuotedPath) {
       throw new Error(

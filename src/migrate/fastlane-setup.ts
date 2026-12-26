@@ -217,14 +217,7 @@ async function listEnvironmentFileNotes(fastlaneFolder: string): Promise<Migrati
   return Promise.all(
     environmentFileNames.map(async function createEnvironmentFileNote(fileName) {
       const environmentFile = await readFile(join(fastlaneFolder, fileName), 'utf8');
-      // A line such as KEY=value or export KEY=value; captures the key name.
-      const keyPattern = /^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/gm;
-      const keyNames = Array.from(
-        environmentFile.matchAll(keyPattern),
-        function pickKeyName(keyLine) {
-          return keyLine[1];
-        },
-      );
+      const keyNames = listEnvironmentKeyNames(environmentFile);
       const environmentNote: MigrationNote = {
         level: 'manual',
         message: `fastlane/${fileName} sets ${keyNames.join(', ')}. Values were not copied; set them in your shell or CI.`,
@@ -233,6 +226,15 @@ async function listEnvironmentFileNotes(fastlaneFolder: string): Promise<Migrati
       return environmentNote;
     }),
   );
+}
+
+function listEnvironmentKeyNames(environmentFile: string): (string | undefined)[] {
+  // A line such as KEY=value or export KEY=value; captures the key name.
+  const keyPattern = /^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/gm;
+
+  return Array.from(environmentFile.matchAll(keyPattern), function pickKeyName(keyLine) {
+    return keyLine[1];
+  });
 }
 
 interface FastlaneAppIds {

@@ -5,6 +5,7 @@
 
 import { randomUUID } from 'node:crypto';
 
+import { DIGITS, hasOnlyCharacters, LETTERS } from '#src/character-checks';
 import {
   type CommandRunSettings,
   type CommandStreams,
@@ -163,24 +164,29 @@ async function findSavedSecretParts(
   return parseSecretPartsMarker(storedSecret);
 }
 
-// Matches the account item of a secret saved in parts: parts:<save ID>:<part count>.
-const secretPartsMarkerPattern = /^parts:([0-9a-f-]+):([1-9][0-9]*)$/;
-
+/** Reads the account item of a secret saved in parts: parts:<save ID>:<part count>. */
 function parseSecretPartsMarker(storedSecret: string): SavedSecretParts | null {
-  const markerParts = secretPartsMarkerPattern.exec(storedSecret);
-
-  if (markerParts == null) {
+  if (!storedSecret.startsWith(SECRET_PARTS_PREFIX)) {
     return null;
   }
 
-  const [, saveId, partCount] = markerParts;
+  const marker = storedSecret.slice(SECRET_PARTS_PREFIX.length);
+  const [saveId = '', partCount = '', ...unexpectedParts] = marker.split(':');
+  const isSaveId = hasOnlyCharacters(saveId, `${DIGITS}abcdef-`);
+  const isPartCount = hasOnlyCharacters(partCount, DIGITS) && !partCount.startsWith('0');
+  const isPartsMarker = isSaveId && isPartCount && unexpectedParts.length == 0;
+
+  if (!isPartsMarker) {
+    return null;
+  }
+
   const savedPartCount = Number(partCount);
 
   if (savedPartCount > SECRET_PART_LIMIT) {
     return null;
   }
 
-  return { saveId: String(saveId), partCount: savedPartCount };
+  return { saveId, partCount: savedPartCount };
 }
 
 function getSecretPartAccount(account: string, saveId: string, partNumber: number): string {
@@ -280,12 +286,9 @@ async function deleteStoredSecret(runner: KeychainRunner, account: string): Prom
   }
 }
 
-// Letters, digits, dots, underscores, colons, and dashes only: no space or quote that
-// `security -i` would read as the start of another argument.
-const keychainAccountPattern = /^[A-Za-z0-9._:-]+$/;
-
+/** Allows no space or quote, which `security -i` would read as the start of another argument. */
 function assertKeychainAccount(account: string): void {
-  if (!keychainAccountPattern.test(account)) {
+  if (!hasOnlyCharacters(account, `${LETTERS}${DIGITS}._:-`)) {
     throw new Error(
       `The keychain account ${JSON.stringify(account)} may only use letters, digits, dots, underscores, colons, and dashes.`,
     );

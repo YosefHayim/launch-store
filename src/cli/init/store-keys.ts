@@ -1,6 +1,7 @@
 import { basename } from 'node:path';
 
 import type { AppleCredentials } from '#src/apple/token';
+import { CAPITAL_LETTERS, DIGITS, hasOnlyCharacters } from '#src/character-checks';
 import { getKeychainSecret, KEYCHAIN_SERVICE } from '#src/keychain';
 import {
   parseAppleCredentials,
@@ -96,10 +97,20 @@ function findApiKeyProblem(keyFile: string): string | null {
 
 /** The Key ID in a file name Apple gave the key, such as BJ7439W2N6 in AuthKey_BJ7439W2N6.p8. */
 function pickKeyIdFromFileName(keyPath: string): string | null {
-  // AuthKey_, then the Key ID in capital letters and digits, then .p8
-  const appleKeyFileName = /^AuthKey_([A-Z0-9]+)\.p8$/;
+  const fileName = basename(keyPath);
+  const isAppleKeyFileName = fileName.startsWith('AuthKey_') && fileName.endsWith('.p8');
 
-  return appleKeyFileName.exec(basename(keyPath))?.[1] ?? null;
+  if (!isAppleKeyFileName) {
+    return null;
+  }
+
+  const keyId = fileName.slice('AuthKey_'.length, -'.p8'.length);
+
+  if (!hasOnlyCharacters(keyId, `${CAPITAL_LETTERS}${DIGITS}`)) {
+    return null;
+  }
+
+  return keyId;
 }
 
 // @see https://developers.google.com/android-publisher/getting_started#using_a_service_account
