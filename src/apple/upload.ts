@@ -102,7 +102,12 @@ export async function uploadIpa(
 
   const uploadFetch = dependencies.fetchImpl ?? fetch;
 
-  await putUploadParts(operations, uploadRequest.ipaPath, fileSize, uploadFetch);
+  await putUploadParts({
+    operations,
+    filePath: uploadRequest.ipaPath,
+    fileSize,
+    fetchImpl: uploadFetch,
+  });
 
   const checksum = createHash('md5')
     .update(await readFile(uploadRequest.ipaPath))
@@ -158,12 +163,19 @@ export async function waitForBuild(
   throw new Error('Timed out waiting for App Store Connect to process the build.');
 }
 
-export async function putUploadParts(
-  operations: readonly UploadOperation[],
-  filePath: string,
-  fileSize: number,
-  fetchImpl: typeof fetch,
-): Promise<void> {
+interface PutUploadPartsOptions {
+  operations: readonly UploadOperation[];
+  filePath: string;
+  fileSize: number;
+  fetchImpl: typeof fetch;
+}
+
+export async function putUploadParts({
+  operations,
+  filePath,
+  fileSize,
+  fetchImpl,
+}: PutUploadPartsOptions): Promise<void> {
   for (let start = 0; start < operations.length; start += UPLOAD_PARTS_PER_BATCH) {
     const batch = operations.slice(start, start + UPLOAD_PARTS_PER_BATCH);
 
@@ -171,18 +183,25 @@ export async function putUploadParts(
     // biome-ignore lint/performance/noAwaitInLoops: upload batches are intentionally sequential.
     await Promise.all(
       batch.map(function put(operation) {
-        return putChunk(operation, filePath, fileSize, fetchImpl);
+        return putChunk({ operation, filePath, fileSize, fetchImpl });
       }),
     );
   }
 }
 
-async function putChunk(
-  operation: UploadOperation,
-  filePath: string,
-  fileSize: number,
-  fetchImpl: typeof fetch,
-): Promise<void> {
+interface PutChunkOptions {
+  operation: UploadOperation;
+  filePath: string;
+  fileSize: number;
+  fetchImpl: typeof fetch;
+}
+
+async function putChunk({
+  operation,
+  filePath,
+  fileSize,
+  fetchImpl,
+}: PutChunkOptions): Promise<void> {
   let length = operation.length;
 
   // A zero length means "send the rest of the file from this offset".

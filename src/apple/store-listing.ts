@@ -152,15 +152,20 @@ async function planAppleStoreListing(
   const versionListingChanges = listListingChanges(plannedVersionListings, versionLocalizations);
   const versionChanges = listVersionChanges(editableVersion, iosApp.version);
   const changes = [...versionChanges, ...appInfoChanges, ...versionListingChanges];
-  const manualBlockers = listVersionEditBlockers(
+  const manualBlockers = listVersionEditBlockers({
     editableVersion,
     appInfo,
-    iosApp.version,
-    changes.length > 0,
-  );
+    version: iosApp.version,
+    hasChanges: changes.length > 0,
+  });
 
   async function applyChanges(): Promise<void> {
-    const versionId = await getVersionIdToEdit(client, appleApp.id, editableVersion, settings);
+    const versionId = await getVersionIdToEdit({
+      client,
+      appId: appleApp.id,
+      editableVersion,
+      settings,
+    });
 
     if (appInfoChanges.length > 0) {
       // A new version gets a new app info, so the plan's snapshot may be stale.
@@ -173,11 +178,16 @@ async function planAppleStoreListing(
         editableAppInfo.id,
       );
 
-      await saveLocalizations(client, plannedAppInfoListings, editableAppInfoLocalizations, {
-        localizationType: 'appInfoLocalizations',
-        relationshipName: 'appInfo',
-        parentType: 'appInfos',
-        parentId: editableAppInfo.id,
+      await saveLocalizations({
+        client,
+        plannedListings: plannedAppInfoListings,
+        localizationsByLocale: editableAppInfoLocalizations,
+        localizationParent: {
+          localizationType: 'appInfoLocalizations',
+          relationshipName: 'appInfo',
+          parentType: 'appInfos',
+          parentId: editableAppInfo.id,
+        },
       });
     }
 
@@ -185,11 +195,16 @@ async function planAppleStoreListing(
       // A new version copies the localizations of the version before it.
       const editableVersionLocalizations = await listVersionLocalizations(client, versionId);
 
-      await saveLocalizations(client, plannedVersionListings, editableVersionLocalizations, {
-        localizationType: 'appStoreVersionLocalizations',
-        relationshipName: 'appStoreVersion',
-        parentType: 'appStoreVersions',
-        parentId: versionId,
+      await saveLocalizations({
+        client,
+        plannedListings: plannedVersionListings,
+        localizationsByLocale: editableVersionLocalizations,
+        localizationParent: {
+          localizationType: 'appStoreVersionLocalizations',
+          relationshipName: 'appStoreVersion',
+          parentType: 'appStoreVersions',
+          parentId: versionId,
+        },
       });
     }
   }
@@ -376,18 +391,25 @@ function listChangedFields(
   });
 }
 
+interface SaveLocalizationsOptions {
+  client: AppleReleaseClient;
+  plannedListings: readonly PlannedLocaleListing[];
+  localizationsByLocale: Map<string, AppleResource>;
+  localizationParent: LocalizationParent;
+}
+
 /**
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appinfolocalizations-_id_
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appinfolocalizations
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appstoreversionlocalizations-_id_
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appstoreversionlocalizations
  */
-async function saveLocalizations(
-  client: AppleReleaseClient,
-  plannedListings: readonly PlannedLocaleListing[],
-  localizationsByLocale: Map<string, AppleResource>,
-  localizationParent: LocalizationParent,
-): Promise<void> {
+async function saveLocalizations({
+  client,
+  plannedListings,
+  localizationsByLocale,
+  localizationParent,
+}: SaveLocalizationsOptions): Promise<void> {
   const localizationType = localizationParent.localizationType;
 
   for (const plannedListing of plannedListings) {

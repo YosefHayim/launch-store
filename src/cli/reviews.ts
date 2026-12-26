@@ -136,12 +136,12 @@ export async function runReviewsCommand(reviewsCommand: ReviewsCommandRequest): 
       return;
     }
     case 'get': {
-      const review = await getReview(
+      const review = await getReview({
         settings,
         storeAccess,
-        reviewsCommand.platform,
-        reviewsTask.reviewId,
-      );
+        platform: reviewsCommand.platform,
+        reviewId: reviewsTask.reviewId,
+      });
 
       if (isAgentReportRequested) {
         printAgentReport(out, 'reviews', { platform: reviewsCommand.platform, reviews: [review] });
@@ -160,12 +160,12 @@ export async function runReviewsCommand(reviewsCommand: ReviewsCommandRequest): 
         `Publish this reply to ${reviewsCommand.platform} review ${reviewsTask.reviewId}? It replaces any earlier reply.\n${reviewsTask.replyComment}`,
       );
 
-      const reply = await replyToReview(
+      const reply = await replyToReview({
         settings,
         storeAccess,
-        reviewsCommand.platform,
-        reviewsTask,
-      );
+        platform: reviewsCommand.platform,
+        replyPlan: reviewsTask,
+      });
 
       if (isAgentReportRequested) {
         printAgentReport(out, 'reviews', {
@@ -206,12 +206,19 @@ async function listReviews(
   }
 }
 
-async function getReview(
-  settings: LaunchSettings,
-  storeAccess: StoreAccess,
-  platform: Platform,
-  reviewId: string,
-): Promise<StoreReview> {
+interface GetReviewOptions {
+  settings: LaunchSettings;
+  storeAccess: StoreAccess;
+  platform: Platform;
+  reviewId: string;
+}
+
+async function getReview({
+  settings,
+  storeAccess,
+  platform,
+  reviewId,
+}: GetReviewOptions): Promise<StoreReview> {
   switch (platform) {
     case 'ios': {
       requireIosApp(settings);
@@ -229,12 +236,19 @@ async function getReview(
   }
 }
 
-async function replyToReview(
-  settings: LaunchSettings,
-  storeAccess: StoreAccess,
-  platform: Platform,
-  replyPlan: ReviewReplyPlan,
-): Promise<ReviewReply> {
+interface ReplyToReviewOptions {
+  settings: LaunchSettings;
+  storeAccess: StoreAccess;
+  platform: Platform;
+  replyPlan: ReviewReplyPlan;
+}
+
+async function replyToReview({
+  settings,
+  storeAccess,
+  platform,
+  replyPlan,
+}: ReplyToReviewOptions): Promise<ReviewReply> {
   switch (platform) {
     case 'ios': {
       requireIosApp(settings);

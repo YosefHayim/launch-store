@@ -83,7 +83,7 @@ async function planAppleBetaTesters(
 
       for (const email of groupInvite.newEmails) {
         // biome-ignore lint/performance/noAwaitInLoops: one tester at a time, so a failure stops at a known email.
-        await addBetaTester(client, appleApp.id, groupId, email);
+        await addBetaTester({ client, appId: appleApp.id, groupId, email });
       }
     }
   }
@@ -202,18 +202,25 @@ async function getGroupIdToEdit(
   return pickCreatedResource(groupDocument).id;
 }
 
+interface AddBetaTesterOptions {
+  client: AppleReleaseClient;
+  appId: string;
+  groupId: string;
+  email: string;
+}
+
 /**
  * Links a tester the app already knows to the group, or creates the tester in it.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-betatesters
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-betagroups-_id_-relationships-betatesters
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-betatesters
  */
-async function addBetaTester(
-  client: AppleReleaseClient,
-  appId: string,
-  groupId: string,
-  email: string,
-): Promise<void> {
+async function addBetaTester({
+  client,
+  appId,
+  groupId,
+  email,
+}: AddBetaTesterOptions): Promise<void> {
   const testersDocument = await client.request(
     'GET',
     `/betaTesters?filter[email]=${encodeURIComponent(email)}&filter[apps]=${appId}&limit=1`,

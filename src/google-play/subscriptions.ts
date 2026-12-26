@@ -311,7 +311,12 @@ async function planPlaySubscriptions(
     const liveTrialOffers = await listLiveTrialOffers(client, packageName, liveSubscription);
 
     subscriptionUpserts.push(
-      createSubscriptionUpsert(productId, liveSubscription, liveTrialOffers, plannedSubscription),
+      createSubscriptionUpsert({
+        productId,
+        liveSubscription,
+        liveTrialOffers,
+        plannedSubscription,
+      }),
     );
   }
 
@@ -402,12 +407,19 @@ async function listLiveTrialOffers(
   return liveTrialOffers;
 }
 
-function createSubscriptionUpsert(
-  productId: string,
-  liveSubscription: Subscription | null,
-  liveTrialOffers: SubscriptionOffer[],
-  plannedSubscription: PlaySubscription,
-): SubscriptionUpsert {
+interface CreateSubscriptionUpsertOptions {
+  productId: string;
+  liveSubscription: Subscription | null;
+  liveTrialOffers: SubscriptionOffer[];
+  plannedSubscription: PlaySubscription;
+}
+
+function createSubscriptionUpsert({
+  productId,
+  liveSubscription,
+  liveTrialOffers,
+  plannedSubscription,
+}: CreateSubscriptionUpsertOptions): SubscriptionUpsert {
   const changes = listListingChanges(
     productId,
     liveSubscription?.listings ?? [],

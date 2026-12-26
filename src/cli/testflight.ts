@@ -118,7 +118,7 @@ export async function runTestFlightCommand(
   switch (testflightTask.action) {
     case 'status': {
       const appleApp = await client.findApp(iosApp.bundleId);
-      const build = await requireUploadedBuild(client, appleApp.id, iosApp, settings);
+      const build = await requireUploadedBuild({ client, appId: appleApp.id, iosApp, settings });
       const testflightStatus = await getTestFlightStatus(client, build.id);
 
       if (isAgentReportRequested) {
@@ -134,7 +134,7 @@ export async function runTestFlightCommand(
     }
     case 'submit': {
       const appleApp = await client.findApp(iosApp.bundleId);
-      const build = await requireUploadedBuild(client, appleApp.id, iosApp, settings);
+      const build = await requireUploadedBuild({ client, appId: appleApp.id, iosApp, settings });
 
       await confirmChange(
         { yes: testFlightCommand.yes, confirmation: testFlightCommand.ui },

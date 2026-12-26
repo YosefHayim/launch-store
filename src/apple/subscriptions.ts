@@ -493,7 +493,7 @@ async function planAppleSubscriptions(
     Object.entries(plannedGroups).map(async function findGroupUpsert([groupName, plannedGroup]) {
       const liveGroup = await getLiveGroup(client, liveGroupIdsByName.get(groupName));
 
-      return listGroupChanges(client, groupName, liveGroup, plannedGroup);
+      return listGroupChanges({ client, groupName, liveGroup, plannedGroup });
     }),
   );
   const changedGroups = groupUpserts.filter(function isChangedGroup(groupUpsert) {
@@ -603,12 +603,19 @@ async function listLiveLocalizations(
   return localizationsByLocale;
 }
 
-async function listGroupChanges(
-  client: AppleReleaseClient,
-  groupName: string,
-  liveGroup: LiveGroup | null,
-  plannedGroup: AppleSubscriptionGroup,
-): Promise<GroupUpsert> {
+interface ListGroupChangesOptions {
+  client: AppleReleaseClient;
+  groupName: string;
+  liveGroup: LiveGroup | null;
+  plannedGroup: AppleSubscriptionGroup;
+}
+
+async function listGroupChanges({
+  client,
+  groupName,
+  liveGroup,
+  plannedGroup,
+}: ListGroupChangesOptions): Promise<GroupUpsert> {
   const changes: StoreChange[] = [];
 
   if (liveGroup == null) {
@@ -638,12 +645,12 @@ async function listGroupChanges(
         plannedSubscription,
       );
 
-      return listSubscriptionChanges(
-        `${SUBSCRIPTION_GROUPS_LABEL}.${groupName}.subscriptions.${productId}`,
+      return listSubscriptionChanges({
+        label: `${SUBSCRIPTION_GROUPS_LABEL}.${groupName}.subscriptions.${productId}`,
         productId,
         liveSubscription,
         plannedSubscription,
-      );
+      });
     }),
   );
 
@@ -670,7 +677,12 @@ async function getLiveSubscription(
       `/subscriptions/${summary.id}/subscriptionLocalizations?fields[subscriptionLocalizations]=name,locale,description&limit=${LIST_PAGE_SIZE}`,
     ),
     getLivePrice(client, summary.id, territory),
-    getLiveOffer(client, summary.id, territory, plannedSubscription.introductoryOffer),
+    getLiveOffer({
+      client,
+      subscriptionId: summary.id,
+      territory,
+      plannedOffer: plannedSubscription.introductoryOffer,
+    }),
   ]);
 
   return { summary, localizationsByLocale, livePrice, liveOffer };
@@ -722,24 +734,31 @@ async function getLivePrice(
     return null;
   }
 
-  return findIncludedCustomerPrice(
-    pricesDocument,
-    currentPrice,
-    'subscriptionPricePoint',
-    'subscriptionPricePoints',
-  );
+  return findIncludedCustomerPrice({
+    document: pricesDocument,
+    resourceFields: currentPrice,
+    relationshipName: 'subscriptionPricePoint',
+    pricePointType: 'subscriptionPricePoints',
+  });
+}
+
+interface GetLiveOfferOptions {
+  client: AppleReleaseClient;
+  subscriptionId: string;
+  territory: string;
+  plannedOffer: IntroductoryOffer | null;
 }
 
 /**
  * The introductory offer still running in the territory; read only when one is planned.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-subscriptions-_id_-introductoryoffers
  */
-async function getLiveOffer(
-  client: AppleReleaseClient,
-  subscriptionId: string,
-  territory: string,
-  plannedOffer: IntroductoryOffer | null,
-): Promise<OfferTerms | null> {
+async function getLiveOffer({
+  client,
+  subscriptionId,
+  territory,
+  plannedOffer,
+}: GetLiveOfferOptions): Promise<OfferTerms | null> {
   if (plannedOffer == null) {
     return null;
   }
@@ -763,12 +782,12 @@ async function getLiveOffer(
     mode: pickListedAttribute(runningOffer, 'offerMode'),
     duration: pickListedAttribute(runningOffer, 'duration'),
     periods: pickPeriodCount(runningOffer),
-    amount: findIncludedCustomerPrice(
-      offersDocument,
-      runningOffer,
-      'subscriptionPricePoint',
-      'subscriptionPricePoints',
-    ),
+    amount: findIncludedCustomerPrice({
+      document: offersDocument,
+      resourceFields: runningOffer,
+      relationshipName: 'subscriptionPricePoint',
+      pricePointType: 'subscriptionPricePoints',
+    }),
   };
 }
 
@@ -788,12 +807,19 @@ function pickPeriodCount(offerFields: Record<string, unknown>): number | null {
   return periods;
 }
 
-function listSubscriptionChanges(
-  label: string,
-  productId: string,
-  liveSubscription: LiveSubscription | null,
-  plannedSubscription: AppleSubscription,
-): SubscriptionUpsert {
+interface ListSubscriptionChangesOptions {
+  label: string;
+  productId: string;
+  liveSubscription: LiveSubscription | null;
+  plannedSubscription: AppleSubscription;
+}
+
+function listSubscriptionChanges({
+  label,
+  productId,
+  liveSubscription,
+  plannedSubscription,
+}: ListSubscriptionChangesOptions): SubscriptionUpsert {
   const changes: StoreChange[] = [];
   const liveSummary = liveSubscription?.summary ?? null;
   const liveReferenceName = liveSummary?.referenceName ?? null;
@@ -1024,7 +1050,7 @@ async function saveSubscription(
 
   for (const equalPrice of equalPrices) {
     // biome-ignore lint/performance/noAwaitInLoops: one territory at a time, so a failure stops at a known territory.
-    await setTerritoryPrice(client, subscriptionId, equalPrice, hasLivePrice);
+    await setTerritoryPrice({ client, subscriptionId, equalPrice, hasLivePrice });
   }
 
   const plannedOffer = plannedSubscription.introductoryOffer;
@@ -1032,7 +1058,7 @@ async function saveSubscription(
   if (plannedOffer != null) {
     for (const equalOfferPrice of equalOfferPrices) {
       // biome-ignore lint/performance/noAwaitInLoops: one territory at a time, so a failure stops at a known territory.
-      await createTerritoryOffer(client, subscriptionId, plannedOffer, equalOfferPrice);
+      await createTerritoryOffer({ client, subscriptionId, plannedOffer, equalOfferPrice });
     }
   }
 }
@@ -1077,13 +1103,13 @@ async function listChangedEqualPrices(
   }
 
   const plannedPrice = subscriptionUpsert.plannedSubscription.price;
-  const pricePointId = await findPricePointId(
+  const pricePointId = await findPricePointId({
     client,
     subscriptionId,
-    `${subscriptionUpsert.label}.price`,
-    plannedPrice.territory,
-    plannedPrice.amount,
-  );
+    label: `${subscriptionUpsert.label}.price`,
+    territory: plannedPrice.territory,
+    amount: plannedPrice.amount,
+  });
 
   return listEqualPricePoints(client, plannedPrice.territory, pricePointId);
 }
@@ -1112,28 +1138,36 @@ async function listNewOfferPrices(
     offerAmount = plannedOfferAmount;
   }
 
-  const pricePointId = await findPricePointId(
+  const pricePointId = await findPricePointId({
     client,
     subscriptionId,
-    `${subscriptionUpsert.label}.introductoryOffer`,
+    label: `${subscriptionUpsert.label}.introductoryOffer`,
     territory,
-    offerAmount,
-  );
+    amount: offerAmount,
+  });
 
   return listEqualPricePoints(client, territory, pricePointId);
+}
+
+interface FindPricePointIdOptions {
+  client: AppleReleaseClient;
+  subscriptionId: string;
+  label: string;
+  territory: string;
+  amount: string;
 }
 
 /**
  * Apple sells at fixed price tiers, so the amount must equal one tier of the territory.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-subscriptions-_id_-pricepoints
  */
-export async function findPricePointId(
-  client: AppleReleaseClient,
-  subscriptionId: string,
-  label: string,
-  territory: string,
-  amount: string,
-): Promise<string> {
+export async function findPricePointId({
+  client,
+  subscriptionId,
+  label,
+  territory,
+  amount,
+}: FindPricePointIdOptions): Promise<string> {
   const pricePointsDocument = await client.request(
     'GET',
     `/subscriptions/${subscriptionId}/pricePoints?filter[territory]=${encodeURIComponent(territory)}&fields[subscriptionPricePoints]=customerPrice&limit=${PRICE_POINTS_PAGE_SIZE}`,
@@ -1219,16 +1253,23 @@ async function saveLocalization(
   });
 }
 
+interface SetTerritoryPriceOptions {
+  client: AppleReleaseClient;
+  subscriptionId: string;
+  equalPrice: EqualPricePoint;
+  hasLivePrice: boolean;
+}
+
 /**
  * Sets the price from today; current subscribers keep their price when one already exists.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-subscriptionprices
  */
-async function setTerritoryPrice(
-  client: AppleReleaseClient,
-  subscriptionId: string,
-  equalPrice: EqualPricePoint,
-  hasLivePrice: boolean,
-): Promise<void> {
+async function setTerritoryPrice({
+  client,
+  subscriptionId,
+  equalPrice,
+  hasLivePrice,
+}: SetTerritoryPriceOptions): Promise<void> {
   await client.request('POST', '/subscriptionPrices', {
     data: {
       type: 'subscriptionPrices',
@@ -1244,13 +1285,20 @@ async function setTerritoryPrice(
   });
 }
 
+interface CreateTerritoryOfferOptions {
+  client: AppleReleaseClient;
+  subscriptionId: string;
+  plannedOffer: IntroductoryOffer;
+  equalOfferPrice: EqualPricePoint;
+}
+
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-subscriptionintroductoryoffers */
-async function createTerritoryOffer(
-  client: AppleReleaseClient,
-  subscriptionId: string,
-  plannedOffer: IntroductoryOffer,
-  equalOfferPrice: EqualPricePoint,
-): Promise<void> {
+async function createTerritoryOffer({
+  client,
+  subscriptionId,
+  plannedOffer,
+  equalOfferPrice,
+}: CreateTerritoryOfferOptions): Promise<void> {
   const relationships: Record<string, unknown> = {
     subscription: { data: { type: 'subscriptions', id: subscriptionId } },
     territory: { data: { type: 'territories', id: equalOfferPrice.territory } },

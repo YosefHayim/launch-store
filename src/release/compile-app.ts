@@ -34,12 +34,12 @@ export async function compileIos(
   const archivePath = join(app.projectPath, 'build', `${app.scheme}.xcarchive`);
 
   await mkdir(ipaFolder, { recursive: true });
-  await stampIosInfoPlist(
-    join(iosDirectory, app.scheme, 'Info.plist'),
-    app.version,
+  await stampIosInfoPlist({
+    plistPath: join(iosDirectory, app.scheme, 'Info.plist'),
+    version: app.version,
     buildNumber,
     runner,
-  );
+  });
 
   const signingArguments = [
     'CODE_SIGN_STYLE=Manual',
@@ -205,13 +205,20 @@ export async function findAndroidMappingFile(app: AndroidAppSettings): Promise<s
   return mappingPath;
 }
 
+interface StampIosInfoPlistOptions {
+  plistPath: string;
+  version: string;
+  buildNumber: number;
+  runner: CommandRunner;
+}
+
 /** Writes the version and the build number unless the key refers to a build setting. */
-async function stampIosInfoPlist(
-  plistPath: string,
-  version: string,
-  buildNumber: number,
-  runner: CommandRunner,
-): Promise<void> {
+async function stampIosInfoPlist({
+  plistPath,
+  version,
+  buildNumber,
+  runner,
+}: StampIosInfoPlistOptions): Promise<void> {
   const hasInfoPlist = await isPresent(plistPath);
 
   if (!hasInfoPlist) {

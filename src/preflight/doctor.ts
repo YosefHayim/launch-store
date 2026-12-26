@@ -44,15 +44,30 @@ export async function runDoctor(
   const iosApp = settings.ios;
 
   if (iosApp != null) {
-    checks.push(await checkCommand('xcode', 'Xcode', 'xcodebuild', ['-version'], runner));
-    checks.push(await checkNativeFolder('ios.project', 'iOS project', iosApp.projectPath, 'ios'));
     checks.push(
-      ...(await checkAppleStoreAccess(
-        iosApp.bundleId,
-        iosApp.version,
-        dependencies.appleCredentials,
-        dependencies.appleFetch,
-      )),
+      await checkCommand({
+        code: 'xcode',
+        label: 'Xcode',
+        command: 'xcodebuild',
+        commandArguments: ['-version'],
+        runner,
+      }),
+    );
+    checks.push(
+      await checkNativeFolder({
+        code: 'ios.project',
+        label: 'iOS project',
+        appProjectPath: iosApp.projectPath,
+        platform: 'ios',
+      }),
+    );
+    checks.push(
+      ...(await checkAppleStoreAccess({
+        bundleId: iosApp.bundleId,
+        plannedVersion: iosApp.version,
+        suppliedCredentials: dependencies.appleCredentials,
+        fetchImpl: dependencies.appleFetch,
+      })),
     );
     checks.push({
       code: 'apple.manual',
@@ -68,14 +83,22 @@ export async function runDoctor(
   const androidApp = settings.android;
 
   if (androidApp != null) {
-    checks.push(await checkCommand('java', 'Java', 'java', ['-version'], runner));
     checks.push(
-      await checkNativeFolder(
-        'android.project',
-        'Android project',
-        androidApp.projectPath,
-        'android',
-      ),
+      await checkCommand({
+        code: 'java',
+        label: 'Java',
+        command: 'java',
+        commandArguments: ['-version'],
+        runner,
+      }),
+    );
+    checks.push(
+      await checkNativeFolder({
+        code: 'android.project',
+        label: 'Android project',
+        appProjectPath: androidApp.projectPath,
+        platform: 'android',
+      }),
     );
     checks.push(
       ...(await checkGooglePlayAccess(
@@ -89,13 +112,21 @@ export async function runDoctor(
   return checks;
 }
 
-async function checkCommand(
-  code: string,
-  label: string,
-  command: string,
-  commandArguments: readonly string[],
-  runner: CommandRunner,
-): Promise<DoctorCheck> {
+interface CheckCommandOptions {
+  code: string;
+  label: string;
+  command: string;
+  commandArguments: readonly string[];
+  runner: CommandRunner;
+}
+
+async function checkCommand({
+  code,
+  label,
+  command,
+  commandArguments,
+  runner,
+}: CheckCommandOptions): Promise<DoctorCheck> {
   try {
     const commandRun = await runner.run(command, commandArguments);
     // Version tools print to stdout or stderr; use the first line that has text.
@@ -114,13 +145,20 @@ async function checkCommand(
   }
 }
 
+interface CheckNativeFolderOptions {
+  code: string;
+  label: string;
+  appProjectPath: string;
+  platform: Platform;
+}
+
 /** Uses the same folder and Expo rules as launch upload, so both give one verdict. */
-async function checkNativeFolder(
-  code: string,
-  label: string,
-  appProjectPath: string,
-  platform: Platform,
-): Promise<DoctorCheck> {
+async function checkNativeFolder({
+  code,
+  label,
+  appProjectPath,
+  platform,
+}: CheckNativeFolderOptions): Promise<DoctorCheck> {
   let nativeFolder: NativeFolder;
 
   try {
@@ -169,12 +207,19 @@ async function checkNativeFolder(
   }
 }
 
-async function checkAppleStoreAccess(
-  bundleId: string,
-  plannedVersion: string,
-  suppliedCredentials: AppleCredentials | undefined,
-  fetchImpl: typeof fetch | undefined,
-): Promise<DoctorCheck[]> {
+interface CheckAppleStoreAccessOptions {
+  bundleId: string;
+  plannedVersion: string;
+  suppliedCredentials: AppleCredentials | undefined;
+  fetchImpl: typeof fetch | undefined;
+}
+
+async function checkAppleStoreAccess({
+  bundleId,
+  plannedVersion,
+  suppliedCredentials,
+  fetchImpl,
+}: CheckAppleStoreAccessOptions): Promise<DoctorCheck[]> {
   try {
     const credentials = suppliedCredentials ?? (await loadAppleCredentials());
     const client = await createAppleClient(credentials, fetchImpl);

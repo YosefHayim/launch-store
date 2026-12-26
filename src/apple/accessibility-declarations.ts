@@ -142,7 +142,7 @@ async function planAppleAccessibility(
       const draft = liveDeclarations.get(changedFamily.family)?.draft ?? null;
 
       // biome-ignore lint/performance/noAwaitInLoops: one device family at a time keeps a failure easy to trace.
-      await publishDeclaration(client, appleApp.id, changedFamily, draft);
+      await publishDeclaration({ client, appId: appleApp.id, changedFamily, draft });
     }
   }
 
@@ -264,17 +264,24 @@ async function listFamilyDeclarations(
   return familyDeclarations;
 }
 
+interface PublishDeclarationOptions {
+  client: AppleReleaseClient;
+  appId: string;
+  changedFamily: PlannedFamily;
+  draft: AppleResource | null;
+}
+
 /**
  * Writes every feature answer into the family's draft, creating the draft when there is none, then publishes it.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-accessibilitydeclarations
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-accessibilitydeclarations-_id_
  */
-async function publishDeclaration(
-  client: AppleReleaseClient,
-  appId: string,
-  changedFamily: PlannedFamily,
-  draft: AppleResource | null,
-): Promise<void> {
+async function publishDeclaration({
+  client,
+  appId,
+  changedFamily,
+  draft,
+}: PublishDeclarationOptions): Promise<void> {
   const featureAnswers: Record<string, boolean> = {};
 
   for (const feature of ACCESSIBILITY_FEATURES) {

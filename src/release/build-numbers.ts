@@ -61,7 +61,7 @@ export async function listNextBuildNumbers(
     const client = await createAppleClient(dependencies.appleCredentials, dependencies.appleFetch);
     const appleApp = await client.findApp(iosApp.bundleId);
 
-    ios = await findNextIosBuildNumber(client, appleApp.id, iosApp, settings);
+    ios = await findNextIosBuildNumber({ client, appId: appleApp.id, iosApp, settings });
   }
 
   const androidApp = settings.android;
@@ -81,17 +81,24 @@ export async function listNextBuildNumbers(
   return { ios, android };
 }
 
+interface FindNextIosBuildNumberOptions {
+  client: AppleReleaseClient;
+  appId: string;
+  iosApp: IosAppSettings;
+  settings: LaunchSettings;
+}
+
 /**
  * One above the highest build number App Store Connect has for the app, and never below
  * ios.buildNumber. Local mode returns ios.buildNumber.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds
  */
-export async function findNextIosBuildNumber(
-  client: AppleReleaseClient,
-  appId: string,
-  iosApp: IosAppSettings,
-  settings: LaunchSettings,
-): Promise<number> {
+export async function findNextIosBuildNumber({
+  client,
+  appId,
+  iosApp,
+  settings,
+}: FindNextIosBuildNumberOptions): Promise<number> {
   if (isLocalAppVersionSource(settings)) {
     return iosApp.buildNumber;
   }
@@ -147,17 +154,24 @@ export async function findNextPlayVersionCode(
   return versionCode;
 }
 
+interface RequireUploadedBuildOptions {
+  client: AppleReleaseClient;
+  appId: string;
+  iosApp: IosAppSettings;
+  settings: LaunchSettings;
+}
+
 /**
  * The processed build that submit and testflight send on: the exact ios.buildNumber in local
  * mode, and the newest processed build of the version in remote mode.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds
  */
-export async function requireUploadedBuild(
-  client: AppleReleaseClient,
-  appId: string,
-  iosApp: IosAppSettings,
-  settings: LaunchSettings,
-): Promise<UploadedBuild> {
+export async function requireUploadedBuild({
+  client,
+  appId,
+  iosApp,
+  settings,
+}: RequireUploadedBuildOptions): Promise<UploadedBuild> {
   let wantedBuildNumber: number | null = null;
   let wantedBuild = `for version ${iosApp.version}`;
 

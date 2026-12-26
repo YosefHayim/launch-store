@@ -441,9 +441,19 @@ async function saveExperiment(
   const { experimentName, plannedExperiment, liveExperiment } = experimentWrite;
 
   if (liveExperiment == null) {
-    const experimentId = await createExperiment(client, appId, experimentName, plannedExperiment);
+    const experimentId = await createExperiment({
+      client,
+      appId,
+      experimentName,
+      plannedExperiment,
+    });
 
-    await saveTreatments(client, experimentId, plannedExperiment.treatments, new Map());
+    await saveTreatments({
+      client,
+      experimentId,
+      plannedTreatments: plannedExperiment.treatments,
+      liveTreatments: new Map(),
+    });
 
     return;
   }
@@ -459,12 +469,12 @@ async function saveExperiment(
     });
   }
 
-  await saveTreatments(
+  await saveTreatments({
     client,
     experimentId,
-    plannedExperiment.treatments,
-    liveExperiment.treatments,
-  );
+    plannedTreatments: plannedExperiment.treatments,
+    liveTreatments: liveExperiment.treatments,
+  });
 
   if (experimentWrite.isStarting) {
     await patchExperiment(client, experimentId, { started: true });
@@ -482,13 +492,20 @@ async function patchExperiment(
   });
 }
 
+interface CreateExperimentOptions {
+  client: AppleReleaseClient;
+  appId: string;
+  experimentName: string;
+  plannedExperiment: AppleExperiment;
+}
+
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v2-appstoreversionexperiments */
-async function createExperiment(
-  client: AppleReleaseClient,
-  appId: string,
-  experimentName: string,
-  plannedExperiment: AppleExperiment,
-): Promise<string> {
+async function createExperiment({
+  client,
+  appId,
+  experimentName,
+  plannedExperiment,
+}: CreateExperimentOptions): Promise<string> {
   const createdDocument = await client.request(
     'POST',
     `${APPLE_API_V2}/appStoreVersionExperiments`,
@@ -508,17 +525,24 @@ async function createExperiment(
   return pickCreatedResource(createdDocument).id;
 }
 
+interface SaveTreatmentsOptions {
+  client: AppleReleaseClient;
+  experimentId: string;
+  plannedTreatments: AppleExperimentTreatments;
+  liveTreatments: Map<string, AppleResource>;
+}
+
 /**
  * Creates each missing treatment and updates a changed app icon.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appstoreversionexperimenttreatments
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appstoreversionexperimenttreatments-_id_
  */
-async function saveTreatments(
-  client: AppleReleaseClient,
-  experimentId: string,
-  plannedTreatments: AppleExperimentTreatments,
-  liveTreatments: Map<string, AppleResource>,
-): Promise<void> {
+async function saveTreatments({
+  client,
+  experimentId,
+  plannedTreatments,
+  liveTreatments,
+}: SaveTreatmentsOptions): Promise<void> {
   for (const [treatmentName, plannedTreatment] of Object.entries(plannedTreatments)) {
     const plannedAppIconName = plannedTreatment.appIconName;
     const liveTreatment = liveTreatments.get(treatmentName) ?? null;

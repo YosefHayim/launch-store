@@ -262,7 +262,7 @@ async function updateWhatToTest(
 
     if (liveLocalization == null) {
       // biome-ignore lint/performance/noAwaitInLoops: one locale at a time, so a failure stops at a known locale.
-      await createBetaBuildLocalization(client, buildId, locale, plannedNotes);
+      await createBetaBuildLocalization({ client, buildId, locale, notes: plannedNotes });
       updatedLocales.push(locale);
 
       continue;
@@ -294,13 +294,20 @@ async function listBetaBuildLocalizations(
   return pickResources(localizationsDocument);
 }
 
+interface CreateBetaBuildLocalizationOptions {
+  client: TestFlightClient;
+  buildId: string;
+  locale: string;
+  notes: string;
+}
+
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-betabuildlocalizations */
-async function createBetaBuildLocalization(
-  client: TestFlightClient,
-  buildId: string,
-  locale: string,
-  notes: string,
-): Promise<void> {
+async function createBetaBuildLocalization({
+  client,
+  buildId,
+  locale,
+  notes,
+}: CreateBetaBuildLocalizationOptions): Promise<void> {
   await client.request('POST', '/betaBuildLocalizations', {
     data: {
       type: 'betaBuildLocalizations',

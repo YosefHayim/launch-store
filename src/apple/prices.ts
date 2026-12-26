@@ -115,7 +115,12 @@ async function planAppleAppPrice(
       return;
     }
 
-    await setAppPrice(client, appleApp.id, plannedTerritory, plannedPricePointId);
+    await setAppPrice({
+      client,
+      appId: appleApp.id,
+      territory: plannedTerritory,
+      pricePointId: plannedPricePointId,
+    });
   }
 
   return {
@@ -177,7 +182,12 @@ async function getLiveAppPrice(
     return null;
   }
 
-  return findIncludedCustomerPrice(pricesDocument, currentPrice, 'appPricePoint', 'appPricePoints');
+  return findIncludedCustomerPrice({
+    document: pricesDocument,
+    resourceFields: currentPrice,
+    relationshipName: 'appPricePoint',
+    pricePointType: 'appPricePoints',
+  });
 }
 
 async function getAppPriceSchedule(
@@ -275,16 +285,23 @@ export async function listEqualizedAppPrices(
   return equalizedPrices;
 }
 
+interface SetAppPriceOptions {
+  client: AppleReleaseClient;
+  appId: string;
+  territory: string;
+  pricePointId: string;
+}
+
 /**
  * Sets the app price from today in the base territory; Apple sets equal prices in the others.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-apppriceschedules
  */
-async function setAppPrice(
-  client: AppleReleaseClient,
-  appId: string,
-  territory: string,
-  pricePointId: string,
-): Promise<void> {
+async function setAppPrice({
+  client,
+  appId,
+  territory,
+  pricePointId,
+}: SetAppPriceOptions): Promise<void> {
   await client.request('POST', '/appPriceSchedules', {
     data: {
       type: 'appPriceSchedules',

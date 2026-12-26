@@ -129,7 +129,7 @@ async function planFirstAppAvailability(
     });
 
   async function applyChanges(): Promise<void> {
-    await createAppAvailability(client, appId, territories, plannedTerritories);
+    await createAppAvailability({ client, appId, territories, plannedTerritories });
   }
 
   return {
@@ -257,16 +257,23 @@ async function setTerritoryOnSale(
   });
 }
 
+interface CreateAppAvailabilityOptions {
+  client: AppleReleaseClient;
+  appId: string;
+  territories: readonly string[];
+  plannedTerritories: Set<string>;
+}
+
 /**
  * Creates the app's availability with every Apple territory, on sale only in the planned ones.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v2-appavailabilities
  */
-async function createAppAvailability(
-  client: AppleReleaseClient,
-  appId: string,
-  territories: readonly string[],
-  plannedTerritories: Set<string>,
-): Promise<void> {
+async function createAppAvailability({
+  client,
+  appId,
+  territories,
+  plannedTerritories,
+}: CreateAppAvailabilityOptions): Promise<void> {
   const linkedAvailabilities = territories.map(function linkTerritoryAvailability(territory) {
     return { type: 'territoryAvailabilities', id: createLocalAvailabilityId(territory) };
   });

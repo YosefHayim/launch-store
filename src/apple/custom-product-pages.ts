@@ -382,7 +382,7 @@ async function saveCustomProductPage(
     pageId = livePage.page.id;
     await saveVersionChanges(client, plannedPage, livePage);
   } else {
-    pageId = await createCustomProductPage(client, appId, pageName, plannedPage);
+    pageId = await createCustomProductPage({ client, appId, pageName, plannedPage });
   }
 
   const visibleChanges = listVisibleChanges(pageName, plannedPage, livePage);
@@ -398,16 +398,23 @@ async function saveCustomProductPage(
   }
 }
 
+interface CreateCustomProductPageOptions {
+  client: AppleReleaseClient;
+  appId: string;
+  pageName: string;
+  plannedPage: AppleCustomProductPage;
+}
+
 /**
  * Creates the page with its first version and every locale in one request.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appcustomproductpages
  */
-async function createCustomProductPage(
-  client: AppleReleaseClient,
-  appId: string,
-  pageName: string,
-  plannedPage: AppleCustomProductPage,
-): Promise<string> {
+async function createCustomProductPage({
+  client,
+  appId,
+  pageName,
+  plannedPage,
+}: CreateCustomProductPageOptions): Promise<string> {
   const versionLink = {
     data: { type: 'appCustomProductPageVersions', id: NEW_VERSION_LOCAL_ID },
   };
@@ -483,11 +490,23 @@ async function saveVersionChanges(
 
   for (const [locale, plannedLocalization] of Object.entries(plannedPage.localizations)) {
     // biome-ignore lint/performance/noAwaitInLoops: one locale at a time keeps a failure easy to trace.
-    await saveVersionLocalization(client, liveVersion.id, locale, {
-      promotionalText: plannedLocalization.promotionalText,
-      liveLocalization: livePage.localizations.get(locale) ?? null,
+    await saveVersionLocalization({
+      client,
+      versionId: liveVersion.id,
+      locale,
+      localizationWrite: {
+        promotionalText: plannedLocalization.promotionalText,
+        liveLocalization: livePage.localizations.get(locale) ?? null,
+      },
     });
   }
+}
+
+interface SaveVersionLocalizationOptions {
+  client: AppleReleaseClient;
+  versionId: string;
+  locale: string;
+  localizationWrite: { promotionalText: string; liveLocalization: AppleResource | null };
 }
 
 /**
@@ -495,12 +514,12 @@ async function saveVersionChanges(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appcustomproductpagelocalizations
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appcustomproductpagelocalizations-_id_
  */
-async function saveVersionLocalization(
-  client: AppleReleaseClient,
-  versionId: string,
-  locale: string,
-  localizationWrite: { promotionalText: string; liveLocalization: AppleResource | null },
-): Promise<void> {
+async function saveVersionLocalization({
+  client,
+  versionId,
+  locale,
+  localizationWrite,
+}: SaveVersionLocalizationOptions): Promise<void> {
   const { promotionalText: promotionalMessage, liveLocalization } = localizationWrite;
 
   if (liveLocalization != null) {
