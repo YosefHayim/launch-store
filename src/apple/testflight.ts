@@ -268,9 +268,7 @@ async function updateWhatToTest(
       continue;
     }
 
-    const isUnchanged = pickAttribute(liveLocalization, 'whatsNew') == plannedNotes;
-
-    if (isUnchanged) {
+    if (pickAttribute(liveLocalization, 'whatsNew') == plannedNotes) {
       continue;
     }
 

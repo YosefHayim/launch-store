@@ -182,9 +182,7 @@ export async function loadFastlaneSetup(projectFolder: string): Promise<Migrated
     ...environmentNotes,
   ];
 
-  const hasReviewInformation = metadataNames.includes('review_information');
-
-  if (hasReviewInformation) {
+  if (metadataNames.includes('review_information')) {
     notes.push({
       level: 'skipped',
       message:

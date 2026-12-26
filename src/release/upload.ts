@@ -109,15 +109,12 @@ function selectPlatformSettings(
 ): LaunchSettings {
   const { ios: _iosApp, android: _androidApp, ...sharedSettings } = settings;
   const selectedSettings: LaunchSettings = sharedSettings;
-  const isIosSelected = platforms.includes('ios');
 
-  if (isIosSelected) {
+  if (platforms.includes('ios')) {
     selectedSettings.ios = requireIosApp(settings);
   }
 
-  const isAndroidSelected = platforms.includes('android');
-
-  if (isAndroidSelected) {
+  if (platforms.includes('android')) {
     selectedSettings.android = requireAndroidApp(settings);
   }
 

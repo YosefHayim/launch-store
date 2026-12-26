@@ -373,9 +373,7 @@ async function saveExperienceLocalization(
   const { subtitle, liveLocalization } = localizationWrite;
 
   if (liveLocalization != null) {
-    const isSubtitleChanged = subtitle != pickAttribute(liveLocalization, 'subtitle');
-
-    if (isSubtitleChanged) {
+    if (subtitle != pickAttribute(liveLocalization, 'subtitle')) {
       await client.request(
         'PATCH',
         `/appClipDefaultExperienceLocalizations/${liveLocalization.id}`,
