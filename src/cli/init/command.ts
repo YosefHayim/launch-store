@@ -65,7 +65,7 @@ export async function runInitCommand(initCommand: InitCommandRequest): Promise<L
 
   if (!hasSettingsFolder) {
     throw new Error(
-      `The folder ${settingsFolder} does not exist. Create it, then run launch init again.`,
+      `Cannot open the folder ${settingsFolder}. Check that it exists, then run launch init again.`,
     );
   }
 

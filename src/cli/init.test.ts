@@ -443,7 +443,7 @@ describe('runInitCommand', function describeInitCommand() {
         listAppleApps: listDemoApps,
       }),
       {
-        message: `The folder ${join(initProject.projectFolder, 'settings')} does not exist. Create it, then run launch init again.`,
+        message: `Cannot open the folder ${join(initProject.projectFolder, 'settings')}. Check that it exists, then run launch init again.`,
       },
     );
     assert.deepEqual(scriptedUi.askedQuestions, []);
