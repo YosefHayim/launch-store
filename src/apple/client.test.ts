@@ -60,6 +60,34 @@ test('request retries a transient App Store Connect failure', async function ret
   assert.equal(urls.length, 2);
 });
 
+for (const { askedSeconds, waitedMilliseconds } of [
+  { askedSeconds: '3', waitedMilliseconds: 3000 },
+  { askedSeconds: '60', waitedMilliseconds: 10_000 },
+]) {
+  test(`a retry waits ${waitedMilliseconds} ms when Apple asks for ${askedSeconds} seconds`, async function waitAsAsked(): Promise<void> {
+    const waits: number[] = [];
+    let attempt = 0;
+    const client = new AppleClient(credentials, {
+      async fetchImpl(): Promise<Response> {
+        attempt += 1;
+
+        if (attempt == 1) {
+          return new Response('{}', { status: 429, headers: { 'retry-after': askedSeconds } });
+        }
+
+        return createAppleReply({ data: [] });
+      },
+      async sleep(milliseconds) {
+        waits.push(milliseconds);
+      },
+    });
+
+    await client.request('GET', '/apps');
+
+    assert.deepEqual(waits, [waitedMilliseconds]);
+  });
+}
+
 test('request throws a plain error with the store status and detail', async function requestFailure(): Promise<void> {
   const client = new AppleClient(credentials, {
     async fetchImpl(): Promise<Response> {

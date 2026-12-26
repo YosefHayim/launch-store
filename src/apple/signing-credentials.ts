@@ -46,14 +46,14 @@ export interface DeviceRegistration {
   udid: string;
 }
 
-export interface ProvisioningProfileRequest {
+interface ProvisioningProfileRequest {
   name: string;
   bundleIdId: string;
   certificateId: string;
 }
 
 /** A certificate or profile Apple just made, with its file as base64 text. */
-export interface CreatedSigningFile {
+interface CreatedSigningFile {
   id: string;
   content: string;
 }
