@@ -142,6 +142,27 @@ test('getKeychainSecret fails on a part list above the part limit without readin
   assert.equal(memoryKeychain.sentArgumentLists.length, 1);
 });
 
+test('getKeychainSecret refuses a damaged part list', async function rejectDamagedPartList(): Promise<void> {
+  const damagedPartLists = [
+    'parts:XYZ:2',
+    'parts:0f0f',
+    'parts:0f0f:0',
+    'parts:0f0f:two',
+    'parts:0f0f:2:9',
+  ];
+
+  for (const damagedPartList of damagedPartLists) {
+    const memoryKeychain = createMemoryKeychain();
+
+    memoryKeychain.storedSecrets.set('apple', damagedPartList);
+
+    // biome-ignore lint/performance/noAwaitInLoops: one part list at a time names the one that failed.
+    await assert.rejects(getKeychainSecret(memoryKeychain.keychainRunner, 'apple'), {
+      message: 'The keychain item apple has a broken part list. Run launch init again.',
+    });
+  }
+});
+
 test('loadDemoAccountPassword reads a password saved by hand as plain text', async function readHandSavedPassword(): Promise<void> {
   const memoryKeychain = createMemoryKeychain();
 

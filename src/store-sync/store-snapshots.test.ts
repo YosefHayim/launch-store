@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
@@ -110,6 +110,19 @@ describe('store snapshots', function describeStoreSnapshots() {
     });
 
     assert.deepEqual(snapshotIds, [SNAPSHOT_ID, '2026-12-08T09-00-00-000Z']);
+  });
+
+  it('leaves other files in the snapshots folder out of the list', async function skipOtherFiles() {
+    const settings = createListingSettings(projectPath, 'New Name');
+    const surfacePlans = await planLaunch(settings, snapshotStores);
+
+    await saveStoreSnapshot(settings, surfacePlans, snapshotStores, SNAPSHOT_TIME);
+    await writeFile(join(projectPath, '.launch', 'snapshots', 'my-notes.json'), '{}');
+
+    const snapshots = await listStoreSnapshots(projectPath);
+
+    assert.equal(snapshots.length, 1);
+    assert.equal(snapshots[0]?.id, SNAPSHOT_ID);
   });
 
   it('refuses an ID that is not a snapshot ID', async function rejectPathId() {

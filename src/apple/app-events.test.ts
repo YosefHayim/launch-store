@@ -358,6 +358,19 @@ describe('Apple in-app events', function describeAppleAppEvents() {
     assert.deepEqual(listSentChanges(), []);
   });
 
+  it('takes schedule dates in time zones ahead of and behind UTC', function acceptTimeZones() {
+    const travelSchedule = {
+      ...SUMMER_SCHEDULE,
+      eventStart: '2027-06-02T09:00:00+02:00',
+      eventEnd: '2027-06-09T09:00:00-07:00',
+    };
+    const appEvents = parseAppleAppEvents({
+      'summer-cup': { ...createSummerCup(), territorySchedules: [travelSchedule] },
+    });
+
+    assert.deepEqual(appEvents?.['summer-cup']?.territorySchedules, [travelSchedule]);
+  });
+
   it('rejects unknown fields, unknown badges, and dates with no time zone', function rejectInvalidAppEvents() {
     assert.equal(parseAppleAppEvents(undefined), null);
     assert.throws(

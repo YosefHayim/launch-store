@@ -101,6 +101,22 @@ describe('loadFastlaneSetup', function describeFastlaneSetup() {
     assert.ok(!JSON.stringify(fastlaneSetup).includes('should-stay-behind'));
   });
 
+  it('copies listings only from folders named after a store locale', async function skipOtherFolders() {
+    await saveFastlaneFile('Appfile', APPFILE);
+
+    for (const folderName of ['en-US', 'zh-Hans', 'default', 'en-US_old']) {
+      // biome-ignore lint/performance/noAwaitInLoops: four small files, written in order.
+      await saveFastlaneFile(`metadata/${folderName}/name.txt`, 'Demo App\n');
+    }
+
+    const fastlaneSetup = await loadFastlaneSetup(projectFolder);
+
+    assert.deepEqual(Object.keys(fastlaneSetup.settings.ios?.listing ?? {}).sort(), [
+      'en-US',
+      'zh-Hans',
+    ]);
+  });
+
   it('never copies the match git_url or .env values', async function keepSecretsOut() {
     await saveFastlaneFile('Appfile', APPFILE);
     await saveFastlaneFile(

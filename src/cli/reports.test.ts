@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { gzipSync } from 'node:zlib';
 
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import { findSalesReportFrequency } from '#src/apple/app-store-reports';
 import { AppleClient } from '#src/apple/client';
 import type { PlayVitalsClient } from '#src/google-play/vitals';
 import type { LaunchSettings } from '#src/settings/launch-settings';
@@ -138,6 +139,30 @@ describe('runReportsCommand', function describeReportsCommand() {
         message:
           'Set ios.vendorNumber in launch.config.ts (App Store Connect > Payments and Financial Reports).',
       },
+    );
+    assert.equal(appleFetch.mock.callCount(), 0);
+  });
+
+  it('picks a daily, monthly, or yearly sales report from the date', function picksFrequency() {
+    assert.equal(findSalesReportFrequency('2026-11-30'), 'DAILY');
+    assert.equal(findSalesReportFrequency('2026-11'), 'MONTHLY');
+    assert.equal(findSalesReportFrequency('2026'), 'YEARLY');
+    assert.equal(findSalesReportFrequency('2026-1'), null);
+  });
+
+  it('rejects a finance date that is not a month', async function rejectsBadFinanceDate() {
+    await assert.rejects(
+      function runFinanceReportForYear() {
+        return runReportsCommand({
+          ui: createQuietUi(false),
+          out: collectAgentMessage,
+          reportsTask: { action: 'finance', reportDate: '2026' },
+          isAgentReportRequested: true,
+          settings,
+          storeAccess: createFakeStoreAccess({ appleReportsClient: client }),
+        });
+      },
+      { message: 'Finance report month 2026 is not an Apple fiscal month (YYYY-MM).' },
     );
     assert.equal(appleFetch.mock.callCount(), 0);
   });
