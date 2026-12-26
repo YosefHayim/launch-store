@@ -108,17 +108,17 @@ export function parseInitArguments(commandArguments: string[]) {
   return { settingsPath: flags.config };
 }
 
-export async function runInitCommand(request: InitCommandRequest): Promise<LaunchSettings> {
-  const ui = request.ui;
-  const cwd = request.cwd ?? process.cwd();
-  const settingsPath = resolve(cwd, request.settingsPath ?? 'launch.config.ts');
+export async function runInitCommand(initCommand: InitCommandRequest): Promise<LaunchSettings> {
+  const ui = initCommand.ui;
+  const cwd = initCommand.cwd ?? process.cwd();
+  const settingsPath = resolve(cwd, initCommand.settingsPath ?? 'launch.config.ts');
   const settingsFileName = basename(settingsPath);
   const session: InitSession = {
     ui,
     cwd,
     settingsFileName,
-    keychainRunner: request.keychainRunner ?? macosKeychainRunner,
-    listAppleApps: request.listAppleApps ?? listAppStoreConnectApps,
+    keychainRunner: initCommand.keychainRunner ?? macosKeychainRunner,
+    listAppleApps: initCommand.listAppleApps ?? listAppStoreConnectApps,
   };
 
   ui.intro('launch init');

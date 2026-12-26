@@ -3,7 +3,7 @@
 import { createAppleClient, type AppleClient, type AppleCredentials } from '#src/apple/client';
 import { childProcessRunner } from '#src/command-runner';
 import type { CommandRunner } from '#src/command-runner';
-import { createPlayClient, type PlayEditClient } from '#src/google-play/play-releases';
+import { createPlayClient, type PlayEditClient } from '#src/google-play/releases';
 import { loadAppleCredentials, loadGoogleCredentials } from '#src/keychain';
 import { checkAppleReadiness, checkPlayReadiness } from '#src/preflight/store-readiness';
 import { findNativeFolder, getExpoBinaryPath, type NativeFolder } from '#src/release/expo-prebuild';

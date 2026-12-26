@@ -4,7 +4,7 @@ import { gzipSync } from 'node:zlib';
 
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
-import type { PlayVitalsClient } from '#src/google-play/play-vitals';
+import type { PlayVitalsClient } from '#src/google-play/vitals';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { parseDocument, requireFields } from '#src/unknown-fields';

@@ -35,13 +35,11 @@ export async function planStoreAdoption(
   settings: LaunchSettings,
   snapshotStores: SnapshotStores,
 ): Promise<StoreAdoption> {
-  const filteringCapturableSurfaces = snapshotStores.surfaces.filter(
-    function isCapturableSurface(surface) {
-      return canCaptureLiveSettings(settings, surface);
-    },
-  );
+  const capturableSurfaces = snapshotStores.surfaces.filter(function isCapturableSurface(surface) {
+    return canCaptureLiveSettings(settings, surface);
+  });
   const capturedParts = await Promise.all(
-    filteringCapturableSurfaces.map(function captureSurface(surface) {
+    capturableSurfaces.map(function captureSurface(surface) {
       return surface.captureLiveSettings?.(settings, snapshotStores.storeAccess) ?? null;
     }),
   );

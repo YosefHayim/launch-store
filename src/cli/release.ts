@@ -35,14 +35,14 @@ export function parseReleaseArguments(commandArguments: string[]) {
   };
 }
 
-export async function runReleaseCommand(request: ReleaseCommandRequest): Promise<void> {
-  const settings = await loadLaunchSettings(request.settingsPath);
-  const out = request.out ?? console.log;
-  const platforms = pickPlatforms(settings, request.platform);
-  const isAgentReportRequested = request.isAgentReportRequested == true;
+export async function runReleaseCommand(releaseCommand: ReleaseCommandRequest): Promise<void> {
+  const settings = await loadLaunchSettings(releaseCommand.settingsPath);
+  const out = releaseCommand.out ?? console.log;
+  const platforms = pickPlatforms(settings, releaseCommand.platform);
+  const isAgentReportRequested = releaseCommand.isAgentReportRequested == true;
 
   if (!isAgentReportRequested) {
-    request.ui.intro('launch release');
+    releaseCommand.ui.intro('launch release');
   }
 
   const appReleases: AppRelease[] = [];
@@ -51,8 +51,8 @@ export async function runReleaseCommand(request: ReleaseCommandRequest): Promise
   for (const platform of platforms) {
     // biome-ignore lint/performance/noAwaitInLoops: store writes are intentionally sequential.
     const appRelease = await releaseApp(settings, platform, {
-      yes: request.yes,
-      confirmation: request.ui,
+      yes: releaseCommand.yes,
+      confirmation: releaseCommand.ui,
     });
 
     appReleases.push(appRelease);
@@ -65,9 +65,9 @@ export async function runReleaseCommand(request: ReleaseCommandRequest): Promise
   }
 
   appReleases.forEach(function printAppRelease(appRelease) {
-    request.ui.step(appRelease.platform);
+    releaseCommand.ui.step(appRelease.platform);
     appRelease.details.forEach(function printDetail(detail) {
-      request.ui.step(`  - ${detail}`);
+      releaseCommand.ui.step(`  - ${detail}`);
     });
   });
 
@@ -76,10 +76,10 @@ export async function runReleaseCommand(request: ReleaseCommandRequest): Promise
   });
 
   if (!hasReleasedApp) {
-    request.ui.outro('Nothing was released.');
+    releaseCommand.ui.outro('Nothing was released.');
 
     return;
   }
 
-  request.ui.outro('Released. Run launch status --live to follow the rollout.');
+  releaseCommand.ui.outro('Released. Run launch status --live to follow the rollout.');
 }

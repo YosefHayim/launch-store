@@ -33,49 +33,49 @@ export function parseUploadArguments(commandArguments: string[]) {
   };
 }
 
-export async function runUploadCommand(request: UploadCommandRequest): Promise<void> {
-  const settings = await loadLaunchSettings(request.settingsPath);
-  const platforms = pickPlatforms(settings, request.platform);
+export async function runUploadCommand(uploadCommand: UploadCommandRequest): Promise<void> {
+  const settings = await loadLaunchSettings(uploadCommand.settingsPath);
+  const platforms = pickPlatforms(settings, uploadCommand.platform);
 
-  if (request.dryRun == true) {
-    request.ui.intro('launch upload --dry-run');
+  if (uploadCommand.dryRun == true) {
+    uploadCommand.ui.intro('launch upload --dry-run');
 
     const plan = await planUpload(settings, platforms);
 
     plan.steps.forEach(function printStep(step) {
-      request.ui.step(`${step.platform}: ${step.step} — ${step.detail}`);
+      uploadCommand.ui.step(`${step.platform}: ${step.step} — ${step.detail}`);
     });
     plan.manualBlockers.forEach(function printBlocker(blocker) {
-      request.ui.warn(`${blocker.code}: ${blocker.label} — ${blocker.detail}`);
+      uploadCommand.ui.warn(`${blocker.code}: ${blocker.label} — ${blocker.detail}`);
     });
-    request.ui.outro(`Dry run only. No builds, uploads, or store changes were made.`);
+    uploadCommand.ui.outro(`Dry run only. No builds, uploads, or store changes were made.`);
 
     return;
   }
 
-  request.ui.intro('launch upload');
+  uploadCommand.ui.intro('launch upload');
 
   const uploadReports = await uploadApp({
     settings,
     platforms,
     dependencies: {
-      yes: request.yes,
+      yes: uploadCommand.yes,
       confirmation: {
         async confirm(message) {
-          return request.ui.confirm(message);
+          return uploadCommand.ui.confirm(message);
         },
       },
     },
   });
 
   uploadReports.forEach(function printUploadReport(uploadReport) {
-    request.ui.step(`${uploadReport.platform}: ${uploadReport.artifact}`);
+    uploadCommand.ui.step(`${uploadReport.platform}: ${uploadReport.artifact}`);
     uploadReport.details.forEach(function printDetail(detail) {
-      request.ui.step(`  - ${detail}`);
+      uploadCommand.ui.step(`  - ${detail}`);
     });
   });
 
-  request.ui.outro('Uploaded for testing. Run launch submit when you are ready for review.');
+  uploadCommand.ui.outro('Uploaded for testing. Run launch submit when you are ready for review.');
 }
 
 export function pickPlatforms(

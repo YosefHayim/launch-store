@@ -86,11 +86,12 @@ function parseSnapshotTask(words: readonly string[]): SnapshotTask {
   }
 }
 
-export async function runSnapshotCommand(request: SnapshotCommandRequest): Promise<void> {
-  const settings = request.settings ?? (await loadLaunchSettings(request.settingsPath));
-  const out = request.out ?? console.log;
-  const isAgentReportRequested = request.isAgentReportRequested == true;
-  const snapshotTask = request.snapshotTask;
+export async function runSnapshotCommand(snapshotCommand: SnapshotCommandRequest): Promise<void> {
+  const settings =
+    snapshotCommand.settings ?? (await loadLaunchSettings(snapshotCommand.settingsPath));
+  const out = snapshotCommand.out ?? console.log;
+  const isAgentReportRequested = snapshotCommand.isAgentReportRequested == true;
+  const snapshotTask = snapshotCommand.snapshotTask;
 
   if (snapshotTask.action == 'list') {
     const snapshots = await listStoreSnapshots(settings.projectPath);
@@ -101,34 +102,39 @@ export async function runSnapshotCommand(request: SnapshotCommandRequest): Promi
       return;
     }
 
-    request.ui.intro('launch snapshot list');
+    snapshotCommand.ui.intro('launch snapshot list');
 
     const snapshotSummaries = snapshots.map(describeSnapshot);
 
     if (snapshotSummaries.length == 0) {
-      request.ui.outro('No snapshots yet. launch sync saves one before it changes a store.');
+      snapshotCommand.ui.outro(
+        'No snapshots yet. launch sync saves one before it changes a store.',
+      );
 
       return;
     }
 
-    request.ui.note(snapshotSummaries.join('\n'), `${snapshots.length} snapshots, oldest first`);
-    request.ui.outro('Compare one with launch snapshot diff <id>.');
+    snapshotCommand.ui.note(
+      snapshotSummaries.join('\n'),
+      `${snapshots.length} snapshots, oldest first`,
+    );
+    snapshotCommand.ui.outro('Compare one with launch snapshot diff <id>.');
 
     return;
   }
 
   const snapshotStores: SnapshotStores = {
-    storeAccess: request.dependencies?.storeAccess ?? createStoreAccess(),
-    surfaces: request.dependencies?.surfaces ?? storeSurfaces,
+    storeAccess: snapshotCommand.dependencies?.storeAccess ?? createStoreAccess(),
+    surfaces: snapshotCommand.dependencies?.surfaces ?? storeSurfaces,
   };
   const restorePlan = await planSnapshotRestore(settings, snapshotTask.snapshotId, snapshotStores);
   const command = `snapshot ${snapshotTask.action}`;
 
   if (!isAgentReportRequested) {
-    printSurfacePlans(request.ui, command, restorePlan.surfacePlans);
+    printSurfacePlans(snapshotCommand.ui, command, restorePlan.surfacePlans);
 
     for (const manualStep of restorePlan.manualSteps) {
-      request.ui.warn(manualStep);
+      snapshotCommand.ui.warn(manualStep);
     }
   }
 
@@ -146,14 +152,14 @@ export async function runSnapshotCommand(request: SnapshotCommandRequest): Promi
   }
 
   if (isDiffOnly) {
-    request.ui.outro('Read only. Restore it with launch snapshot restore <id>.');
+    snapshotCommand.ui.outro('Read only. Restore it with launch snapshot restore <id>.');
 
     return;
   }
 
   const approvedPlans = await approveLaunchPlan(restorePlan.surfacePlans, {
-    yes: request.yes,
-    confirmation: request.ui,
+    yes: snapshotCommand.yes,
+    confirmation: snapshotCommand.ui,
   });
   const hasNoApprovedPlans = approvedPlans.length == 0;
   const isEmptyRestoreReportRequested = hasNoApprovedPlans && isAgentReportRequested;
@@ -171,7 +177,7 @@ export async function runSnapshotCommand(request: SnapshotCommandRequest): Promi
   }
 
   if (hasNoApprovedPlans) {
-    request.ui.outro('The stores already match the snapshot.');
+    snapshotCommand.ui.outro('The stores already match the snapshot.');
 
     return;
   }
@@ -193,7 +199,7 @@ export async function runSnapshotCommand(request: SnapshotCommandRequest): Promi
     return;
   }
 
-  request.ui.outro(
+  snapshotCommand.ui.outro(
     `Restored ${restorePlan.snapshot.id}. Undo with launch snapshot restore ${undoSnapshot.id}.`,
   );
 }

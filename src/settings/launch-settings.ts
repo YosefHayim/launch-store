@@ -32,18 +32,15 @@ import {
   type AppleSubscriptionGroups,
 } from '#src/apple/subscriptions';
 import { parseAppleStoreListing, type AppleStoreListing } from '#src/apple/store-listing';
-import { parsePlayStoreImages, type PlayStoreImages } from '#src/google-play/play-store-images';
-import { parsePlayTesters, type PlayTesters } from '#src/google-play/play-testers';
-import { parsePlayCountries } from '#src/google-play/play-countries';
+import { parsePlayStoreImages, type PlayStoreImages } from '#src/google-play/store-images';
+import { parsePlayTesters, type PlayTesters } from '#src/google-play/testers';
+import { parsePlayCountries } from '#src/google-play/countries';
 import {
   parsePlayOneTimeProducts,
   type PlayOneTimeProducts,
-} from '#src/google-play/play-one-time-products';
-import { parsePlayStoreListing, type PlayStoreListing } from '#src/google-play/play-store-listing';
-import {
-  parsePlaySubscriptions,
-  type PlaySubscriptions,
-} from '#src/google-play/play-subscriptions';
+} from '#src/google-play/one-time-products';
+import { parsePlayStoreListing, type PlayStoreListing } from '#src/google-play/store-listing';
+import { parsePlaySubscriptions, type PlaySubscriptions } from '#src/google-play/subscriptions';
 import { requireFields, requireString } from '#src/unknown-fields';
 
 export type Platform = 'ios' | 'android';

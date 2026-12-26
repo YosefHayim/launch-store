@@ -9,7 +9,7 @@ import {
   PLAY_REPLY_LIMIT,
   type PlayReviewsClient,
   replyToPlayReview,
-} from '#src/google-play/play-reviews';
+} from '#src/google-play/reviews';
 
 const repliedPlayReview: androidpublisher_v3.Schema$Review = {
   reviewId: 'review-1',

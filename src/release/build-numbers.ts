@@ -13,7 +13,7 @@ import {
   createPlayClient,
   findHighestPlayVersionCode,
   type PlayEditClient,
-} from '#src/google-play/play-releases';
+} from '#src/google-play/releases';
 import { loadGoogleCredentials } from '#src/keychain';
 import {
   isLocalAppVersionSource,

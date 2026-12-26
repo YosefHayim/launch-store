@@ -5,7 +5,7 @@ import {
   parsePlayCountries,
   playCountriesSurface,
   type PlayCountriesClient,
-} from '#src/google-play/play-countries';
+} from '#src/google-play/countries';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 

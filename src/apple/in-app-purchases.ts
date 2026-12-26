@@ -182,15 +182,15 @@ async function planAppleInAppPurchases(
       return listProductChanges(productId, liveProduct, plannedProduct);
     }),
   );
-  const filteringChangedProducts = productUpserts.filter(function isChangedProduct(productUpsert) {
+  const changedProducts = productUpserts.filter(function isChangedProduct(productUpsert) {
     return productUpsert.changes.length > 0;
   });
-  const changes = filteringChangedProducts.flatMap(function pickChanges(productUpsert) {
+  const changes = changedProducts.flatMap(function pickChanges(productUpsert) {
     return productUpsert.changes;
   });
 
   async function applyChanges(): Promise<void> {
-    for (const productUpsert of filteringChangedProducts) {
+    for (const productUpsert of changedProducts) {
       // biome-ignore lint/performance/noAwaitInLoops: one product at a time, so a failure stops at a known product.
       await saveInAppPurchase(client, appleApp.id, productUpsert);
     }

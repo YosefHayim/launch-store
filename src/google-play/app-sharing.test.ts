@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { uploadSharedBundle, type PlayAppSharingClient } from '#src/google-play/play-app-sharing';
+import { uploadSharedBundle, type PlayAppSharingClient } from '#src/google-play/app-sharing';
 
 async function createBundleFile(): Promise<string> {
   const bundleFolder = await mkdtemp(join(tmpdir(), 'launch-share-'));

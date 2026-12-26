@@ -6,7 +6,7 @@ import {
   type PlayEditClient,
   type PlayTrackStatus,
   listPlayTracks,
-} from '#src/google-play/play-releases';
+} from '#src/google-play/releases';
 import { loadGoogleCredentials } from '#src/keychain';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 

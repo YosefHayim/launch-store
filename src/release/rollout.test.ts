@@ -8,7 +8,7 @@ import type {
   AppleReleaseClient,
   AppleResource,
 } from '#src/apple/client';
-import type { PlayEditClient, PlayRelease } from '#src/google-play/play-releases';
+import type { PlayEditClient, PlayRelease } from '#src/google-play/releases';
 import { changeRollout } from '#src/release/rollout';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 

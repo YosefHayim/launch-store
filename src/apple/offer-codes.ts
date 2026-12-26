@@ -127,18 +127,16 @@ async function planAppleOfferCodes(
       return listOfferCodeChanges(plannedOfferCode, liveOfferCode, liveCustomCodes, null);
     }),
   );
-  const filteringChangedOfferCodes = offerCodeUpserts.filter(
-    function isChangedOfferCode(offerCodeUpsert) {
-      return offerCodeUpsert.changes.length > 0;
-    },
-  );
-  const changes = filteringChangedOfferCodes.flatMap(function pickChanges(offerCodeUpsert) {
+  const changedOfferCodes = offerCodeUpserts.filter(function isChangedOfferCode(offerCodeUpsert) {
+    return offerCodeUpsert.changes.length > 0;
+  });
+  const changes = changedOfferCodes.flatMap(function pickChanges(offerCodeUpsert) {
     return offerCodeUpsert.changes;
   });
 
   async function applyChanges(): Promise<void> {
     let subscriptionIds = liveSubscriptionIds;
-    const hasNewSubscription = filteringChangedOfferCodes.some(
+    const hasNewSubscription = changedOfferCodes.some(
       function isOfNewSubscription(offerCodeUpsert) {
         return !subscriptionIds.has(offerCodeUpsert.plannedOfferCode.productId);
       },
@@ -149,7 +147,7 @@ async function planAppleOfferCodes(
       subscriptionIds = await listLiveSubscriptionIds(client, appleApp.id);
     }
 
-    for (const offerCodeUpsert of filteringChangedOfferCodes) {
+    for (const offerCodeUpsert of changedOfferCodes) {
       // biome-ignore lint/performance/noAwaitInLoops: one offer code at a time, so a failure stops at a known offer code.
       await saveOfferCode(client, subscriptionIds, offerCodeUpsert);
     }

@@ -15,7 +15,7 @@ import {
   type PlayRelease,
   type PlayRolloutRequest,
   type PlayRolloutStatus,
-} from '#src/google-play/play-releases';
+} from '#src/google-play/releases';
 import { loadGoogleCredentials } from '#src/keychain';
 import { PLAY_ROLLOUT_SCHEDULE, type ManualBlocker } from '#src/preflight/manual-blockers';
 import { requireAndroidApp, requireIosApp } from '#src/settings/launch-settings';

@@ -20,7 +20,7 @@ import {
   PLAY_INTERNAL_TRACK,
   releaseToPlay,
   type PlayEditClient,
-} from '#src/google-play/play-releases';
+} from '#src/google-play/releases';
 import {
   loadGoogleCredentials,
   loadUploadKeystore,
@@ -279,12 +279,12 @@ async function requirePassingChecks(
 ): Promise<void> {
   const runChecks = dependencies.doctor ?? runDoctor;
   const checks = await runChecks(settings);
-  const filteringFailedChecks = checks.filter(function hasCheckFailed(check) {
+  const failedChecks = checks.filter(function hasCheckFailed(check) {
     return check.status == 'fail';
   });
 
-  if (filteringFailedChecks.length > 0) {
-    const failureLines = filteringFailedChecks
+  if (failedChecks.length > 0) {
+    const failureLines = failedChecks
       .map(function describeFailedCheck(check) {
         return `- ${check.label}: ${check.detail}`;
       })

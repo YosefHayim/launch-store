@@ -225,15 +225,17 @@ function parseKeystoreTask(taskWords: readonly string[]): CredentialsTask {
   }
 }
 
-export async function runCredentialsCommand(request: CredentialsCommandRequest): Promise<void> {
-  const out = request.out ?? console.log;
-  const isAgentReportRequested = request.isAgentReportRequested == true;
+export async function runCredentialsCommand(
+  credentialsCommand: CredentialsCommandRequest,
+): Promise<void> {
+  const out = credentialsCommand.out ?? console.log;
+  const isAgentReportRequested = credentialsCommand.isAgentReportRequested == true;
 
   if (!isAgentReportRequested) {
-    request.ui.intro('launch credentials');
+    credentialsCommand.ui.intro('launch credentials');
   }
 
-  const credentialsReport = await runCredentialsTask(request);
+  const credentialsReport = await runCredentialsTask(credentialsCommand);
 
   if (isAgentReportRequested) {
     printAgentReport(out, 'credentials', credentialsReport.agentFields);
@@ -242,35 +244,37 @@ export async function runCredentialsCommand(request: CredentialsCommandRequest):
   }
 
   if (credentialsReport.noteLines.length > 0) {
-    request.ui.note(
+    credentialsCommand.ui.note(
       credentialsReport.noteLines.join('\n'),
       credentialsReport.noteTitle ?? undefined,
     );
   }
 
-  request.ui.outro(credentialsReport.closingLine);
+  credentialsCommand.ui.outro(credentialsReport.closingLine);
 }
 
-function runCredentialsTask(request: CredentialsCommandRequest): Promise<CredentialsReport> {
-  const credentialsTask = request.credentialsTask;
+function runCredentialsTask(
+  credentialsCommand: CredentialsCommandRequest,
+): Promise<CredentialsReport> {
+  const credentialsTask = credentialsCommand.credentialsTask;
 
   switch (credentialsTask.kind) {
     case 'certificates':
-      return runCertificatesTask(request, credentialsTask);
+      return runCertificatesTask(credentialsCommand, credentialsTask);
     case 'profiles':
-      return runProfilesTask(request, credentialsTask);
+      return runProfilesTask(credentialsCommand, credentialsTask);
     case 'devices':
-      return runDevicesTask(request, credentialsTask);
+      return runDevicesTask(credentialsCommand, credentialsTask);
     case 'keystore':
-      return runKeystoreTask(request, credentialsTask);
+      return runKeystoreTask(credentialsCommand, credentialsTask);
   }
 }
 
 async function runCertificatesTask(
-  request: CredentialsCommandRequest,
+  credentialsCommand: CredentialsCommandRequest,
   certificatesTask: Extract<CredentialsTask, { kind: 'certificates' }>,
 ): Promise<CredentialsReport> {
-  const client = await getAppleClient(request);
+  const client = await getAppleClient(credentialsCommand);
 
   switch (certificatesTask.action) {
     case 'list': {
@@ -284,18 +288,18 @@ async function runCertificatesTask(
       };
     }
     case 'create': {
-      const settings = await loadLaunchSettings(request.settingsPath);
+      const settings = await loadLaunchSettings(credentialsCommand.settingsPath);
       const iosApp = requireIosApp(settings);
 
       await confirmChange(
-        { yes: request.yes, confirmation: request.ui },
+        { yes: credentialsCommand.yes, confirmation: credentialsCommand.ui },
         `Create a new Apple distribution certificate and App Store profile for ${iosApp.bundleId}?`,
       );
 
       const signing = await ensureSigning(
         client,
         { appName: iosApp.name, bundleId: iosApp.bundleId },
-        createSigningDependencies(request),
+        createSigningDependencies(credentialsCommand),
       );
 
       await saveIosSigning(settings, signing);
@@ -310,10 +314,10 @@ async function runCertificatesTask(
     case 'revoke': {
       const certificateId = certificatesTask.certificateId;
       // Loaded first, so a missing launch.config fails before anything is revoked.
-      const settings = await loadLaunchSettings(request.settingsPath);
+      const settings = await loadLaunchSettings(credentialsCommand.settingsPath);
 
       await confirmChange(
-        { yes: request.yes, confirmation: request.ui },
+        { yes: credentialsCommand.yes, confirmation: credentialsCommand.ui },
         `Revoke certificate ${certificateId} in the Apple Developer account?`,
       );
       await revokeSigningCertificate(client, certificateId);
@@ -330,10 +334,10 @@ async function runCertificatesTask(
 }
 
 async function runProfilesTask(
-  request: CredentialsCommandRequest,
+  credentialsCommand: CredentialsCommandRequest,
   profilesTask: Extract<CredentialsTask, { kind: 'profiles' }>,
 ): Promise<CredentialsReport> {
-  const client = await getAppleClient(request);
+  const client = await getAppleClient(credentialsCommand);
 
   switch (profilesTask.action) {
     case 'list': {
@@ -347,7 +351,7 @@ async function runProfilesTask(
       };
     }
     case 'create': {
-      const settings = await loadLaunchSettings(request.settingsPath);
+      const settings = await loadLaunchSettings(credentialsCommand.settingsPath);
       const iosApp = requireIosApp(settings);
       const launchHistory = await loadLaunchHistory(settings.projectPath);
       const savedSigning = launchHistory.signing?.ios;
@@ -359,7 +363,7 @@ async function runProfilesTask(
       }
 
       await confirmChange(
-        { yes: request.yes, confirmation: request.ui },
+        { yes: credentialsCommand.yes, confirmation: credentialsCommand.ui },
         `Create a new App Store profile for ${iosApp.bundleId} with certificate ${savedSigning.certificateId}?`,
       );
 
@@ -371,7 +375,7 @@ async function runProfilesTask(
           bundleIdId: savedSigning.bundleIdId,
           certificateId: savedSigning.certificateId,
         },
-        createSigningDependencies(request),
+        createSigningDependencies(credentialsCommand),
       );
       const signing: SigningAssets = {
         ...savedSigning,
@@ -392,7 +396,7 @@ async function runProfilesTask(
       const profileId = profilesTask.profileId;
 
       await confirmChange(
-        { yes: request.yes, confirmation: request.ui },
+        { yes: credentialsCommand.yes, confirmation: credentialsCommand.ui },
         `Delete profile ${profileId} in the Apple Developer account?`,
       );
       await deleteProvisioningProfile(client, profileId);
@@ -408,10 +412,10 @@ async function runProfilesTask(
 }
 
 async function runDevicesTask(
-  request: CredentialsCommandRequest,
+  credentialsCommand: CredentialsCommandRequest,
   devicesTask: Extract<CredentialsTask, { kind: 'devices' }>,
 ): Promise<CredentialsReport> {
-  const client = await getAppleClient(request);
+  const client = await getAppleClient(credentialsCommand);
 
   switch (devicesTask.action) {
     case 'list': {
@@ -428,7 +432,7 @@ async function runDevicesTask(
       const deviceRegistration = devicesTask.deviceRegistration;
 
       await confirmChange(
-        { yes: request.yes, confirmation: request.ui },
+        { yes: credentialsCommand.yes, confirmation: credentialsCommand.ui },
         `Register device ${deviceRegistration.name} (${deviceRegistration.udid})?`,
       );
 
@@ -445,7 +449,7 @@ async function runDevicesTask(
       const deviceId = devicesTask.deviceId;
 
       await confirmChange(
-        { yes: request.yes, confirmation: request.ui },
+        { yes: credentialsCommand.yes, confirmation: credentialsCommand.ui },
         `Disable device ${deviceId}? Apple has no way to delete a device.`,
       );
       await disableDevice(client, deviceId);
@@ -461,14 +465,14 @@ async function runDevicesTask(
 }
 
 async function runKeystoreTask(
-  request: CredentialsCommandRequest,
+  credentialsCommand: CredentialsCommandRequest,
   keystoreTask: Extract<CredentialsTask, { kind: 'keystore' }>,
 ): Promise<CredentialsReport> {
-  const settings = await loadLaunchSettings(request.settingsPath);
+  const settings = await loadLaunchSettings(credentialsCommand.settingsPath);
   const packageName = requireAndroidApp(settings).packageName;
-  const secrets = request.dependencies?.secrets ?? macosKeychainRunner;
-  const runner = request.dependencies?.runner ?? childProcessRunner;
-  const environment = request.dependencies?.environment ?? process.env;
+  const secrets = credentialsCommand.dependencies?.secrets ?? macosKeychainRunner;
+  const runner = credentialsCommand.dependencies?.runner ?? childProcessRunner;
+  const environment = credentialsCommand.dependencies?.environment ?? process.env;
   const foundKeystore = await loadUploadKeystore(packageName, secrets, environment);
 
   switch (keystoreTask.action) {
@@ -494,7 +498,7 @@ async function runKeystoreTask(
     case 'create': {
       requireNoUploadKeystore(packageName, foundKeystore);
       await confirmChange(
-        { yes: request.yes, confirmation: request.ui },
+        { yes: credentialsCommand.yes, confirmation: credentialsCommand.ui },
         `Create a new Play upload keystore for ${packageName} and save it in the keychain?`,
       );
 
@@ -525,7 +529,7 @@ async function runKeystoreTask(
       const sha256Fingerprint = await getUploadCertificateFingerprint(importedKeystore, runner);
 
       await confirmChange(
-        { yes: request.yes, confirmation: request.ui },
+        { yes: credentialsCommand.yes, confirmation: credentialsCommand.ui },
         `Save ${keystoreTask.keystorePath} as the Play upload keystore for ${packageName} in the keychain?`,
       );
       await saveUploadKeystore(packageName, importedKeystore, secrets);
@@ -573,14 +577,18 @@ async function getUploadKeystoreStatus(
   };
 }
 
-function getAppleClient(request: CredentialsCommandRequest): Promise<AppleReleaseClient> {
-  const storeAccess = request.dependencies?.storeAccess ?? createStoreAccess();
+function getAppleClient(
+  credentialsCommand: CredentialsCommandRequest,
+): Promise<AppleReleaseClient> {
+  const storeAccess = credentialsCommand.dependencies?.storeAccess ?? createStoreAccess();
 
   return storeAccess.getAppleClient();
 }
 
-function createSigningDependencies(request: CredentialsCommandRequest): SigningDependencies {
-  const dependencies = request.dependencies ?? {};
+function createSigningDependencies(
+  credentialsCommand: CredentialsCommandRequest,
+): SigningDependencies {
+  const dependencies = credentialsCommand.dependencies ?? {};
   const signingDependencies: SigningDependencies = {
     runner: dependencies.runner ?? childProcessRunner,
     secrets: dependencies.secrets ?? macosKeychainRunner,
@@ -658,9 +666,9 @@ function describeUploadKeystoreStatus(uploadKeystore: UploadKeystoreStatus): str
 
 /** One line from the parts Apple returned, skipping the ones it left out. */
 function joinKnownParts(parts: (string | null)[]): string {
-  const filteringKnownParts = parts.filter(function isKnownPart(part) {
+  const knownParts = parts.filter(function isKnownPart(part) {
     return part != null;
   });
 
-  return filteringKnownParts.join(' · ');
+  return knownParts.join(' · ');
 }

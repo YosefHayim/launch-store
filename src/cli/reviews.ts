@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util';
 
 import { getAppleReview, listAppleReviews, replyToAppleReview } from '#src/apple/customer-reviews';
 import { confirmChange } from '#src/confirm-change';
-import { getPlayReview, listPlayReviews, replyToPlayReview } from '#src/google-play/play-reviews';
+import { getPlayReview, listPlayReviews, replyToPlayReview } from '#src/google-play/reviews';
 import {
   loadLaunchSettings,
   requireAndroidApp,
@@ -101,23 +101,23 @@ function parseReviewsTask(words: readonly string[]): ReviewsTask {
 }
 
 /** Reads customer reviews, or replies to one after a confirmation, since a reply is public. */
-export async function runReviewsCommand(request: ReviewsCommandRequest): Promise<void> {
-  const settings = await loadLaunchSettings(request.settingsPath);
-  const out = request.out ?? console.log;
-  const isAgentReportRequested = request.isAgentReportRequested == true;
-  const storeAccess = request.storeAccess ?? createStoreAccess();
-  const reviewsTask = request.reviewsTask;
+export async function runReviewsCommand(reviewsCommand: ReviewsCommandRequest): Promise<void> {
+  const settings = await loadLaunchSettings(reviewsCommand.settingsPath);
+  const out = reviewsCommand.out ?? console.log;
+  const isAgentReportRequested = reviewsCommand.isAgentReportRequested == true;
+  const storeAccess = reviewsCommand.storeAccess ?? createStoreAccess();
+  const reviewsTask = reviewsCommand.reviewsTask;
 
   if (!isAgentReportRequested) {
-    request.ui.intro('launch reviews');
+    reviewsCommand.ui.intro('launch reviews');
   }
 
   switch (reviewsTask.action) {
     case 'list': {
-      const reviews = await listReviews(settings, storeAccess, request.platform);
+      const reviews = await listReviews(settings, storeAccess, reviewsCommand.platform);
 
       if (isAgentReportRequested) {
-        printAgentReport(out, 'reviews', { platform: request.platform, reviews });
+        printAgentReport(out, 'reviews', { platform: reviewsCommand.platform, reviews });
 
         return;
       }
@@ -125,41 +125,51 @@ export async function runReviewsCommand(request: ReviewsCommandRequest): Promise
       const reviewSummaries = reviews.map(describeReview);
 
       if (reviewSummaries.length == 0) {
-        request.ui.outro('No reviews with words yet.');
+        reviewsCommand.ui.outro('No reviews with words yet.');
 
         return;
       }
 
-      request.ui.note(reviewSummaries.join('\n\n'), `${reviews.length} newest reviews`);
-      request.ui.outro('Reply with launch reviews reply <review id> "<reply>".');
+      reviewsCommand.ui.note(reviewSummaries.join('\n\n'), `${reviews.length} newest reviews`);
+      reviewsCommand.ui.outro('Reply with launch reviews reply <review id> "<reply>".');
 
       return;
     }
     case 'get': {
-      const review = await getReview(settings, storeAccess, request.platform, reviewsTask.reviewId);
+      const review = await getReview(
+        settings,
+        storeAccess,
+        reviewsCommand.platform,
+        reviewsTask.reviewId,
+      );
 
       if (isAgentReportRequested) {
-        printAgentReport(out, 'reviews', { platform: request.platform, reviews: [review] });
+        printAgentReport(out, 'reviews', { platform: reviewsCommand.platform, reviews: [review] });
 
         return;
       }
 
-      request.ui.note(describeReview(review), `Review ${review.id}`);
-      request.ui.outro('Read only.');
+      reviewsCommand.ui.note(describeReview(review), `Review ${review.id}`);
+      reviewsCommand.ui.outro('Read only.');
 
       return;
     }
     case 'reply': {
       await confirmChange(
-        { yes: request.yes, confirmation: request.ui },
-        `Publish this reply to ${request.platform} review ${reviewsTask.reviewId}? It replaces any earlier reply.\n${reviewsTask.replyComment}`,
+        { yes: reviewsCommand.yes, confirmation: reviewsCommand.ui },
+        `Publish this reply to ${reviewsCommand.platform} review ${reviewsTask.reviewId}? It replaces any earlier reply.\n${reviewsTask.replyComment}`,
       );
 
-      const reply = await replyToReview(settings, storeAccess, request.platform, reviewsTask);
+      const reply = await replyToReview(
+        settings,
+        storeAccess,
+        reviewsCommand.platform,
+        reviewsTask,
+      );
 
       if (isAgentReportRequested) {
         printAgentReport(out, 'reviews', {
-          platform: request.platform,
+          platform: reviewsCommand.platform,
           reviewId: reviewsTask.reviewId,
           reply,
         });
@@ -167,7 +177,7 @@ export async function runReviewsCommand(request: ReviewsCommandRequest): Promise
         return;
       }
 
-      request.ui.outro(`Replied to review ${reviewsTask.reviewId}.`);
+      reviewsCommand.ui.outro(`Replied to review ${reviewsTask.reviewId}.`);
 
       return;
     }

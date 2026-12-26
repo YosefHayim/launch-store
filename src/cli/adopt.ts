@@ -43,19 +43,19 @@ export function parseAdoptArguments(commandArguments: string[]) {
   };
 }
 
-export async function runAdoptCommand(request: AdoptCommandRequest): Promise<void> {
-  const settingsPath = resolve(process.cwd(), request.settingsPath ?? 'launch.config.ts');
-  const settings = request.settings ?? (await loadLaunchSettings(settingsPath));
-  const out = request.out ?? console.log;
-  const isAgentReportRequested = request.isAgentReportRequested == true;
+export async function runAdoptCommand(adoptCommand: AdoptCommandRequest): Promise<void> {
+  const settingsPath = resolve(process.cwd(), adoptCommand.settingsPath ?? 'launch.config.ts');
+  const settings = adoptCommand.settings ?? (await loadLaunchSettings(settingsPath));
+  const out = adoptCommand.out ?? console.log;
+  const isAgentReportRequested = adoptCommand.isAgentReportRequested == true;
 
   if (!isAgentReportRequested) {
-    request.ui.intro('launch adopt');
+    adoptCommand.ui.intro('launch adopt');
   }
 
   const storeAdoption = await planStoreAdoption(settings, {
-    storeAccess: request.dependencies?.storeAccess ?? createStoreAccess(),
-    surfaces: request.dependencies?.surfaces ?? storeSurfaces,
+    storeAccess: adoptCommand.dependencies?.storeAccess ?? createStoreAccess(),
+    surfaces: adoptCommand.dependencies?.surfaces ?? storeSurfaces,
   });
   const changedFields = storeAdoption.changedFields;
   const hasNoChangedFields = changedFields.length == 0;
@@ -68,21 +68,21 @@ export async function runAdoptCommand(request: AdoptCommandRequest): Promise<voi
   }
 
   if (hasNoChangedFields) {
-    request.ui.outro('launch.config.ts already matches the stores.');
+    adoptCommand.ui.outro('launch.config.ts already matches the stores.');
 
     return;
   }
 
   if (!isAgentReportRequested) {
-    request.ui.note(
+    adoptCommand.ui.note(
       changedFields.join('\n'),
       'Live store fields that differ from launch.config.ts',
     );
-    request.ui.warn('Rewriting launch.config.ts drops its comments and formatting.');
+    adoptCommand.ui.warn('Rewriting launch.config.ts drops its comments and formatting.');
   }
 
   await confirmChange(
-    { yes: request.yes, confirmation: request.ui },
+    { yes: adoptCommand.yes, confirmation: adoptCommand.ui },
     `Rewrite launch.config.ts with ${String(changedFields.length)} live store fields?`,
   );
   await writeFile(
@@ -97,5 +97,5 @@ export async function runAdoptCommand(request: AdoptCommandRequest): Promise<voi
     return;
   }
 
-  request.ui.outro(`Wrote ${settingsPath}. Check it with launch plan.`);
+  adoptCommand.ui.outro(`Wrote ${settingsPath}. Check it with launch plan.`);
 }

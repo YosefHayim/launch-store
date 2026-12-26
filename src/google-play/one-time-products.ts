@@ -19,8 +19,8 @@ import {
   type PlayPrice,
   requireOtherRegionsPrice,
   requireRegionsVersion,
-} from '#src/google-play/play-catalog';
-import { createAndroidPublisher } from '#src/google-play/play-releases';
+} from '#src/google-play/catalog';
+import { createAndroidPublisher } from '#src/google-play/releases';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   StoreAccess,
@@ -198,12 +198,12 @@ async function planPlayOneTimeProducts(
 
     return createProductUpsert(productId, liveProduct, plannedProduct);
   });
-  const filteringChangedUpserts = productUpserts.filter(function isProductChanged(productUpsert) {
+  const changedProducts = productUpserts.filter(function isProductChanged(productUpsert) {
     return productUpsert.changes.length > 0;
   });
 
   async function applyChanges(): Promise<void> {
-    for (const productUpsert of filteringChangedUpserts) {
+    for (const productUpsert of changedProducts) {
       // biome-ignore lint/performance/noAwaitInLoops: one product at a time, so a failure stops at a known product.
       await saveProduct(client, packageName, productUpsert);
     }
@@ -212,7 +212,7 @@ async function planPlayOneTimeProducts(
   return {
     surface: playOneTimeProductsSurface.name,
     store: playOneTimeProductsSurface.store,
-    changes: filteringChangedUpserts.flatMap(function pickChanges(productUpsert) {
+    changes: changedProducts.flatMap(function pickChanges(productUpsert) {
       return productUpsert.changes;
     }),
     manualBlockers: [],

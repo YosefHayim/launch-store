@@ -6,7 +6,7 @@ import {
   describeMoney,
   listConvertedRegionPrices,
   requireOtherRegionsPrice,
-} from '#src/google-play/play-catalog';
+} from '#src/google-play/catalog';
 import {
   loadLaunchSettings,
   requireAndroidApp,
@@ -73,29 +73,29 @@ export function parsePricesArguments(commandArguments: string[]) {
 }
 
 /** Lists what the base price becomes in every other region. It changes nothing in the stores. */
-export async function runPricesCommand(request: PricesCommandRequest): Promise<void> {
-  const settings = await loadLaunchSettings(request.settingsPath);
-  const out = request.out ?? console.log;
-  const isAgentReportRequested = request.isAgentReportRequested == true;
+export async function runPricesCommand(pricesCommand: PricesCommandRequest): Promise<void> {
+  const settings = await loadLaunchSettings(pricesCommand.settingsPath);
+  const out = pricesCommand.out ?? console.log;
+  const isAgentReportRequested = pricesCommand.isAgentReportRequested == true;
 
   if (!isAgentReportRequested) {
-    request.ui.intro('launch prices');
+    pricesCommand.ui.intro('launch prices');
   }
 
   const storeAccess = createStoreAccess();
   let regionPrices: RegionPrice[] = [];
 
-  switch (request.platform) {
+  switch (pricesCommand.platform) {
     case 'ios':
-      regionPrices = await listAppleRegionPrices(settings, storeAccess, request.basePrice);
+      regionPrices = await listAppleRegionPrices(settings, storeAccess, pricesCommand.basePrice);
       break;
     case 'android':
-      regionPrices = await listPlayRegionPrices(settings, storeAccess, request.basePrice);
+      regionPrices = await listPlayRegionPrices(settings, storeAccess, pricesCommand.basePrice);
       break;
   }
 
   if (isAgentReportRequested) {
-    printAgentReport(out, 'prices', { platform: request.platform, regionPrices });
+    printAgentReport(out, 'prices', { platform: pricesCommand.platform, regionPrices });
 
     return;
   }
@@ -104,11 +104,11 @@ export async function runPricesCommand(request: PricesCommandRequest): Promise<v
     return `${regionPrice.region}  ${regionPrice.price}`;
   });
 
-  request.ui.note(
+  pricesCommand.ui.note(
     regionPriceLines.join('\n'),
-    `${request.basePrice.amount} ${request.basePrice.priceCode}`,
+    `${pricesCommand.basePrice.amount} ${pricesCommand.basePrice.priceCode}`,
   );
-  request.ui.outro('Read only. Set the price in launch.config.ts and run launch sync.');
+  pricesCommand.ui.outro('Read only. Set the price in launch.config.ts and run launch sync.');
 }
 
 /**

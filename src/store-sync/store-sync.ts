@@ -19,13 +19,13 @@ import { appleExperimentsSurface } from '#src/apple/version-experiments';
 import { appleStoreListingSurface } from '#src/apple/store-listing';
 import { submissionDetailsSurface } from '#src/apple/submission-details';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
-import { playStoreImagesSurface } from '#src/google-play/play-store-images';
-import { playDataSafetySurface } from '#src/google-play/play-data-safety';
-import { playStoreListingSurface } from '#src/google-play/play-store-listing';
-import { playTestersSurface } from '#src/google-play/play-testers';
-import { playOneTimeProductsSurface } from '#src/google-play/play-one-time-products';
-import { playSubscriptionsSurface } from '#src/google-play/play-subscriptions';
-import { playCountriesSurface } from '#src/google-play/play-countries';
+import { playStoreImagesSurface } from '#src/google-play/store-images';
+import { playDataSafetySurface } from '#src/google-play/data-safety';
+import { playStoreListingSurface } from '#src/google-play/store-listing';
+import { playTestersSurface } from '#src/google-play/testers';
+import { playOneTimeProductsSurface } from '#src/google-play/one-time-products';
+import { playSubscriptionsSurface } from '#src/google-play/subscriptions';
+import { playCountriesSurface } from '#src/google-play/countries';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import {
   createStoreAccess,
@@ -78,13 +78,13 @@ export async function planLaunch(
       return surface.planChanges(settings, storeAccess);
     }),
   );
-  const filteringDeclaredPlans = surfacePlans.filter(
+  const declaredPlans = surfacePlans.filter(
     function isDeclaredPlan(surfacePlan): surfacePlan is SurfacePlan {
       return surfacePlan != null;
     },
   );
 
-  return filteringDeclaredPlans;
+  return declaredPlans;
 }
 
 /**
@@ -95,22 +95,20 @@ export async function approveLaunchPlan(
   surfacePlans: readonly SurfacePlan[],
   approval: ChangeApproval,
 ): Promise<SurfacePlan[]> {
-  const filteringChangedPlans = surfacePlans.filter(function hasStoreChanges(surfacePlan) {
+  const changedPlans = surfacePlans.filter(function hasStoreChanges(surfacePlan) {
     return surfacePlan.changes.length > 0;
   });
 
-  if (filteringChangedPlans.length == 0) {
+  if (changedPlans.length == 0) {
     return [];
   }
 
-  const filteringBlockedPlans = filteringChangedPlans.filter(
-    function hasManualBlockers(surfacePlan) {
-      return surfacePlan.manualBlockers.length > 0;
-    },
-  );
+  const blockedPlans = changedPlans.filter(function hasManualBlockers(surfacePlan) {
+    return surfacePlan.manualBlockers.length > 0;
+  });
 
-  if (filteringBlockedPlans.length > 0) {
-    const blockedSurfaceNames = filteringBlockedPlans
+  if (blockedPlans.length > 0) {
+    const blockedSurfaceNames = blockedPlans
       .map(function pickSurfaceName(surfacePlan) {
         return surfacePlan.surface;
       })
@@ -119,7 +117,7 @@ export async function approveLaunchPlan(
     throw new Error(`Resolve the manual blockers first: ${blockedSurfaceNames}.`);
   }
 
-  const countingStoreChanges = filteringChangedPlans.reduce(function addChangeCount(
+  const countingStoreChanges = changedPlans.reduce(function addChangeCount(
     changeCount,
     surfacePlan,
   ) {
@@ -128,7 +126,7 @@ export async function approveLaunchPlan(
 
   await confirmChange(approval, `Apply ${String(countingStoreChanges)} store changes?`);
 
-  return filteringChangedPlans;
+  return changedPlans;
 }
 
 /** Writes approved plans to the stores, one surface at a time. */

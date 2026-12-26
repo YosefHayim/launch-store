@@ -15,7 +15,7 @@ import {
   PLAY_INTERNAL_TRACK,
   promotePlayRelease,
   type PlayEditClient,
-} from '#src/google-play/play-releases';
+} from '#src/google-play/releases';
 import { loadGoogleCredentials } from '#src/keychain';
 import { requireUploadedBuild } from '#src/release/build-numbers';
 import {

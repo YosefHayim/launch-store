@@ -27,14 +27,14 @@ export function parseDoctorArguments(commandArguments: string[]) {
   return { settingsPath: flags.config, isAgentReportRequested: flags.json };
 }
 
-export async function runDoctorCommand(request: DoctorCommandRequest): Promise<void> {
-  const settings = request.settings ?? (await loadLaunchSettings(request.settingsPath));
-  const runChecks = request.checks ?? runDoctor;
-  const isAgentReportRequested = request.isAgentReportRequested == true;
+export async function runDoctorCommand(doctorCommand: DoctorCommandRequest): Promise<void> {
+  const settings = doctorCommand.settings ?? (await loadLaunchSettings(doctorCommand.settingsPath));
+  const runChecks = doctorCommand.checks ?? runDoctor;
+  const isAgentReportRequested = doctorCommand.isAgentReportRequested == true;
 
   if (isAgentReportRequested) {
     const checks = await runChecks(settings);
-    const out = request.out ?? console.log;
+    const out = doctorCommand.out ?? console.log;
 
     printAgentReport(out, 'doctor', {
       ok: countFailedChecks(checks) == 0,
@@ -45,19 +45,19 @@ export async function runDoctorCommand(request: DoctorCommandRequest): Promise<v
     return;
   }
 
-  const ui = request.ui;
+  const ui = doctorCommand.ui;
 
   ui.intro('launch doctor');
 
   const checks = await ui.waitFor('Checking tools, keys, and stores', function checkSetup() {
     return runChecks(settings);
   });
-  const filteringPassedChecks = checks.filter(function isPassed(check) {
+  const passedChecks = checks.filter(function isPassed(check) {
     return check.status == 'ok';
   });
 
-  if (filteringPassedChecks.length > 0) {
-    const passedLines = filteringPassedChecks.map(function describePassedCheck(check) {
+  if (passedChecks.length > 0) {
+    const passedLines = passedChecks.map(function describePassedCheck(check) {
       return `✓ ${check.label}: ${check.detail}`;
     });
 
@@ -89,9 +89,9 @@ export async function runDoctorCommand(request: DoctorCommandRequest): Promise<v
 }
 
 function countFailedChecks(checks: readonly DoctorCheck[]): number {
-  const filteringFailedChecks = checks.filter(function isFailed(check) {
+  const failedChecks = checks.filter(function isFailed(check) {
     return check.status == 'fail';
   });
 
-  return filteringFailedChecks.length;
+  return failedChecks.length;
 }

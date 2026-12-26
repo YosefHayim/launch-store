@@ -91,18 +91,18 @@ function parseMigratedToolName(toolName: string | undefined): MigratedToolName {
   }
 }
 
-export async function runMigrateCommand(request: MigrateCommandRequest): Promise<void> {
-  const out = request.out ?? console.log;
-  const isAgentReportRequested = request.isAgentReportRequested == true;
-  const migrationTarget = request.migrationTarget;
-  const projectFolder = resolve(request.projectFolder ?? process.cwd());
+export async function runMigrateCommand(migrateCommand: MigrateCommandRequest): Promise<void> {
+  const out = migrateCommand.out ?? console.log;
+  const isAgentReportRequested = migrateCommand.isAgentReportRequested == true;
+  const migrationTarget = migrateCommand.migrationTarget;
+  const projectFolder = resolve(migrateCommand.projectFolder ?? process.cwd());
   const outFolder = resolve(migrationTarget.outFolder ?? projectFolder);
 
   if (!isAgentReportRequested) {
-    request.ui.intro(`launch migrate ${request.migratedTool}`);
+    migrateCommand.ui.intro(`launch migrate ${migrateCommand.migratedTool}`);
   }
 
-  const migratedSetup = await loadMigratedSetup(request.migratedTool, projectFolder);
+  const migratedSetup = await loadMigratedSetup(migrateCommand.migratedTool, projectFolder);
   const settings = parseLaunchSettings(migratedSetup.settings);
   const projectPath = relative(outFolder, projectFolder);
   const isProjectOutsideOutFolder = projectPath != '';
@@ -132,7 +132,7 @@ export async function runMigrateCommand(request: MigrateCommandRequest): Promise
     }
 
     const migrationReport = createMigrationReport(
-      request.migratedTool,
+      migrateCommand.migratedTool,
       migratedSetup.notes,
       isSettingsFileKept,
     );
@@ -142,7 +142,7 @@ export async function runMigrateCommand(request: MigrateCommandRequest): Promise
 
   if (isAgentReportRequested) {
     printAgentReport(out, 'migrate', {
-      source: request.migratedTool,
+      source: migrateCommand.migratedTool,
       written: writtenPaths,
       skipped: keptPaths,
       notes: migratedSetup.notes,
@@ -152,16 +152,19 @@ export async function runMigrateCommand(request: MigrateCommandRequest): Promise
     return;
   }
 
-  request.ui.note(listNoteLines(migratedSetup.notes).join('\n'), 'Migration notes');
+  migrateCommand.ui.note(listNoteLines(migratedSetup.notes).join('\n'), 'Migration notes');
 
   if (migrationTarget.dryRun) {
     if (isSettingsFileKept) {
-      request.ui.note(`${settingsPath} exists - re-run with --force to overwrite`, 'Dry run');
+      migrateCommand.ui.note(
+        `${settingsPath} exists - re-run with --force to overwrite`,
+        'Dry run',
+      );
     } else {
-      request.ui.note(`would write ${settingsPath}`, 'Dry run');
+      migrateCommand.ui.note(`would write ${settingsPath}`, 'Dry run');
     }
 
-    request.ui.outro(
+    migrateCommand.ui.outro(
       `Dry run - nothing written. ${MIGRATION_REPORT_FILE_NAME} would summarize this migration.`,
     );
 
@@ -176,17 +179,19 @@ export async function runMigrateCommand(request: MigrateCommandRequest): Promise
     receiptLines.push(`[SKIP] kept ${keptPath} (exists - use --force to overwrite)`);
   }
 
-  request.ui.note(receiptLines.join('\n'), 'Files');
+  migrateCommand.ui.note(receiptLines.join('\n'), 'Files');
 
   if (isSettingsFileKept) {
-    request.ui.outro(
+    migrateCommand.ui.outro(
       'Migrated (some files kept). Review the files, then run launch doctor to check your setup.',
     );
 
     return;
   }
 
-  request.ui.outro('Migrated. Review the files, then run launch doctor to check your setup.');
+  migrateCommand.ui.outro(
+    'Migrated. Review the files, then run launch doctor to check your setup.',
+  );
 }
 
 async function loadMigratedSetup(
@@ -263,14 +268,14 @@ function createMigrationReport(
   }
 
   for (const section of MIGRATION_REPORT_SECTIONS) {
-    const filteringSectionNotes = notes.filter(function isInSection(note) {
+    const sectionNotes = notes.filter(function isInSection(note) {
       return note.level == section.level;
     });
 
-    if (filteringSectionNotes.length > 0) {
+    if (sectionNotes.length > 0) {
       reportLines.push('', `## ${section.title}`, '');
 
-      for (const note of filteringSectionNotes) {
+      for (const note of sectionNotes) {
         reportLines.push(`- [${section.label}] ${note.message}`);
       }
     }

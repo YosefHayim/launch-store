@@ -10,7 +10,7 @@ import {
   type AppStoreReport,
 } from '#src/apple/app-store-reports';
 import type { AppleReportsClient } from '#src/apple/client';
-import { getPlayVitals, type PlayDailyRate } from '#src/google-play/play-vitals';
+import { getPlayVitals, type PlayDailyRate } from '#src/google-play/vitals';
 import {
   loadLaunchSettings,
   requireAndroidApp,
@@ -91,12 +91,13 @@ function parseReportsTask(words: readonly string[]): ReportsTask {
   }
 }
 
-export async function runReportsCommand(request: ReportsCommandRequest): Promise<void> {
-  const settings = request.settings ?? (await loadLaunchSettings(request.settingsPath));
-  const reportsTask = request.reportsTask;
+export async function runReportsCommand(reportsCommand: ReportsCommandRequest): Promise<void> {
+  const settings =
+    reportsCommand.settings ?? (await loadLaunchSettings(reportsCommand.settingsPath));
+  const reportsTask = reportsCommand.reportsTask;
 
   if (reportsTask.action == 'vitals') {
-    await reportPlayVitals(request, requireAndroidApp(settings).packageName);
+    await reportPlayVitals(reportsCommand, requireAndroidApp(settings).packageName);
 
     return;
   }
@@ -109,12 +110,12 @@ export async function runReportsCommand(request: ReportsCommandRequest): Promise
     );
   }
 
-  const out = request.out ?? console.log;
-  const isAgentReportRequested = request.isAgentReportRequested == true;
-  const storeAccess = request.storeAccess ?? createStoreAccess();
+  const out = reportsCommand.out ?? console.log;
+  const isAgentReportRequested = reportsCommand.isAgentReportRequested == true;
+  const storeAccess = reportsCommand.storeAccess ?? createStoreAccess();
 
   if (!isAgentReportRequested) {
-    request.ui.intro('launch reports');
+    reportsCommand.ui.intro('launch reports');
   }
 
   const client = await storeAccess.getAppleReportsClient();
@@ -136,19 +137,19 @@ export async function runReportsCommand(request: ReportsCommandRequest): Promise
     out(cells.join('\t'));
   }
 
-  request.ui.outro('Read only.');
+  reportsCommand.ui.outro('Read only.');
 }
 
 async function reportPlayVitals(
-  request: ReportsCommandRequest,
+  reportsCommand: ReportsCommandRequest,
   packageName: string,
 ): Promise<void> {
-  const out = request.out ?? console.log;
-  const isAgentReportRequested = request.isAgentReportRequested == true;
-  const storeAccess = request.storeAccess ?? createStoreAccess();
+  const out = reportsCommand.out ?? console.log;
+  const isAgentReportRequested = reportsCommand.isAgentReportRequested == true;
+  const storeAccess = reportsCommand.storeAccess ?? createStoreAccess();
 
   if (!isAgentReportRequested) {
-    request.ui.intro('launch reports vitals');
+    reportsCommand.ui.intro('launch reports vitals');
   }
 
   const client = await storeAccess.getPlayVitalsClient(packageName);
@@ -168,7 +169,7 @@ async function reportPlayVitals(
   vitals.anrs.forEach(function printDailyAnrRate(dailyRate) {
     out(joinDailyRate(dailyRate));
   });
-  request.ui.outro('Read only. Dates are in the Play time zone, America/Los_Angeles.');
+  reportsCommand.ui.outro('Read only. Dates are in the Play time zone, America/Los_Angeles.');
 }
 
 function joinDailyRate(dailyRate: PlayDailyRate): string {

@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util';
 
 import { childProcessRunner } from '#src/command-runner';
 import { confirmChange } from '#src/confirm-change';
-import { createPlayAppSharingClient, uploadSharedBundle } from '#src/google-play/play-app-sharing';
+import { createPlayAppSharingClient, uploadSharedBundle } from '#src/google-play/app-sharing';
 import { loadGoogleCredentials, loadUploadKeystore } from '#src/keychain';
 import { compileAndroid } from '#src/release/compile-app';
 import {
@@ -42,22 +42,22 @@ export function parseShareArguments(commandArguments: string[]) {
 }
 
 /** Builds the release AAB, or takes --aab, and uploads it to Play internal app sharing. */
-export async function runShareCommand(request: ShareCommandRequest): Promise<void> {
-  const settings = await loadLaunchSettings(request.settingsPath);
+export async function runShareCommand(shareCommand: ShareCommandRequest): Promise<void> {
+  const settings = await loadLaunchSettings(shareCommand.settingsPath);
   const androidApp = requireAndroidApp(settings);
-  const out = request.out ?? console.log;
-  const isAgentReportRequested = request.isAgentReportRequested == true;
+  const out = shareCommand.out ?? console.log;
+  const isAgentReportRequested = shareCommand.isAgentReportRequested == true;
 
   if (!isAgentReportRequested) {
-    request.ui.intro('launch share');
+    shareCommand.ui.intro('launch share');
   }
 
-  const aabPath = await getAabToShare(request.aabPath, androidApp);
+  const aabPath = await getAabToShare(shareCommand.aabPath, androidApp);
 
   // Checked here so a missing --aab fails before the confirmation prompt.
   await access(aabPath);
   await confirmChange(
-    { yes: request.yes, confirmation: request.ui },
+    { yes: shareCommand.yes, confirmation: shareCommand.ui },
     `Upload ${aabPath} to Play internal app sharing for ${androidApp.packageName}?`,
   );
 
@@ -73,8 +73,10 @@ export async function runShareCommand(request: ShareCommandRequest): Promise<voi
     return;
   }
 
-  request.ui.note(sharedBundle.downloadUrl, 'Install link');
-  request.ui.outro('Shared. Testers open the link on a device signed in to an allowed account.');
+  shareCommand.ui.note(sharedBundle.downloadUrl, 'Install link');
+  shareCommand.ui.outro(
+    'Shared. Testers open the link on a device signed in to an allowed account.',
+  );
 }
 
 async function getAabToShare(

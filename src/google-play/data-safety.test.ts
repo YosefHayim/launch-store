@@ -5,10 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import {
-  playDataSafetySurface,
-  type PlayDataSafetyClient,
-} from '#src/google-play/play-data-safety';
+import { playDataSafetySurface, type PlayDataSafetyClient } from '#src/google-play/data-safety';
 import type { AndroidAppSettings, LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { getShortFileHash } from '#src/store-sync/store-images';

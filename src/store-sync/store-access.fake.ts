@@ -1,15 +1,15 @@
 // A StoreAccess for tests: each store client a test does not hand in fails loudly.
 
 import type { AppleReleaseClient, AppleReportsClient } from '#src/apple/client';
-import type { PlayDataSafetyClient } from '#src/google-play/play-data-safety';
-import type { PlayStoreImagesClient } from '#src/google-play/play-store-images';
-import type { PlayStoreListingClient } from '#src/google-play/play-store-listing';
-import type { PlayTestersClient } from '#src/google-play/play-testers';
-import type { PlayOneTimeProductsClient } from '#src/google-play/play-one-time-products';
-import type { PlaySubscriptionsClient } from '#src/google-play/play-subscriptions';
-import type { PlayReviewsClient } from '#src/google-play/play-reviews';
-import type { PlayCountriesClient } from '#src/google-play/play-countries';
-import type { PlayVitalsClient } from '#src/google-play/play-vitals';
+import type { PlayDataSafetyClient } from '#src/google-play/data-safety';
+import type { PlayStoreImagesClient } from '#src/google-play/store-images';
+import type { PlayStoreListingClient } from '#src/google-play/store-listing';
+import type { PlayTestersClient } from '#src/google-play/testers';
+import type { PlayOneTimeProductsClient } from '#src/google-play/one-time-products';
+import type { PlaySubscriptionsClient } from '#src/google-play/subscriptions';
+import type { PlayReviewsClient } from '#src/google-play/reviews';
+import type { PlayCountriesClient } from '#src/google-play/countries';
+import type { PlayVitalsClient } from '#src/google-play/vitals';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 
 export interface FakeStoreClients {

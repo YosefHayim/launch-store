@@ -496,15 +496,15 @@ async function planAppleSubscriptions(
       return listGroupChanges(client, groupName, liveGroup, plannedGroup);
     }),
   );
-  const filteringChangedGroups = groupUpserts.filter(function isChangedGroup(groupUpsert) {
+  const changedGroups = groupUpserts.filter(function isChangedGroup(groupUpsert) {
     return groupUpsert.changes.length > 0;
   });
-  const changes = filteringChangedGroups.flatMap(function pickChanges(groupUpsert) {
+  const changes = changedGroups.flatMap(function pickChanges(groupUpsert) {
     return groupUpsert.changes;
   });
 
   async function applyChanges(): Promise<void> {
-    for (const groupUpsert of filteringChangedGroups) {
+    for (const groupUpsert of changedGroups) {
       // biome-ignore lint/performance/noAwaitInLoops: one group at a time, so a failure stops at a known group.
       await saveSubscriptionGroup(client, appleApp.id, groupUpsert);
     }
@@ -690,7 +690,7 @@ async function getLivePrice(
     `/subscriptions/${subscriptionId}/prices?filter[territory]=${encodeURIComponent(territory)}&include=subscriptionPricePoint&fields[subscriptionPrices]=startDate,subscriptionPricePoint&fields[subscriptionPricePoints]=customerPrice&limit=${LIST_PAGE_SIZE}`,
   );
   const today = new Date().toISOString().slice(0, 10);
-  const filteringStartedPrices = listDocumentResources(pricesDocument).filter(
+  const startedPrices = listDocumentResources(pricesDocument).filter(
     function hasStarted(priceFields) {
       const startDate = pickListedAttribute(priceFields, 'startDate');
 
@@ -699,7 +699,7 @@ async function getLivePrice(
   );
 
   // A price without a start date is the first one, so the latest start is the one in force.
-  filteringStartedPrices.sort(function compareStartDates(firstPrice, secondPrice) {
+  startedPrices.sort(function compareStartDates(firstPrice, secondPrice) {
     const firstStart = pickListedAttribute(firstPrice, 'startDate');
     const secondStart = pickListedAttribute(secondPrice, 'startDate');
     const isFirstWithoutStart = firstStart == null;
@@ -716,7 +716,7 @@ async function getLivePrice(
     return firstStart.localeCompare(secondStart);
   });
 
-  const currentPrice = filteringStartedPrices.at(-1);
+  const currentPrice = startedPrices.at(-1);
 
   if (currentPrice == null) {
     return null;
@@ -935,13 +935,13 @@ async function saveSubscriptionGroup(
     }
   }
 
-  const filteringChangedSubscriptions = groupUpsert.subscriptionUpserts.filter(
+  const changedSubscriptions = groupUpsert.subscriptionUpserts.filter(
     function isChangedSubscription(subscriptionUpsert) {
       return subscriptionUpsert.changes.length > 0;
     },
   );
 
-  for (const subscriptionUpsert of filteringChangedSubscriptions) {
+  for (const subscriptionUpsert of changedSubscriptions) {
     // biome-ignore lint/performance/noAwaitInLoops: one subscription at a time, so a failure stops at a known subscription.
     await saveSubscription(client, groupId, subscriptionUpsert);
   }

@@ -22,8 +22,8 @@ import {
   type PlayPrice,
   requireOtherRegionsPrice,
   requireRegionsVersion,
-} from '#src/google-play/play-catalog';
-import { createAndroidPublisher } from '#src/google-play/play-releases';
+} from '#src/google-play/catalog';
+import { createAndroidPublisher } from '#src/google-play/releases';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   StoreAccess,
@@ -315,14 +315,14 @@ async function planPlaySubscriptions(
     );
   }
 
-  const filteringChangedUpserts = subscriptionUpserts.filter(
+  const changedSubscriptions = subscriptionUpserts.filter(
     function isSubscriptionChanged(subscriptionUpsert) {
       return subscriptionUpsert.changes.length > 0;
     },
   );
 
   async function applyChanges(): Promise<void> {
-    for (const subscriptionUpsert of filteringChangedUpserts) {
+    for (const subscriptionUpsert of changedSubscriptions) {
       // biome-ignore lint/performance/noAwaitInLoops: one subscription at a time, so a failure stops at a known subscription.
       await saveSubscription(client, packageName, subscriptionUpsert);
     }
@@ -331,7 +331,7 @@ async function planPlaySubscriptions(
   return {
     surface: playSubscriptionsSurface.name,
     store: playSubscriptionsSurface.store,
-    changes: filteringChangedUpserts.flatMap(function pickChanges(subscriptionUpsert) {
+    changes: changedSubscriptions.flatMap(function pickChanges(subscriptionUpsert) {
       return subscriptionUpsert.changes;
     }),
     manualBlockers: [],
@@ -388,13 +388,13 @@ async function listLiveTrialOffers(
       pageSize: PLAY_PAGE_SIZE,
       pageToken,
     });
-    const filteringTrialOffers = (offersPage.data.subscriptionOffers ?? []).filter(
+    const trialOffers = (offersPage.data.subscriptionOffers ?? []).filter(
       function isFreeTrialOffer(liveOffer) {
         return liveOffer.offerId == FREE_TRIAL_OFFER_ID;
       },
     );
 
-    liveTrialOffers.push(...filteringTrialOffers);
+    liveTrialOffers.push(...trialOffers);
 
     return offersPage.data.nextPageToken;
   });

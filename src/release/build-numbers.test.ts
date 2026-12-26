@@ -3,7 +3,7 @@ import test, { mock } from 'node:test';
 
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
-import type { PlayEditClient } from '#src/google-play/play-releases';
+import type { PlayEditClient } from '#src/google-play/releases';
 import {
   findNextIosBuildNumber,
   findNextPlayVersionCode,
