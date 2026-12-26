@@ -98,16 +98,19 @@ function parseTestFlightTask(words: readonly string[]): TestFlightTask {
   }
 }
 
-export async function runTestFlightCommand(request: TestFlightCommandRequest): Promise<void> {
-  const settings = request.settings ?? (await loadLaunchSettings(request.settingsPath));
+export async function runTestFlightCommand(
+  testFlightCommand: TestFlightCommandRequest,
+): Promise<void> {
+  const settings =
+    testFlightCommand.settings ?? (await loadLaunchSettings(testFlightCommand.settingsPath));
   const iosApp = requireIosApp(settings);
-  const out = request.out ?? console.log;
-  const isAgentReportRequested = request.isAgentReportRequested == true;
-  const storeAccess = request.storeAccess ?? createStoreAccess();
-  const testflightTask = request.testflightTask;
+  const out = testFlightCommand.out ?? console.log;
+  const isAgentReportRequested = testFlightCommand.isAgentReportRequested == true;
+  const storeAccess = testFlightCommand.storeAccess ?? createStoreAccess();
+  const testflightTask = testFlightCommand.testflightTask;
 
   if (!isAgentReportRequested) {
-    request.ui.intro('launch testflight');
+    testFlightCommand.ui.intro('launch testflight');
   }
 
   const client = await storeAccess.getAppleClient();
@@ -115,7 +118,7 @@ export async function runTestFlightCommand(request: TestFlightCommandRequest): P
   switch (testflightTask.action) {
     case 'status': {
       const appleApp = await client.findApp(iosApp.bundleId);
-      const build = await requireUploadedBuild(client, appleApp.id, iosApp, settings);
+      const build = await requireUploadedBuild({ client, appId: appleApp.id, iosApp, settings });
       const testflightStatus = await getTestFlightStatus(client, build.id);
 
       if (isAgentReportRequested) {
@@ -124,17 +127,17 @@ export async function runTestFlightCommand(request: TestFlightCommandRequest): P
         return;
       }
 
-      request.ui.note(describeTestFlightStatus(testflightStatus), build.label);
-      request.ui.outro('Read only.');
+      testFlightCommand.ui.note(describeTestFlightStatus(testflightStatus), build.label);
+      testFlightCommand.ui.outro('Read only.');
 
       return;
     }
     case 'submit': {
       const appleApp = await client.findApp(iosApp.bundleId);
-      const build = await requireUploadedBuild(client, appleApp.id, iosApp, settings);
+      const build = await requireUploadedBuild({ client, appId: appleApp.id, iosApp, settings });
 
       await confirmChange(
-        { yes: request.yes, confirmation: request.ui },
+        { yes: testFlightCommand.yes, confirmation: testFlightCommand.ui },
         describeSubmitQuestion(iosApp, build.label),
       );
 
@@ -151,8 +154,8 @@ export async function runTestFlightCommand(request: TestFlightCommandRequest): P
         return;
       }
 
-      request.ui.note(describeTestFlightSubmission(testflightSubmission), build.label);
-      request.ui.outro('Check beta review with launch testflight status.');
+      testFlightCommand.ui.note(describeTestFlightSubmission(testflightSubmission), build.label);
+      testFlightCommand.ui.outro('Check beta review with launch testflight status.');
 
       return;
     }
@@ -167,16 +170,18 @@ export async function runTestFlightCommand(request: TestFlightCommandRequest): P
       }
 
       if (betaFeedback.length == 0) {
-        request.ui.outro('No tester feedback yet.');
+        testFlightCommand.ui.outro('No tester feedback yet.');
 
         return;
       }
 
-      request.ui.note(
+      testFlightCommand.ui.note(
         betaFeedback.map(describeBetaFeedback).join('\n\n'),
         `${betaFeedback.length} newest feedback`,
       );
-      request.ui.outro('Show a crash log with launch testflight crash-log <feedback id>.');
+      testFlightCommand.ui.outro(
+        'Show a crash log with launch testflight crash-log <feedback id>.',
+      );
 
       return;
     }
@@ -190,7 +195,7 @@ export async function runTestFlightCommand(request: TestFlightCommandRequest): P
       }
 
       out(crashLog);
-      request.ui.outro('Read only.');
+      testFlightCommand.ui.outro('Read only.');
 
       return;
     }

@@ -110,7 +110,12 @@ async function planAppleOfferCodes(
       const subscriptionId = liveSubscriptionIds.get(plannedOfferCode.productId) ?? null;
 
       if (subscriptionId == null) {
-        return listOfferCodeChanges(plannedOfferCode, null, [], null);
+        return listOfferCodeChanges({
+          plannedOfferCode,
+          liveOfferCode: null,
+          liveCustomCodes: [],
+          offerPrices: null,
+        });
       }
 
       const liveOfferCodes = await getLiveOfferCodes(subscriptionId, plannedOfferCode.basePrice);
@@ -119,26 +124,34 @@ async function planAppleOfferCodes(
       if (liveOfferCode == null) {
         const offerPrices = await listOfferPrices(client, subscriptionId, plannedOfferCode);
 
-        return listOfferCodeChanges(plannedOfferCode, null, [], offerPrices);
+        return listOfferCodeChanges({
+          plannedOfferCode,
+          liveOfferCode: null,
+          liveCustomCodes: [],
+          offerPrices,
+        });
       }
 
       const liveCustomCodes = await listLiveCustomCodes(client, liveOfferCode.id);
 
-      return listOfferCodeChanges(plannedOfferCode, liveOfferCode, liveCustomCodes, null);
+      return listOfferCodeChanges({
+        plannedOfferCode,
+        liveOfferCode,
+        liveCustomCodes,
+        offerPrices: null,
+      });
     }),
   );
-  const filteringChangedOfferCodes = offerCodeUpserts.filter(
-    function isChangedOfferCode(offerCodeUpsert) {
-      return offerCodeUpsert.changes.length > 0;
-    },
-  );
-  const changes = filteringChangedOfferCodes.flatMap(function pickChanges(offerCodeUpsert) {
+  const changedOfferCodes = offerCodeUpserts.filter(function isChangedOfferCode(offerCodeUpsert) {
+    return offerCodeUpsert.changes.length > 0;
+  });
+  const changes = changedOfferCodes.flatMap(function pickChanges(offerCodeUpsert) {
     return offerCodeUpsert.changes;
   });
 
   async function applyChanges(): Promise<void> {
     let subscriptionIds = liveSubscriptionIds;
-    const hasNewSubscription = filteringChangedOfferCodes.some(
+    const hasNewSubscription = changedOfferCodes.some(
       function isOfNewSubscription(offerCodeUpsert) {
         return !subscriptionIds.has(offerCodeUpsert.plannedOfferCode.productId);
       },
@@ -149,7 +162,7 @@ async function planAppleOfferCodes(
       subscriptionIds = await listLiveSubscriptionIds(client, appleApp.id);
     }
 
-    for (const offerCodeUpsert of filteringChangedOfferCodes) {
+    for (const offerCodeUpsert of changedOfferCodes) {
       // biome-ignore lint/performance/noAwaitInLoops: one offer code at a time, so a failure stops at a known offer code.
       await saveOfferCode(client, subscriptionIds, offerCodeUpsert);
     }
@@ -306,12 +319,12 @@ async function getLiveOfferAmount(
     return null;
   }
 
-  return findIncludedCustomerPrice(
-    pricesDocument,
-    livePrice,
-    'subscriptionPricePoint',
-    'subscriptionPricePoints',
-  );
+  return findIncludedCustomerPrice({
+    document: pricesDocument,
+    priceResource: livePrice,
+    relationshipName: 'subscriptionPricePoint',
+    pricePointType: 'subscriptionPricePoints',
+  });
 }
 
 /** Live custom codes, each as one label such as "500 codes until 2027-01-31". */
@@ -360,23 +373,30 @@ async function listOfferPrices(
     offerAmount = plannedOfferAmount;
   }
 
-  const pricePointId = await findPricePointId(
+  const pricePointId = await findPricePointId({
     client,
     subscriptionId,
-    plannedOfferCode.label,
+    label: plannedOfferCode.label,
     territory,
-    offerAmount,
-  );
+    amount: offerAmount,
+  });
 
   return listEqualPricePoints(client, territory, pricePointId);
 }
 
-function listOfferCodeChanges(
-  plannedOfferCode: PlannedOfferCode,
-  liveOfferCode: LiveOfferCode | null,
-  liveCustomCodes: [string, string][],
-  offerPrices: EqualPricePoint[] | null,
-): OfferCodeUpsert {
+interface ListOfferCodeChangesOptions {
+  plannedOfferCode: PlannedOfferCode;
+  liveOfferCode: LiveOfferCode | null;
+  liveCustomCodes: [string, string][];
+  offerPrices: EqualPricePoint[] | null;
+}
+
+function listOfferCodeChanges({
+  plannedOfferCode,
+  liveOfferCode,
+  liveCustomCodes,
+  offerPrices,
+}: ListOfferCodeChangesOptions): OfferCodeUpsert {
   const { productId, offerName, label, offerCode } = plannedOfferCode;
   const changes: StoreChange[] = [];
   const plannedOfferCodeLabel = createOfferCodeLabel(
@@ -479,7 +499,7 @@ async function saveOfferCode(
       offerCodeUpsert.offerPrices ??
       (await listOfferPrices(client, subscriptionId, plannedOfferCode));
 
-    offerCodeId = await createOfferCode(client, subscriptionId, plannedOfferCode, offerPrices);
+    offerCodeId = await createOfferCode({ client, subscriptionId, plannedOfferCode, offerPrices });
   } else {
     offerCodeId = liveOfferCodeId;
   }
@@ -491,9 +511,16 @@ async function saveOfferCode(
 
     if (plannedCustomCode != null) {
       // biome-ignore lint/performance/noAwaitInLoops: one custom code at a time, so a failure stops at a known code.
-      await createCustomCode(client, offerCodeId, customCode, plannedCustomCode);
+      await createCustomCode({ client, offerCodeId, customCode, plannedCustomCode });
     }
   }
+}
+
+interface CreateOfferCodeOptions {
+  client: AppleReleaseClient;
+  subscriptionId: string;
+  plannedOfferCode: PlannedOfferCode;
+  offerPrices: EqualPricePoint[];
 }
 
 /**
@@ -501,12 +528,12 @@ async function saveOfferCode(
  * names the territories only.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-subscriptionoffercodes
  */
-async function createOfferCode(
-  client: AppleReleaseClient,
-  subscriptionId: string,
-  plannedOfferCode: PlannedOfferCode,
-  offerPrices: EqualPricePoint[],
-): Promise<string> {
+async function createOfferCode({
+  client,
+  subscriptionId,
+  plannedOfferCode,
+  offerPrices,
+}: CreateOfferCodeOptions): Promise<string> {
   const offerCode = plannedOfferCode.offerCode;
   const isPaidOffer = offerCode.mode != 'FREE_TRIAL';
   const newOfferPrices = offerPrices.map(function createNewOfferPrice(offerPrice) {
@@ -552,13 +579,20 @@ async function createOfferCode(
   return pickCreatedResource(offerCodeDocument).id;
 }
 
+interface CreateCustomCodeOptions {
+  client: AppleReleaseClient;
+  offerCodeId: string;
+  customCode: string;
+  plannedCustomCode: CustomOfferCode;
+}
+
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-subscriptionoffercodecustomcodes */
-async function createCustomCode(
-  client: AppleReleaseClient,
-  offerCodeId: string,
-  customCode: string,
-  plannedCustomCode: CustomOfferCode,
-): Promise<void> {
+async function createCustomCode({
+  client,
+  offerCodeId,
+  customCode,
+  plannedCustomCode,
+}: CreateCustomCodeOptions): Promise<void> {
   const attributes: Record<string, unknown> = {
     customCode,
     numberOfCodes: plannedCustomCode.count,

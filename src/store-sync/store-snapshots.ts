@@ -67,15 +67,13 @@ export async function saveStoreSnapshot(
   snapshotStores: SnapshotStores,
   createdAt: Date = new Date(),
 ): Promise<StoreSnapshotSummary> {
-  const filteringChangingSurfaces = snapshotStores.surfaces.filter(
-    function isAboutToChange(surface) {
-      return approvedPlans.some(function isSameSurface(surfacePlan) {
-        return surfacePlan.store == surface.store && surfacePlan.surface == surface.name;
-      });
-    },
-  );
+  const changingSurfaces = snapshotStores.surfaces.filter(function isAboutToChange(surface) {
+    return approvedPlans.some(function isSameSurface(surfacePlan) {
+      return surfacePlan.store == surface.store && surfacePlan.surface == surface.name;
+    });
+  });
   const capturedParts = await Promise.all(
-    filteringChangingSurfaces.map(function captureSurface(surface) {
+    changingSurfaces.map(function captureSurface(surface) {
       return surface.captureLiveSettings?.(settings, snapshotStores.storeAccess) ?? null;
     }),
   );
@@ -87,7 +85,7 @@ export async function saveStoreSnapshot(
     capturedSettings: {},
   };
 
-  for (const [surfaceIndex, surface] of filteringChangingSurfaces.entries()) {
+  for (const [surfaceIndex, surface] of changingSurfaces.entries()) {
     const capturedPart = capturedParts[surfaceIndex];
     const surfaceIdentity = { store: surface.store, surface: surface.name };
 
@@ -131,7 +129,7 @@ export async function listStoreSnapshots(projectPath: string): Promise<StoreSnap
     throw error;
   }
 
-  const filteringSnapshotIds = fileNames
+  const snapshotIds = fileNames
     .filter(function isSnapshotFile(fileName) {
       return fileName.endsWith('.json');
     })
@@ -143,7 +141,7 @@ export async function listStoreSnapshots(projectPath: string): Promise<StoreSnap
     })
     .sort();
   const snapshotFields = await Promise.all(
-    filteringSnapshotIds.map(function loadSnapshotFields(snapshotId) {
+    snapshotIds.map(function loadSnapshotFields(snapshotId) {
       return loadSnapshotFile(projectPath, snapshotId);
     }),
   );
@@ -169,20 +167,18 @@ export async function planSnapshotRestore(
     ios: mergeSavedPlatform(settings.ios, savedSettings['ios']),
     android: mergeSavedPlatform(settings.android, savedSettings['android']),
   });
-  const filteringRestoredSurfaces = snapshotStores.surfaces.filter(
-    function isCapturedSurface(surface) {
-      return snapshot.capturedSurfaces.some(function isSameSurface(capturedSurface) {
-        return capturedSurface.store == surface.store && capturedSurface.surface == surface.name;
-      });
-    },
-  );
+  const restoredSurfaces = snapshotStores.surfaces.filter(function isCapturedSurface(surface) {
+    return snapshot.capturedSurfaces.some(function isSameSurface(capturedSurface) {
+      return capturedSurface.store == surface.store && capturedSurface.surface == surface.name;
+    });
+  });
   const [surfacePlans, liveParts] = await Promise.all([
     planLaunch(restoredSettings, {
       storeAccess: snapshotStores.storeAccess,
-      surfaces: filteringRestoredSurfaces,
+      surfaces: restoredSurfaces,
     }),
     Promise.all(
-      filteringRestoredSurfaces.map(function captureSurface(surface) {
+      restoredSurfaces.map(function captureSurface(surface) {
         return surface.captureLiveSettings?.(restoredSettings, snapshotStores.storeAccess) ?? null;
       }),
     ),

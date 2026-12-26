@@ -172,25 +172,25 @@ async function planAppleInAppPurchases(
       productId,
       plannedProduct,
     ]) {
-      const liveProduct = await getLiveInAppPurchase(
+      const liveProduct = await getLiveInAppPurchase({
         client,
-        liveProductsByProductId.get(productId),
+        liveSummary: liveProductsByProductId.get(productId),
         productId,
         plannedProduct,
-      );
+      });
 
       return listProductChanges(productId, liveProduct, plannedProduct);
     }),
   );
-  const filteringChangedProducts = productUpserts.filter(function isChangedProduct(productUpsert) {
+  const changedProducts = productUpserts.filter(function isChangedProduct(productUpsert) {
     return productUpsert.changes.length > 0;
   });
-  const changes = filteringChangedProducts.flatMap(function pickChanges(productUpsert) {
+  const changes = changedProducts.flatMap(function pickChanges(productUpsert) {
     return productUpsert.changes;
   });
 
   async function applyChanges(): Promise<void> {
-    for (const productUpsert of filteringChangedProducts) {
+    for (const productUpsert of changedProducts) {
       // biome-ignore lint/performance/noAwaitInLoops: one product at a time, so a failure stops at a known product.
       await saveInAppPurchase(client, appleApp.id, productUpsert);
     }
@@ -241,12 +241,19 @@ async function listLiveProducts(
   return liveProductsByProductId;
 }
 
-async function getLiveInAppPurchase(
-  client: AppleReleaseClient,
-  liveSummary: LiveProductSummary | undefined,
-  productId: string,
-  plannedProduct: AppleInAppPurchase,
-): Promise<LiveInAppPurchase | null> {
+interface GetLiveInAppPurchaseOptions {
+  client: AppleReleaseClient;
+  liveSummary: LiveProductSummary | undefined;
+  productId: string;
+  plannedProduct: AppleInAppPurchase;
+}
+
+async function getLiveInAppPurchase({
+  client,
+  liveSummary,
+  productId,
+  plannedProduct,
+}: GetLiveInAppPurchaseOptions): Promise<LiveInAppPurchase | null> {
   if (liveSummary == null) {
     return null;
   }
@@ -332,12 +339,12 @@ async function getLivePrice(
     return null;
   }
 
-  return findIncludedCustomerPrice(
-    pricesDocument,
-    currentPrice,
-    'inAppPurchasePricePoint',
-    'inAppPurchasePricePoints',
-  );
+  return findIncludedCustomerPrice({
+    document: pricesDocument,
+    priceResource: currentPrice,
+    relationshipName: 'inAppPurchasePricePoint',
+    pricePointType: 'inAppPurchasePricePoints',
+  });
 }
 
 async function getPriceSchedule(
@@ -448,12 +455,12 @@ async function findChangedPricePointId(
     return null;
   }
 
-  return findPricePointId(
+  return findPricePointId({
     client,
     inAppPurchaseId,
-    productUpsert.productId,
-    productUpsert.plannedProduct.price,
-  );
+    productId: productUpsert.productId,
+    plannedPrice: productUpsert.plannedProduct.price,
+  });
 }
 
 async function saveInAppPurchase(
@@ -487,18 +494,23 @@ async function saveInAppPurchase(
       const liveLocalization = liveProduct?.localizationsByLocale.get(locale) ?? null;
 
       // biome-ignore lint/performance/noAwaitInLoops: one locale at a time, so a failure stops at a known locale.
-      await saveLocalization(
+      await saveLocalization({
         client,
         inAppPurchaseId,
         locale,
         liveLocalization,
         plannedLocalization,
-      );
+      });
     }
   }
 
   if (pricePointId != null) {
-    await setBasePrice(client, inAppPurchaseId, plannedProduct.price.territory, pricePointId);
+    await setBasePrice({
+      client,
+      inAppPurchaseId,
+      territory: plannedProduct.price.territory,
+      pricePointId,
+    });
   }
 }
 
@@ -529,16 +541,23 @@ async function getInAppPurchaseIdToEdit(
   return pickCreatedResource(productDocument).id;
 }
 
+interface FindPricePointIdOptions {
+  client: AppleReleaseClient;
+  inAppPurchaseId: string;
+  productId: string;
+  plannedPrice: ApplePrice;
+}
+
 /**
  * Apple sells at fixed price tiers, so the amount must equal one tier of the territory.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v2-inapppurchases-_id_-pricepoints
  */
-async function findPricePointId(
-  client: AppleReleaseClient,
-  inAppPurchaseId: string,
-  productId: string,
-  plannedPrice: ApplePrice,
-): Promise<string> {
+async function findPricePointId({
+  client,
+  inAppPurchaseId,
+  productId,
+  plannedPrice,
+}: FindPricePointIdOptions): Promise<string> {
   const pricePointsDocument = await client.request(
     'GET',
     `${APPLE_API_V2}/inAppPurchases/${inAppPurchaseId}/pricePoints?filter[territory]=${encodeURIComponent(plannedPrice.territory)}&fields[inAppPurchasePricePoints]=customerPrice&limit=${PRICE_POINTS_PAGE_SIZE}`,
@@ -559,17 +578,25 @@ async function findPricePointId(
   return pricePoint.id;
 }
 
+interface SaveLocalizationOptions {
+  client: AppleReleaseClient;
+  inAppPurchaseId: string;
+  locale: string;
+  liveLocalization: LiveLocalization | null;
+  plannedLocalization: InAppPurchaseLocalization;
+}
+
 /**
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-inapppurchaselocalizations
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-inapppurchaselocalizations-_id_
  */
-async function saveLocalization(
-  client: AppleReleaseClient,
-  inAppPurchaseId: string,
-  locale: string,
-  liveLocalization: LiveLocalization | null,
-  plannedLocalization: InAppPurchaseLocalization,
-): Promise<void> {
+async function saveLocalization({
+  client,
+  inAppPurchaseId,
+  locale,
+  liveLocalization,
+  plannedLocalization,
+}: SaveLocalizationOptions): Promise<void> {
   if (liveLocalization == null) {
     await client.request('POST', '/inAppPurchaseLocalizations', {
       data: {
@@ -597,16 +624,23 @@ async function saveLocalization(
   });
 }
 
+interface SetBasePriceOptions {
+  client: AppleReleaseClient;
+  inAppPurchaseId: string;
+  territory: string;
+  pricePointId: string;
+}
+
 /**
  * Sets the price from today in the base territory; Apple sets equal prices in the others.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-inapppurchasepriceschedules
  */
-async function setBasePrice(
-  client: AppleReleaseClient,
-  inAppPurchaseId: string,
-  territory: string,
-  pricePointId: string,
-): Promise<void> {
+async function setBasePrice({
+  client,
+  inAppPurchaseId,
+  territory,
+  pricePointId,
+}: SetBasePriceOptions): Promise<void> {
   const inAppPurchaseLink = { data: { type: 'inAppPurchases', id: inAppPurchaseId } };
 
   await client.request('POST', '/inAppPurchasePriceSchedules', {

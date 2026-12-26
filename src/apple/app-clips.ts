@@ -352,11 +352,23 @@ async function saveAppClipExperience(
 
   for (const [locale, plannedLocalization] of Object.entries(plannedAppClip.localizations)) {
     // biome-ignore lint/performance/noAwaitInLoops: one locale at a time keeps a failure easy to trace.
-    await saveExperienceLocalization(client, experienceId, locale, {
-      subtitle: plannedLocalization.subtitle,
-      liveLocalization: liveExperience.localizations.get(locale) ?? null,
+    await saveExperienceLocalization({
+      client,
+      experienceId,
+      locale,
+      localizationWrite: {
+        subtitle: plannedLocalization.subtitle,
+        liveLocalization: liveExperience.localizations.get(locale) ?? null,
+      },
     });
   }
+}
+
+interface SaveExperienceLocalizationOptions {
+  client: AppleReleaseClient;
+  experienceId: string;
+  locale: string;
+  localizationWrite: { subtitle: string; liveLocalization: AppleResource | null };
 }
 
 /**
@@ -364,12 +376,12 @@ async function saveAppClipExperience(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appclipdefaultexperiencelocalizations
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appclipdefaultexperiencelocalizations-_id_
  */
-async function saveExperienceLocalization(
-  client: AppleReleaseClient,
-  experienceId: string,
-  locale: string,
-  localizationWrite: { subtitle: string; liveLocalization: AppleResource | null },
-): Promise<void> {
+async function saveExperienceLocalization({
+  client,
+  experienceId,
+  locale,
+  localizationWrite,
+}: SaveExperienceLocalizationOptions): Promise<void> {
   const { subtitle, liveLocalization } = localizationWrite;
 
   if (liveLocalization != null) {

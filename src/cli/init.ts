@@ -108,17 +108,17 @@ export function parseInitArguments(commandArguments: string[]) {
   return { settingsPath: flags.config };
 }
 
-export async function runInitCommand(request: InitCommandRequest): Promise<LaunchSettings> {
-  const ui = request.ui;
-  const cwd = request.cwd ?? process.cwd();
-  const settingsPath = resolve(cwd, request.settingsPath ?? 'launch.config.ts');
+export async function runInitCommand(initCommand: InitCommandRequest): Promise<LaunchSettings> {
+  const ui = initCommand.ui;
+  const cwd = initCommand.cwd ?? process.cwd();
+  const settingsPath = resolve(cwd, initCommand.settingsPath ?? 'launch.config.ts');
   const settingsFileName = basename(settingsPath);
   const session: InitSession = {
     ui,
     cwd,
     settingsFileName,
-    keychainRunner: request.keychainRunner ?? macosKeychainRunner,
-    listAppleApps: request.listAppleApps ?? listAppStoreConnectApps,
+    keychainRunner: initCommand.keychainRunner ?? macosKeychainRunner,
+    listAppleApps: initCommand.listAppleApps ?? listAppStoreConnectApps,
   };
 
   ui.intro('launch init');
@@ -595,14 +595,24 @@ async function askBundleId(session: InitSession, question: BundleIdQuestion): Pr
   const listedBundleId = await askAppStoreApp(ui, appStoreApps, knownBundleId);
 
   if (listedBundleId != null) {
-    warnWhenAppFileDiffers(ui, 'ios.bundleIdentifier', question.expoApp.bundleId, listedBundleId);
+    warnWhenAppFileDiffers({
+      ui,
+      fieldName: 'ios.bundleIdentifier',
+      appFileId: question.expoApp.bundleId,
+      chosenId: listedBundleId,
+    });
 
     return listedBundleId;
   }
 
   const newBundleId = await askNewBundleId(ui, question.appName, knownBundleId);
 
-  warnWhenAppFileDiffers(ui, 'ios.bundleIdentifier', question.expoApp.bundleId, newBundleId);
+  warnWhenAppFileDiffers({
+    ui,
+    fieldName: 'ios.bundleIdentifier',
+    appFileId: question.expoApp.bundleId,
+    chosenId: newBundleId,
+  });
 
   return newBundleId;
 }
@@ -753,7 +763,12 @@ async function askPackageName(ui: CliUi, question: PackageNameQuestion): Promise
     findPackageNameProblem,
   );
 
-  warnWhenAppFileDiffers(ui, 'android.package', question.expoApp.packageName, packageName);
+  warnWhenAppFileDiffers({
+    ui,
+    fieldName: 'android.package',
+    appFileId: question.expoApp.packageName,
+    chosenId: packageName,
+  });
 
   return packageName;
 }
@@ -812,12 +827,19 @@ function findDomainProblem(domain: string): string | null {
   }
 }
 
-function warnWhenAppFileDiffers(
-  ui: CliUi,
-  fieldName: string,
-  appFileId: string | null,
-  chosenId: string,
-): void {
+interface WarnWhenAppFileDiffersOptions {
+  ui: CliUi;
+  fieldName: string;
+  appFileId: string | null;
+  chosenId: string;
+}
+
+function warnWhenAppFileDiffers({
+  ui,
+  fieldName,
+  appFileId,
+  chosenId,
+}: WarnWhenAppFileDiffersOptions): void {
   const isAppFileDifferent = appFileId != null && appFileId != chosenId;
 
   if (isAppFileDifferent) {

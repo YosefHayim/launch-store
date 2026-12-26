@@ -9,7 +9,7 @@ import {
   parsePlayStoreImages,
   playStoreImagesSurface,
   type PlayStoreImagesClient,
-} from '#src/google-play/play-store-images';
+} from '#src/google-play/store-images';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { getShortFileHash } from '#src/store-sync/store-images';

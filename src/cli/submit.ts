@@ -41,26 +41,26 @@ export function parseSubmitArguments(commandArguments: string[]) {
   };
 }
 
-export async function runSubmitCommand(request: SubmitCommandRequest): Promise<void> {
-  const settings = await loadLaunchSettings(request.settingsPath);
-  const out = request.out ?? console.log;
-  const platforms = pickPlatforms(settings, request.platform);
-  const isAgentReportRequested = request.isAgentReportRequested == true;
+export async function runSubmitCommand(submitCommand: SubmitCommandRequest): Promise<void> {
+  const settings = await loadLaunchSettings(submitCommand.settingsPath);
+  const out = submitCommand.out ?? console.log;
+  const platforms = pickPlatforms(settings, submitCommand.platform);
+  const isAgentReportRequested = submitCommand.isAgentReportRequested == true;
   const submitDependencies: SubmitDependencies = {};
-  const versionCode = request.versionCode;
+  const versionCode = submitCommand.versionCode;
 
   if (versionCode != null) {
     submitDependencies.playVersionCode = versionCode;
   }
 
-  const fromTrack = request.fromTrack;
+  const fromTrack = submitCommand.fromTrack;
 
   if (fromTrack != null) {
     submitDependencies.playFromTrack = fromTrack;
   }
 
   if (!isAgentReportRequested) {
-    request.ui.intro('launch submit');
+    submitCommand.ui.intro('launch submit');
   }
 
   const appSubmissions: AppSubmission[] = [];
@@ -71,7 +71,7 @@ export async function runSubmitCommand(request: SubmitCommandRequest): Promise<v
     const appSubmission = await submitApp(
       settings,
       platform,
-      { yes: request.yes, confirmation: request.ui },
+      { yes: submitCommand.yes, confirmation: submitCommand.ui },
       submitDependencies,
     );
 
@@ -85,12 +85,12 @@ export async function runSubmitCommand(request: SubmitCommandRequest): Promise<v
   }
 
   appSubmissions.forEach(function printAppSubmission(appSubmission) {
-    request.ui.step(appSubmission.platform);
+    submitCommand.ui.step(appSubmission.platform);
     appSubmission.details.forEach(function printDetail(detail) {
-      request.ui.step(`  - ${detail}`);
+      submitCommand.ui.step(`  - ${detail}`);
     });
   });
-  request.ui.outro(
+  submitCommand.ui.outro(
     'Submitted. Run launch status --live to follow review, and launch release when an approved manual-release version waits.',
   );
 }

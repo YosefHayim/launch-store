@@ -3,7 +3,7 @@
 
 import type { androidpublisher_v3 } from '@googleapis/androidpublisher';
 
-import { createAndroidPublisher } from '#src/google-play/play-releases';
+import { createAndroidPublisher } from '#src/google-play/releases';
 import type { ReviewReply, StoreReview } from '#src/store-review';
 
 /** @see https://developers.google.com/android-publisher/reply-to-reviews#replying_to_a_specific_review */

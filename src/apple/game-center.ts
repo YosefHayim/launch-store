@@ -492,7 +492,7 @@ async function planAppleGameCenter(
         live = await getLiveGameCenterResource(client, kind, liveResource);
       }
 
-      const resourceWrite = planResourceWrite(kind, planned, live, changes);
+      const resourceWrite = planResourceWrite({ kind, planned, live, changes });
 
       if (resourceWrite != null) {
         resourceWrites.push(resourceWrite);
@@ -597,16 +597,23 @@ function listPlannedLeaderboards(plannedGameCenter: AppleGameCenter): PlannedGam
   return plannedResources;
 }
 
+interface PlanResourceWriteOptions {
+  kind: GameCenterKind;
+  planned: PlannedGameCenterResource;
+  live: LiveGameCenterResource | null;
+  changes: StoreChange[];
+}
+
 /**
  * Adds the changes of one achievement or leaderboard to the plan and returns its write, or null
  * when nothing changed. It stops the plan when the text must change while Apple reviews it.
  */
-function planResourceWrite(
-  kind: GameCenterKind,
-  planned: PlannedGameCenterResource,
-  live: LiveGameCenterResource | null,
-  changes: StoreChange[],
-): GameCenterResourceWrite | null {
+function planResourceWrite({
+  kind,
+  planned,
+  live,
+  changes,
+}: PlanResourceWriteOptions): GameCenterResourceWrite | null {
   const resourceLabel = `${kind.settingsKey}.${planned.vendorIdentifier}`;
 
   if (live?.resource.attributes?.['archived'] == true) {
@@ -865,7 +872,7 @@ async function saveGameCenterResource(
   const { kind, planned, live, createsVersion } = resourceWrite;
 
   if (live == null) {
-    await createGameCenterResource(client, detailId, kind, planned);
+    await createGameCenterResource({ client, detailId, kind, planned });
 
     return;
   }
@@ -891,9 +898,14 @@ async function saveGameCenterResource(
     const versionId = await createGameCenterVersion(client, kind, resourceId);
     const copiedLocalizations = await listVersionLocalizations(client, kind, versionId);
 
-    await saveVersionLocalizations(client, kind, versionId, {
-      plannedLocales: planned.localizations,
-      liveLocalizations: copiedLocalizations,
+    await saveVersionLocalizations({
+      client,
+      kind,
+      versionId,
+      localizationsWrite: {
+        plannedLocales: planned.localizations,
+        liveLocalizations: copiedLocalizations,
+      },
     });
 
     return;
@@ -902,11 +914,23 @@ async function saveGameCenterResource(
   const liveVersion = live.version;
 
   if (liveVersion != null) {
-    await saveVersionLocalizations(client, kind, liveVersion.id, {
-      plannedLocales: planned.localizations,
-      liveLocalizations: live.localizations,
+    await saveVersionLocalizations({
+      client,
+      kind,
+      versionId: liveVersion.id,
+      localizationsWrite: {
+        plannedLocales: planned.localizations,
+        liveLocalizations: live.localizations,
+      },
     });
   }
+}
+
+interface CreateGameCenterResourceOptions {
+  client: AppleReleaseClient;
+  detailId: string;
+  kind: GameCenterKind;
+  planned: PlannedGameCenterResource;
 }
 
 /**
@@ -914,12 +938,12 @@ async function saveGameCenterResource(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v2-gamecenterachievements
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v2-gamecenterleaderboards
  */
-async function createGameCenterResource(
-  client: AppleReleaseClient,
-  detailId: string,
-  kind: GameCenterKind,
-  planned: PlannedGameCenterResource,
-): Promise<void> {
+async function createGameCenterResource({
+  client,
+  detailId,
+  kind,
+  planned,
+}: CreateGameCenterResourceOptions): Promise<void> {
   const createdDocument = await client.request('POST', `${APPLE_API_V2}/${kind.types.parent}`, {
     data: {
       type: kind.types.parent,
@@ -940,9 +964,14 @@ async function createGameCenterResource(
     );
   }
 
-  await saveVersionLocalizations(client, kind, firstVersion.id, {
-    plannedLocales: planned.localizations,
-    liveLocalizations: new Map(),
+  await saveVersionLocalizations({
+    client,
+    kind,
+    versionId: firstVersion.id,
+    localizationsWrite: {
+      plannedLocales: planned.localizations,
+      liveLocalizations: new Map(),
+    },
   });
 }
 
@@ -974,6 +1003,13 @@ interface VersionLocalizationsWrite {
   liveLocalizations: LiveResourcesByKey;
 }
 
+interface SaveVersionLocalizationsOptions {
+  client: AppleReleaseClient;
+  kind: GameCenterKind;
+  versionId: string;
+  localizationsWrite: VersionLocalizationsWrite;
+}
+
 /**
  * Creates each missing locale and updates changed text.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v2-gamecenterachievementlocalizations
@@ -981,12 +1017,12 @@ interface VersionLocalizationsWrite {
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v2-gamecenterleaderboardlocalizations
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v2-gamecenterleaderboardlocalizations-_id_
  */
-async function saveVersionLocalizations(
-  client: AppleReleaseClient,
-  kind: GameCenterKind,
-  versionId: string,
-  localizationsWrite: VersionLocalizationsWrite,
-): Promise<void> {
+async function saveVersionLocalizations({
+  client,
+  kind,
+  versionId,
+  localizationsWrite,
+}: SaveVersionLocalizationsOptions): Promise<void> {
   const { plannedLocales, liveLocalizations } = localizationsWrite;
   const localizationType = kind.types.localization;
 

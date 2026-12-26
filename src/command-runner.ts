@@ -120,15 +120,13 @@ export const childProcessRunner: CommandRunner = {
  * that needs one gets it through runSettings.environment.
  */
 function listInheritedEnvironment(): Record<string, string> {
-  const filteringInheritedVariables = Object.entries(process.env).filter(
-    function isInheritedVariable(
-      environmentVariable: [string, string | undefined],
-    ): environmentVariable is [string, string] {
-      const [variableName, variableSetting] = environmentVariable;
+  const inheritedVariables = Object.entries(process.env).filter(function isInheritedVariable(
+    environmentVariable: [string, string | undefined],
+  ): environmentVariable is [string, string] {
+    const [variableName, variableSetting] = environmentVariable;
 
-      return !variableName.startsWith('LAUNCH_') && variableSetting != null;
-    },
-  );
+    return !variableName.startsWith('LAUNCH_') && variableSetting != null;
+  });
 
-  return Object.fromEntries(filteringInheritedVariables);
+  return Object.fromEntries(inheritedVariables);
 }

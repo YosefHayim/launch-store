@@ -15,7 +15,7 @@ import {
   PLAY_INTERNAL_TRACK,
   promotePlayRelease,
   type PlayEditClient,
-} from '#src/google-play/play-releases';
+} from '#src/google-play/releases';
 import { loadGoogleCredentials } from '#src/keychain';
 import { requireUploadedBuild } from '#src/release/build-numbers';
 import {
@@ -86,7 +86,7 @@ async function submitIos(
     };
   }
 
-  const build = await requireUploadedBuild(client, appleApp.id, app, settings);
+  const build = await requireUploadedBuild({ client, appId: appleApp.id, iosApp: app, settings });
   const releaseType = app.releaseType ?? 'afterApproval';
 
   await confirmChange(

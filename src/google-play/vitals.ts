@@ -4,7 +4,7 @@
 
 import { auth } from '@googleapis/androidpublisher';
 
-import { parseServiceAccountKey } from '#src/google-play/play-releases';
+import { parseServiceAccountKey } from '#src/google-play/releases';
 import { pickFields, pickString, requireFields } from '#src/unknown-fields';
 
 /** @see https://developers.google.com/play/developer/reporting/reference/rest */

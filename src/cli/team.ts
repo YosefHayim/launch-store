@@ -50,18 +50,18 @@ function parseTeamTask(action: string | undefined): TeamTask {
   }
 }
 
-export async function runTeamCommand(request: TeamCommandRequest): Promise<void> {
-  const out = request.out ?? console.log;
-  const isAgentReportRequested = request.isAgentReportRequested == true;
-  const storeAccess = request.storeAccess ?? createStoreAccess();
+export async function runTeamCommand(teamCommand: TeamCommandRequest): Promise<void> {
+  const out = teamCommand.out ?? console.log;
+  const isAgentReportRequested = teamCommand.isAgentReportRequested == true;
+  const storeAccess = teamCommand.storeAccess ?? createStoreAccess();
 
   if (!isAgentReportRequested) {
-    request.ui.intro('launch team');
+    teamCommand.ui.intro('launch team');
   }
 
   const client = await storeAccess.getAppleClient();
 
-  switch (request.teamTask.action) {
+  switch (teamCommand.teamTask.action) {
     case 'users': {
       const teamMembers = await listTeamMembers(client);
 
@@ -72,16 +72,16 @@ export async function runTeamCommand(request: TeamCommandRequest): Promise<void>
       }
 
       if (teamMembers.length == 0) {
-        request.ui.outro('No team members.');
+        teamCommand.ui.outro('No team members.');
 
         return;
       }
 
-      request.ui.note(
+      teamCommand.ui.note(
         teamMembers.map(describeTeamMember).join('\n'),
         `${teamMembers.length} team members`,
       );
-      request.ui.outro('Read only.');
+      teamCommand.ui.outro('Read only.');
 
       return;
     }
@@ -95,16 +95,16 @@ export async function runTeamCommand(request: TeamCommandRequest): Promise<void>
       }
 
       if (sandboxTesters.length == 0) {
-        request.ui.outro('No sandbox testers.');
+        teamCommand.ui.outro('No sandbox testers.');
 
         return;
       }
 
-      request.ui.note(
+      teamCommand.ui.note(
         sandboxTesters.map(describeSandboxTester).join('\n'),
         `${sandboxTesters.length} sandbox testers`,
       );
-      request.ui.outro('Read only.');
+      teamCommand.ui.outro('Read only.');
 
       return;
     }

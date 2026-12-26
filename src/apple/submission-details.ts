@@ -241,15 +241,20 @@ async function planSubmissionDetails(
   );
   const versionChanges = listVersionChanges(editableVersion, iosApp.version);
   const changes = [...versionChanges, ...ageRatingChanges, ...categoryChanges, ...reviewChanges];
-  const manualBlockers = listVersionEditBlockers(
+  const manualBlockers = listVersionEditBlockers({
     editableVersion,
     appInfo,
-    iosApp.version,
-    changes.length > 0,
-  );
+    version: iosApp.version,
+    hasChanges: changes.length > 0,
+  });
 
   async function applyChanges(): Promise<void> {
-    const versionId = await getVersionIdToEdit(client, appleApp.id, editableVersion, settings);
+    const versionId = await getVersionIdToEdit({
+      client,
+      appId: appleApp.id,
+      editableVersion,
+      settings,
+    });
     const hasAppInfoChanges = ageRatingChanges.length > 0 || categoryChanges.length > 0;
 
     if (hasAppInfoChanges) {
@@ -268,7 +273,12 @@ async function planSubmissionDetails(
     }
 
     if (reviewChanges.length > 0) {
-      await saveReviewDetail(client, versionId, reviewDetail, plannedReviewAttributes);
+      await saveReviewDetail({
+        client,
+        versionId,
+        reviewDetail,
+        plannedAttributes: plannedReviewAttributes,
+      });
     }
   }
 
@@ -641,12 +651,19 @@ export function listVersionChanges(
   return [];
 }
 
-export function listVersionEditBlockers(
-  editableVersion: AppleResource | null,
-  appInfo: AppInfoSnapshot,
-  version: string,
-  hasChanges: boolean,
-): ManualBlocker[] {
+interface ListVersionEditBlockersOptions {
+  editableVersion: AppleResource | null;
+  appInfo: AppInfoSnapshot;
+  version: string;
+  hasChanges: boolean;
+}
+
+export function listVersionEditBlockers({
+  editableVersion,
+  appInfo,
+  version,
+  hasChanges,
+}: ListVersionEditBlockersOptions): ManualBlocker[] {
   const hasNoVersion = editableVersion == null;
 
   // ensureVersion creates the version and a new editable app info.
@@ -792,12 +809,19 @@ async function findReviewDetail(
   }
 }
 
-export async function getVersionIdToEdit(
-  client: AppleReleaseClient,
-  appId: string,
-  editableVersion: AppleResource | null,
-  settings: LaunchSettings,
-): Promise<string> {
+interface GetVersionIdToEditOptions {
+  client: AppleReleaseClient;
+  appId: string;
+  editableVersion: AppleResource | null;
+  settings: LaunchSettings;
+}
+
+export async function getVersionIdToEdit({
+  client,
+  appId,
+  editableVersion,
+  settings,
+}: GetVersionIdToEditOptions): Promise<string> {
   if (editableVersion != null) {
     return editableVersion.id;
   }
@@ -873,16 +897,23 @@ function createCategoryLinkage(
   return null;
 }
 
+interface SaveReviewDetailOptions {
+  client: AppleReleaseClient;
+  versionId: string;
+  reviewDetail: AppleResource | null;
+  plannedAttributes: readonly PlannedAttribute[];
+}
+
 /**
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appstorereviewdetails
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appstorereviewdetails-_id_
  */
-async function saveReviewDetail(
-  client: AppleReleaseClient,
-  versionId: string,
-  reviewDetail: AppleResource | null,
-  plannedAttributes: readonly PlannedAttribute[],
-): Promise<void> {
+async function saveReviewDetail({
+  client,
+  versionId,
+  reviewDetail,
+  plannedAttributes,
+}: SaveReviewDetailOptions): Promise<void> {
   const reviewAttributes = pickPlannedAnswers(plannedAttributes);
 
   if (reviewDetail != null) {

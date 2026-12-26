@@ -3,7 +3,7 @@ import test, { mock } from 'node:test';
 
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
-import type { PlayEditClient } from '#src/google-play/play-releases';
+import type { PlayEditClient } from '#src/google-play/releases';
 import {
   findNextIosBuildNumber,
   findNextPlayVersionCode,
@@ -131,12 +131,12 @@ test('the next iOS build number is one above the highest uploaded build', async 
     createBuild('build-41', '41'),
     createBuild('build-12', '12.1'),
   ]);
-  const buildNumber = await findNextIosBuildNumber(
+  const buildNumber = await findNextIosBuildNumber({
     client,
-    'app-1',
+    appId: 'app-1',
     iosApp,
-    createSettings('remote'),
-  );
+    settings: createSettings('remote'),
+  });
   const buildsUrl = new URL(String(appleFetch.mock.calls[0]?.arguments[0]));
 
   assert.equal(buildNumber, 42);
@@ -146,36 +146,36 @@ test('the next iOS build number is one above the highest uploaded build', async 
 
 test('the next iOS build number never goes below the settings build number', async function settingsFloor(): Promise<void> {
   const { client } = createAppleClientWithBuilds([createBuild('build-2', '2')]);
-  const buildNumber = await findNextIosBuildNumber(
+  const buildNumber = await findNextIosBuildNumber({
     client,
-    'app-1',
+    appId: 'app-1',
     iosApp,
-    createSettings('remote'),
-  );
+    settings: createSettings('remote'),
+  });
 
   assert.equal(buildNumber, 5);
 });
 
 test('the first iOS upload uses the settings build number', async function firstUpload(): Promise<void> {
   const { client } = createAppleClientWithBuilds([]);
-  const buildNumber = await findNextIosBuildNumber(
+  const buildNumber = await findNextIosBuildNumber({
     client,
-    'app-1',
+    appId: 'app-1',
     iosApp,
-    createSettings('remote'),
-  );
+    settings: createSettings('remote'),
+  });
 
   assert.equal(buildNumber, 5);
 });
 
 test('local mode uses the settings build number without asking App Store Connect', async function localIos(): Promise<void> {
   const { client, appleFetch } = createAppleClientWithBuilds([createBuild('build-41', '41')]);
-  const buildNumber = await findNextIosBuildNumber(
+  const buildNumber = await findNextIosBuildNumber({
     client,
-    'app-1',
+    appId: 'app-1',
     iosApp,
-    createSettings('local'),
-  );
+    settings: createSettings('local'),
+  });
 
   assert.equal(buildNumber, 5);
   assert.equal(appleFetch.mock.callCount(), 0);
@@ -230,12 +230,12 @@ test('a version code above the Play limit is refused', async function playLimit(
 
 test('remote mode sends on the newest processed build of the version', async function newestBuild(): Promise<void> {
   const { client, appleFetch } = createAppleClientWithBuilds([createBuild('build-9', '9')]);
-  const uploadedBuild = await requireUploadedBuild(
+  const uploadedBuild = await requireUploadedBuild({
     client,
-    'app-1',
+    appId: 'app-1',
     iosApp,
-    createSettings('remote'),
-  );
+    settings: createSettings('remote'),
+  });
   const buildsUrl = new URL(String(appleFetch.mock.calls[0]?.arguments[0]));
 
   assert.deepEqual(uploadedBuild, { id: 'build-9', label: '1.2.0 (build 9)' });
@@ -245,12 +245,12 @@ test('remote mode sends on the newest processed build of the version', async fun
 
 test('local mode sends on the exact settings build number', async function exactBuild(): Promise<void> {
   const { client, appleFetch } = createAppleClientWithBuilds([createBuild('build-5', '5')]);
-  const uploadedBuild = await requireUploadedBuild(
+  const uploadedBuild = await requireUploadedBuild({
     client,
-    'app-1',
+    appId: 'app-1',
     iosApp,
-    createSettings('local'),
-  );
+    settings: createSettings('local'),
+  });
   const buildsUrl = new URL(String(appleFetch.mock.calls[0]?.arguments[0]));
 
   assert.deepEqual(uploadedBuild, { id: 'build-5', label: '1.2.0 (build 5)' });

@@ -20,7 +20,7 @@ import {
   PLAY_INTERNAL_TRACK,
   releaseToPlay,
   type PlayEditClient,
-} from '#src/google-play/play-releases';
+} from '#src/google-play/releases';
 import {
   loadGoogleCredentials,
   loadUploadKeystore,
@@ -239,9 +239,14 @@ export async function uploadApp(uploadRequest: UploadRequest): Promise<UploadRep
       case 'ios': {
         const iosApp = requireIosApp(uploadRequest.settings);
         // biome-ignore lint/performance/noAwaitInLoops: releases are intentionally sequential.
-        const uploadedIos = await uploadIos(iosApp, dependencies, runner, {
-          settings: uploadRequest.settings,
-          existingSigning: signing,
+        const uploadedIos = await uploadIos({
+          app: iosApp,
+          dependencies,
+          runner,
+          signingHistory: {
+            settings: uploadRequest.settings,
+            existingSigning: signing,
+          },
         });
 
         uploadReports.push(uploadedIos.uploadReport);
@@ -250,12 +255,12 @@ export async function uploadApp(uploadRequest: UploadRequest): Promise<UploadRep
       }
       case 'android': {
         const androidApp = requireAndroidApp(uploadRequest.settings);
-        const uploadedAndroid = await uploadAndroid(
-          androidApp,
-          uploadRequest.settings,
+        const uploadedAndroid = await uploadAndroid({
+          app: androidApp,
+          settings: uploadRequest.settings,
           dependencies,
           runner,
-        );
+        });
 
         uploadReports.push(uploadedAndroid);
         break;
@@ -276,12 +281,12 @@ async function requirePassingChecks(
 ): Promise<void> {
   const runChecks = dependencies.doctor ?? runDoctor;
   const checks = await runChecks(settings);
-  const filteringFailedChecks = checks.filter(function hasCheckFailed(check) {
+  const failedChecks = checks.filter(function hasCheckFailed(check) {
     return check.status == 'fail';
   });
 
-  if (filteringFailedChecks.length > 0) {
-    const failureLines = filteringFailedChecks
+  if (failedChecks.length > 0) {
+    const failureLines = failedChecks
       .map(function describeFailedCheck(check) {
         return `- ${check.label}: ${check.detail}`;
       })
@@ -291,12 +296,19 @@ async function requirePassingChecks(
   }
 }
 
-async function uploadIos(
-  app: IosAppSettings,
-  dependencies: UploadDependencies,
-  runner: CommandRunner,
-  signingHistory: SigningHistory,
-): Promise<UploadedIosBuild> {
+interface UploadIosOptions {
+  app: IosAppSettings;
+  dependencies: UploadDependencies;
+  runner: CommandRunner;
+  signingHistory: SigningHistory;
+}
+
+async function uploadIos({
+  app,
+  dependencies,
+  runner,
+  signingHistory,
+}: UploadIosOptions): Promise<UploadedIosBuild> {
   const client =
     dependencies.appleClient ?? (await createAppleClient(dependencies.appleCredentials));
   const appleApp = await client.findApp(app.bundleId);
@@ -308,12 +320,12 @@ async function uploadIos(
     { runner, secrets },
     signingToReuse,
   );
-  const buildNumber = await findNextIosBuildNumber(
+  const buildNumber = await findNextIosBuildNumber({
     client,
-    appleApp.id,
-    app,
-    signingHistory.settings,
-  );
+    appId: appleApp.id,
+    iosApp: app,
+    settings: signingHistory.settings,
+  });
   const ipaPath = await compileIos(app, buildNumber, signing, runner);
 
   await uploadIpa(
@@ -375,12 +387,19 @@ async function pickSigningToReuse(
   return existingSigning;
 }
 
-async function uploadAndroid(
-  app: AndroidAppSettings,
-  settings: LaunchSettings,
-  dependencies: UploadDependencies,
-  runner: CommandRunner,
-): Promise<UploadReport> {
+interface UploadAndroidOptions {
+  app: AndroidAppSettings;
+  settings: LaunchSettings;
+  dependencies: UploadDependencies;
+  runner: CommandRunner;
+}
+
+async function uploadAndroid({
+  app,
+  settings,
+  dependencies,
+  runner,
+}: UploadAndroidOptions): Promise<UploadReport> {
   const loadServiceAccountKey = dependencies.loadServiceAccountKey ?? loadGoogleCredentials;
   const serviceAccountKey = await loadServiceAccountKey(app.packageName);
   const createPlayEditClient = dependencies.createPlayEditClient ?? createPlayClient;

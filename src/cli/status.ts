@@ -5,7 +5,7 @@ import { getLiveStatus, type LiveStatus } from '#src/release/live-status';
 import { listManualBlockers } from '#src/preflight/manual-blockers';
 import { loadLaunchHistory, type LaunchHistory } from '#src/release/launch-history';
 import type { LaunchSettings } from '#src/settings/launch-settings';
-import type { PlayTrackStatus } from '#src/google-play/play-releases';
+import type { PlayTrackStatus } from '#src/google-play/releases';
 import { usageError } from '#src/cli/command-arguments';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 
@@ -46,20 +46,20 @@ export function parseStatusArguments(commandArguments: string[]) {
   };
 }
 
-export async function runStatusCommand(request: StatusCommandRequest): Promise<void> {
-  const settings = request.settings ?? (await loadLaunchSettings(request.settingsPath));
-  const historyReader = request.historyReader ?? loadLaunchHistory;
+export async function runStatusCommand(statusCommand: StatusCommandRequest): Promise<void> {
+  const settings = statusCommand.settings ?? (await loadLaunchSettings(statusCommand.settingsPath));
+  const historyReader = statusCommand.historyReader ?? loadLaunchHistory;
   const history = await historyReader(settings.projectPath);
   const blockers = listManualBlockers(settings);
-  const live = await loadRequestedLiveStatus(request, settings);
+  const live = await loadRequestedLiveStatus(statusCommand, settings);
 
-  const isAgentReportRequested = request.isAgentReportRequested == true;
+  const isAgentReportRequested = statusCommand.isAgentReportRequested == true;
 
   if (isAgentReportRequested) {
-    const out = request.out ?? console.log;
+    const out = statusCommand.out ?? console.log;
 
     printAgentReport(out, 'status', {
-      mode: pickStatusMode(request),
+      mode: pickStatusMode(statusCommand),
       local: history.lastUpload ?? null,
       live,
       manualBlockers: blockers,
@@ -68,52 +68,52 @@ export async function runStatusCommand(request: StatusCommandRequest): Promise<v
     return;
   }
 
-  request.ui.intro('launch status');
+  statusCommand.ui.intro('launch status');
 
-  if (request.readiness == true) {
+  if (statusCommand.readiness == true) {
     blockers.forEach(function printBlocker(blocker) {
-      request.ui.warn(`${blocker.code}: ${blocker.label} — ${blocker.detail}`);
+      statusCommand.ui.warn(`${blocker.code}: ${blocker.label} — ${blocker.detail}`);
     });
 
     if (blockers.length == 0) {
-      request.ui.outro('No manual blockers found.');
+      statusCommand.ui.outro('No manual blockers found.');
 
       return;
     }
 
-    request.ui.outro(`${String(blockers.length)} manual step(s) remain.`);
+    statusCommand.ui.outro(`${String(blockers.length)} manual step(s) remain.`);
 
     return;
   }
 
-  printLastUpload(request.ui, history);
+  printLastUpload(statusCommand.ui, history);
 
   if (live != null) {
-    printLiveStatus(request.ui, live);
+    printLiveStatus(statusCommand.ui, live);
   }
 
-  request.ui.outro('Done.');
+  statusCommand.ui.outro('Done.');
 }
 
 async function loadRequestedLiveStatus(
-  request: StatusCommandRequest,
+  statusCommand: StatusCommandRequest,
   settings: LaunchSettings,
 ): Promise<LiveStatus | null> {
-  if (request.live != true) {
+  if (statusCommand.live != true) {
     return null;
   }
 
-  const liveReader = request.liveReader ?? getLiveStatus;
+  const liveReader = statusCommand.liveReader ?? getLiveStatus;
 
   return liveReader(settings);
 }
 
-function pickStatusMode(request: StatusCommandRequest): StatusMode {
-  if (request.readiness == true) {
+function pickStatusMode(statusCommand: StatusCommandRequest): StatusMode {
+  if (statusCommand.readiness == true) {
     return 'readiness';
   }
 
-  if (request.live == true) {
+  if (statusCommand.live == true) {
     return 'live';
   }
 

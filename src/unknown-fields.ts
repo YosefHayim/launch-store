@@ -117,13 +117,13 @@ export function requireKnownFields(
   label: string,
 ): Record<string, unknown> {
   const fields = requireFields(candidate, label);
-  const filteringUnknownNames = Object.keys(fields).filter(function isUnknownName(name) {
+  const unknownNames = Object.keys(fields).filter(function isUnknownName(name) {
     return !allowedNames.includes(name);
   });
 
-  if (filteringUnknownNames.length > 0) {
+  if (unknownNames.length > 0) {
     throw new Error(
-      `${label} has unknown fields: ${filteringUnknownNames.join(', ')}. Use ${allowedNames.join(', ')}.`,
+      `${label} has unknown fields: ${unknownNames.join(', ')}. Use ${allowedNames.join(', ')}.`,
     );
   }
 

@@ -565,7 +565,13 @@ async function saveAppEvent(
 
   for (const [locale, plannedLocalization] of Object.entries(plannedEvent.localizations)) {
     // biome-ignore lint/performance/noAwaitInLoops: one locale at a time keeps a failure easy to trace.
-    await saveEventLocalization(client, eventId, locale, plannedLocalization, liveLocalizations);
+    await saveEventLocalization({
+      client,
+      eventId,
+      locale,
+      plannedLocalization,
+      liveLocalizations,
+    });
   }
 }
 
@@ -591,18 +597,26 @@ function createEventAttributes(plannedEvent: AppleAppEvent): Record<string, unkn
   return eventAttributes;
 }
 
+interface SaveEventLocalizationOptions {
+  client: AppleReleaseClient;
+  eventId: string;
+  locale: string;
+  plannedLocalization: AppEventLocalization;
+  liveLocalizations: Map<string, AppleResource>;
+}
+
 /**
  * Creates a missing localization or updates a changed one.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appeventlocalizations
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appeventlocalizations-_id_
  */
-async function saveEventLocalization(
-  client: AppleReleaseClient,
-  eventId: string,
-  locale: string,
-  plannedLocalization: AppEventLocalization,
-  liveLocalizations: Map<string, AppleResource>,
-): Promise<void> {
+async function saveEventLocalization({
+  client,
+  eventId,
+  locale,
+  plannedLocalization,
+  liveLocalizations,
+}: SaveEventLocalizationOptions): Promise<void> {
   const { name, shortDescription, longDescription } = plannedLocalization;
   const liveLocalization = liveLocalizations.get(locale);
 

@@ -17,13 +17,13 @@ export {
   promotePlayRelease,
   releaseToPlay,
   setPlayRollout,
-} from '#src/google-play/play-releases';
+} from '#src/google-play/releases';
 export type {
   PlayPromotionRequest,
   PlayRolloutRequest,
   PlayRolloutStatus,
   PlayTrackStatus,
-} from '#src/google-play/play-releases';
+} from '#src/google-play/releases';
 export {
   loadAppleCredentials,
   loadGoogleCredentials,
@@ -86,12 +86,12 @@ export {
   createPlayStoreListingClient,
   parsePlayStoreListing,
   playStoreListingSurface,
-} from '#src/google-play/play-store-listing';
+} from '#src/google-play/store-listing';
 export type {
   PlayListing,
   PlayStoreListing,
   PlayStoreListingClient,
-} from '#src/google-play/play-store-listing';
+} from '#src/google-play/store-listing';
 export { appleTestersSurface, parseAppleBetaTesters } from '#src/apple/beta-testers';
 export type { AppleBetaTesters } from '#src/apple/beta-testers';
 export { appleInAppPurchasesSurface, parseAppleInAppPurchases } from '#src/apple/in-app-purchases';
@@ -190,45 +190,45 @@ export {
   createPlayCountriesClient,
   parsePlayCountries,
   playCountriesSurface,
-} from '#src/google-play/play-countries';
-export type { PlayCountriesClient } from '#src/google-play/play-countries';
+} from '#src/google-play/countries';
+export type { PlayCountriesClient } from '#src/google-play/countries';
 export {
   createPlayTestersClient,
   parsePlayTesters,
   playTestersSurface,
-} from '#src/google-play/play-testers';
-export type { PlayTesters, PlayTestersClient } from '#src/google-play/play-testers';
+} from '#src/google-play/testers';
+export type { PlayTesters, PlayTestersClient } from '#src/google-play/testers';
 export {
   createPlayOneTimeProductsClient,
   parsePlayOneTimeProducts,
   playOneTimeProductsSurface,
-} from '#src/google-play/play-one-time-products';
+} from '#src/google-play/one-time-products';
 export type {
   PlayOneTimeProduct,
   PlayOneTimeProducts,
   PlayOneTimeProductsClient,
-} from '#src/google-play/play-one-time-products';
-export type { PlayPrice, PlayProductListing } from '#src/google-play/play-catalog';
+} from '#src/google-play/one-time-products';
+export type { PlayPrice, PlayProductListing } from '#src/google-play/catalog';
 export {
   createPlaySubscriptionsClient,
   parsePlaySubscriptions,
   playSubscriptionsSurface,
-} from '#src/google-play/play-subscriptions';
+} from '#src/google-play/subscriptions';
 export type {
   PlayBasePlan,
   PlaySubscription,
   PlaySubscriptions,
   PlaySubscriptionsClient,
-} from '#src/google-play/play-subscriptions';
+} from '#src/google-play/subscriptions';
 export {
   createPlayAppSharingClient,
   uploadSharedBundle,
-} from '#src/google-play/play-app-sharing';
+} from '#src/google-play/app-sharing';
 export type {
   PlayAppSharingClient,
   SharedBundle,
   SharedBundleUpload,
-} from '#src/google-play/play-app-sharing';
+} from '#src/google-play/app-sharing';
 export { confirmChange } from '#src/confirm-change';
 export type { ChangeApproval, ChangeConfirmation } from '#src/confirm-change';
 export { loadDemoAccountPassword } from '#src/keychain';
@@ -290,12 +290,12 @@ export {
   listPlayReviews,
   PLAY_REPLY_LIMIT,
   replyToPlayReview,
-} from '#src/google-play/play-reviews';
-export type { PlayReviewsClient } from '#src/google-play/play-reviews';
+} from '#src/google-play/reviews';
+export type { PlayReviewsClient } from '#src/google-play/reviews';
 export {
   createPlayVitalsClient,
   getPlayVitals,
   PLAY_VITALS_DAYS,
-} from '#src/google-play/play-vitals';
-export type { PlayDailyRate, PlayVitals, PlayVitalsClient } from '#src/google-play/play-vitals';
+} from '#src/google-play/vitals';
+export type { PlayDailyRate, PlayVitals, PlayVitalsClient } from '#src/google-play/vitals';
 export type { ReviewReply, StoreReview } from '#src/store-review';

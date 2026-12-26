@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { getLiveStatus } from '#src/release/live-status';
-import type { PlayEditClient } from '#src/google-play/play-releases';
+import type { PlayEditClient } from '#src/google-play/releases';
 
 const settings: LaunchSettings = {
   name: 'Demo',

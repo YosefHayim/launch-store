@@ -5,7 +5,7 @@ import {
   parsePlayStoreListing,
   playStoreListingSurface,
   type PlayStoreListingClient,
-} from '#src/google-play/play-store-listing';
+} from '#src/google-play/store-listing';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 

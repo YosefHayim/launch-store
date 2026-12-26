@@ -585,7 +585,9 @@ export class AppleClient implements AppleReleaseClient, AppleReportsClient {
         return this.sendWithRetries(attempt + 1, method, pathOrUrl, init);
       }
 
-      throw new Error(describeAppleFailure(method, pathOrUrl, status, detail));
+      throw new Error(
+        describeAppleFailure({ method, path: pathOrUrl, status, errorReply: detail }),
+      );
     }
 
     return appleReply;
@@ -754,14 +756,21 @@ export function pickListedAttribute(
   return pickString(attributes, name);
 }
 
+interface FindIncludedCustomerPriceOptions {
+  document: AppleDocument;
+  priceResource: Record<string, unknown>;
+  relationshipName: string;
+  pricePointType: string;
+}
+
 /** The customer price of the price point a listed resource links to, read from the included list. */
-export function findIncludedCustomerPrice(
-  document: AppleDocument,
-  resourceFields: Record<string, unknown>,
-  relationshipName: string,
-  pricePointType: string,
-): string | null {
-  const pricePointId = pickRelationshipId(resourceFields, relationshipName);
+export function findIncludedCustomerPrice({
+  document,
+  priceResource,
+  relationshipName,
+  pricePointType,
+}: FindIncludedCustomerPriceOptions): string | null {
+  const pricePointId = pickRelationshipId(priceResource, relationshipName);
   const pricePoint = findIncludedResource(document, pricePointType, pricePointId);
   const pricePointAttributes = pickFields(pricePoint?.['attributes']);
 
@@ -855,12 +864,19 @@ function parseAppleDocument(serializedDocument: string): AppleDocument {
   };
 }
 
-function describeAppleFailure(
-  method: string,
-  path: string,
-  status: number,
-  errorReply: string,
-): string {
+interface DescribeAppleFailureOptions {
+  method: string;
+  path: string;
+  status: number;
+  errorReply: string;
+}
+
+function describeAppleFailure({
+  method,
+  path,
+  status,
+  errorReply,
+}: DescribeAppleFailureOptions): string {
   const detail = parseAppleErrorDetail(errorReply);
 
   if (detail == null) {

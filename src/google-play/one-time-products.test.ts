@@ -8,7 +8,7 @@ import {
   playOneTimeProductsSurface,
   type PlayOneTimeProducts,
   type PlayOneTimeProductsClient,
-} from '#src/google-play/play-one-time-products';
+} from '#src/google-play/one-time-products';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 

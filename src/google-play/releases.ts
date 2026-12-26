@@ -183,7 +183,7 @@ export async function getPlayTrack(
   // A read opens an edit but never validates, commits, or publishes it.
   const edit = await client.edits.insert({ packageName });
 
-  return getTrackInEdit(client, packageName, requireEditId(edit), track);
+  return getTrackInEdit({ client, packageName, editId: requireEditId(edit), track });
 }
 
 /**
@@ -229,12 +229,12 @@ export async function setPlayRollout(
 ): Promise<PlayTrackStatus> {
   const edit = await client.edits.insert({ packageName: rolloutRequest.packageName });
   const editId = requireEditId(edit);
-  const current = await getTrackInEdit(
+  const current = await getTrackInEdit({
     client,
-    rolloutRequest.packageName,
+    packageName: rolloutRequest.packageName,
     editId,
-    rolloutRequest.track,
-  );
+    track: rolloutRequest.track,
+  });
   const target = current.releases.find(function isTarget(release) {
     const hasRequestedVersionCode =
       rolloutRequest.versionCode == null ||
@@ -376,12 +376,19 @@ export function requireEditId(edit: { data: { id?: string | null } }): string {
   return editId;
 }
 
-async function getTrackInEdit(
-  client: PlayEditClient,
-  packageName: string,
-  editId: string,
-  track: string,
-): Promise<PlayTrackStatus> {
+interface GetTrackInEditOptions {
+  client: PlayEditClient;
+  packageName: string;
+  editId: string;
+  track: string;
+}
+
+async function getTrackInEdit({
+  client,
+  packageName,
+  editId,
+  track,
+}: GetTrackInEditOptions): Promise<PlayTrackStatus> {
   const trackReply = await client.edits.tracks.get({ packageName, editId, track });
   const fields = requireFields(trackReply.data, 'Play track');
 
@@ -494,7 +501,12 @@ export async function promotePlayRelease(
   const edit = await client.edits.insert({ packageName: app.packageName });
   const editId = requireEditId(edit);
   const fromTrack = promotionRequest.fromTrack;
-  const fromTrackInEdit = await getTrackInEdit(client, app.packageName, editId, fromTrack);
+  const fromTrackInEdit = await getTrackInEdit({
+    client,
+    packageName: app.packageName,
+    editId,
+    track: fromTrack,
+  });
   const hasVersionOnFromTrack = fromTrackInEdit.releases.some(function hasVersionCode(release) {
     return release.versionCodes.includes(versionCode);
   });

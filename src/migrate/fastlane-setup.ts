@@ -24,7 +24,7 @@ import type {
   PlayListing,
   PlayListingField,
   PlayStoreListing,
-} from '#src/google-play/play-store-listing';
+} from '#src/google-play/store-listing';
 import {
   listFolderNames,
   loadOptionalFile,
@@ -340,20 +340,18 @@ function listLaneNotes(fastfile: string | null): MigrationNote[] {
     let hasKnownAction = false;
 
     for (const actionGroup of LANE_ACTION_GROUPS) {
-      const filteringCalledActionNames = actionGroup.actionNames.filter(
-        function isCalledInLane(actionName) {
-          // The action name as a whole word, so gym does not hit gymnastics.
-          const actionPattern = new RegExp(`\\b${actionName}\\b`);
+      const calledActionNames = actionGroup.actionNames.filter(function isCalledInLane(actionName) {
+        // The action name as a whole word, so gym does not hit gymnastics.
+        const actionPattern = new RegExp(`\\b${actionName}\\b`);
 
-          return actionPattern.test(lane.laneCode);
-        },
-      );
+        return actionPattern.test(lane.laneCode);
+      });
 
-      if (filteringCalledActionNames.length > 0) {
+      if (calledActionNames.length > 0) {
         hasKnownAction = true;
         notes.push({
           level: actionGroup.level,
-          message: `Lane ${laneName} runs ${filteringCalledActionNames.join(', ')}: ${actionGroup.launchStep}.`,
+          message: `Lane ${laneName} runs ${calledActionNames.join(', ')}: ${actionGroup.launchStep}.`,
         });
       }
     }
@@ -408,14 +406,14 @@ function listFastlaneLanes(fastfile: string): FastlaneLane[] {
 // .env files hold secrets; only the key names are read.
 async function listEnvironmentFileNotes(fastlaneFolder: string): Promise<MigrationNote[]> {
   const folderNames = await listFolderNames(fastlaneFolder);
-  const filteringEnvironmentFileNames = folderNames.filter(function isEnvironmentFile(fileName) {
+  const environmentFileNames = folderNames.filter(function isEnvironmentFile(fileName) {
     const isTemplate = fileName == '.env.example' || fileName == '.env.sample';
 
     return fileName.startsWith('.env') && !isTemplate;
   });
 
   return Promise.all(
-    filteringEnvironmentFileNames.map(async function createEnvironmentFileNote(fileName) {
+    environmentFileNames.map(async function createEnvironmentFileNote(fileName) {
       const environmentFile = await readFile(join(fastlaneFolder, fileName), 'utf8');
       // A line such as KEY=value or export KEY=value; captures the key name.
       const keyPattern = /^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/gm;
@@ -437,15 +435,15 @@ async function listEnvironmentFileNotes(fastlaneFolder: string): Promise<Migrati
 
 /** The App Store listing per locale from fastlane/metadata/<locale>, or null when there is none. */
 async function loadAppleListing(metadataFolder: string): Promise<AppleStoreListing | null> {
-  const filteringLocales = (await listFolderNames(metadataFolder)).filter(isLocaleFolderName);
+  const locales = (await listFolderNames(metadataFolder)).filter(isLocaleFolderName);
   const localeListings = await Promise.all(
-    filteringLocales.map(function loadLocale(locale) {
+    locales.map(function loadLocale(locale) {
       return loadAppleLocaleListing(join(metadataFolder, locale));
     }),
   );
   const appleListing: AppleStoreListing = {};
 
-  for (const [localeIndex, locale] of filteringLocales.entries()) {
+  for (const [localeIndex, locale] of locales.entries()) {
     const localeListing = localeListings[localeIndex];
 
     if (localeListing != null) {
@@ -505,13 +503,11 @@ async function loadAppleLocaleListing(localeFolder: string): Promise<AppleLocale
 
 /** The Play listing per locale from fastlane/metadata/android/<locale>, or null when there is none. */
 async function loadPlayListing(androidMetadataFolder: string): Promise<PlayStoreListing | null> {
-  const filteringLocales = (await listFolderNames(androidMetadataFolder)).filter(
-    isLocaleFolderName,
-  );
+  const locales = (await listFolderNames(androidMetadataFolder)).filter(isLocaleFolderName);
   const playListing: PlayStoreListing = {};
 
   await Promise.all(
-    filteringLocales.map(async function loadPlayLocale(locale) {
+    locales.map(async function loadPlayLocale(locale) {
       const localeListing: PlayListing = {};
 
       await Promise.all(

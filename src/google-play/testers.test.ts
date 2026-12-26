@@ -5,7 +5,7 @@ import {
   parsePlayTesters,
   playTestersSurface,
   type PlayTestersClient,
-} from '#src/google-play/play-testers';
+} from '#src/google-play/testers';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 

@@ -14,30 +14,27 @@ import {
 import {
   createPlayDataSafetyClient,
   type PlayDataSafetyClient,
-} from '#src/google-play/play-data-safety';
+} from '#src/google-play/data-safety';
 import {
   createPlayStoreImagesClient,
   type PlayStoreImagesClient,
-} from '#src/google-play/play-store-images';
-import { createPlayTestersClient, type PlayTestersClient } from '#src/google-play/play-testers';
-import {
-  createPlayCountriesClient,
-  type PlayCountriesClient,
-} from '#src/google-play/play-countries';
+} from '#src/google-play/store-images';
+import { createPlayTestersClient, type PlayTestersClient } from '#src/google-play/testers';
+import { createPlayCountriesClient, type PlayCountriesClient } from '#src/google-play/countries';
 import {
   createPlayOneTimeProductsClient,
   type PlayOneTimeProductsClient,
-} from '#src/google-play/play-one-time-products';
+} from '#src/google-play/one-time-products';
 import {
   createPlaySubscriptionsClient,
   type PlaySubscriptionsClient,
-} from '#src/google-play/play-subscriptions';
-import { createPlayReviewsClient, type PlayReviewsClient } from '#src/google-play/play-reviews';
-import { createPlayVitalsClient, type PlayVitalsClient } from '#src/google-play/play-vitals';
+} from '#src/google-play/subscriptions';
+import { createPlayReviewsClient, type PlayReviewsClient } from '#src/google-play/reviews';
+import { createPlayVitalsClient, type PlayVitalsClient } from '#src/google-play/vitals';
 import {
   createPlayStoreListingClient,
   type PlayStoreListingClient,
-} from '#src/google-play/play-store-listing';
+} from '#src/google-play/store-listing';
 import {
   loadDemoAccountPassword,
   loadGoogleCredentials,

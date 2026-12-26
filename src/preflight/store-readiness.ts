@@ -11,7 +11,7 @@ import {
 } from '#src/apple/client';
 import { listVersionLocalizations } from '#src/apple/store-listing';
 import { getAppInfoSnapshot } from '#src/apple/submission-details';
-import { listPlayTracks, type PlayEditClient } from '#src/google-play/play-releases';
+import { listPlayTracks, type PlayEditClient } from '#src/google-play/releases';
 import type { DoctorCheck } from '#src/preflight/doctor';
 import { pickErrorMessage, pickFields, pickString } from '#src/unknown-fields';
 
@@ -330,7 +330,7 @@ async function findScreenshotReadiness(
       return { locale, hasRequiredGroup };
     }),
   );
-  const filteringLocalesWithoutScreenshots = localesWithScreenshots
+  const localesWithoutScreenshots = localesWithScreenshots
     .filter(function isMissingScreenshots(localeScreenshots) {
       return !localeScreenshots.hasRequiredGroup;
     })
@@ -338,13 +338,13 @@ async function findScreenshotReadiness(
       return localeScreenshots.locale;
     });
 
-  if (filteringLocalesWithoutScreenshots.length == 0) {
+  if (localesWithoutScreenshots.length == 0) {
     return { isReady: true, detail: 'Every locale has 6.7" or 6.5" iPhone screenshots.' };
   }
 
   return {
     isReady: false,
-    detail: `No 6.7" or 6.5" iPhone screenshots for ${filteringLocalesWithoutScreenshots.join(', ')}. Add them to ios.screenshots and run launch sync.`,
+    detail: `No 6.7" or 6.5" iPhone screenshots for ${localesWithoutScreenshots.join(', ')}. Add them to ios.screenshots and run launch sync.`,
   };
 }
 

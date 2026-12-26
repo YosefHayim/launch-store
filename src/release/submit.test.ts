@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { AppleReleaseClient } from '#src/apple/client';
-import type { PlayEditClient, PlayRelease } from '#src/google-play/play-releases';
+import type { PlayEditClient, PlayRelease } from '#src/google-play/releases';
 import { submitApp } from '#src/release/submit';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 

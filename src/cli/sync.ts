@@ -69,19 +69,19 @@ export function parseSyncArguments(commandArguments: string[]) {
   };
 }
 
-export async function runSyncCommand(request: SyncCommandRequest): Promise<void> {
-  const settings = request.settings ?? (await loadLaunchSettings(request.settingsPath));
-  const out = request.out ?? console.log;
-  const isAgentReportRequested = request.isAgentReportRequested == true;
+export async function runSyncCommand(syncCommand: SyncCommandRequest): Promise<void> {
+  const settings = syncCommand.settings ?? (await loadLaunchSettings(syncCommand.settingsPath));
+  const out = syncCommand.out ?? console.log;
+  const isAgentReportRequested = syncCommand.isAgentReportRequested == true;
   const snapshotStores = {
-    storeAccess: request.dependencies?.storeAccess ?? createStoreAccess(),
-    surfaces: request.dependencies?.surfaces ?? storeSurfaces,
+    storeAccess: syncCommand.dependencies?.storeAccess ?? createStoreAccess(),
+    surfaces: syncCommand.dependencies?.surfaces ?? storeSurfaces,
   };
   const surfacePlans = await planLaunch(settings, snapshotStores);
-  const isPlanOnly = request.command == 'plan';
+  const isPlanOnly = syncCommand.command == 'plan';
 
   if (!isAgentReportRequested) {
-    printSurfacePlans(request.ui, request.command, surfacePlans);
+    printSurfacePlans(syncCommand.ui, syncCommand.command, surfacePlans);
   }
 
   const isPlanReportRequested = isPlanOnly && isAgentReportRequested;
@@ -93,14 +93,14 @@ export async function runSyncCommand(request: SyncCommandRequest): Promise<void>
   }
 
   if (isPlanOnly) {
-    request.ui.outro('Dry run: no store changes were made.');
+    syncCommand.ui.outro('Dry run: no store changes were made.');
 
     return;
   }
 
   const approvedPlans = await approveLaunchPlan(surfacePlans, {
-    yes: request.yes,
-    confirmation: request.ui,
+    yes: syncCommand.yes,
+    confirmation: syncCommand.ui,
   });
   const hasNoApprovedPlans = approvedPlans.length == 0;
   const isEmptySyncReportRequested = hasNoApprovedPlans && isAgentReportRequested;
@@ -116,7 +116,7 @@ export async function runSyncCommand(request: SyncCommandRequest): Promise<void>
   }
 
   if (hasNoApprovedPlans) {
-    request.ui.outro('No store changes needed.');
+    syncCommand.ui.outro('No store changes needed.');
 
     return;
   }
@@ -136,7 +136,7 @@ export async function runSyncCommand(request: SyncCommandRequest): Promise<void>
     return;
   }
 
-  request.ui.outro(
+  syncCommand.ui.outro(
     `Store updated. Undo with launch snapshot restore ${snapshot.id} (saved in .launch/snapshots).`,
   );
 }

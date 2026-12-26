@@ -4,7 +4,7 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
-import { createAndroidPublisher } from '#src/google-play/play-releases';
+import { createAndroidPublisher } from '#src/google-play/releases';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { getFileHash, getShortFileHash } from '#src/store-sync/store-images';
 import type { StoreAccess, StoreSurface, SurfacePlan } from '#src/store-sync/store-surface';

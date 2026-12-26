@@ -9,7 +9,7 @@ import {
   type PlaySubscription,
   type PlaySubscriptions,
   type PlaySubscriptionsClient,
-} from '#src/google-play/play-subscriptions';
+} from '#src/google-play/subscriptions';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import type { SurfacePlan } from '#src/store-sync/store-surface';

@@ -15,7 +15,7 @@ import {
   type PlayRelease,
   type PlayRolloutRequest,
   type PlayRolloutStatus,
-} from '#src/google-play/play-releases';
+} from '#src/google-play/releases';
 import { loadGoogleCredentials } from '#src/keychain';
 import { PLAY_ROLLOUT_SCHEDULE, type ManualBlocker } from '#src/preflight/manual-blockers';
 import { requireAndroidApp, requireIosApp } from '#src/settings/launch-settings';
@@ -89,17 +89,22 @@ async function changeIosRollout(
   const targetStatus = pickPhasedReleaseTarget(action);
 
   if (phasedRelease.state == targetStatus) {
-    return createRolloutChange('ios', action, false, `Phased release already ${targetStatus}.`);
+    return createRolloutChange({
+      platform: 'ios',
+      action,
+      changed: false,
+      detail: `Phased release already ${targetStatus}.`,
+    });
   }
 
   const updatedRelease = await client.updatePhasedRelease(phasedRelease.id, targetStatus);
 
-  return createRolloutChange(
-    'ios',
+  return createRolloutChange({
+    platform: 'ios',
     action,
-    true,
-    `Phased release ${updatedRelease.state ?? targetStatus}.`,
-  );
+    changed: true,
+    detail: `Phased release ${updatedRelease.state ?? targetStatus}.`,
+  });
 }
 
 async function scheduleIosPhasedRelease(
@@ -108,22 +113,22 @@ async function scheduleIosPhasedRelease(
   phasedRelease: ApplePhasedRelease | null,
 ): Promise<RolloutChange> {
   if (phasedRelease != null) {
-    return createRolloutChange(
-      'ios',
-      'schedule',
-      false,
-      `Phased release already scheduled (${phasedRelease.state ?? 'unknown'}).`,
-    );
+    return createRolloutChange({
+      platform: 'ios',
+      action: 'schedule',
+      changed: false,
+      detail: `Phased release already scheduled (${phasedRelease.state ?? 'unknown'}).`,
+    });
   }
 
   const created = await client.createPhasedRelease(versionId);
 
-  return createRolloutChange(
-    'ios',
-    'schedule',
-    true,
-    `Phased release scheduled (${created.state ?? 'INACTIVE'}).`,
-  );
+  return createRolloutChange({
+    platform: 'ios',
+    action: 'schedule',
+    changed: true,
+    detail: `Phased release scheduled (${created.state ?? 'INACTIVE'}).`,
+  });
 }
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/phasedreleasestate */
@@ -177,12 +182,12 @@ async function changeAndroidRollout(
     );
   });
 
-  return createRolloutChange(
-    'android',
+  return createRolloutChange({
+    platform: 'android',
     action,
-    true,
-    describeServingRelease(updatedRelease.track, servingRelease),
-  );
+    changed: true,
+    detail: describeServingRelease(updatedRelease.track, servingRelease),
+  });
 }
 
 function pickPlayRolloutStatus(action: 'hold' | 'resume' | 'complete'): PlayRolloutStatus {
@@ -204,11 +209,18 @@ function describeServingRelease(track: string, servingRelease: PlayRelease | und
   return `Track ${track}: ${servingRelease.status} ${servingRelease.versionCodes.join(', ')}`.trim();
 }
 
-function createRolloutChange(
-  platform: Platform,
-  action: RolloutChangeAction,
-  changed: boolean,
-  detail: string,
-): RolloutChange {
+interface CreateRolloutChangeOptions {
+  platform: Platform;
+  action: RolloutChangeAction;
+  changed: boolean;
+  detail: string;
+}
+
+function createRolloutChange({
+  platform,
+  action,
+  changed,
+  detail,
+}: CreateRolloutChangeOptions): RolloutChange {
   return { platform, action, changed, detail, manualBlockers: [] };
 }

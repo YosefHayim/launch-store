@@ -135,15 +135,20 @@ async function planAppleScreenshots(
   );
   const versionChanges = listVersionChanges(editableVersion, iosApp.version);
   const changes = [...versionChanges, ...screenshotChanges];
-  const manualBlockers = listVersionEditBlockers(
+  const manualBlockers = listVersionEditBlockers({
     editableVersion,
     appInfo,
-    iosApp.version,
-    changes.length > 0,
-  );
+    version: iosApp.version,
+    hasChanges: changes.length > 0,
+  });
 
   async function applyChanges(): Promise<void> {
-    const versionId = await getVersionIdToEdit(client, appleApp.id, editableVersion, settings);
+    const versionId = await getVersionIdToEdit({
+      client,
+      appId: appleApp.id,
+      editableVersion,
+      settings,
+    });
     // A new version copies the localizations of the version before it.
     const editableLocalizations = await listVersionLocalizations(client, versionId);
     const assetLibraryUpload: AssetLibraryUpload = {
@@ -155,12 +160,12 @@ async function planAppleScreenshots(
 
     for (const plannedGroup of plannedGroups) {
       // biome-ignore lint/performance/noAwaitInLoops: App Store Connect changes one placement group at a time, in order.
-      const localizationId = await getLocalizationIdToEdit(
+      const localizationId = await getLocalizationIdToEdit({
         client,
         editableLocalizations,
-        plannedGroup.locale,
+        locale: plannedGroup.locale,
         versionId,
-      );
+      });
       const placedScreenshots = await listPlacedScreenshots(
         client,
         localizationId,
@@ -174,9 +179,14 @@ async function planAppleScreenshots(
 
       const imageIds = await uploadGroupImages(assetLibraryUpload, plannedGroup, imageIdsByHash);
 
-      await replacePlacements(client, localizationId, plannedGroup.placementGroup, {
-        placedScreenshots,
-        imageIds,
+      await replacePlacements({
+        client,
+        localizationId,
+        placementGroup: plannedGroup.placementGroup,
+        placementSwap: {
+          placedScreenshots,
+          imageIds,
+        },
       });
     }
   }
@@ -293,13 +303,20 @@ async function listPlacedScreenshots(
   });
 }
 
+interface GetLocalizationIdToEditOptions {
+  client: AppleReleaseClient;
+  editableLocalizations: Map<string, AppleResource>;
+  locale: string;
+  versionId: string;
+}
+
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appstoreversionlocalizations */
-async function getLocalizationIdToEdit(
-  client: AppleReleaseClient,
-  editableLocalizations: Map<string, AppleResource>,
-  locale: string,
-  versionId: string,
-): Promise<string> {
+async function getLocalizationIdToEdit({
+  client,
+  editableLocalizations,
+  locale,
+  versionId,
+}: GetLocalizationIdToEditOptions): Promise<string> {
   const localization = editableLocalizations.get(locale);
 
   if (localization != null) {
@@ -442,7 +459,12 @@ async function uploadLibraryImage(
     );
   }
 
-  await putUploadParts(operations, filePath, fileSize, assetLibraryUpload.appleUploads.uploadFetch);
+  await putUploadParts({
+    operations,
+    filePath,
+    fileSize,
+    fetchImpl: assetLibraryUpload.appleUploads.uploadFetch,
+  });
   await client.request('PATCH', `/appAssetLibraryImages/${reservedImage.id}`, {
     data: {
       type: 'appAssetLibraryImages',
@@ -493,17 +515,24 @@ async function waitForReadyImage(
   );
 }
 
+interface ReplacePlacementsOptions {
+  client: AppleReleaseClient;
+  localizationId: string;
+  placementGroup: string;
+  placementSwap: { placedScreenshots: readonly PlacedScreenshot[]; imageIds: readonly string[] };
+}
+
 /**
  * @see https://developer.apple.com/documentation/appstoreconnectapi/delete-v1-appassetlibraryplacements-_id_
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appassetlibraryplacements
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appassetlibraryplacementorderingrequests
  */
-async function replacePlacements(
-  client: AppleReleaseClient,
-  localizationId: string,
-  placementGroup: string,
-  placementSwap: { placedScreenshots: readonly PlacedScreenshot[]; imageIds: readonly string[] },
-): Promise<void> {
+async function replacePlacements({
+  client,
+  localizationId,
+  placementGroup,
+  placementSwap,
+}: ReplacePlacementsOptions): Promise<void> {
   const localizationLink = {
     data: { type: 'appStoreVersionLocalizations', id: localizationId },
   };

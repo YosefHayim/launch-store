@@ -84,14 +84,15 @@ function parseRolloutAction(action: string | undefined): RolloutAction {
   }
 }
 
-export async function runRolloutCommand(request: RolloutCommandRequest): Promise<void> {
-  const settings = request.settings ?? (await loadLaunchSettings(request.settingsPath));
-  const out = request.out ?? console.log;
-  const rolloutAction = request.action;
-  const isAgentReportRequested = request.isAgentReportRequested == true;
+export async function runRolloutCommand(rolloutCommand: RolloutCommandRequest): Promise<void> {
+  const settings =
+    rolloutCommand.settings ?? (await loadLaunchSettings(rolloutCommand.settingsPath));
+  const out = rolloutCommand.out ?? console.log;
+  const rolloutAction = rolloutCommand.action;
+  const isAgentReportRequested = rolloutCommand.isAgentReportRequested == true;
 
   if (rolloutAction == 'status') {
-    const statusReader = request.statusReader ?? getLiveStatus;
+    const statusReader = rolloutCommand.statusReader ?? getLiveStatus;
     const status = await statusReader(settings);
 
     if (isAgentReportRequested) {
@@ -104,30 +105,30 @@ export async function runRolloutCommand(request: RolloutCommandRequest): Promise
       return;
     }
 
-    printRolloutStatus(request.ui, status);
+    printRolloutStatus(rolloutCommand.ui, status);
 
     return;
   }
 
-  const platform = request.platform;
+  const platform = rolloutCommand.platform;
 
   if (platform == null) {
     throw new Error('--platform is required for rollout changes.');
   }
 
   await confirmChange(
-    { yes: request.yes, confirmation: request.ui },
+    { yes: rolloutCommand.yes, confirmation: rolloutCommand.ui },
     `Change the ${platform} rollout (${rolloutAction})?`,
   );
 
   const rolloutDependencies: RolloutDependencies = {};
-  const versionCode = request.versionCode;
+  const versionCode = rolloutCommand.versionCode;
 
   if (versionCode != null) {
     rolloutDependencies.versionCode = versionCode;
   }
 
-  const changer = request.changer ?? changeRollout;
+  const changer = rolloutCommand.changer ?? changeRollout;
   const change = await changer(settings, rolloutAction, platform, rolloutDependencies);
 
   if (isAgentReportRequested) {
@@ -136,19 +137,21 @@ export async function runRolloutCommand(request: RolloutCommandRequest): Promise
     return;
   }
 
-  request.ui.intro(`launch rollout ${rolloutAction}`);
-  request.ui.step(`${change.platform}: ${change.detail}`);
+  rolloutCommand.ui.intro(`launch rollout ${rolloutAction}`);
+  rolloutCommand.ui.step(`${change.platform}: ${change.detail}`);
   change.manualBlockers.forEach(function printBlocker(blocker) {
-    request.ui.warn(`${blocker.code}: ${blocker.label} — ${blocker.detail} (${blocker.source})`);
+    rolloutCommand.ui.warn(
+      `${blocker.code}: ${blocker.label} — ${blocker.detail} (${blocker.source})`,
+    );
   });
 
   if (change.changed) {
-    request.ui.outro('Rollout updated.');
+    rolloutCommand.ui.outro('Rollout updated.');
 
     return;
   }
 
-  request.ui.outro('No store changes were needed.');
+  rolloutCommand.ui.outro('No store changes were needed.');
 }
 
 function printRolloutStatus(ui: CliUi, status: LiveStatus): void {

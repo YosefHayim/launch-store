@@ -118,7 +118,7 @@ export function mergeListings(
   liveListings: LivePlayListing[],
   plannedListings: Record<string, PlayProductListing>,
 ): LivePlayListing[] {
-  const filteringUnplannedListings = liveListings.filter(function isUnplannedLanguage(listing) {
+  const unplannedListings = liveListings.filter(function isUnplannedLanguage(listing) {
     const languageCode = listing.languageCode ?? '';
 
     return !Object.hasOwn(plannedListings, languageCode);
@@ -134,7 +134,7 @@ export function mergeListings(
     };
   });
 
-  return [...filteringUnplannedListings, ...listedPlannedListings];
+  return [...unplannedListings, ...listedPlannedListings];
 }
 
 /** Turns an amount such as "0.99" into Play's Money: whole units plus billionths. */
