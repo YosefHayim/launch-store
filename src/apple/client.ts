@@ -758,7 +758,7 @@ export function pickListedAttribute(
 
 interface FindIncludedCustomerPriceOptions {
   document: AppleDocument;
-  resourceFields: Record<string, unknown>;
+  priceResource: Record<string, unknown>;
   relationshipName: string;
   pricePointType: string;
 }
@@ -766,11 +766,11 @@ interface FindIncludedCustomerPriceOptions {
 /** The customer price of the price point a listed resource links to, read from the included list. */
 export function findIncludedCustomerPrice({
   document,
-  resourceFields,
+  priceResource,
   relationshipName,
   pricePointType,
 }: FindIncludedCustomerPriceOptions): string | null {
-  const pricePointId = pickRelationshipId(resourceFields, relationshipName);
+  const pricePointId = pickRelationshipId(priceResource, relationshipName);
   const pricePoint = findIncludedResource(document, pricePointType, pricePointId);
   const pricePointAttributes = pickFields(pricePoint?.['attributes']);
 

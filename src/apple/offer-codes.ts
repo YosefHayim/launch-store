@@ -321,7 +321,7 @@ async function getLiveOfferAmount(
 
   return findIncludedCustomerPrice({
     document: pricesDocument,
-    resourceFields: livePrice,
+    priceResource: livePrice,
     relationshipName: 'subscriptionPricePoint',
     pricePointType: 'subscriptionPricePoints',
   });

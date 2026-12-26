@@ -184,7 +184,7 @@ async function getLiveAppPrice(
 
   return findIncludedCustomerPrice({
     document: pricesDocument,
-    resourceFields: currentPrice,
+    priceResource: currentPrice,
     relationshipName: 'appPricePoint',
     pricePointType: 'appPricePoints',
   });
