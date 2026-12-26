@@ -3,7 +3,7 @@
 // user picks, with the saved answers filled in.
 
 import { stat, writeFile } from 'node:fs/promises';
-import { basename, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import type { AppleCredentials } from '#src/apple/token';
@@ -59,6 +59,15 @@ export async function runInitCommand(initCommand: InitCommandRequest): Promise<L
   };
 
   ui.intro('launch init');
+
+  const settingsFolder = dirname(settingsPath);
+  const hasSettingsFolder = await isFolderPresent(settingsFolder);
+
+  if (!hasSettingsFolder) {
+    throw new Error(
+      `Cannot open the folder ${settingsFolder}. Check that it exists, then run launch init again.`,
+    );
+  }
 
   const savedSettings = await loadSavedSettings(ui, settingsPath);
 
@@ -364,6 +373,16 @@ async function listAppStoreConnectApps(credentials: AppleCredentials): Promise<A
   }
 
   return appStoreApps;
+}
+
+async function isFolderPresent(folderPath: string): Promise<boolean> {
+  try {
+    const folderStats = await stat(folderPath);
+
+    return folderStats.isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 async function isFilePresent(filePath: string): Promise<boolean> {
