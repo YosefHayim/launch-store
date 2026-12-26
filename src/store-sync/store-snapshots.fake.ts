@@ -3,7 +3,7 @@
 
 import { mock, type Mock } from 'node:test';
 
-import type { AppleStoreListing } from '#src/apple/store-listing';
+import type { AppleStoreListing } from '#src/apple/store-listing/settings';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreSurface } from '#src/store-sync/store-surface';
 

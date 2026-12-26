@@ -2,7 +2,7 @@
 
 import { generateKeyPairSync } from 'node:crypto';
 
-import type { AppleCredentials } from '#src/apple/client';
+import type { AppleCredentials } from '#src/apple/token';
 
 /** Credentials with a fresh P-256 key, so the real client can sign its token. */
 export function createTestAppleCredentials(): AppleCredentials {

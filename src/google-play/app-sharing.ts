@@ -5,7 +5,7 @@ import { createReadStream, type ReadStream } from 'node:fs';
 
 import type { androidpublisher_v3 } from '@googleapis/androidpublisher';
 
-import { createAndroidPublisher } from '#src/google-play/releases';
+import { createAndroidPublisher } from '#src/google-play/client';
 
 type InternalSharingArtifact = androidpublisher_v3.Schema$InternalAppSharingArtifact;
 

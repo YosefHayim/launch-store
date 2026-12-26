@@ -5,7 +5,7 @@ import { getLiveStatus, type LiveStatus } from '#src/release/live-status';
 import { listManualBlockers } from '#src/preflight/manual-blockers';
 import { loadLaunchHistory, type LaunchHistory } from '#src/release/launch-history';
 import type { LaunchSettings } from '#src/settings/launch-settings';
-import type { PlayTrackStatus } from '#src/google-play/releases';
+import type { PlayTrackStatus } from '#src/google-play/client';
 import { usageError } from '#src/cli/command-arguments';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 

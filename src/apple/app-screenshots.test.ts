@@ -5,8 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { appleScreenshotsSurface, parseAppleScreenshots } from '#src/apple/app-screenshots';
-import type { AppleDocument, AppleReleaseClient } from '#src/apple/client';
+import { appleScreenshotsSurface } from '#src/apple/app-screenshots/surface';
+import { parseAppleScreenshots } from '#src/apple/app-screenshots/settings';
+import type { AppleDocument } from '#src/apple/documents';
+import type { AppleReleaseClient } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { getShortFileHash } from '#src/store-sync/store-images';

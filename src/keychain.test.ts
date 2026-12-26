@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { loadAppleCredentials, loadDemoAccountPassword } from '#src/store-credentials';
+import { getKeychainSecret, saveKeychainSecret } from '#src/keychain';
 import {
-  loadAppleCredentials,
-  loadDemoAccountPassword,
-  getKeychainSecret,
   loadUploadKeystore,
   pairKeystoreWithEnvironmentPasswords,
-  saveKeychainSecret,
   saveUploadKeystore,
-} from '#src/keychain';
+} from '#src/saved-upload-keystore';
 import type { KeychainRunner } from '#src/keychain';
 import { createMemoryKeychain, type MemoryKeychain } from '#src/keychain.fake';
 

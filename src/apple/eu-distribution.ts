@@ -5,15 +5,14 @@
 // domain or replace a key in place, and launch never deletes either, so such a
 // change stops the plan until it is removed in App Store Connect.
 
+import { isMissingResource, type AppleReleaseClient } from '#src/apple/client';
 import {
-  isMissingResource,
   pickAttribute,
   pickNextPageUrl,
   pickResources,
   pickSingleResource,
-  type AppleReleaseClient,
   type AppleResource,
-} from '#src/apple/client';
+} from '#src/apple/documents';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   CapturedStoreSettings,

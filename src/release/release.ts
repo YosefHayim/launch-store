@@ -1,15 +1,13 @@
 // launch release: publish an iOS version that App Review approved and that waits for
 // the developer (releaseType 'manual'). Google Play has no API for this step.
 
-import {
-  createAppleClient,
-  pickAttribute,
-  type AppleCredentials,
-  type AppleReleaseClient,
-} from '#src/apple/client';
+import { createAppleClient, type AppleReleaseClient } from '#src/apple/client';
+import { pickAttribute } from '#src/apple/documents';
+import type { AppleCredentials } from '#src/apple/token';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
 import { requireIosApp } from '#src/settings/launch-settings';
-import type { IosAppSettings, LaunchSettings, Platform } from '#src/settings/launch-settings';
+import type { IosAppSettings } from '#src/settings/ios-app';
+import type { LaunchSettings, Platform } from '#src/settings/launch-settings';
 
 export interface AppRelease {
   platform: Platform;

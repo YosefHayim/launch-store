@@ -1,30 +1,30 @@
 // launch plan and launch sync: compare every store surface with launch.config.ts,
 // then apply the differences after one confirmation.
 
-import { appleScreenshotsSurface } from '#src/apple/app-screenshots';
+import { appleScreenshotsSurface } from '#src/apple/app-screenshots/surface';
 import { appleTestersSurface } from '#src/apple/beta-testers';
-import { appleInAppPurchasesSurface } from '#src/apple/in-app-purchases';
-import { appleSubscriptionsSurface } from '#src/apple/subscriptions';
-import { appleOfferCodesSurface } from '#src/apple/offer-codes';
+import { appleInAppPurchasesSurface } from '#src/apple/in-app-purchases/surface';
+import { appleSubscriptionsSurface } from '#src/apple/subscriptions/surface';
+import { appleOfferCodesSurface } from '#src/apple/offer-codes/surface';
 import { appleAppPriceSurface } from '#src/apple/prices';
 import { appleCountriesSurface } from '#src/apple/app-availability';
 import { appleAccessibilitySurface } from '#src/apple/accessibility-declarations';
 import { appleWalletIdsSurface } from '#src/apple/wallet-ids';
 import { appleEuDistributionSurface } from '#src/apple/eu-distribution';
-import { appleAppEventsSurface } from '#src/apple/app-events';
-import { appleCustomProductPagesSurface } from '#src/apple/custom-product-pages';
-import { appleAppClipSurface } from '#src/apple/app-clips';
-import { appleGameCenterSurface } from '#src/apple/game-center';
-import { appleExperimentsSurface } from '#src/apple/version-experiments';
-import { appleStoreListingSurface } from '#src/apple/store-listing';
-import { submissionDetailsSurface } from '#src/apple/submission-details';
+import { appleAppEventsSurface } from '#src/apple/app-events/surface';
+import { appleCustomProductPagesSurface } from '#src/apple/custom-product-pages/surface';
+import { appleAppClipSurface } from '#src/apple/app-clips/surface';
+import { appleGameCenterSurface } from '#src/apple/game-center/surface';
+import { appleExperimentsSurface } from '#src/apple/version-experiments/surface';
+import { appleStoreListingSurface } from '#src/apple/store-listing/surface';
+import { submissionDetailsSurface } from '#src/apple/submission-details/surface';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
 import { playStoreImagesSurface } from '#src/google-play/store-images';
 import { playDataSafetySurface } from '#src/google-play/data-safety';
 import { playStoreListingSurface } from '#src/google-play/store-listing';
 import { playTestersSurface } from '#src/google-play/testers';
-import { playOneTimeProductsSurface } from '#src/google-play/one-time-products';
-import { playSubscriptionsSurface } from '#src/google-play/subscriptions';
+import { playOneTimeProductsSurface } from '#src/google-play/one-time-products/surface';
+import { playSubscriptionsSurface } from '#src/google-play/subscriptions/surface';
 import { playCountriesSurface } from '#src/google-play/countries';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import {

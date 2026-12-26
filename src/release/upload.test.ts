@@ -4,9 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import type { AppleDocument, AppleReleaseClient } from '#src/apple/client';
+import type { AppleDocument } from '#src/apple/documents';
+import type { AppleReleaseClient } from '#src/apple/client';
 import { SECURITY_TOOL_PATH, type KeychainRunner } from '#src/keychain';
-import { planUpload, uploadApp } from '#src/release/upload';
+import { planUpload } from '#src/release/upload-plan';
+import { uploadApp } from '#src/release/upload';
 import type { CommandRunner } from '#src/command-runner';
 import type { DoctorCheck } from '#src/preflight/doctor';
 import type { LaunchSettings } from '#src/settings/launch-settings';

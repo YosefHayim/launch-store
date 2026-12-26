@@ -1,7 +1,8 @@
 import { parseArgs } from 'node:util';
 
 import { loadLaunchSettings } from '#src/settings/launch-settings';
-import { planUpload, uploadApp } from '#src/release/upload';
+import { planUpload } from '#src/release/upload-plan';
+import { uploadApp } from '#src/release/upload';
 import type { LaunchSettings, Platform } from '#src/settings/launch-settings';
 import { parsePlatformFlag } from '#src/cli/command-arguments';
 import type { CliUi } from '#src/cli/ui';

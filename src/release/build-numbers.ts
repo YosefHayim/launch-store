@@ -2,25 +2,15 @@
 // remote asks the stores for the highest number and adds one; local takes the settings.
 // @see https://docs.expo.dev/build-reference/app-versions/
 
-import {
-  createAppleClient,
-  pickAttribute,
-  pickResources,
-  type AppleCredentials,
-  type AppleReleaseClient,
-} from '#src/apple/client';
-import {
-  createPlayClient,
-  findHighestPlayVersionCode,
-  type PlayEditClient,
-} from '#src/google-play/releases';
-import { loadGoogleCredentials } from '#src/keychain';
-import {
-  isLocalAppVersionSource,
-  type AndroidAppSettings,
-  type IosAppSettings,
-  type LaunchSettings,
-} from '#src/settings/launch-settings';
+import { createAppleClient, type AppleReleaseClient } from '#src/apple/client';
+import { pickAttribute, pickResources } from '#src/apple/documents';
+import type { AppleCredentials } from '#src/apple/token';
+import { createPlayClient, type PlayEditClient } from '#src/google-play/client';
+import { findHighestPlayVersionCode } from '#src/google-play/tracks';
+import { loadGoogleCredentials } from '#src/store-credentials';
+import { isLocalAppVersionSource, type LaunchSettings } from '#src/settings/launch-settings';
+import type { AndroidAppSettings } from '#src/settings/android-app';
+import type { IosAppSettings } from '#src/settings/ios-app';
 
 // Play rejects a version code above this.
 // @see https://developer.android.com/studio/publish/versioning

@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
+import { appleGameCenterSurface } from '#src/apple/game-center/surface';
 import {
-  appleGameCenterSurface,
   parseAppleGameCenter,
   type AppleGameCenter,
   type GameCenterAchievement,
-} from '#src/apple/game-center';
-import type { IosAppSettings, LaunchSettings } from '#src/settings/launch-settings';
+} from '#src/apple/game-center/settings';
+import type { IosAppSettings } from '#src/settings/ios-app';
+import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { parseDocument } from '#src/unknown-fields';

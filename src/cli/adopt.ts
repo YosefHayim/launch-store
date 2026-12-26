@@ -6,11 +6,8 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { confirmChange } from '#src/confirm-change';
-import {
-  createLaunchSettingsFileCode,
-  loadLaunchSettings,
-  type LaunchSettings,
-} from '#src/settings/launch-settings';
+import { createLaunchSettingsFileCode } from '#src/settings/settings-file';
+import { loadLaunchSettings, type LaunchSettings } from '#src/settings/launch-settings';
 import { planStoreAdoption } from '#src/store-sync/store-adoption';
 import { createStoreAccess } from '#src/store-sync/store-surface';
 import { storeSurfaces, type LaunchPlanDependencies } from '#src/store-sync/store-sync';

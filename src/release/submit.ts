@@ -2,21 +2,14 @@
 // processed build for App Store review; Android promotes the internal-track bundle to the
 // configured track, where Google reviews it.
 
-import {
-  createAppleClient,
-  pickAttribute,
-  type AppleCredentials,
-  type AppleReleaseClient,
-} from '#src/apple/client';
+import { createAppleClient, type AppleReleaseClient } from '#src/apple/client';
+import { pickAttribute } from '#src/apple/documents';
+import type { AppleCredentials } from '#src/apple/token';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
-import {
-  createPlayClient,
-  getPlayTrack,
-  PLAY_INTERNAL_TRACK,
-  promotePlayRelease,
-  type PlayEditClient,
-} from '#src/google-play/releases';
-import { loadGoogleCredentials } from '#src/keychain';
+import { createPlayClient, type PlayEditClient } from '#src/google-play/client';
+import { getPlayTrack, PLAY_INTERNAL_TRACK } from '#src/google-play/tracks';
+import { promotePlayRelease } from '#src/google-play/releases';
+import { loadGoogleCredentials } from '#src/store-credentials';
 import { requireUploadedBuild } from '#src/release/build-numbers';
 import {
   isLocalAppVersionSource,

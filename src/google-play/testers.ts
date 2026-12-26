@@ -8,7 +8,7 @@ import {
   createAndroidPublisher,
   requireEditId,
   type PlayEditClient,
-} from '#src/google-play/releases';
+} from '#src/google-play/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   StoreAccess,

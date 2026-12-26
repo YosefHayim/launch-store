@@ -14,7 +14,8 @@ import {
   type ExpoPrebuildSupport,
   type NativeFolderStatus,
 } from '#src/release/expo-prebuild';
-import { planUpload, uploadApp } from '#src/release/upload';
+import { planUpload } from '#src/release/upload-plan';
+import { uploadApp } from '#src/release/upload';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 
 interface SentCommand {

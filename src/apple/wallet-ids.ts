@@ -3,7 +3,8 @@
 // Certificates, Identifiers & Profiles. launch creates missing IDs and renames
 // changed ones; it never deletes an ID, since passes and payments may still use it.
 
-import { pickResources, type AppleReleaseClient, type AppleResource } from '#src/apple/client';
+import { pickResources, type AppleResource } from '#src/apple/documents';
+import type { AppleReleaseClient } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   CapturedStoreSettings,

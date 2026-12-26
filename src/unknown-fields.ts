@@ -192,3 +192,14 @@ export function isPriceAmount(amount: string): boolean {
     );
   });
 }
+
+export function requireWholeNumber(candidate: unknown, fieldName: string): number {
+  const isWholeNumberAboveZero =
+    typeof candidate == 'number' && Number.isInteger(candidate) && candidate >= 1;
+
+  if (!isWholeNumberAboveZero) {
+    throw new Error(`${fieldName} must be a whole number above zero.`);
+  }
+
+  return candidate;
+}

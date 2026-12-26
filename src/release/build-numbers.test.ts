@@ -3,18 +3,15 @@ import test, { mock } from 'node:test';
 
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
-import type { PlayEditClient } from '#src/google-play/releases';
+import type { PlayEditClient } from '#src/google-play/client';
 import {
   findNextIosBuildNumber,
   findNextPlayVersionCode,
   requireUploadedBuild,
 } from '#src/release/build-numbers';
-import type {
-  AndroidAppSettings,
-  AppVersionSource,
-  IosAppSettings,
-  LaunchSettings,
-} from '#src/settings/launch-settings';
+import type { AndroidAppSettings } from '#src/settings/android-app';
+import type { AppVersionSource, LaunchSettings } from '#src/settings/launch-settings';
+import type { IosAppSettings } from '#src/settings/ios-app';
 
 const iosApp: IosAppSettings = {
   name: 'Demo',

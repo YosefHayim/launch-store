@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { CommandRunner } from '#src/command-runner';
-import type { UploadKeystore } from '#src/keychain';
+import type { UploadKeystore } from '#src/saved-upload-keystore';
 
 const UPLOAD_KEY_ALIAS = 'upload';
 const STORE_PASSWORD_VARIABLE = 'LAUNCH_KEYTOOL_STORE_PASSWORD';

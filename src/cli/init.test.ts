@@ -5,17 +5,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
-import {
-  type AppStoreApp,
-  createAppIdSuggestion,
-  createPackageNameSuggestion,
-  runInitCommand,
-} from '#src/cli/init';
+import type { AppStoreApp } from '#src/cli/init/session';
+import { createAppIdSuggestion, createPackageNameSuggestion } from '#src/cli/init/app-ids';
+import { runInitCommand } from '#src/cli/init/command';
 import { runCli } from '#src/cli/main';
 import type { CliUi, FindAnswerProblem } from '#src/cli/ui';
-import { getKeychainSecret, parseAppleCredentials, saveKeychainSecret } from '#src/keychain';
+import { getKeychainSecret, saveKeychainSecret } from '#src/keychain';
+import { parseAppleCredentials } from '#src/store-credentials';
 import { createMemoryKeychain } from '#src/keychain.fake';
-import { createLaunchSettingsFileCode, loadLaunchSettings } from '#src/settings/launch-settings';
+import { createLaunchSettingsFileCode } from '#src/settings/settings-file';
+import { loadLaunchSettings } from '#src/settings/launch-settings';
 
 describe('createAppIdSuggestion', function describeAppIdSuggestion() {
   it('reverses the domain and adds the app name', function suggestFromDomain() {

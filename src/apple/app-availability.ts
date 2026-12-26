@@ -2,16 +2,14 @@
 // The list is the full set: the app goes on sale in each listed territory, off sale in
 // every other one, and stays off sale in territories Apple adds later.
 
+import { APPLE_API_V2, isMissingResource, type AppleReleaseClient } from '#src/apple/client';
 import {
-  APPLE_API_V2,
-  isMissingResource,
   listDocumentResources,
   pickNextPageUrl,
   pickRelationshipId,
   pickResources,
   pickSingleResource,
-  type AppleReleaseClient,
-} from '#src/apple/client';
+} from '#src/apple/documents';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   StoreAccess,

@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import { appleAppEventsSurface } from '#src/apple/app-events/surface';
 import {
-  appleAppEventsSurface,
   parseAppleAppEvents,
   type AppleAppEvent,
   type AppleAppEvents,
-} from '#src/apple/app-events';
+} from '#src/apple/app-events/settings';
 import { AppleClient } from '#src/apple/client';
-import type { IosAppSettings, LaunchSettings } from '#src/settings/launch-settings';
+import type { IosAppSettings } from '#src/settings/ios-app';
+import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { parseDocument } from '#src/unknown-fields';

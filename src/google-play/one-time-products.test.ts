@@ -5,10 +5,10 @@ import type { androidpublisher_v3 } from '@googleapis/androidpublisher';
 
 import {
   parsePlayOneTimeProducts,
-  playOneTimeProductsSurface,
   type PlayOneTimeProducts,
-  type PlayOneTimeProductsClient,
-} from '#src/google-play/one-time-products';
+} from '#src/google-play/one-time-products/settings';
+import { playOneTimeProductsSurface } from '#src/google-play/one-time-products/surface';
+import type { PlayOneTimeProductsClient } from '#src/google-play/one-time-products/live-state';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 

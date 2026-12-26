@@ -1,0 +1,102 @@
+// Custom product pages that launch keeps in line with ios.customProductPages in launch.config.ts.
+// Each page is keyed by its name. launch creates a missing page with its first version and
+// sets its deep link and promotional text per locale. It changes the deep link and text only
+// while the page has a version that is being prepared or was rejected, because Apple locks a
+// version once it is sent for review. launch never deletes a page or a locale, and page
+// screenshots, previews, and the review submission stay in App Store Connect.
+
+import { pickAttribute } from '#src/apple/documents';
+import type { LaunchSettings } from '#src/settings/launch-settings';
+import type {
+  StoreAccess,
+  StoreChange,
+  StoreSurface,
+  SurfacePlan,
+} from '#src/store-sync/store-surface';
+import {
+  listCustomProductPages,
+  type LiveCustomProductPage,
+  getLiveCustomProductPage,
+  EDITABLE_VERSION_STATES,
+} from '#src/apple/custom-product-pages/live-state';
+import {
+  type CustomProductPageWrite,
+  saveCustomProductPage,
+} from '#src/apple/custom-product-pages/save';
+import { listVisibleChanges, listVersionChanges } from '#src/apple/custom-product-pages/changes';
+
+export const appleCustomProductPagesSurface: StoreSurface = {
+  name: 'custom product pages',
+  store: 'apple',
+  planChanges: planAppleCustomProductPages,
+};
+
+async function planAppleCustomProductPages(
+  settings: LaunchSettings,
+  storeAccess: StoreAccess,
+): Promise<SurfacePlan | null> {
+  const iosApp = settings.ios;
+  const plannedPages = iosApp?.customProductPages;
+  const hasNoPlannedPages = iosApp == null || plannedPages == null;
+
+  if (hasNoPlannedPages) {
+    return null;
+  }
+
+  const client = await storeAccess.getAppleClient();
+  const app = await client.findApp(iosApp.bundleId);
+  const livePageResources = await listCustomProductPages(client, app.id);
+  const changes: StoreChange[] = [];
+  const pageWrites: CustomProductPageWrite[] = [];
+
+  for (const [pageName, plannedPage] of Object.entries(plannedPages)) {
+    const livePageResource = livePageResources.get(pageName) ?? null;
+    let livePage: LiveCustomProductPage | null = null;
+    const hasLivePage = livePageResource != null;
+
+    if (hasLivePage) {
+      // biome-ignore lint/performance/noAwaitInLoops: one page at a time keeps a failure easy to trace.
+      livePage = await getLiveCustomProductPage(client, livePageResource);
+    }
+
+    const visibleChanges = listVisibleChanges(pageName, plannedPage, livePage);
+    const versionChanges = listVersionChanges(pageName, plannedPage, livePage);
+    const hasNoPageChanges = visibleChanges.length == 0 && versionChanges.length == 0;
+
+    if (hasNoPageChanges) {
+      continue;
+    }
+
+    const liveVersionStatus = pickAttribute(livePage?.version, 'state');
+    const isLockedVersion =
+      hasLivePage &&
+      versionChanges.length > 0 &&
+      !EDITABLE_VERSION_STATES.some(function isLiveVersionState(editableStatus) {
+        return editableStatus == liveVersionStatus;
+      });
+
+    if (isLockedVersion) {
+      throw new Error(
+        `The custom product page "${pageName}" has no version that can change; its latest version is ${String(liveVersionStatus)}. Create a new version in App Store Connect, then run sync again.`,
+      );
+    }
+
+    changes.push(...visibleChanges, ...versionChanges);
+    pageWrites.push({ pageName, plannedPage, livePage });
+  }
+
+  async function applyChanges(): Promise<void> {
+    for (const pageWrite of pageWrites) {
+      // biome-ignore lint/performance/noAwaitInLoops: one page at a time keeps a failure easy to trace.
+      await saveCustomProductPage(client, app.id, pageWrite);
+    }
+  }
+
+  return {
+    surface: appleCustomProductPagesSurface.name,
+    store: appleCustomProductPagesSurface.store,
+    changes,
+    manualBlockers: [],
+    applyChanges,
+  };
+}
