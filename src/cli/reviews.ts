@@ -18,8 +18,9 @@ import {
 } from '#src/settings/launch-settings';
 import type { ReviewReply, StoreReview } from '#src/store-review';
 import { createStoreAccess, type StoreAccess } from '#src/store-sync/store-surface';
-import { parsePlatformFlag, rejectExtraWords, usageError } from '#src/cli/command-arguments';
-import { type CliUi, printAgentReport } from '#src/cli/ui';
+import { rejectExtraWords, requirePlatformFlag, usageError } from '#src/cli/command-arguments';
+import { type CommandReport, runReportedCommand } from '#src/cli/command-report';
+import type { CliUi } from '#src/cli/ui';
 
 /** What launch reviews does: list the newest, show one, or reply to one. */
 export type ReviewsTask = ReviewsListing | ReviewLookup | ReviewReplyPlan;
@@ -61,16 +62,10 @@ export function parseReviewsArguments(commandArguments: string[]) {
       json: { type: 'boolean', default: false },
     },
   });
-  const reviewsTask = parseReviewsTask(words);
-  const platform = parsePlatformFlag(flags.platform);
-
-  if (platform == null) {
-    throw usageError('reviews needs --platform ios or android.');
-  }
 
   return {
-    reviewsTask,
-    platform,
+    reviewsTask: parseReviewsTask(words),
+    platform: requirePlatformFlag(flags.platform),
     settingsPath: flags.config,
     yes: flags.yes,
     isAgentReportRequested: flags.json,
@@ -107,39 +102,39 @@ function parseReviewsTask(words: readonly string[]): ReviewsTask {
 }
 
 /** Reads customer reviews, or replies to one after a confirmation, since a reply is public. */
-export async function runReviewsCommand(reviewsCommand: ReviewsCommandRequest): Promise<void> {
+export function runReviewsCommand(reviewsCommand: ReviewsCommandRequest): Promise<void> {
+  return runReportedCommand('reviews', reviewsCommand, runReviewsTask);
+}
+
+async function runReviewsTask(reviewsCommand: ReviewsCommandRequest): Promise<CommandReport> {
   const settings = await loadLaunchSettings(reviewsCommand.settingsPath);
-  const out = reviewsCommand.out ?? console.log;
-  const isAgentReportRequested = reviewsCommand.isAgentReportRequested == true;
   const storeAccess = reviewsCommand.storeAccess ?? createStoreAccess();
   const reviewsTask = reviewsCommand.reviewsTask;
 
-  if (!isAgentReportRequested) {
-    reviewsCommand.ui.intro('launch reviews');
-  }
+  reviewsCommand.ui.intro('launch reviews');
 
   switch (reviewsTask.action) {
     case 'list': {
       const reviews = await listReviews(settings, storeAccess, reviewsCommand.platform);
+      const agentFields = { platform: reviewsCommand.platform, reviews };
 
-      if (isAgentReportRequested) {
-        printAgentReport(out, 'reviews', { platform: reviewsCommand.platform, reviews });
-
-        return;
+      if (reviews.length == 0) {
+        return {
+          agentFields,
+          noteTitle: null,
+          noteLines: [],
+          closingLine: 'No reviews with words yet.',
+        };
       }
 
       const reviewSummaries = reviews.map(describeReview);
 
-      if (reviewSummaries.length == 0) {
-        reviewsCommand.ui.outro('No reviews with words yet.');
-
-        return;
-      }
-
-      reviewsCommand.ui.note(reviewSummaries.join('\n\n'), `${reviews.length} newest reviews`);
-      reviewsCommand.ui.outro('Reply with launch reviews reply <review id> "<reply>".');
-
-      return;
+      return {
+        agentFields,
+        noteTitle: `${reviews.length} newest reviews`,
+        noteLines: [reviewSummaries.join('\n\n')],
+        closingLine: 'Reply with launch reviews reply <review id> "<reply>".',
+      };
     }
     case 'get': {
       const review = await getReview({
@@ -149,16 +144,12 @@ export async function runReviewsCommand(reviewsCommand: ReviewsCommandRequest): 
         reviewId: reviewsTask.reviewId,
       });
 
-      if (isAgentReportRequested) {
-        printAgentReport(out, 'reviews', { platform: reviewsCommand.platform, reviews: [review] });
-
-        return;
-      }
-
-      reviewsCommand.ui.note(describeReview(review), `Review ${review.id}`);
-      reviewsCommand.ui.outro('Read only.');
-
-      return;
+      return {
+        agentFields: { platform: reviewsCommand.platform, reviews: [review] },
+        noteTitle: `Review ${review.id}`,
+        noteLines: [describeReview(review)],
+        closingLine: 'Read only.',
+      };
     }
     case 'reply': {
       if (reviewsCommand.platform == 'android') {
@@ -177,19 +168,16 @@ export async function runReviewsCommand(reviewsCommand: ReviewsCommandRequest): 
         replyPlan: reviewsTask,
       });
 
-      if (isAgentReportRequested) {
-        printAgentReport(out, 'reviews', {
+      return {
+        agentFields: {
           platform: reviewsCommand.platform,
           reviewId: reviewsTask.reviewId,
           reply,
-        });
-
-        return;
-      }
-
-      reviewsCommand.ui.outro(`Replied to review ${reviewsTask.reviewId}.`);
-
-      return;
+        },
+        noteTitle: null,
+        noteLines: [],
+        closingLine: `Replied to review ${reviewsTask.reviewId}.`,
+      };
     }
   }
 }

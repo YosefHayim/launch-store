@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { DIGITS, removeLeadingCharacters } from '#src/character-checks';
 import type { AndroidAppSettings } from '#src/settings/android-app';
 import type { CommandRunner } from '#src/command-runner';
 import type { UploadKeystore } from '#src/saved-upload-keystore';
@@ -135,23 +136,89 @@ function replaceVersionLines(
   version: string,
   versionCode: number,
 ): string | null {
-  // versionCode 12 (Groovy) or versionCode = 12 (Kotlin), at the start of a line.
-  const versionCodeLine = /^(\s*versionCode\s*=?\s*)\d+/m;
-  // versionName "1.0.0" (Groovy) or versionName = "1.0.0" (Kotlin), at the start of a line.
-  const versionNameLine = /^(\s*versionName\s*=?\s*)["'][^"'\n]*["']/m;
-  const hasVersionLines = versionCodeLine.test(gradleScript) && versionNameLine.test(gradleScript);
+  const scriptLines = gradleScript.split('\n');
+  const codeLinePosition = scriptLines.findIndex(function hasVersionCode(scriptLine) {
+    return stampVersionCode(scriptLine, versionCode) != null;
+  });
+  const nameLinePosition = scriptLines.findIndex(function hasVersionName(scriptLine) {
+    return stampVersionName(scriptLine, version) != null;
+  });
+  const stampedCodeLine = stampVersionCode(scriptLines[codeLinePosition] ?? '', versionCode);
+  const stampedNameLine = stampVersionName(scriptLines[nameLinePosition] ?? '', version);
 
-  if (!hasVersionLines) {
+  if (stampedCodeLine == null || stampedNameLine == null) {
     return null;
   }
 
-  return gradleScript
-    .replace(versionCodeLine, function stampVersionCode(_line, prefix: string) {
-      return `${prefix}${String(versionCode)}`;
-    })
-    .replace(versionNameLine, function stampVersionName(_line, prefix: string) {
-      return `${prefix}${JSON.stringify(version)}`;
-    });
+  scriptLines[codeLinePosition] = stampedCodeLine;
+  scriptLines[nameLinePosition] = stampedNameLine;
+
+  return scriptLines.join('\n');
+}
+
+/** The line with the new number, or null when it does not set a written versionCode. */
+function stampVersionCode(scriptLine: string, versionCode: number): string | null {
+  const setting = splitGradleSetting(scriptLine, 'versionCode');
+
+  if (setting == null) {
+    return null;
+  }
+
+  const textAfterNumber = removeLeadingCharacters(setting.writtenValue, DIGITS);
+
+  if (textAfterNumber == setting.writtenValue) {
+    return null;
+  }
+
+  return `${setting.textBefore}${String(versionCode)}${textAfterNumber}`;
+}
+
+/** The line with the new version, or null when it does not set a versionName in quotes. */
+function stampVersionName(scriptLine: string, version: string): string | null {
+  const setting = splitGradleSetting(scriptLine, 'versionName');
+
+  if (setting == null) {
+    return null;
+  }
+
+  // Both kinds of quotes are fine, so '1.0.0' and "1.0.0" split into the same three parts.
+  const [textBeforeQuote, oldVersion, ...partsAfterVersion] = setting.writtenValue
+    .replaceAll("'", '"')
+    .split('"');
+
+  if (textBeforeQuote != '' || oldVersion == null || partsAfterVersion.length == 0) {
+    return null;
+  }
+
+  const textAfterVersion = setting.writtenValue.slice(oldVersion.length + 2);
+
+  return `${setting.textBefore}${JSON.stringify(version)}${textAfterVersion}`;
+}
+
+interface GradleSetting {
+  /** The indentation, the name and the = sign, exactly as written. */
+  textBefore: string;
+  /** The value and everything after it, such as a comment. */
+  writtenValue: string;
+}
+
+/** Splits `versionCode 12` (Groovy) and `versionCode = 12` (Kotlin) before the value. */
+function splitGradleSetting(scriptLine: string, settingName: string): GradleSetting | null {
+  const lineWithoutIndent = scriptLine.trimStart();
+
+  if (!lineWithoutIndent.startsWith(settingName)) {
+    return null;
+  }
+
+  let writtenValue = lineWithoutIndent.slice(settingName.length).trimStart();
+
+  if (writtenValue.startsWith('=')) {
+    writtenValue = writtenValue.slice(1).trimStart();
+  }
+
+  const textBefore = scriptLine.slice(0, scriptLine.length - writtenValue.length);
+
+  return { textBefore, writtenValue };
 }
 
 async function findGradleFile(appDirectory: string): Promise<string> {

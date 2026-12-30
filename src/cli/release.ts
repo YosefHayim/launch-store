@@ -5,7 +5,8 @@ import type { Platform } from '#src/settings/launch-settings';
 import { releaseApp, type AppRelease, type ReleaseDependencies } from '#src/release/release';
 import { parsePlatformFlag } from '#src/cli/command-arguments';
 import { pickPlatforms } from '#src/cli/upload';
-import { type CliUi, printAgentReport } from '#src/cli/ui';
+import { type CommandReport, runReportedCommand } from '#src/cli/command-report';
+import type { CliUi } from '#src/cli/ui';
 
 export interface ReleaseCommandRequest {
   ui: CliUi;
@@ -36,15 +37,15 @@ export function parseReleaseArguments(commandArguments: string[]) {
   };
 }
 
-export async function runReleaseCommand(releaseCommand: ReleaseCommandRequest): Promise<void> {
-  const settings = await loadLaunchSettings(releaseCommand.settingsPath);
-  const out = releaseCommand.out ?? console.log;
-  const platforms = pickPlatforms(settings, releaseCommand.platform);
-  const isAgentReportRequested = releaseCommand.isAgentReportRequested == true;
+export function runReleaseCommand(releaseCommand: ReleaseCommandRequest): Promise<void> {
+  return runReportedCommand('release', releaseCommand, releaseApps);
+}
 
-  if (!isAgentReportRequested) {
-    releaseCommand.ui.intro('launch release');
-  }
+async function releaseApps(releaseCommand: ReleaseCommandRequest): Promise<CommandReport> {
+  const settings = await loadLaunchSettings(releaseCommand.settingsPath);
+  const platforms = pickPlatforms(settings, releaseCommand.platform);
+
+  releaseCommand.ui.intro('launch release');
 
   const appReleases: AppRelease[] = [];
 
@@ -64,12 +65,6 @@ export async function runReleaseCommand(releaseCommand: ReleaseCommandRequest): 
     appReleases.push(appRelease);
   }
 
-  if (isAgentReportRequested) {
-    printAgentReport(out, 'release', { releases: appReleases });
-
-    return;
-  }
-
   appReleases.forEach(function printAppRelease(appRelease) {
     releaseCommand.ui.step(appRelease.platform);
     appRelease.details.forEach(function printDetail(detail) {
@@ -81,11 +76,11 @@ export async function runReleaseCommand(releaseCommand: ReleaseCommandRequest): 
     return appRelease.released;
   });
 
-  if (!hasReleasedApp) {
-    releaseCommand.ui.outro('Nothing was released.');
+  let closingLine = 'Nothing was released.';
 
-    return;
+  if (hasReleasedApp) {
+    closingLine = 'Released. Run launch status --live to follow the rollout.';
   }
 
-  releaseCommand.ui.outro('Released. Run launch status --live to follow the rollout.');
+  return { agentFields: { releases: appReleases }, noteTitle: null, noteLines: [], closingLine };
 }

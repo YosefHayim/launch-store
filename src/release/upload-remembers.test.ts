@@ -187,6 +187,18 @@ describe('what an upload that stops halfway remembers', function describeHalfUpl
     assert.equal(createdCertificates.length, 1);
   });
 
+  it('makes a new certificate when the saved one is no longer in the keychain', async function replaceLostIdentity() {
+    await uploadDemo(['ios'], false);
+    memoryKeychain.storedSecrets.clear();
+    await uploadDemo(['ios'], false);
+
+    const createdCertificates = sentRequests.filter(function isCertificateCreation(sentRequest) {
+      return sentRequest == 'POST /certificates';
+    });
+
+    assert.equal(createdCertificates.length, 2);
+  });
+
   it('still knows the iOS upload when Android fails after it', async function rememberIosUpload() {
     await assert.rejects(uploadDemo(['ios', 'android'], false), {
       message: 'No Google Play key.',

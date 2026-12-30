@@ -137,6 +137,106 @@ describe('loadFastlaneSetup', function describeFastlaneSetup() {
     assert.ok(!migratedWords.includes('should-stay-behind'));
   });
 
+  it('reads a setting in every way Ruby can write it, and skips comments', async function readRubyStyles() {
+    await saveFastlaneFile(
+      'Appfile',
+      [
+        '# app_identifier("com.old.app")',
+        'app_identifier_suffix "beta"',
+        'app_identifier(',
+        "  'com.acme.demo'",
+        ')',
+        "\tpackage_name 'com.acme.play' # the Play app",
+      ].join('\n'),
+    );
+    await saveFastlaneFile('Supplyfile', "track 'beta'\njson_key ''\n");
+    await saveFastlaneFile('Fastfile', 'build_app(myscheme: "Wrong", scheme : \'Demo Release\')\n');
+
+    const { settings } = await loadFastlaneSetup(projectFolder);
+
+    assert.equal(settings.ios?.bundleId, 'com.acme.demo');
+    assert.equal(settings.ios?.scheme, 'Demo Release');
+    assert.equal(settings.android?.packageName, 'com.acme.play');
+    assert.equal(settings.android?.track, 'beta');
+  });
+
+  it('reads private lanes, lanes with options, and actions only as whole words', async function readLaneStyles() {
+    await saveFastlaneFile('Appfile', APPFILE);
+    await saveFastlaneFile(
+      'Fastfile',
+      [
+        'lane :first do |options|',
+        '  gym(clean: true)',
+        'end',
+        'platform  :ios do',
+        '\tprivate_lane :sign_2 do',
+        '    match(type: "development")',
+        '  end',
+        '  # lane :old do',
+        '  lane :tidy do',
+        '    gymnastics',
+        '    my_match',
+        '  end',
+        'end',
+      ].join('\n'),
+    );
+
+    const fastlaneSetup = await loadFastlaneSetup(projectFolder);
+    const laneMessages = fastlaneSetup.notes
+      .map(function pickMessage(note) {
+        return note.message;
+      })
+      .filter(function isLaneMessage(message) {
+        return message.startsWith('Lane');
+      });
+
+    assert.deepEqual(laneMessages, [
+      'Lane first runs gym: launch upload builds and uploads the iOS app.',
+      'Lane ios sign_2 runs match: make signing files with launch credentials certificates create and launch credentials profiles create.',
+      'Lanes ios tidy run steps Launch does not know. Keep them in fastlane or move them to a script.',
+    ]);
+  });
+
+  it('names the .env keys, also with export and spaces, and skips comments', async function readKeyNames() {
+    await saveFastlaneFile('Appfile', APPFILE);
+    await saveFastlaneFile(
+      '.env',
+      [
+        '# OLD_KEY=1',
+        '  export  FIRST_KEY = one=two',
+        'SECOND_KEY=',
+        '',
+        '2BAD=no',
+        'not a key=no',
+        'export=1',
+      ].join('\n'),
+    );
+
+    const fastlaneSetup = await loadFastlaneSetup(projectFolder);
+    const environmentNote = fastlaneSetup.notes.find(function isEnvironmentNote(note) {
+      return note.message.startsWith('fastlane/.env');
+    });
+
+    assert.equal(
+      environmentNote?.message,
+      'fastlane/.env sets FIRST_KEY, SECOND_KEY, export. Values were not copied; set them in your shell or CI.',
+    );
+  });
+
+  it('keeps the first setting and key name of a file saved with a byte order mark', async function skipByteOrderMark() {
+    await saveFastlaneFile('Appfile', `\uFEFF${APPFILE}`);
+    await saveFastlaneFile('.env', '\uFEFFFIRST_KEY=1\nSECOND_KEY=2\n');
+
+    const { settings, notes } = await loadFastlaneSetup(projectFolder);
+
+    assert.equal(settings.ios?.bundleId, 'com.acme.demo');
+    assert.ok(
+      notes.some(function namesBothKeys(note) {
+        return note.message.startsWith('fastlane/.env sets FIRST_KEY, SECOND_KEY.');
+      }),
+    );
+  });
+
   it('asks for a fastlane file when the folder has none', async function rejectMissingFastlane() {
     await assert.rejects(
       function loadWithoutFastlane() {

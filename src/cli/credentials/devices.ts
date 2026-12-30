@@ -5,17 +5,14 @@ import {
   type RegisteredDevice,
 } from '#src/apple/signing-credentials';
 import { confirmChange } from '#src/confirm-change';
-import type {
-  CredentialsCommandRequest,
-  CredentialsTask,
-  CredentialsReport,
-} from '#src/cli/credentials/task';
+import type { CommandReport } from '#src/cli/command-report';
+import type { CredentialsCommandRequest, CredentialsTask } from '#src/cli/credentials/task';
 import { getAppleClient, joinKnownParts } from '#src/cli/credentials/signing';
 
 export async function runDevicesTask(
   credentialsCommand: CredentialsCommandRequest,
   devicesTask: Extract<CredentialsTask, { kind: 'devices' }>,
-): Promise<CredentialsReport> {
+): Promise<CommandReport> {
   const client = await getAppleClient(credentialsCommand);
 
   switch (devicesTask.action) {

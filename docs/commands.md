@@ -12,7 +12,7 @@ Every command, flag and credential. Back to the [README](../README.md). The sett
 | `launch submit` | Send the processed iOS build to App Review. Promote the Play version code from `internal` (or `--from-track`) to the configured track. |
 | `launch release` | Publish an approved iOS version that waits for you (`ios.releaseType: 'manual'`). |
 | `launch rollout status\|hold\|resume\|schedule\|complete` | Read, pause, resume, start, or finish an Apple phased release or a Play staged rollout. |
-| `launch status` | Show the last upload. `--live` reads live store state, `--readiness` lists the manual steps left. |
+| `launch status` | Show the last upload. `--live` reads live store state, `--readiness` lists the manual steps left, each with the page where you do it. |
 | `launch share` | Upload an AAB to Play internal app sharing and print its install link. |
 
 **iOS upload.** `upload` creates the bundle ID, signing certificate, and App Store profile when they are missing. Then it builds, exports, uploads, and waits up to about 30 minutes for Apple to process the build. If Apple rejects the build, it stops and shows the reason.
@@ -21,7 +21,7 @@ Every command, flag and credential. Back to the [README](../README.md). The sett
 
 **Android upload.** `upload` opens a Play edit, uploads the AAB to the internal track, uploads the R8 `mapping.txt` when the build made one (so Play crash reports are readable), checks the edit, and commits it. Release notes and the staged rollout come from `launch.config.ts`.
 
-**What the stores have no API for.** Google Play can't publish changes that managed publishing holds, so `launch release --platform android` explains where to publish them in Play Console. It can't schedule a future rollout either, so `rollout schedule --platform android` returns that manual step with its source link. Apple has no API for an instant install link, so testers use TestFlight.
+**What the stores have no API for.** Google Play can't publish changes that managed publishing holds, so `launch release --platform android` explains where to publish them in Play Console. It can't schedule a future rollout either, so `rollout schedule --platform android` shows that manual step with a link to Play Console. Apple has no API for an instant install link, so testers use TestFlight.
 
 ### Build numbers
 
@@ -130,6 +130,7 @@ Interactive runs save secrets in the macOS keychain:
 | `launch:google:<package>` | Play service account JSON |
 | `launch:ios:<bundle>:identity` | The signing identity launch made |
 | `launch:android:<package>:upload-keystore` | Android upload keystore with its passwords and alias |
+| `launch:apple:demo-account-password:<bundle>` | Password of the App Review demo account. [You save this one yourself](settings.md#iossubmissiondetails) |
 
 For CI, or on a machine without the macOS keychain, use environment variables:
 
@@ -137,6 +138,7 @@ For CI, or on a machine without the macOS keychain, use environment variables:
 LAUNCH_APPLE_KEY_ID=...
 LAUNCH_APPLE_ISSUER_ID=...
 LAUNCH_APPLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----..."
+LAUNCH_APPLE_DEMO_ACCOUNT_PASSWORD=...   # only when ios.submissionDetails.demoAccount.required is true
 LAUNCH_GOOGLE_SERVICE_ACCOUNT='{"client_email":"...","private_key":"..."}'
 LAUNCH_ANDROID_UPLOAD_KEYSTORE="<base64 keystore>"
 LAUNCH_ANDROID_UPLOAD_KEYSTORE_PASSWORD=...

@@ -4,7 +4,8 @@ import { loadLaunchSettings } from '#src/settings/launch-settings';
 import { runDoctor, type DoctorCheck } from '#src/preflight/doctor';
 import { listManualBlockers } from '#src/preflight/manual-blockers';
 import type { LaunchSettings } from '#src/settings/launch-settings';
-import { type CliUi, printAgentReport } from '#src/cli/ui';
+import { type CommandReport, runReportedCommand } from '#src/cli/command-report';
+import type { CliUi } from '#src/cli/ui';
 
 export interface DoctorCommandRequest {
   ui: CliUi;
@@ -27,49 +28,41 @@ export function parseDoctorArguments(commandArguments: string[]) {
   return { settingsPath: flags.config, isAgentReportRequested: flags.json };
 }
 
-export async function runDoctorCommand(doctorCommand: DoctorCommandRequest): Promise<void> {
+export function runDoctorCommand(doctorCommand: DoctorCommandRequest): Promise<void> {
+  return runReportedCommand('doctor', doctorCommand, checkSetup);
+}
+
+async function checkSetup(doctorCommand: DoctorCommandRequest): Promise<CommandReport> {
   const settings = doctorCommand.settings ?? (await loadLaunchSettings(doctorCommand.settingsPath));
   const runChecks = doctorCommand.checks ?? runDoctor;
-  const isAgentReportRequested = doctorCommand.isAgentReportRequested == true;
-
-  if (isAgentReportRequested) {
-    const checks = await runChecks(settings);
-    const out = doctorCommand.out ?? console.log;
-    const hasNoFailedChecks = countFailedChecks(checks) == 0;
-
-    printAgentReport(out, 'doctor', {
-      ok: hasNoFailedChecks,
-      checks,
-      manualBlockers: listManualBlockers(settings, checks),
-    });
-
-    if (!hasNoFailedChecks) {
-      process.exitCode = 1;
-    }
-
-    return;
-  }
-
   const ui = doctorCommand.ui;
 
   ui.intro('launch doctor');
 
-  const checks = await ui.waitFor('Checking tools, keys, and stores', function checkSetup() {
+  const checks = await ui.waitFor('Checking tools, keys, and stores', function runEveryCheck() {
     return runChecks(settings);
   });
 
   printDoctorChecks(ui, checks);
 
   const failedCount = countFailedChecks(checks);
+  let closingLine = 'Ready to upload.';
 
-  if (failedCount == 0) {
-    ui.outro('Ready to upload.');
-
-    return;
+  if (failedCount > 0) {
+    closingLine = `${String(failedCount)} check(s) need attention.`;
+    process.exitCode = 1;
   }
 
-  ui.outro(`${String(failedCount)} check(s) need attention.`);
-  process.exitCode = 1;
+  return {
+    agentFields: {
+      ok: failedCount == 0,
+      checks,
+      manualBlockers: listManualBlockers(settings, checks),
+    },
+    noteTitle: null,
+    noteLines: [],
+    closingLine,
+  };
 }
 
 /** The passed checks together, then each warning and each failure on its own. */

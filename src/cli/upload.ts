@@ -11,7 +11,7 @@ import { uploadApp } from '#src/release/upload';
 import type { LaunchSettings, Platform } from '#src/settings/launch-settings';
 import { parsePlatformFlag } from '#src/cli/command-arguments';
 import { printDoctorChecks } from '#src/cli/doctor';
-import type { CliUi } from '#src/cli/ui';
+import { type CliUi, printManualSteps } from '#src/cli/ui';
 
 export interface UploadCommandRequest {
   ui: CliUi;
@@ -65,9 +65,7 @@ export async function runUploadCommand(uploadCommand: UploadCommandRequest): Pro
     plan.steps.forEach(function printStep(step) {
       uploadCommand.ui.step(`${step.platform}: ${step.step} — ${step.detail}`);
     });
-    plan.manualBlockers.forEach(function printBlocker(blocker) {
-      uploadCommand.ui.warn(`${blocker.code}: ${blocker.label} — ${blocker.detail}`);
-    });
+    printManualSteps(uploadCommand.ui, plan.manualBlockers);
     uploadCommand.ui.outro(`Dry run only. No builds, uploads, or store changes were made.`);
 
     return;
