@@ -274,7 +274,9 @@ async function listEnvironmentFileNotes(fastlaneFolder: string): Promise<Migrati
 function listEnvironmentKeyNames(environmentFile: string): string[] {
   const keyNames: string[] = [];
 
-  for (const line of environmentFile.split('\n')) {
+  for (const fileLine of environmentFile.split('\n')) {
+    // trim also drops the invisible byte order mark that some Windows editors put first.
+    const line = fileLine.trim();
     const equalsPosition = line.indexOf('=');
     const wordsBeforeEquals = splitAtSpaces(line.slice(0, Math.max(equalsPosition, 0)));
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -540,6 +540,27 @@ describe('runInitCommand', function describeInitCommand() {
     assert.deepEqual(scriptedUi.askedQuestions, [
       'Start over and replace other.config.ts? All its settings and comments are lost. Say no to fix the file by hand.',
     ]);
+  });
+
+  it('says what to do in CI when the settings file is broken and nobody can answer', async function explainMissingTerminal() {
+    const initProject = await createInitProject();
+    const settingsPath = join(initProject.projectFolder, 'launch.config.ts');
+    const launchScript = join(import.meta.dirname, 'main.ts');
+
+    await writeFile(settingsPath, 'export default {};\n');
+
+    // A real run without a terminal. It stops at the first question, before any saved key is read.
+    const launchRun = spawnSync(
+      process.execPath,
+      ['--conditions=development', launchScript, 'init', '--config', settingsPath],
+      { cwd: initProject.projectFolder, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+
+    assert.equal(launchRun.status, 1);
+    assert.ok(
+      launchRun.stderr.includes('Error: launch init asks questions, so it needs a terminal.'),
+    );
+    assert.ok(!launchRun.stderr.includes('--yes'));
   });
 
   it('asks for the .p8 file again when the saved Apple key holds a path', async function replaceBrokenAppleKey() {

@@ -223,6 +223,20 @@ describe('loadFastlaneSetup', function describeFastlaneSetup() {
     );
   });
 
+  it('keeps the first setting and key name of a file saved with a byte order mark', async function skipByteOrderMark() {
+    await saveFastlaneFile('Appfile', `\uFEFF${APPFILE}`);
+    await saveFastlaneFile('.env', '\uFEFFFIRST_KEY=1\nSECOND_KEY=2\n');
+
+    const { settings, notes } = await loadFastlaneSetup(projectFolder);
+
+    assert.equal(settings.ios?.bundleId, 'com.acme.demo');
+    assert.ok(
+      notes.some(function namesBothKeys(note) {
+        return note.message.startsWith('fastlane/.env sets FIRST_KEY, SECOND_KEY.');
+      }),
+    );
+  });
+
   it('asks for a fastlane file when the folder has none', async function rejectMissingFastlane() {
     await assert.rejects(
       function loadWithoutFastlane() {

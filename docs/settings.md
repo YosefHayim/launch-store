@@ -102,8 +102,8 @@ These settings are required. Every other one is optional.
 
 | Setting | What it is |
 | --- | --- |
-| `name` | The app name, at the top and in each app block. |
-| `projectPath` | The app folder, seen from the folder where you run launch. |
+| `name`, `ios.name`, `android.name` | The app name, at the top and in each app block. |
+| `projectPath`, `ios.projectPath`, `android.projectPath` | The app folder, seen from the folder where you run launch, at the top and in each app block. |
 | `ios.bundleId` | The bundle ID, such as `com.example.demo`. |
 | `ios.version`, `android.version` | The version users see. You raise it by hand. |
 | `ios.buildNumber`, `android.versionCode` | The lowest number an upload may use. See `appVersionSource`. |
