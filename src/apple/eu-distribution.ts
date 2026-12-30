@@ -8,10 +8,10 @@
 import { findApp } from '#src/apple/apps';
 import {
   type AppleRequestClient,
-  isMissingResource,
+  findAppleResource,
   listAllAppleResources,
 } from '#src/apple/client';
-import { pickAttribute, pickSingleResource, type AppleResource } from '#src/apple/documents';
+import { pickAttribute, type AppleResource } from '#src/apple/documents';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   CapturedStoreSettings,
@@ -265,31 +265,10 @@ async function getLiveAppDistribution(
   bundleId: string,
 ): Promise<LiveAppDistribution> {
   const app = await findApp(client, bundleId);
-  const keyResource = await getOptionalAppResource(
-    client,
-    `/apps/${app.id}/alternativeDistributionKey`,
-  );
-  const catalog = await getOptionalAppResource(client, `/apps/${app.id}/marketplaceSearchDetail`);
+  const keyResource = await findAppleResource(client, `/apps/${app.id}/alternativeDistributionKey`);
+  const catalog = await findAppleResource(client, `/apps/${app.id}/marketplaceSearchDetail`);
 
   return { appId: app.id, publicKey: pickAttribute(keyResource, 'publicKey'), catalog };
-}
-
-/** Apple answers 404, or an empty document, when the app has no such resource yet. */
-async function getOptionalAppResource(
-  client: AppleRequestClient,
-  path: string,
-): Promise<AppleResource | null> {
-  try {
-    const appResourceDocument = await client.request('GET', path);
-
-    return pickSingleResource(appResourceDocument);
-  } catch (error) {
-    if (isMissingResource(error)) {
-      return null;
-    }
-
-    throw error;
-  }
 }
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-alternativedistributiondomains */

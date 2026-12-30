@@ -169,6 +169,24 @@ export function pickAttribute(
   return pickString(attributes, name);
 }
 
+/** The resources keyed by one attribute, such as locale. A resource without it is left out. */
+export function mapByAttribute(
+  resources: readonly AppleResource[],
+  name: string,
+): Map<string, AppleResource> {
+  const resourcesByAttribute = new Map<string, AppleResource>();
+
+  for (const resource of resources) {
+    const attribute = pickAttribute(resource, name);
+
+    if (attribute != null) {
+      resourcesByAttribute.set(attribute, resource);
+    }
+  }
+
+  return resourcesByAttribute;
+}
+
 function parseResource(candidate: unknown): AppleResource {
   const fields = requireFields(candidate, 'App Store Connect resource');
   const id = fields['id'];

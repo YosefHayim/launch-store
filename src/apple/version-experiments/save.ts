@@ -1,16 +1,15 @@
 import { APPLE_API_V2, type AppleRequestClient } from '#src/apple/client';
-import { pickAttribute, pickCreatedResource, type AppleResource } from '#src/apple/documents';
-import type {
-  AppleExperiment,
-  AppleExperimentTreatments,
-} from '#src/apple/version-experiments/settings';
+import { pickCreatedResource } from '#src/apple/documents';
+import type { AppleExperiment } from '#src/apple/version-experiments/settings';
+import type { ChangedTreatment, ExperimentChanges } from '#src/apple/version-experiments/changes';
 import { type LiveExperiment, IOS_PLATFORM } from '#src/apple/version-experiments/live-state';
 
-/** One test to create or update, with what App Store Connect has now. */
+/** One test to create or update, with what App Store Connect has now and what the plan showed. */
 export interface ExperimentWrite {
   experimentName: string;
   plannedExperiment: AppleExperiment;
   liveExperiment: LiveExperiment | null;
+  experimentChanges: ExperimentChanges;
   isStarting: boolean;
 }
 
@@ -24,6 +23,7 @@ export async function saveExperiment(
   experimentWrite: ExperimentWrite,
 ): Promise<void> {
   const { experimentName, plannedExperiment, liveExperiment } = experimentWrite;
+  const { isTrafficChanged, changedTreatments } = experimentWrite.experimentChanges;
 
   if (liveExperiment == null) {
     const experimentId = await createExperiment({
@@ -33,20 +33,12 @@ export async function saveExperiment(
       plannedExperiment,
     });
 
-    await saveTreatments({
-      client,
-      experimentId,
-      plannedTreatments: plannedExperiment.treatments,
-      liveTreatments: new Map(),
-    });
+    await saveTreatments(client, experimentId, changedTreatments);
 
     return;
   }
 
   const experimentId = liveExperiment.experiment.id;
-  const isTrafficChanged =
-    liveExperiment.experiment.attributes?.['trafficProportion'] !=
-    plannedExperiment.trafficProportion;
 
   if (isTrafficChanged) {
     await patchExperiment(client, experimentId, {
@@ -54,12 +46,7 @@ export async function saveExperiment(
     });
   }
 
-  await saveTreatments({
-    client,
-    experimentId,
-    plannedTreatments: plannedExperiment.treatments,
-    liveTreatments: liveExperiment.treatments,
-  });
+  await saveTreatments(client, experimentId, changedTreatments);
 
   if (experimentWrite.isStarting) {
     await patchExperiment(client, experimentId, { started: true });
@@ -110,51 +97,34 @@ async function createExperiment({
   return pickCreatedResource(createdDocument).id;
 }
 
-interface SaveTreatmentsOptions {
-  client: AppleRequestClient;
-  experimentId: string;
-  plannedTreatments: AppleExperimentTreatments;
-  liveTreatments: Map<string, AppleResource>;
-}
-
 /**
  * Creates each missing treatment and updates a changed app icon.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appstoreversionexperimenttreatments
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appstoreversionexperimenttreatments-_id_
  */
-async function saveTreatments({
-  client,
-  experimentId,
-  plannedTreatments,
-  liveTreatments,
-}: SaveTreatmentsOptions): Promise<void> {
-  for (const [treatmentName, plannedTreatment] of Object.entries(plannedTreatments)) {
-    const plannedAppIconName = plannedTreatment.appIconName;
-    const liveTreatment = liveTreatments.get(treatmentName) ?? null;
-
+async function saveTreatments(
+  client: AppleRequestClient,
+  experimentId: string,
+  changedTreatments: readonly ChangedTreatment[],
+): Promise<void> {
+  for (const { treatmentName, liveTreatment, changedAppIconName } of changedTreatments) {
     if (liveTreatment != null) {
-      const isAppIconChanged =
-        plannedAppIconName != null &&
-        plannedAppIconName != pickAttribute(liveTreatment, 'appIconName');
-
-      if (isAppIconChanged) {
-        // biome-ignore lint/performance/noAwaitInLoops: one treatment at a time keeps a failure easy to trace.
-        await client.request('PATCH', `/appStoreVersionExperimentTreatments/${liveTreatment.id}`, {
-          data: {
-            type: 'appStoreVersionExperimentTreatments',
-            id: liveTreatment.id,
-            attributes: { appIconName: plannedAppIconName },
-          },
-        });
-      }
+      // biome-ignore lint/performance/noAwaitInLoops: one treatment at a time keeps a failure easy to trace.
+      await client.request('PATCH', `/appStoreVersionExperimentTreatments/${liveTreatment.id}`, {
+        data: {
+          type: 'appStoreVersionExperimentTreatments',
+          id: liveTreatment.id,
+          attributes: { appIconName: changedAppIconName },
+        },
+      });
 
       continue;
     }
 
     const treatmentAttributes: Record<string, string> = { name: treatmentName };
 
-    if (plannedAppIconName != null) {
-      treatmentAttributes['appIconName'] = plannedAppIconName;
+    if (changedAppIconName != null) {
+      treatmentAttributes['appIconName'] = changedAppIconName;
     }
 
     await client.request('POST', '/appStoreVersionExperimentTreatments', {

@@ -327,6 +327,34 @@ describe('Apple in-app events', function describeAppleAppEvents() {
     ]);
   });
 
+  it('does not send a text that did not change', async function keepUnchangedText() {
+    liveEvents = [createLiveSummerCup('DRAFT')];
+    liveLocalizationsByEvent['event-live'] = [
+      {
+        type: 'appEventLocalizations',
+        id: 'localization-english',
+        attributes: { locale: 'en-US', ...ENGLISH_CARD },
+      },
+    ];
+    const summerCup = createSummerCup();
+    summerCup.deepLink = 'demo://summer-cup';
+
+    const surfacePlan = await appleAppEventsSurface.planChanges(
+      createAppEventSettings({ 'summer-cup': summerCup }),
+      storeAccess,
+    );
+
+    assert.ok(surfacePlan != null);
+
+    await surfacePlan.applyChanges();
+
+    const sentRoutes = listSentChanges().map(function pickRoute(sentChange) {
+      return sentChange.route;
+    });
+
+    assert.deepEqual(sentRoutes, ['PATCH /v1/appEvents/event-live']);
+  });
+
   it('leaves out an approved event that would change, and still sends the other events', async function leaveOutLockedAppEvent() {
     liveEvents = [createLiveSummerCup('APPROVED')];
     liveLocalizationsByEvent['event-live'] = [

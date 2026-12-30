@@ -7,7 +7,10 @@ import { findApp } from '#src/apple/apps';
 import { findEditableVersion } from '#src/apple/app-versions';
 import { listVersionLocalizations } from '#src/apple/store-listing/live-state';
 import { getAppInfoSnapshot, getVersionIdToEdit } from '#src/apple/submission-details/live-state';
-import { listVersionChanges, listVersionEditBlockers } from '#src/apple/submission-details/changes';
+import {
+  listNewVersionChanges,
+  listVersionEditBlockers,
+} from '#src/apple/submission-details/changes';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess, StoreSurface, SurfacePlan } from '#src/store-sync/store-surface';
 import {
@@ -67,7 +70,7 @@ async function planAppleScreenshots(
     plannedGroups,
     versionLocalizations,
   );
-  const versionChanges = listVersionChanges(editableVersion, iosApp.version);
+  const versionChanges = listNewVersionChanges(editableVersion, iosApp.version);
   const changes = [...versionChanges, ...screenshotChanges];
   const manualBlockers = listVersionEditBlockers({
     editableVersion,

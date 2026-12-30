@@ -6,15 +6,11 @@ import { findApp } from '#src/apple/apps';
 import {
   APPLE_API_V2,
   type AppleRequestClient,
-  isMissingResource,
+  findAppleResource,
   listAllApplePages,
   listAllAppleResources,
 } from '#src/apple/client';
-import {
-  listDocumentResources,
-  pickRelationshipId,
-  pickSingleResource,
-} from '#src/apple/documents';
+import { listDocumentResources, pickRelationshipId } from '#src/apple/documents';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   StoreAccess,
@@ -175,22 +171,9 @@ async function findAppAvailabilityId(
   client: AppleRequestClient,
   appId: string,
 ): Promise<string | null> {
-  try {
-    const availabilityDocument = await client.request('GET', `/apps/${appId}/appAvailabilityV2`);
-    const appAvailability = pickSingleResource(availabilityDocument);
+  const appAvailability = await findAppleResource(client, `/apps/${appId}/appAvailabilityV2`);
 
-    if (appAvailability == null) {
-      return null;
-    }
-
-    return appAvailability.id;
-  } catch (error) {
-    if (isMissingResource(error)) {
-      return null;
-    }
-
-    throw error;
-  }
+  return appAvailability?.id ?? null;
 }
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v2-appavailabilities-_id_-territoryavailabilities */

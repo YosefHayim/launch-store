@@ -18,7 +18,7 @@ import {
 } from '#src/store-sync/store-surface';
 import { listAppEvents, listEventLocalizations } from '#src/apple/app-events/live-state';
 import { type AppEventWrite, saveAppEvent } from '#src/apple/app-events/save';
-import { listEventFieldChanges, listLocalizationChanges } from '#src/apple/app-events/changes';
+import { findLocalizationChanges, listEventFieldChanges } from '#src/apple/app-events/changes';
 
 const MANAGE_EVENTS_DOC_URL =
   'https://developer.apple.com/help/app-store-connect/offer-in-app-events/manage-events';
@@ -61,15 +61,15 @@ async function planAppleAppEvents(
       liveLocalizations = await listEventLocalizations(client, liveEvent.id);
     }
 
-    const eventChanges = listEventFieldChanges(referenceName, plannedEvent, liveEvent);
-    const localizationChanges = listLocalizationChanges(
+    const eventFieldChanges = listEventFieldChanges(referenceName, plannedEvent, liveEvent);
+    const localizationChanges = findLocalizationChanges(
       referenceName,
       plannedEvent.localizations,
       liveLocalizations,
     );
-    const hasNoEventChanges = eventChanges.length == 0 && localizationChanges.length == 0;
+    const eventChanges = [...eventFieldChanges, ...localizationChanges.changes];
 
-    if (hasNoEventChanges) {
+    if (eventChanges.length == 0) {
       continue;
     }
 
@@ -81,7 +81,7 @@ async function planAppleAppEvents(
       });
 
     if (isLockedEvent) {
-      const changedFields = joinChangedFields([...eventChanges, ...localizationChanges]);
+      const changedFields = joinChangedFields(eventChanges);
 
       manualBlockers.push({
         code: 'APPLE_EVENT_LOCKED',
@@ -96,13 +96,13 @@ async function planAppleAppEvents(
       continue;
     }
 
-    changes.push(...eventChanges, ...localizationChanges);
+    changes.push(...eventChanges);
     eventWrites.push({
       referenceName,
       plannedEvent,
       liveEvent,
-      liveLocalizations,
-      isEventChanged: eventChanges.length > 0,
+      isEventChanged: eventFieldChanges.length > 0,
+      localizationChanges,
     });
   }
 

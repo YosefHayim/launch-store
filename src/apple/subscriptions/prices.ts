@@ -1,9 +1,11 @@
-import { listDocumentResources, pickAttribute, pickRelationshipId } from '#src/apple/documents';
+import { listDocumentResources, pickRelationshipId } from '#src/apple/documents';
 import {
   type AppleRequestClient,
   listAllApplePages,
   listAllAppleResources,
 } from '#src/apple/client';
+import { priceRules } from '#src/apple/price-rules';
+import type { ApplePrice } from '#src/apple/prices';
 import { type SubscriptionUpsert, hasFieldChange } from '#src/apple/subscriptions/changes';
 import { listRunningOffers, type RunningOffer } from '#src/apple/subscriptions/live-state';
 import type { IntroductoryOffer } from '#src/apple/subscriptions/settings';
@@ -32,8 +34,7 @@ export async function listChangedEqualPrices(
     client,
     subscriptionId,
     label: `${subscriptionUpsert.label}.price`,
-    territory: plannedPrice.territory,
-    amount: plannedPrice.amount,
+    plannedPrice,
   });
   const equalPrices = await listEqualPricePoints(client, plannedPrice.territory, pricePointId);
 
@@ -83,8 +84,7 @@ export async function listNewOfferPrices(
     client,
     subscriptionId,
     label: `${subscriptionUpsert.label}.introductoryOffer`,
-    territory,
-    amount: offerAmount,
+    plannedPrice: { territory, amount: offerAmount },
   });
   const equalPrices = await listEqualPricePoints(client, territory, pricePointId);
   const runningOffers = await listRunningOffers(client, subscriptionId);
@@ -121,8 +121,7 @@ interface FindPricePointIdOptions {
   client: AppleRequestClient;
   subscriptionId: string;
   label: string;
-  territory: string;
-  amount: string;
+  plannedPrice: ApplePrice;
 }
 
 /**
@@ -133,27 +132,14 @@ export async function findPricePointId({
   client,
   subscriptionId,
   label,
-  territory,
-  amount,
+  plannedPrice,
 }: FindPricePointIdOptions): Promise<string> {
   const pricePoints = await listAllAppleResources(
     client,
-    `/subscriptions/${subscriptionId}/pricePoints?filter[territory]=${encodeURIComponent(territory)}&fields[subscriptionPricePoints]=customerPrice&limit=${PRICE_POINTS_PAGE_SIZE}`,
+    `/subscriptions/${subscriptionId}/pricePoints?filter[territory]=${encodeURIComponent(plannedPrice.territory)}&fields[subscriptionPricePoints]=customerPrice&limit=${PRICE_POINTS_PAGE_SIZE}`,
   );
-  const plannedAmount = Number(amount);
-  const pricePoint = pricePoints.find(function isPlannedTier(candidate) {
-    const customerPrice = pickAttribute(candidate, 'customerPrice');
 
-    return customerPrice != null && Number(customerPrice) == plannedAmount;
-  });
-
-  if (pricePoint == null) {
-    throw new Error(
-      `${label}: Apple has no ${amount} price in ${territory}. Pick an Apple price tier.`,
-    );
-  }
-
-  return pricePoint.id;
+  return priceRules.findTier(pricePoints, plannedPrice, label).id;
 }
 
 /**

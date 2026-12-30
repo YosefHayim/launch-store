@@ -1,10 +1,5 @@
-import { isMissingResource, type AppleRequestClient } from '#src/apple/client';
-import {
-  pickAttribute,
-  pickResources,
-  pickSingleResource,
-  type AppleResource,
-} from '#src/apple/documents';
+import { findAppleResource, type AppleRequestClient } from '#src/apple/client';
+import { pickAttribute, pickResources, type AppleResource } from '#src/apple/documents';
 import { listVersionLocalizations } from '#src/apple/store-listing/live-state';
 import { getAppInfoSnapshot } from '#src/apple/submission-details/live-state';
 import type { DoctorCheck } from '#src/preflight/doctor';
@@ -172,21 +167,11 @@ async function getDemoAccountReviewDetail(
   client: AppleRequestClient,
   versionId: string,
 ): Promise<AppleResource | null> {
-  try {
-    // Ask only for these two fields, so the demo password never leaves Apple.
-    const reviewDetailDocument = await client.request(
-      'GET',
-      `/appStoreVersions/${versionId}/appStoreReviewDetail?fields[appStoreReviewDetails]=demoAccountRequired,demoAccountName`,
-    );
-
-    return pickSingleResource(reviewDetailDocument);
-  } catch (error) {
-    if (isMissingResource(error)) {
-      return null;
-    }
-
-    throw error;
-  }
+  // Ask only for these two fields, so the demo password never leaves Apple.
+  return findAppleResource(
+    client,
+    `/appStoreVersions/${versionId}/appStoreReviewDetail?fields[appStoreReviewDetails]=demoAccountRequired,demoAccountName`,
+  );
 }
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversionlocalizations-_id_-placements */

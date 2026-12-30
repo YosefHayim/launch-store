@@ -12,7 +12,7 @@ import type { AppleDocument, AppleResource } from '#src/apple/documents';
 import {
   findLatestVersion,
   type GameCenterKind,
-  listVersionLocalizations as listGameCenterLocalizations,
+  listGameCenterLocalizations,
 } from '#src/apple/game-center/live-state';
 import {
   getLiveInAppPurchase,

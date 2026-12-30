@@ -1,6 +1,8 @@
 import {
+  type AppleResource,
   findIncludedCustomerPrice,
   listDocumentResources,
+  mapByAttribute,
   pickAttribute,
   pickListedAttribute,
   pickRelationshipId,
@@ -10,17 +12,12 @@ import {
   listAllApplePages,
   listAllAppleResources,
 } from '#src/apple/client';
+import { getTodayDate, priceRules } from '#src/apple/price-rules';
 import { pickFields } from '#src/unknown-fields';
 import type { AppleSubscription, IntroductoryOffer } from '#src/apple/subscriptions/settings';
 
 /** The group, subscription, localization, price and offer list endpoints allow at most 200 per page. */
 const LIST_PAGE_SIZE = 200;
-
-export interface LiveLocalization {
-  id: string;
-  name: string | null;
-  description: string | null;
-}
 
 interface LiveSubscriptionSummary {
   id: string;
@@ -39,7 +36,7 @@ export interface OfferTerms {
 /** A subscription App Store Connect already has. livePrice is null when it has no price yet. */
 export interface LiveSubscription {
   summary: LiveSubscriptionSummary;
-  localizationsByLocale: Map<string, LiveLocalization>;
+  localizationsByLocale: Map<string, AppleResource>;
   livePrice: string | null;
   liveOffer: OfferTerms | null;
 }
@@ -47,7 +44,7 @@ export interface LiveSubscription {
 /** A group App Store Connect already has, with the subscriptions it holds. */
 export interface LiveGroup {
   id: string;
-  localizationsByLocale: Map<string, LiveLocalization>;
+  localizationsByLocale: Map<string, AppleResource>;
   subscriptionsByProductId: Map<string, LiveSubscriptionSummary>;
 }
 
@@ -112,27 +109,14 @@ export async function getLiveGroup(
   return { id: groupId, localizationsByLocale, subscriptionsByProductId };
 }
 
-/** Group and subscription localizations share one shape; description is null for a group. */
+/** The localizations of a group or a subscription, keyed by locale. */
 async function listLiveLocalizations(
   client: AppleRequestClient,
   localizationsPath: string,
-): Promise<Map<string, LiveLocalization>> {
+): Promise<Map<string, AppleResource>> {
   const liveLocalizations = await listAllAppleResources(client, localizationsPath);
-  const localizationsByLocale = new Map<string, LiveLocalization>();
 
-  for (const liveLocalization of liveLocalizations) {
-    const locale = pickAttribute(liveLocalization, 'locale');
-
-    if (locale != null) {
-      localizationsByLocale.set(locale, {
-        id: liveLocalization.id,
-        name: pickAttribute(liveLocalization, 'name'),
-        description: pickAttribute(liveLocalization, 'description'),
-      });
-    }
-  }
-
-  return localizationsByLocale;
+  return mapByAttribute(liveLocalizations, 'locale');
 }
 
 export async function getLiveSubscription(
@@ -175,15 +159,13 @@ async function getLivePrice(
     client,
     `/subscriptions/${subscriptionId}/prices?filter[territory]=${encodeURIComponent(territory)}&include=subscriptionPricePoint&fields[subscriptionPrices]=startDate,subscriptionPricePoint&fields[subscriptionPricePoints]=customerPrice&limit=${LIST_PAGE_SIZE}`,
   );
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getTodayDate();
   const startedPrices: { startDate: string | null; customerPrice: string | null }[] = [];
 
   for (const pricesPage of pricesPages) {
     for (const priceFields of listDocumentResources(pricesPage)) {
-      const startDate = pickListedAttribute(priceFields, 'startDate');
-      const hasStarted = startDate == null || startDate <= today;
-
-      if (hasStarted) {
+      if (priceRules.isInForce(priceFields, today)) {
+        const startDate = pickListedAttribute(priceFields, 'startDate');
         const customerPrice = findIncludedCustomerPrice({
           document: pricesPage,
           priceResource: priceFields,
@@ -196,7 +178,8 @@ async function getLivePrice(
     }
   }
 
-  // A price without a start date is the first one, so the latest start is the one in force.
+  // Apple sends no end date here, and a price without a start date is the first one, so the
+  // latest start is the one in force.
   startedPrices.sort(function compareStartDates(firstPrice, secondPrice) {
     if (firstPrice.startDate == null) {
       return -1;
@@ -260,10 +243,7 @@ async function getLiveOffer({
 }
 
 function isRunningOffer(offerFields: Record<string, unknown>): boolean {
-  const today = new Date().toISOString().slice(0, 10);
-  const endDate = pickListedAttribute(offerFields, 'endDate');
-
-  return endDate == null || endDate > today;
+  return !priceRules.hasEnded(offerFields, getTodayDate());
 }
 
 /** An introductory offer that has not ended, in the one territory it is for. */
