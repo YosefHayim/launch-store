@@ -300,6 +300,37 @@ test('submission details create the version first when none is open', async func
   assert.ok(JSON.stringify(reviewDetailRequest?.document).includes('version-new'));
 });
 
+test('the age rating and categories stay as they are when Apple has no editable app info', async function stopWithoutEditableAppInfo(): Promise<void> {
+  const appleStore = createFakeAppleStore({
+    versions: [],
+    appInfosDocument: {
+      data: [
+        { type: 'appInfos', id: 'info-live', attributes: { state: 'READY_FOR_DISTRIBUTION' } },
+      ],
+    },
+    reviewDetailDocument: null,
+  });
+  const surfacePlan = await submissionDetailsSurface.planChanges(
+    settings,
+    createFakeStoreAccess({
+      appleClient: appleStore.client,
+      demoAccountPassword: 'secret-password',
+    }),
+  );
+
+  assert.ok(surfacePlan != null);
+  await assert.rejects(surfacePlan.applyChanges(), {
+    message:
+      'App Store Connect has no editable app info. Create a new version, then run launch sync again.',
+  });
+
+  const changedPaths = appleStore.sentRequests.map(function pickPath(sentRequest) {
+    return sentRequest.path;
+  });
+
+  assert.deepEqual(changedPaths, ['/appStoreVersions', '/appStoreVersions/version-new']);
+});
+
 test('submission details block changes while another version is open', async function blockOtherVersion(): Promise<void> {
   const appleStore = createFakeAppleStore({
     versions: [
