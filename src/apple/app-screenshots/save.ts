@@ -175,8 +175,8 @@ interface ScreenshotGroup {
 }
 
 /**
- * Places the new screenshots before it removes the old ones, so the page is never empty. A full
- * group has no room for that: then the oldest go first, and come back if a new one is refused.
+ * Places the new screenshots before it removes the old ones, so the page is never empty. In a full
+ * group each new one first takes the place of one old one, which comes back if Apple refuses it.
  */
 export async function replacePlacements({
   client,
@@ -188,15 +188,21 @@ export async function replacePlacements({
   const { keptPlacements, outdatedPlacements, newImageIds } = splitPlacements(placementSwap);
   const placementCountWithNew = placementSwap.placedScreenshots.length + newImageIds.length;
   const placementsOverLimit = Math.max(0, placementCountWithNew - SCREENSHOTS_PER_GROUP);
-  const removedForRoom = outdatedPlacements.slice(0, placementsOverLimit);
+  const placementsInTheWay = outdatedPlacements.slice(0, placementsOverLimit);
   const removedAtTheEnd = outdatedPlacements.slice(placementsOverLimit);
+  const removedForRoom: PlacedScreenshot[] = [];
   const newPlacements: PlacedScreenshot[] = [];
 
   try {
-    await deletePlacements(client, removedForRoom);
+    for (const [position, imageId] of newImageIds.entries()) {
+      const placementInTheWay = placementsInTheWay[position];
 
-    for (const imageId of newImageIds) {
-      // biome-ignore lint/performance/noAwaitInLoops: placements change one at a time, in order.
+      if (placementInTheWay != null) {
+        // biome-ignore lint/performance/noAwaitInLoops: placements change one at a time, in order.
+        await deletePlacements(client, [placementInTheWay]);
+        removedForRoom.push(placementInTheWay);
+      }
+
       newPlacements.push(await createPlacement(screenshotGroup, imageId));
     }
   } catch (error) {

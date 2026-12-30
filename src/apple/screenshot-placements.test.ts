@@ -165,12 +165,39 @@ test('a refused screenshot in a full group puts the old screenshots back in thei
   assert.deepEqual(screenshotGroup.listLiveImages(), createImageIds('old', 10));
 });
 
+test('a full group is replaced one screenshot at a time, so the page is never empty', async function replaceOneByOne(): Promise<void> {
+  const screenshotGroup = createScreenshotGroup(createImageIds('old', 10), []);
+
+  await replaceImages(screenshotGroup, createImageIds('new', 10));
+
+  assert.equal(screenshotGroup.fewestImages(), 9);
+});
+
+test('a removal that Apple refuses in a full group leaves the old screenshots as they were', async function refuseRemoval(): Promise<void> {
+  const screenshotGroup = createScreenshotGroup(createImageIds('old', 10), []);
+  const sendRequest = screenshotGroup.client.request;
+
+  screenshotGroup.client.request = async function refuseSecondRemoval(method, path, document) {
+    if (path.endsWith('/placement-old-2')) {
+      throw new Error('Apple refused the removal.');
+    }
+
+    return sendRequest(method, path, document);
+  };
+
+  await assert.rejects(replaceImages(screenshotGroup, createImageIds('new', 10)), {
+    message: 'Apple refused the removal.',
+  });
+
+  assert.deepEqual(screenshotGroup.listLiveImages(), createImageIds('old', 10));
+});
+
 test('old screenshots that cannot be put back are named in the error', async function failToRestore(): Promise<void> {
-  const screenshotGroup = createScreenshotGroup(createImageIds('old', 10), ['new-1', 'old-4']);
+  const screenshotGroup = createScreenshotGroup(createImageIds('old', 10), ['new-4', 'old-4']);
 
   await assert.rejects(replaceImages(screenshotGroup, createImageIds('new', 10)), {
     message:
-      'Placing the new screenshots in APP_IPHONE_67 failed, and so did putting the old ones back. Check this group in App Store Connect, then run launch sync again. Reason: Apple refused new-1.',
+      'Placing the new screenshots in APP_IPHONE_67 failed, and so did putting the old ones back. Check this group in App Store Connect, then run launch sync again. Reason: Apple refused new-4.',
   });
 });
 
