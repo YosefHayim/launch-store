@@ -40,7 +40,11 @@ Look here before you write a new helper.
 | Turn another tool's setup into launch settings | `createMigratedSettings` | `migrate/migrated-setup.ts` |
 | Read names and quoted text from Ruby or `.env` lines | `listWords`, `isName`, `readQuotedText` | `migrate/setup-words.ts` |
 | Check the characters of a text, without a regular expression | `hasOnlyCharacters`, `removeLeadingCharacters` | `character-checks.ts` |
-| Sign in to a store | `loadAppleCredentials`, `loadGoogleCredentials` | `store-credentials.ts` |
+| Read a store key from the environment or the keychain | `loadAppleCredentials`, `loadGoogleCredentials` | `store-credentials.ts` |
+| Sign in to a store in a release command | `openAppleClient`, `openPlayClient` | `release/sign-in.ts` |
+| Read or change a Google Play release, listing, image or tester list | `playEdits.open`, `playEdits.publish` | `google-play/client.ts` |
+| Give a new Google Play client its edit calls | `createPlayEditCalls` | `google-play/client.ts` |
+| Keep a signing certificate for the next upload | `rememberIosSigning` | `release/launch-history.ts` |
 | Test: stores that `plan`, `sync` and `adopt` read | `createFakeStoreAccess` | `store-sync/store-access.fake.ts` |
 | Test: replies from Apple | `createDemoAppStore`, `createAppleReply` | `apple/apple-api.fake.ts` |
 | Test: a terminal that answers | `createQuietUi` | `cli/ui.fake.ts` |

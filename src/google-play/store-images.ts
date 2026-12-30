@@ -8,7 +8,9 @@ import type { androidpublisher_v3 } from '@googleapis/androidpublisher';
 
 import {
   createAndroidPublisher,
-  requireEditId,
+  createPlayEditCalls,
+  type OpenPlayEdit,
+  playEdits,
   type PlayEditClient,
 } from '#src/google-play/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
@@ -90,15 +92,7 @@ export function createPlayStoreImagesClient(serviceAccountKey: string): PlayStor
   // Adapt overloaded SDK methods to the one call shape this CLI uses.
   return {
     edits: {
-      async insert(appPackage) {
-        return client.edits.insert(appPackage);
-      },
-      async validate(editToValidate) {
-        await client.edits.validate(editToValidate);
-      },
-      async commit(editCommit) {
-        await client.edits.commit(editCommit);
-      },
+      ...createPlayEditCalls(client),
       images: {
         async list(imageListLookup) {
           const imagesReply = await client.edits.images.list(imageListLookup);
@@ -148,33 +142,25 @@ async function planPlayStoreImages(
     storeAccess.getPlayStoreImagesClient(packageName),
     listPlannedImageGroups(settings.projectPath, storeImages),
   ]);
-  // A read-only edit: it is never committed and Play discards it.
-  const readOnlyEdit = await client.edits.insert({ packageName });
-  const readOnlyEditId = requireEditId(readOnlyEdit);
+  const readOnlyEdit = await playEdits.open(client, packageName);
   const groupChanges = await Promise.all(
     plannedGroups.map(function listPlannedGroupChanges(plannedGroup) {
-      return listImageTypeChanges(client, { packageName, editId: readOnlyEditId }, plannedGroup);
+      return listImageTypeChanges(client, readOnlyEdit, plannedGroup);
     }),
   );
   const changes = groupChanges.flat();
 
   async function applyChanges(): Promise<void> {
-    const edit = await client.edits.insert({ packageName });
-    const editId = requireEditId(edit);
+    const openEdit = await playEdits.open(client, packageName);
 
     for (const plannedGroup of plannedGroups) {
       const imageListLookup: ImageListLookup = {
-        packageName,
-        editId,
+        ...openEdit,
         language: plannedGroup.language,
         imageType: plannedGroup.imageType,
       };
       // biome-ignore lint/performance/noAwaitInLoops: one edit takes image changes in order.
-      const imageTypeChanges = await listImageTypeChanges(
-        client,
-        { packageName, editId },
-        plannedGroup,
-      );
+      const imageTypeChanges = await listImageTypeChanges(client, openEdit, plannedGroup);
 
       if (imageTypeChanges.length == 0) {
         continue;
@@ -191,12 +177,7 @@ async function planPlayStoreImages(
       }
     }
 
-    await client.edits.validate({ packageName, editId });
-    await client.edits.commit({
-      packageName,
-      editId,
-      changesInReviewBehavior: 'ERROR_IF_IN_REVIEW',
-    });
+    await playEdits.publish(client, openEdit);
   }
 
   return {
@@ -238,12 +219,11 @@ function listPlannedImageGroups(
 
 async function listImageTypeChanges(
   client: PlayStoreImagesClient,
-  appEdit: { packageName: string; editId: string },
+  openEdit: OpenPlayEdit,
   plannedGroup: PlannedImageGroup,
 ): Promise<StoreChange[]> {
   const imagesReply = await client.edits.images.list({
-    packageName: appEdit.packageName,
-    editId: appEdit.editId,
+    ...openEdit,
     language: plannedGroup.language,
     imageType: plannedGroup.imageType,
   });

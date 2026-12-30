@@ -5,14 +5,14 @@
 import { findApp } from '#src/apple/apps';
 import { findEditableVersion, ensureVersion } from '#src/apple/app-versions';
 import { submitForReview } from '#src/apple/review-submission';
-import { createAppleClient, type AppleRequestClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import { pickAttribute } from '#src/apple/documents';
 import type { AppleCredentials } from '#src/apple/token';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
-import { createPlayClient, type PlayEditClient } from '#src/google-play/client';
+import type { PlayEditClient } from '#src/google-play/client';
 import { getPlayTrack, PLAY_INTERNAL_TRACK } from '#src/google-play/tracks';
 import { promotePlayRelease } from '#src/google-play/releases';
-import { loadGoogleCredentials } from '#src/store-credentials';
+import { openAppleClient, openPlayClient } from '#src/release/sign-in';
 import { requireUploadedBuild } from '#src/release/build-numbers';
 import {
   isLocalAppVersionSource,
@@ -72,8 +72,7 @@ async function submitIos(
   dependencies: SubmitDependencies,
 ): Promise<AppSubmission> {
   const app = requireIosApp(settings);
-  const client =
-    dependencies.appleClient ?? (await createAppleClient(dependencies.appleCredentials));
+  const client = await openAppleClient(dependencies);
   const appleApp = await findApp(client, app.bundleId);
   const editableVersion = await findEditableVersion(client, appleApp.id, app.version);
   const isWaitingForDeveloperRelease =
@@ -133,10 +132,7 @@ async function submitAndroid(
     };
   }
 
-  const loadServiceAccountKey = dependencies.loadServiceAccountKey ?? loadGoogleCredentials;
-  const serviceAccountKey = await loadServiceAccountKey(app.packageName);
-  const createPlayEditClient = dependencies.createPlayEditClient ?? createPlayClient;
-  const play = createPlayEditClient(serviceAccountKey);
+  const play = await openPlayClient(app.packageName, dependencies);
   let versionCode = dependencies.playVersionCode ?? String(app.versionCode);
   const isNewestOnTrackWanted =
     dependencies.playVersionCode == null && !isLocalAppVersionSource(settings);
