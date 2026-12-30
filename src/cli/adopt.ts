@@ -1,12 +1,10 @@
 // launch adopt pulls the live store settings into launch.config.ts after one
 // confirmation, so the next launch plan starts from what the stores hold.
 
-import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { confirmChange } from '#src/confirm-change';
-import { createLaunchSettingsFileCode } from '#src/settings/settings-file';
+import { rewriteSettingsFile } from '#src/settings/settings-file';
 import { loadLaunchSettings, type LaunchSettings } from '#src/settings/launch-settings';
 import { planStoreAdoption } from '#src/store-sync/store-adoption';
 import { createStoreAccess } from '#src/store-sync/store-surface';
@@ -75,18 +73,16 @@ export async function runAdoptCommand(adoptCommand: AdoptCommandRequest): Promis
       changedFields.join('\n'),
       'Live store fields that differ from launch.config.ts',
     );
-    adoptCommand.ui.warn('Rewriting launch.config.ts drops its comments and formatting.');
   }
 
-  await confirmChange(
-    { yes: adoptCommand.yes, confirmation: adoptCommand.ui },
-    `Rewrite launch.config.ts with ${String(changedFields.length)} live store fields?`,
-  );
-  await writeFile(
+  await rewriteSettingsFile({
     settingsPath,
-    createLaunchSettingsFileCode(storeAdoption.adoptedSettings),
-    'utf8',
-  );
+    settings: storeAdoption.adoptedSettings,
+    question: `Rewrite launch.config.ts with ${String(changedFields.length)} live store fields?`,
+    ui: adoptCommand.ui,
+    yes: adoptCommand.yes,
+    shouldWarn: !isAgentReportRequested,
+  });
 
   if (isAgentReportRequested) {
     printAgentReport(out, 'adopt', { changedFields, settingsPath });

@@ -71,13 +71,33 @@ function pickEnvironmentAppleCredentials(environment: NodeJS.ProcessEnv): AppleC
   const hasKeyId = keyId != null && keyId.length > 0;
   const hasIssuerId = issuerId != null && issuerId.length > 0;
   const hasPrivateKey = privateKey != null && privateKey.length > 0;
-  const hasAllEnvironmentCredentials = hasKeyId && hasIssuerId && hasPrivateKey;
+  const hasNoEnvironmentCredentials = !hasKeyId && !hasIssuerId && !hasPrivateKey;
 
-  if (!hasAllEnvironmentCredentials) {
+  if (hasNoEnvironmentCredentials) {
     return null;
   }
 
-  return { keyId, issuerId, privateKey };
+  if (hasKeyId && hasIssuerId && hasPrivateKey) {
+    return { keyId, issuerId, privateKey };
+  }
+
+  const missingVariables: string[] = [];
+
+  if (!hasKeyId) {
+    missingVariables.push('LAUNCH_APPLE_KEY_ID');
+  }
+
+  if (!hasIssuerId) {
+    missingVariables.push('LAUNCH_APPLE_ISSUER_ID');
+  }
+
+  if (!hasPrivateKey) {
+    missingVariables.push('LAUNCH_APPLE_PRIVATE_KEY');
+  }
+
+  throw new Error(
+    `The Apple key in the environment is incomplete. Missing: ${missingVariables.join(', ')}. Set all three LAUNCH_APPLE_* variables, or none to use the key saved by launch init.`,
+  );
 }
 
 export function parseAppleCredentials(savedCredentials: string): AppleCredentials {
