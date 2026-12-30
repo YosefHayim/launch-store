@@ -5,8 +5,9 @@ import { createAppleClient, type AppleClient } from '#src/apple/client';
 import type { AppleCredentials } from '#src/apple/token';
 import { childProcessRunner } from '#src/command-runner';
 import type { CommandRunner } from '#src/command-runner';
-import { createPlayClient, type PlayEditClient } from '#src/google-play/client';
-import { loadAppleCredentials, loadGoogleCredentials } from '#src/store-credentials';
+import type { PlayEditClient } from '#src/google-play/client';
+import { signInToPlay } from '#src/release/sign-in';
+import { loadAppleCredentials } from '#src/store-credentials';
 import { checkAppleReadiness, checkPlayReadiness } from '#src/preflight/store-readiness';
 import { findNativeFolder, getExpoBinaryPath, type NativeFolder } from '#src/release/expo-prebuild';
 import type { LaunchSettings, Platform } from '#src/settings/launch-settings';
@@ -102,13 +103,7 @@ export async function runDoctor(
         platform: 'android',
       }),
     );
-    checks.push(
-      ...(await checkGooglePlayAccess(
-        androidApp.packageName,
-        dependencies.loadServiceAccountKey ?? loadGoogleCredentials,
-        dependencies.createPlayEditClient ?? createPlayClient,
-      )),
-    );
+    checks.push(...(await checkGooglePlayAccess(androidApp.packageName, dependencies)));
   }
 
   return checks;
@@ -292,21 +287,20 @@ async function checkRoleAccess(client: AppleClient, probe: RoleProbe): Promise<D
 
 async function checkGooglePlayAccess(
   packageName: string,
-  loadServiceAccountKey: (packageName: string) => Promise<string>,
-  createPlayEditClient: (serviceAccountKey: string) => PlayEditClient,
+  dependencies: DoctorDependencies,
 ): Promise<DoctorCheck[]> {
   let serviceAccountCheck: DoctorCheck;
   let playClient: PlayEditClient;
 
   try {
-    const serviceAccountKey = await loadServiceAccountKey(packageName);
+    const playSignIn = await signInToPlay(packageName, dependencies);
     const serviceAccountFields = requireFields(
-      parseDocument(serviceAccountKey, 'Play service account'),
+      parseDocument(playSignIn.serviceAccountKey, 'Play service account'),
       'Play service account',
     );
     const clientEmail = pickString(serviceAccountFields, 'client_email');
 
-    playClient = createPlayEditClient(serviceAccountKey);
+    playClient = playSignIn.play;
     serviceAccountCheck = {
       code: 'google.serviceAccount',
       label: 'Play service account',

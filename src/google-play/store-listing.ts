@@ -5,7 +5,9 @@ import type { androidpublisher_v3 } from '@googleapis/androidpublisher';
 
 import {
   createAndroidPublisher,
-  requireEditId,
+  createPlayEditCalls,
+  type OpenPlayEdit,
+  playEdits,
   type PlayEditClient,
 } from '#src/google-play/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
@@ -75,15 +77,7 @@ export function createPlayStoreListingClient(serviceAccountKey: string): PlaySto
   // Adapt overloaded SDK methods to the one call shape this CLI uses.
   return {
     edits: {
-      async insert(appPackage) {
-        return client.edits.insert(appPackage);
-      },
-      async validate(editToValidate) {
-        await client.edits.validate(editToValidate);
-      },
-      async commit(editCommit) {
-        await client.edits.commit(editCommit);
-      },
+      ...createPlayEditCalls(client),
       listings: {
         async list(listingLookup) {
           const listingsReply = await client.edits.listings.list(listingLookup);
@@ -127,17 +121,16 @@ async function planPlayStoreListing(
 
   const packageName = androidApp.packageName;
   const client = await storeAccess.getPlayStoreListingClient(packageName);
-  // A read-only edit: it is never committed and Play discards it.
-  const liveListings = await listLiveListings(client, packageName);
+  const readOnlyEdit = await playEdits.open(client, packageName);
+  const liveListings = await listListingsInEdit(client, readOnlyEdit);
   const plannedListings = Object.entries(storeListing);
   const changes = plannedListings.flatMap(function listLanguageChanges([language, plannedListing]) {
     return listPlayListingChanges(language, plannedListing, liveListings.get(language));
   });
 
   async function applyChanges(): Promise<void> {
-    const edit = await client.edits.insert({ packageName });
-    const editId = requireEditId(edit);
-    const editableListings = await listListingsInEdit(client, packageName, editId);
+    const openEdit = await playEdits.open(client, packageName);
+    const editableListings = await listListingsInEdit(client, openEdit);
 
     for (const [language, plannedListing] of plannedListings) {
       const liveListing = editableListings.get(language);
@@ -149,19 +142,13 @@ async function planPlayStoreListing(
 
       // biome-ignore lint/performance/noAwaitInLoops: one edit takes listing updates in order.
       await client.edits.listings.update({
-        packageName,
-        editId,
+        ...openEdit,
         language,
         requestBody: { ...liveListing, ...plannedListing, language },
       });
     }
 
-    await client.edits.validate({ packageName, editId });
-    await client.edits.commit({
-      packageName,
-      editId,
-      changesInReviewBehavior: 'ERROR_IF_IN_REVIEW',
-    });
+    await playEdits.publish(client, openEdit);
   }
 
   return {
@@ -173,22 +160,11 @@ async function planPlayStoreListing(
   };
 }
 
-async function listLiveListings(
-  client: PlayStoreListingClient,
-  packageName: string,
-): Promise<Map<string, StoreListing>> {
-  const edit = await client.edits.insert({ packageName });
-  const editId = requireEditId(edit);
-
-  return listListingsInEdit(client, packageName, editId);
-}
-
 async function listListingsInEdit(
   client: PlayStoreListingClient,
-  packageName: string,
-  editId: string,
+  openEdit: OpenPlayEdit,
 ): Promise<Map<string, StoreListing>> {
-  const listingsReply = await client.edits.listings.list({ packageName, editId });
+  const listingsReply = await client.edits.listings.list(openEdit);
   const listingsByLanguage = new Map<string, StoreListing>();
 
   for (const listing of listingsReply.data.listings ?? []) {

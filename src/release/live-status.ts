@@ -2,15 +2,10 @@
 
 import { findApp } from '#src/apple/apps';
 import { getStoreStatus, type AppleLiveStatus } from '#src/apple/store-status';
-import { createAppleClient } from '#src/apple/client';
 import type { AppleCredentials } from '#src/apple/token';
-import {
-  createPlayClient,
-  type PlayEditClient,
-  type PlayTrackStatus,
-} from '#src/google-play/client';
+import type { PlayEditClient, PlayTrackStatus } from '#src/google-play/client';
 import { listPlayTracks } from '#src/google-play/tracks';
-import { loadGoogleCredentials } from '#src/store-credentials';
+import { openAppleClient, openPlayClient } from '#src/release/sign-in';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 
 export interface LiveStatus {
@@ -67,7 +62,7 @@ async function getAppleLiveStatus(
   version: string,
   dependencies: LiveStatusDependencies,
 ): Promise<AppleLiveStatus> {
-  const client = await createAppleClient(dependencies.appleCredentials, dependencies.appleFetch);
+  const client = await openAppleClient(dependencies);
   const app = await findApp(client, bundleId);
 
   return getStoreStatus(client, app.id, version);
@@ -78,11 +73,7 @@ async function getPlayLiveStatus(
   track: string,
   dependencies: LiveStatusDependencies,
 ): Promise<PlayLiveStatus> {
-  const loadServiceAccountKey = dependencies.loadServiceAccountKey ?? loadGoogleCredentials;
-  const serviceAccountKey = await loadServiceAccountKey(packageName);
-  const createPlayEditClient = dependencies.createPlayEditClient ?? createPlayClient;
-  const play = createPlayEditClient(serviceAccountKey);
-
+  const play = await openPlayClient(packageName, dependencies);
   const allTracks = await listPlayTracks(play, packageName);
   const listedConfiguredTrack = allTracks.find(function isConfiguredTrack(playTrack) {
     return playTrack.track == track;

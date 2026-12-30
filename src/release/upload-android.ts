@@ -1,9 +1,8 @@
 import { compileAndroid, findAndroidMappingFile } from '#src/release/compile-android';
 import type { CommandRunner } from '#src/command-runner';
-import { createPlayClient } from '#src/google-play/client';
 import { PLAY_INTERNAL_TRACK } from '#src/google-play/tracks';
 import { releaseToPlay } from '#src/google-play/releases';
-import { loadGoogleCredentials } from '#src/store-credentials';
+import { openPlayClient } from '#src/release/sign-in';
 import { loadUploadKeystore } from '#src/saved-upload-keystore';
 import { macosKeychainRunner } from '#src/keychain';
 import type { AndroidAppSettings } from '#src/settings/android-app';
@@ -24,10 +23,7 @@ export async function uploadAndroid({
   dependencies,
   runner,
 }: UploadAndroidOptions): Promise<UploadReport> {
-  const loadServiceAccountKey = dependencies.loadServiceAccountKey ?? loadGoogleCredentials;
-  const serviceAccountKey = await loadServiceAccountKey(app.packageName);
-  const createPlayEditClient = dependencies.createPlayEditClient ?? createPlayClient;
-  const play = createPlayEditClient(serviceAccountKey);
+  const play = await openPlayClient(app.packageName, dependencies);
   const nextVersionCode = await findNextPlayVersionCode(play, app, settings);
   const foundKeystore = await loadUploadKeystore(
     app.packageName,

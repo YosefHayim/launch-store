@@ -4,9 +4,10 @@ import { createReadStream } from 'node:fs';
 
 import type { AndroidAppSettings } from '#src/settings/android-app';
 import {
+  type OpenPlayEdit,
+  playEdits,
   type PlayEditClient,
   type PlayTrackStatus,
-  requireEditId,
   type PlayRelease,
 } from '#src/google-play/client';
 import { getTrackInEdit, listTracksInEdit, PLAY_INTERNAL_TRACK } from '#src/google-play/tracks';
@@ -36,24 +37,16 @@ export interface PlayRolloutRequest {
 }
 
 /**
- * Change the status of the current Play release and commit the edit.
+ * Change the status of the current Play release and publish it.
  *
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/update
- * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/validate
- * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/commit
  */
 export async function setPlayRollout(
   client: PlayEditClient,
   rolloutRequest: PlayRolloutRequest,
 ): Promise<PlayTrackStatus> {
-  const edit = await client.edits.insert({ packageName: rolloutRequest.packageName });
-  const editId = requireEditId(edit);
-  const current = await getTrackInEdit({
-    client,
-    packageName: rolloutRequest.packageName,
-    editId,
-    track: rolloutRequest.track,
-  });
+  const openEdit = await playEdits.open(client, rolloutRequest.packageName);
+  const current = await getTrackInEdit({ client, ...openEdit, track: rolloutRequest.track });
   const target = current.releases.find(function isTarget(release) {
     const hasRequestedVersionCode =
       rolloutRequest.versionCode == null ||
@@ -88,17 +81,11 @@ export async function setPlayRollout(
   });
 
   await client.edits.tracks.update({
-    packageName: rolloutRequest.packageName,
-    editId,
+    ...openEdit,
     track: current.track,
     requestBody: { track: current.track, releases },
   });
-  await client.edits.validate({ packageName: rolloutRequest.packageName, editId });
-  await client.edits.commit({
-    packageName: rolloutRequest.packageName,
-    editId,
-    changesInReviewBehavior: 'ERROR_IF_IN_REVIEW',
-  });
+  await playEdits.publish(client, openEdit);
 
   return { track: current.track, releases };
 }
@@ -123,29 +110,24 @@ function pickNextPlayStatus(
  * Uploads the bundle and its R8 mapping file, then releases it to the internal track at 100%.
  * The mapping file lets Play show readable Java and Kotlin names in crash reports.
  *
- * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/insert
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.bundles/upload
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.deobfuscationfiles/upload
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/update
- * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/validate
- * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/commit
  */
 export async function releaseToPlay(
   client: PlayEditClient,
   releaseRequest: PlayReleaseRequest,
 ): Promise<string> {
-  const edit = await client.edits.insert({ packageName: releaseRequest.app.packageName });
-  const editId = requireEditId(edit);
+  const openEdit = await playEdits.open(client, releaseRequest.app.packageName);
 
   const uploaded = await client.edits.bundles.upload({
-    packageName: releaseRequest.app.packageName,
-    editId,
+    ...openEdit,
     media: { mimeType: 'application/octet-stream', body: createReadStream(releaseRequest.aabPath) },
   });
   // Play reads the version code from the bundle itself.
   const versionCode = uploaded.data.versionCode;
 
-  // Stop before validate and commit, so a wrong bundle never reaches a track.
+  // Stop before publishing, so a wrong bundle never reaches a track.
   if (versionCode != releaseRequest.versionCode) {
     throw new Error(
       `Play read version code ${String(versionCode)} from the bundle, not ${String(releaseRequest.versionCode)}. Check versionCode in android/app/build.gradle.`,
@@ -156,8 +138,7 @@ export async function releaseToPlay(
 
   if (mappingPath != null) {
     await client.edits.deobfuscationfiles.upload({
-      packageName: releaseRequest.app.packageName,
-      editId,
+      ...openEdit,
       apkVersionCode: versionCode,
       deobfuscationFileType: 'proguard',
       media: { mimeType: 'application/octet-stream', body: createReadStream(mappingPath) },
@@ -165,8 +146,7 @@ export async function releaseToPlay(
   }
 
   const waitingDrafts = await listWaitingDrafts(client, {
-    packageName: releaseRequest.app.packageName,
-    editId,
+    openEdit,
     track: PLAY_INTERNAL_TRACK,
     versionCode: String(versionCode),
   });
@@ -177,8 +157,7 @@ export async function releaseToPlay(
   );
 
   await client.edits.tracks.update({
-    packageName: releaseRequest.app.packageName,
-    editId,
+    ...openEdit,
     track: PLAY_INTERNAL_TRACK,
     requestBody: {
       track: PLAY_INTERNAL_TRACK,
@@ -186,13 +165,7 @@ export async function releaseToPlay(
     },
   });
 
-  await client.edits.validate({ packageName: releaseRequest.app.packageName, editId });
-
-  await client.edits.commit({
-    packageName: releaseRequest.app.packageName,
-    editId,
-    changesInReviewBehavior: 'ERROR_IF_IN_REVIEW',
-  });
+  await playEdits.publish(client, openEdit);
 
   return String(versionCode);
 }
@@ -203,7 +176,6 @@ export async function releaseToPlay(
  *
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/get
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/update
- * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/commit
  */
 export async function promotePlayRelease(
   client: PlayEditClient,
@@ -211,15 +183,9 @@ export async function promotePlayRelease(
 ): Promise<PlayTrackStatus> {
   const app = promotionRequest.app;
   const versionCode = promotionRequest.versionCode;
-  const edit = await client.edits.insert({ packageName: app.packageName });
-  const editId = requireEditId(edit);
+  const openEdit = await playEdits.open(client, app.packageName);
   const fromTrack = promotionRequest.fromTrack;
-  const fromTrackInEdit = await getTrackInEdit({
-    client,
-    packageName: app.packageName,
-    editId,
-    track: fromTrack,
-  });
+  const fromTrackInEdit = await getTrackInEdit({ client, ...openEdit, track: fromTrack });
   const sourceRelease = fromTrackInEdit.releases.find(function hasVersionCode(release) {
     return release.versionCodes.includes(versionCode);
   });
@@ -229,8 +195,7 @@ export async function promotePlayRelease(
   }
 
   const waitingDrafts = await listWaitingDrafts(client, {
-    packageName: app.packageName,
-    editId,
+    openEdit,
     track: app.track,
     versionCode,
   });
@@ -241,17 +206,11 @@ export async function promotePlayRelease(
   const releases = [promotedRelease, ...waitingDrafts];
 
   await client.edits.tracks.update({
-    packageName: app.packageName,
-    editId,
+    ...openEdit,
     track: app.track,
     requestBody: { track: app.track, releases },
   });
-  await client.edits.validate({ packageName: app.packageName, editId });
-  await client.edits.commit({
-    packageName: app.packageName,
-    editId,
-    changesInReviewBehavior: 'ERROR_IF_IN_REVIEW',
-  });
+  await playEdits.publish(client, openEdit);
 
   return { track: app.track, releases };
 }
@@ -269,8 +228,7 @@ function pickDetailsToPromote(sourceRelease: PlayRelease): Partial<PlayRelease> 
 }
 
 interface NewReleaseLocation {
-  packageName: string;
-  editId: string;
+  openEdit: OpenPlayEdit;
   track: string;
   versionCode: string;
 }
@@ -281,9 +239,9 @@ interface NewReleaseLocation {
  */
 async function listWaitingDrafts(
   client: PlayEditClient,
-  { packageName, editId, track, versionCode }: NewReleaseLocation,
+  { openEdit, track, versionCode }: NewReleaseLocation,
 ): Promise<PlayRelease[]> {
-  const playTracks = await listTracksInEdit(client, { packageName, editId });
+  const playTracks = await listTracksInEdit(client, openEdit);
   const releaseTrack = playTracks.find(function isReleaseTrack(playTrack) {
     return playTrack.track == track;
   });
