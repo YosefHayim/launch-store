@@ -63,7 +63,7 @@ function createFakePlayReviewsClient(sentReplies: SentReply[]): PlayReviewsClien
   };
 }
 
-test('listPlayReviews reads the reviewer words and the developer reply', async function listReviews(): Promise<void> {
+test('a Play review shows the words of the reviewer and the developer reply', async function listReviews(): Promise<void> {
   const reviews = await listPlayReviews(createFakePlayReviewsClient([]), 'com.demo.app');
 
   assert.deepEqual(reviews, [
@@ -79,13 +79,13 @@ test('listPlayReviews reads the reviewer words and the developer reply', async f
   ]);
 });
 
-test('getPlayReview reads one review', async function getReview(): Promise<void> {
+test('one Play review can be read', async function getReview(): Promise<void> {
   const review = await getPlayReview(createFakePlayReviewsClient([]), 'com.demo.app', 'review-1');
 
   assert.equal(review.reply?.comment, 'Thanks!');
 });
 
-test('replyToPlayReview sends the reply and returns what Play applied', async function sendReply(): Promise<void> {
+test('a reply to a Play review shows the text that Play applied', async function sendReply(): Promise<void> {
   const sentReplies: SentReply[] = [];
   const reply = await replyToPlayReview({
     client: createFakePlayReviewsClient(sentReplies),
@@ -98,7 +98,7 @@ test('replyToPlayReview sends the reply and returns what Play applied', async fu
   assert.deepEqual(reply, { comment: 'Fixed in 1.2.', repliedAt: '2023-11-14T22:33:20.000Z' });
 });
 
-test('replyToPlayReview rejects a reply over the Play limit before sending', async function rejectLongReply(): Promise<void> {
+test('a reply over the Play limit is refused before it is sent', async function rejectLongReply(): Promise<void> {
   const sentReplies: SentReply[] = [];
 
   await assert.rejects(

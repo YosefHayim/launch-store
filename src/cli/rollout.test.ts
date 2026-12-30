@@ -3,52 +3,15 @@ import test from 'node:test';
 
 import { runRolloutCommand, type RolloutCommandRequest } from '#src/cli/rollout';
 import { createQuietUi, createRecordingUi } from '#src/cli/ui.fake';
-import type { PlayEditClient, PlayRelease } from '#src/google-play/client';
+import { createFakePlayClient } from '#src/google-play/play-edit.fake';
+import { DEMO_ANDROID_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 
-/** An Android app with two running rollouts, and the releases that Play received. */
+/** An Android app with two running rollouts, and what Google Play received. */
 function createRunningRollouts() {
-  const sentReleases: PlayRelease[] = [];
-  const playClient: PlayEditClient = {
-    edits: {
-      async insert() {
-        return { data: { id: 'edit-1' } };
-      },
-      async validate() {},
-      bundles: {
-        async list() {
-          return { data: {} };
-        },
-        async upload() {
-          return { data: {} };
-        },
-      },
-      deobfuscationfiles: {
-        async upload() {
-          return { data: {} };
-        },
-      },
-      tracks: {
-        async list() {
-          return { data: { tracks: [] } };
-        },
-        async get() {
-          return {
-            data: {
-              track: 'production',
-              releases: [
-                { versionCodes: ['11'], status: 'inProgress', userFraction: 0.5 },
-                { versionCodes: ['12'], status: 'inProgress', userFraction: 0.05 },
-              ],
-            },
-          };
-        },
-        async update(trackUpdate) {
-          sentReleases.push(...trackUpdate.requestBody.releases);
-        },
-      },
-      async commit() {},
-    },
-  };
+  const play = createFakePlayClient([
+    { versionCodes: ['11'], status: 'inProgress', userFraction: 0.5 },
+    { versionCodes: ['12'], status: 'inProgress', userFraction: 0.05 },
+  ]);
   const holdCommand: RolloutCommandRequest = {
     ui: createQuietUi(true),
     action: 'hold',
@@ -56,49 +19,41 @@ function createRunningRollouts() {
     versionCode: '12',
     yes: true,
     settings: {
-      name: 'Demo',
-      projectPath: '.',
-      android: {
-        name: 'Demo',
-        packageName: 'com.demo.app',
-        version: '1.2.0',
-        versionCode: 12,
-        track: 'production',
-        projectPath: '.',
-      },
+      ...DEMO_PROJECT,
+      android: { ...DEMO_ANDROID_APP, versionCode: 12 },
     },
     dependencies: {
       async loadServiceAccountKey() {
         return '{}';
       },
       createPlayEditClient() {
-        return playClient;
+        return play.client;
       },
     },
   };
 
-  return { sentReleases, holdCommand };
+  return { play, holdCommand };
 }
 
 test('--version-code picks the Play release that is changed', async function holdChosenRelease() {
-  const { sentReleases, holdCommand } = createRunningRollouts();
+  const { play, holdCommand } = createRunningRollouts();
 
   await runRolloutCommand(holdCommand);
 
-  assert.deepEqual(sentReleases, [
+  assert.deepEqual(play.trackUpdates[0]?.releases, [
     { versionCodes: ['11'], status: 'inProgress', userFraction: 0.5 },
     { versionCodes: ['12'], status: 'halted', userFraction: 0.05 },
   ]);
 });
 
 test('saying "no" keeps the rollout running', async function declineHold() {
-  const { sentReleases, holdCommand } = createRunningRollouts();
+  const { play, holdCommand } = createRunningRollouts();
 
   await assert.rejects(
     runRolloutCommand({ ...holdCommand, ui: createQuietUi(false), yes: false }),
     { message: 'Cancelled.' },
   );
-  assert.deepEqual(sentReleases, []);
+  assert.deepEqual(play.trackUpdates, []);
 });
 
 test('rollout hold --json names the change and nothing else is printed', async function reportHold() {

@@ -37,13 +37,12 @@ async function planAppleAppEvents(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
-  const plannedEvents = iosApp?.appEvents;
-  const hasNoPlannedEvents = iosApp == null || plannedEvents == null;
 
-  if (hasNoPlannedEvents) {
+  if (iosApp == null || iosApp.appEvents == null) {
     return null;
   }
 
+  const plannedEvents = iosApp.appEvents;
   const client = await storeAccess.getAppleClient();
   const app = await findApp(client, iosApp.bundleId);
   const liveEvents = await listAppEvents(client, app.id);

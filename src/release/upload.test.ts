@@ -11,6 +11,7 @@ import { planUpload } from '#src/release/upload-plan';
 import { uploadApp } from '#src/release/upload';
 import type { CommandRunner } from '#src/command-runner';
 import type { DoctorCheck } from '#src/preflight/doctor';
+import { DEMO_IOS_APP } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 
 for (const selectedPlatform of ['ios', 'android'] as const) {
@@ -215,14 +216,7 @@ test('upload stamps the next App Store Connect build number and uploads to TestF
   const settings: LaunchSettings = {
     name: 'Demo',
     projectPath,
-    ios: {
-      name: 'Demo',
-      bundleId: 'com.demo.app',
-      version: '1.0.0',
-      buildNumber: 1,
-      scheme: 'Demo',
-      projectPath,
-    },
+    ios: { ...DEMO_IOS_APP, projectPath },
   };
   const uploadReports = await uploadApp({
     settings,

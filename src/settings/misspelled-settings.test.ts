@@ -4,28 +4,11 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import { createProjectFolder } from '#src/cli/settings-folder.fake';
+import { DEMO_ANDROID_APP, DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import { loadLaunchSettings, parseLaunchSettings } from '#src/settings/launch-settings';
 
-const IOS_APP = {
-  name: 'Demo',
-  bundleId: 'com.demo.app',
-  version: '1.0.0',
-  buildNumber: 1,
-  scheme: 'Demo',
-  projectPath: '.',
-};
-
-const ANDROID_APP = {
-  name: 'Demo',
-  packageName: 'com.demo.app',
-  version: '1.0.0',
-  versionCode: 1,
-  track: 'production',
-  projectPath: '.',
-};
-
 function parseWithIosSettings(iosSettings: Record<string, unknown>): void {
-  parseLaunchSettings({ name: 'Demo', projectPath: '.', ios: { ...IOS_APP, ...iosSettings } });
+  parseLaunchSettings({ ...DEMO_PROJECT, ios: { ...DEMO_IOS_APP, ...iosSettings } });
 }
 
 describe('a misspelled setting stops the command and is named', function describeMisspellings() {
@@ -33,10 +16,9 @@ describe('a misspelled setting stops the command and is named', function describ
     assert.throws(
       function parseTypo() {
         parseLaunchSettings({
-          name: 'Demo',
-          projectPath: '.',
+          ...DEMO_PROJECT,
           appVersionSorce: 'local',
-          ios: IOS_APP,
+          ios: DEMO_IOS_APP,
         });
       },
       {
@@ -50,9 +32,8 @@ describe('a misspelled setting stops the command and is named', function describ
     assert.throws(
       function parseTypo() {
         parseLaunchSettings({
-          name: 'Demo',
-          projectPath: '.',
-          android: { ...ANDROID_APP, rolloutFractoin: 0.1 },
+          ...DEMO_PROJECT,
+          android: { ...DEMO_ANDROID_APP, rolloutFractoin: 0.1 },
         });
       },
       {
@@ -176,9 +157,8 @@ describe('an optional App Store answer with a wrong value', function describeWro
 
   it('is not needed: an app may have one category', function allowOneCategory() {
     const settings = parseLaunchSettings({
-      name: 'Demo',
-      projectPath: '.',
-      ios: { ...IOS_APP, submissionDetails: { categories: { primary: 'GAMES' } } },
+      ...DEMO_PROJECT,
+      ios: { ...DEMO_IOS_APP, submissionDetails: { categories: { primary: 'GAMES' } } },
     });
 
     assert.deepEqual(settings.ios?.submissionDetails?.categories, { primary: 'GAMES' });

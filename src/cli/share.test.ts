@@ -8,6 +8,7 @@ import { runShareCommand } from '#src/cli/share';
 import { createQuietUi } from '#src/cli/ui.fake';
 import { createMemoryKeychain } from '#src/keychain.fake';
 import { saveUploadKeystore } from '#src/saved-upload-keystore';
+import { DEMO_ANDROID_APP } from '#src/settings/demo-app.fake';
 
 test('a shared build is signed with the saved upload keystore', async function shareSignedBuild(testContext: TestContext) {
   // The CI variables would win over the saved keystore.
@@ -24,14 +25,7 @@ test('a shared build is signed with the saved upload keystore', async function s
   const settingsPath = await saveSettingsFile(projectFolder, {
     name: 'Demo',
     projectPath: projectFolder,
-    android: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
-      version: '1.0.0',
-      versionCode: 4,
-      track: 'production',
-      projectPath: projectFolder,
-    },
+    android: { ...DEMO_ANDROID_APP, versionCode: 4, projectPath: projectFolder },
   });
   const memoryKeychain = createMemoryKeychain();
 

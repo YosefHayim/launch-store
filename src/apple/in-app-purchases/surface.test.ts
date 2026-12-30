@@ -9,6 +9,7 @@ import {
   parseAppleInAppPurchases,
   type AppleInAppPurchase,
 } from '#src/apple/in-app-purchases/settings';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 
@@ -88,15 +89,9 @@ const pricePointsDocument: AppleDocument = {
 
 function createProductSettings(inAppPurchase: AppleInAppPurchase): LaunchSettings {
   return {
-    name: 'Demo',
-    projectPath: '.',
+    ...DEMO_PROJECT,
     ios: {
-      name: 'Demo',
-      bundleId: 'com.demo.app',
-      version: '1.0.0',
-      buildNumber: 1,
-      scheme: 'Demo',
-      projectPath: '.',
+      ...DEMO_IOS_APP,
       inAppPurchases: { coins_100: inAppPurchase },
     },
   };
@@ -313,7 +308,7 @@ test('in-app purchases apply stops before any write when Apple has no such price
   assert.deepEqual(appleStore.sentRequests, []);
 });
 
-test('parseAppleInAppPurchases rejects an unknown product type', function rejectProductType(): void {
+test('an in-app purchase with an unknown product type is refused', function rejectProductType(): void {
   assert.throws(
     function parseBadType() {
       return parseAppleInAppPurchases({ coins_100: { ...coinsProduct, type: 'SUBSCRIPTION' } });

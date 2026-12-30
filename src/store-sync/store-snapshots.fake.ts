@@ -4,6 +4,7 @@
 import { mock, type Mock } from 'node:test';
 
 import type { AppleStoreListing } from '#src/apple/store-listing/settings';
+import { DEMO_IOS_APP } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreSurface } from '#src/store-sync/store-surface';
 
@@ -84,12 +85,7 @@ export function createListingSettings(projectPath: string, appName: string): Lau
     name: 'Demo',
     projectPath,
     ios: {
-      name: 'Demo',
-      bundleId: 'com.demo.app',
-      version: '1.0.0',
-      buildNumber: 1,
-      scheme: 'Demo',
-      projectPath: '.',
+      ...DEMO_IOS_APP,
       listing: { 'en-US': { appInfo: { name: appName } } },
     },
   };

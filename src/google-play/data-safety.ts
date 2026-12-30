@@ -44,17 +44,11 @@ async function planPlayDataSafety(
 ): Promise<SurfacePlan | null> {
   const androidApp = settings.android;
 
-  if (androidApp == null) {
+  if (androidApp == null || androidApp.dataSafety == null) {
     return null;
   }
 
-  const dataSafetyPath = androidApp.dataSafety;
-
-  if (dataSafetyPath == null) {
-    return null;
-  }
-
-  const csvPath = resolve(settings.projectPath, dataSafetyPath);
+  const csvPath = resolve(settings.projectPath, androidApp.dataSafety);
   // Hashing reads the file, so a missing CSV fails the plan, not the upload.
   const csvHash = await getFileHash(csvPath);
   const packageName = androidApp.packageName;

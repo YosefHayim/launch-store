@@ -12,7 +12,7 @@ import type { AppleRequestClient } from '#src/apple/connection/client';
 import { putUploadParts } from '#src/apple/connection/part-upload';
 import { uploadIpa, waitForBuild } from '#src/apple/builds/upload';
 
-test('uploadIpa sends reserved chunks and commits the checksum', async function upload(): Promise<void> {
+test('an IPA is sent in the chunks Apple reserved, then confirmed with its checksum', async function upload(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-upload-'));
   const ipaPath = join(directory, 'app.ipa');
   const bytes = Buffer.from('hello world', 'utf8');

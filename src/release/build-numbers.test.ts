@@ -3,36 +3,31 @@ import test, { mock } from 'node:test';
 
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/connection/apple-api.fake';
 import { AppleClient } from '#src/apple/connection/client';
-import type { PlayEditClient } from '#src/google-play/client';
+import { createFakePlayClient } from '#src/google-play/play-edit.fake';
 import {
   findNextIosBuildNumber,
   findNextPlayVersionCode,
   requireUploadedBuild,
 } from '#src/release/build-numbers';
+import { DEMO_ANDROID_APP, DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { AndroidAppSettings } from '#src/settings/android-app';
 import type { AppVersionSource, LaunchSettings } from '#src/settings/launch-settings';
 import type { IosAppSettings } from '#src/settings/ios-app';
 
 const iosApp: IosAppSettings = {
-  name: 'Demo',
-  bundleId: 'com.demo.app',
+  ...DEMO_IOS_APP,
   version: '1.2.0',
   buildNumber: 5,
-  scheme: 'Demo',
-  projectPath: '.',
 };
 
 const androidApp: AndroidAppSettings = {
-  name: 'Demo',
-  packageName: 'com.demo.app',
+  ...DEMO_ANDROID_APP,
   version: '1.2.0',
   versionCode: 5,
-  track: 'production',
-  projectPath: '.',
 };
 
 function createSettings(appVersionSource: AppVersionSource): LaunchSettings {
-  return { name: 'Demo', projectPath: '.', ios: iosApp, android: androidApp, appVersionSource };
+  return { ...DEMO_PROJECT, ios: iosApp, android: androidApp, appVersionSource };
 }
 
 /** A real AppleClient whose App Store Connect answers every GET with these builds. */
@@ -59,68 +54,28 @@ function createBuild(id: string, buildNumber: string): unknown {
 function createPlayClientWithVersionCodes(
   bundleVersionCodes: number[],
   trackVersionCodes: string[],
-): { client: PlayEditClient; calls: string[] } {
-  const calls: string[] = [];
-  const client: PlayEditClient = {
-    edits: {
-      async insert() {
-        calls.push('insert');
+) {
+  const play = createFakePlayClient([]);
 
-        return { data: { id: 'edit-1' } };
-      },
-      async validate() {
-        calls.push('validate');
-      },
-      bundles: {
-        async list() {
-          calls.push('list bundles');
+  play.client.edits.bundles.list = async function listUploadedBundles() {
+    play.calls.push('list bundles');
 
-          return {
-            data: {
-              bundles: bundleVersionCodes.map(function createBundle(versionCode) {
-                return { versionCode };
-              }),
-            },
-          };
-        },
-        async upload() {
-          return { data: {} };
-        },
-      },
-      deobfuscationfiles: {
-        async upload() {
-          return { data: {} };
-        },
-      },
-      tracks: {
-        async list() {
-          calls.push('list tracks');
+    const bundles = bundleVersionCodes.map(function createBundle(versionCode) {
+      return { versionCode };
+    });
 
-          return {
-            data: {
-              tracks: [
-                {
-                  track: 'production',
-                  releases: [{ versionCodes: trackVersionCodes, status: 'completed' }],
-                },
-              ],
-            },
-          };
-        },
-        async get() {
-          return { data: { track: 'production', releases: [] } };
-        },
-        async update() {
-          calls.push('update');
-        },
-      },
-      async commit() {
-        calls.push('commit');
-      },
-    },
+    return { data: { bundles } };
   };
 
-  return { client, calls };
+  play.client.edits.tracks.list = async function listProductionTrack() {
+    play.calls.push('list tracks');
+
+    const releases = [{ versionCodes: trackVersionCodes, status: 'completed' }];
+
+    return { data: { tracks: [{ track: 'production', releases }] } };
+  };
+
+  return play;
 }
 
 test('the next iOS build number is one above the highest uploaded build', async function nextIos(): Promise<void> {

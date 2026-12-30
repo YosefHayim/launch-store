@@ -2,29 +2,24 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { gzipSync } from 'node:zlib';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/connection/apple-api.fake';
+import {
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/connection/apple-api.fake';
 import { findSalesReportFrequency } from '#src/apple/app-store-reports';
 import { AppleClient } from '#src/apple/connection/client';
 import type { PlayVitalsClient } from '#src/google-play/vitals';
+import { DEMO_ANDROID_APP, DEMO_IOS_APP } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { parseDocument, requireFields } from '#src/unknown-fields';
 import { runReportsCommand } from '#src/cli/reports';
 import { createQuietUi } from '#src/cli/ui.fake';
 
-const iosApp = {
-  name: 'Demo',
-  bundleId: 'com.demo.app',
-  version: '1.2.0',
-  buildNumber: 7,
-  scheme: 'Demo',
-  projectPath: 'ios/Demo.xcodeproj',
-};
-
 const settings: LaunchSettings = {
   name: 'Demo',
   projectPath: '/unused',
-  ios: { ...iosApp, vendorNumber: '85512345' },
+  ios: { ...DEMO_IOS_APP, vendorNumber: '85512345' },
 };
 
 describe('runReportsCommand', function describeReportsCommand() {
@@ -34,23 +29,18 @@ describe('runReportsCommand', function describeReportsCommand() {
 
   beforeEach(function createAppleClient() {
     agentMessages = [];
-    appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
-
-        switch (route) {
-          case 'GET /v1/salesReports':
-            return new Response(gzipSync('SKU\tUnits\tTitle\r\ndemo.pro\t3\tDemo Pro\r\n'), {
-              status: 200,
-            });
-          case 'GET /v1/financeReports':
-            return new Response(gzipSync('Country\tEarned\nUS\t2.97\nTotal\n'), { status: 200 });
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
-        }
-      },
-    );
+    appleFetch = createFakeAppleFetch(function answerRoute({ route }) {
+      switch (route) {
+        case 'GET /v1/salesReports':
+          return new Response(gzipSync('SKU\tUnits\tTitle\r\ndemo.pro\t3\tDemo Pro\r\n'), {
+            status: 200,
+          });
+        case 'GET /v1/financeReports':
+          return new Response(gzipSync('Country\tEarned\nUS\t2.97\nTotal\n'), { status: 200 });
+        default:
+          return null;
+      }
+    });
     client = new AppleClient(createTestAppleCredentials(), {
       fetchImpl: appleFetch,
       maxRetries: 0,
@@ -131,7 +121,7 @@ describe('runReportsCommand', function describeReportsCommand() {
           out: collectAgentMessage,
           reportsTask: { action: 'sales', reportDate: '2026-11' },
           isAgentReportRequested: true,
-          settings: { name: 'Demo', projectPath: '/unused', ios: iosApp },
+          settings: { name: 'Demo', projectPath: '/unused', ios: DEMO_IOS_APP },
           storeAccess: createFakeStoreAccess({ appleReportsClient: client }),
         });
       },
@@ -195,14 +185,7 @@ describe('runReportsCommand vitals', function describePlayVitalsReport() {
   const androidSettings: LaunchSettings = {
     name: 'Demo',
     projectPath: '/unused',
-    android: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
-      version: '1.2.0',
-      versionCode: 7,
-      track: 'internal',
-      projectPath: 'android',
-    },
+    android: DEMO_ANDROID_APP,
   };
 
   beforeEach(function createPlayVitalsClient() {

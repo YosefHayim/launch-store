@@ -58,7 +58,9 @@ Look here before you write a new helper.
 | Read names and quoted text from Ruby or `.env` lines | `listWords`, `isName`, `readQuotedText` | `migrate/setup-words.ts` |
 | Check the characters of a text, without a regular expression | `hasOnlyCharacters`, `removeLeadingCharacters` | `character-checks.ts` |
 | Test: stores that `plan`, `sync` and `adopt` read | `createFakeStoreAccess` | `store-sync/store-access.fake.ts` |
-| Test: replies from Apple | `createDemoAppStore`, `createAppleReply` | `apple/connection/apple-api.fake.ts` |
+| Test: the demo app | `DEMO_PROJECT`, `DEMO_IOS_APP`, `DEMO_ANDROID_APP` | `settings/demo-app.fake.ts` |
+| Test: replies from Apple | `createDemoAppStore`, `createFakeAppleFetch`, `createAppleReply` | `apple/connection/apple-api.fake.ts` |
+| Test: releases on Google Play | `createFakePlayClient` | `google-play/play-edit.fake.ts` |
 | Test: a terminal that answers | `createQuietUi` | `cli/ui.fake.ts` |
 | Test: a project folder with a settings file | `createProjectFolder`, `saveSettingsFile` | `cli/settings-folder.fake.ts` |
 | Test: a keychain | `createMemoryKeychain` | `keychain.fake.ts` |

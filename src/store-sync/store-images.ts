@@ -26,9 +26,9 @@ const SHA256_HEX_LENGTH = 64;
 export function parseImageFilesByLanguage(
   candidate: unknown,
   rules: ImageListRules,
-): ImageFilesByLanguage | null {
+): ImageFilesByLanguage | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const groupsByLanguage = requireFields(candidate, rules.label);

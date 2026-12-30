@@ -21,9 +21,9 @@ export interface LaunchSettings {
   name: string;
   projectPath: string;
   /** remote when absent. */
-  appVersionSource?: AppVersionSource;
-  ios?: IosAppSettings;
-  android?: AndroidAppSettings;
+  appVersionSource?: AppVersionSource | undefined;
+  ios?: IosAppSettings | undefined;
+  android?: AndroidAppSettings | undefined;
 }
 
 const LAUNCH_SETTING_NAMES = [
@@ -63,29 +63,43 @@ export function parseLaunchSettings(candidate: unknown): LaunchSettings {
     throw new Error('launch.config.ts needs an ios or android block.');
   }
 
-  const settings: LaunchSettings = { name, projectPath };
-  const appVersionSource = parseAppVersionSource(fields['appVersionSource']);
+  const settings: LaunchSettings = {
+    name,
+    projectPath,
+    appVersionSource: parseAppVersionSource(fields['appVersionSource']),
+    ios: iosApp,
+    android: androidApp,
+  };
 
-  if (appVersionSource != null) {
-    settings.appVersionSource = appVersionSource;
-  }
+  deleteUnsetSettings(settings);
 
   if (iosApp != null) {
-    settings.ios = iosApp;
+    deleteUnsetSettings(iosApp);
   }
 
   if (androidApp != null) {
-    settings.android = androidApp;
+    deleteUnsetSettings(androidApp);
   }
 
   return settings;
 }
 
-function parseAppVersionSource(candidate: unknown): AppVersionSource | null {
+/** A setting the file leaves out has no key at all, so two equal settings files compare as equal. */
+function deleteUnsetSettings(
+  settingsBlock: LaunchSettings | IosAppSettings | AndroidAppSettings,
+): void {
+  for (const [settingName, setting] of Object.entries(settingsBlock)) {
+    if (setting == null) {
+      Reflect.deleteProperty(settingsBlock, settingName);
+    }
+  }
+}
+
+function parseAppVersionSource(candidate: unknown): AppVersionSource | undefined {
   switch (candidate) {
     case undefined:
     case null:
-      return null;
+      return undefined;
     case 'remote':
     case 'local':
       return candidate;

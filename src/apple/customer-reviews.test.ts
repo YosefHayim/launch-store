@@ -72,7 +72,7 @@ function createFakeAppleReviewsClient(sentRequests: SentRequest[]): AppleRequest
   };
 }
 
-test('listAppleReviews joins the title and review and finds the reply', async function listReviews(): Promise<void> {
+test('an App Store review shows its title, its text and the reply', async function listReviews(): Promise<void> {
   const reviews = await listAppleReviews(createFakeAppleReviewsClient([]), 'app-1');
 
   assert.deepEqual(reviews, [
@@ -95,13 +95,13 @@ test('listAppleReviews joins the title and review and finds the reply', async fu
   ]);
 });
 
-test('getAppleReview reads one review with its reply', async function getReview(): Promise<void> {
+test('one App Store review can be read with its reply', async function getReview(): Promise<void> {
   const review = await getAppleReview(createFakeAppleReviewsClient([]), 'review-1');
 
   assert.equal(review.reply?.comment, 'Thanks!');
 });
 
-test('replyToAppleReview posts the reply linked to the review', async function sendReply(): Promise<void> {
+test('a reply is posted to the App Store review it answers', async function sendReply(): Promise<void> {
   const sentRequests: SentRequest[] = [];
   const reply = await replyToAppleReview(
     createFakeAppleReviewsClient(sentRequests),

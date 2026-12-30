@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/connection/apple-api.fake';
+import {
+  createAppleReply,
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/connection/apple-api.fake';
 import { AppleClient } from '#src/apple/connection/client';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { parseDocument, requireFields } from '#src/unknown-fields';
@@ -17,68 +21,64 @@ describe('runTeamCommand', function describeTeamCommand() {
 
   beforeEach(function createAppleClient() {
     agentMessages = [];
-    appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
-        const isSecondUsersPage = url.searchParams.get('cursor') == 'page-2';
+    appleFetch = createFakeAppleFetch(function answerRoute({ route, url }) {
+      const isSecondUsersPage = url.searchParams.get('cursor') == 'page-2';
 
-        switch (route) {
-          case 'GET /v1/users':
-            if (isSecondUsersPage) {
-              return createAppleReply({
-                data: [
-                  {
-                    type: 'users',
-                    id: 'user-2',
-                    attributes: {
-                      username: 'dev@demo.app',
-                      firstName: 'Sam',
-                      roles: ['DEVELOPER'],
-                    },
-                  },
-                ],
-                links: { self: SECOND_USERS_PAGE },
-              });
-            }
-
+      switch (route) {
+        case 'GET /v1/users':
+          if (isSecondUsersPage) {
             return createAppleReply({
               data: [
                 {
                   type: 'users',
-                  id: 'user-1',
+                  id: 'user-2',
                   attributes: {
-                    username: 'owner@demo.app',
-                    firstName: 'Dana',
-                    lastName: 'Levi',
-                    roles: ['ADMIN', 'ACCOUNT_HOLDER'],
-                    allAppsVisible: true,
-                    provisioningAllowed: false,
+                    username: 'dev@demo.app',
+                    firstName: 'Sam',
+                    roles: ['DEVELOPER'],
                   },
                 },
               ],
-              links: { self: '/v1/users', next: SECOND_USERS_PAGE },
+              links: { self: SECOND_USERS_PAGE },
             });
-          case 'GET /v2/sandboxTesters':
-            return createAppleReply({
-              data: [
-                {
-                  type: 'sandboxTesters',
-                  id: 'sandbox-1',
-                  attributes: {
-                    firstName: 'Test',
-                    lastName: 'Buyer',
-                    acAccountName: 'buyer@demo.app',
-                    territory: 'USA',
-                  },
+          }
+
+          return createAppleReply({
+            data: [
+              {
+                type: 'users',
+                id: 'user-1',
+                attributes: {
+                  username: 'owner@demo.app',
+                  firstName: 'Dana',
+                  lastName: 'Levi',
+                  roles: ['ADMIN', 'ACCOUNT_HOLDER'],
+                  allAppsVisible: true,
+                  provisioningAllowed: false,
                 },
-              ],
-            });
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
-        }
-      },
-    );
+              },
+            ],
+            links: { self: '/v1/users', next: SECOND_USERS_PAGE },
+          });
+        case 'GET /v2/sandboxTesters':
+          return createAppleReply({
+            data: [
+              {
+                type: 'sandboxTesters',
+                id: 'sandbox-1',
+                attributes: {
+                  firstName: 'Test',
+                  lastName: 'Buyer',
+                  acAccountName: 'buyer@demo.app',
+                  territory: 'USA',
+                },
+              },
+            ],
+          });
+        default:
+          return null;
+      }
+    });
     client = new AppleClient(createTestAppleCredentials(), {
       fetchImpl: appleFetch,
       maxRetries: 0,

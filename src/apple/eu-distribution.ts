@@ -43,9 +43,9 @@ interface LiveAppDistribution {
   catalog: AppleResource | null;
 }
 
-export function parseAppleEuDistribution(candidate: unknown): AppleEuDistribution | null {
+export function parseAppleEuDistribution(candidate: unknown): AppleEuDistribution | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const fields = requireKnownFields(candidate, EU_DISTRIBUTION_FIELDS, APPLE_EU_DISTRIBUTION_LABEL);
@@ -98,13 +98,12 @@ async function planAppleEuDistribution(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
-  const plannedDistribution = iosApp?.euDistribution;
-  const hasNoPlannedDistribution = iosApp == null || plannedDistribution == null;
 
-  if (hasNoPlannedDistribution) {
+  if (iosApp == null || iosApp.euDistribution == null) {
     return null;
   }
 
+  const plannedDistribution = iosApp.euDistribution;
   const client = await storeAccess.getAppleClient();
   const changes: StoreChange[] = [];
   const missingDomains: DistributionDomainNames = {};

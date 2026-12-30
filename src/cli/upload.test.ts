@@ -4,20 +4,14 @@ import test, { type TestContext } from 'node:test';
 import { createProjectFolder, saveSettingsFile } from '#src/cli/settings-folder.fake';
 import { createRecordingUi } from '#src/cli/ui.fake';
 import { runUploadCommand } from '#src/cli/upload';
+import { DEMO_IOS_APP } from '#src/settings/demo-app.fake';
 
 test('upload --dry-run shows the checks, also when a store key is missing', async function showChecks(testContext: TestContext) {
   const projectFolder = await createProjectFolder(testContext);
   const settingsPath = await saveSettingsFile(projectFolder, {
     name: 'Demo',
     projectPath: projectFolder,
-    ios: {
-      name: 'Demo',
-      bundleId: 'com.demo.app',
-      version: '1.0.0',
-      buildNumber: 4,
-      scheme: 'Demo',
-      projectPath: projectFolder,
-    },
+    ios: { ...DEMO_IOS_APP, buildNumber: 4, projectPath: projectFolder },
   });
   const shownLines: string[] = [];
 

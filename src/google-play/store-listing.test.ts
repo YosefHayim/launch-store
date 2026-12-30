@@ -6,19 +6,14 @@ import {
   playStoreListingSurface,
   type PlayStoreListingClient,
 } from '#src/google-play/store-listing';
+import { DEMO_ANDROID_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 
 const listingSettings: LaunchSettings = {
-  name: 'Demo',
-  projectPath: '.',
+  ...DEMO_PROJECT,
   android: {
-    name: 'Demo',
-    packageName: 'com.demo.app',
-    version: '1.0.0',
-    versionCode: 1,
-    track: 'production',
-    projectPath: '.',
+    ...DEMO_ANDROID_APP,
     listing: {
       'en-US': { title: 'Demo Puzzle', shortDescription: 'Calm puzzles' },
       'fr-FR': { title: 'Démo', shortDescription: 'Puzzles calmes', fullDescription: 'Un jeu.' },
@@ -118,7 +113,7 @@ test('play store listing apply updates each changed language in one committed ed
 });
 
 test('play store listing settings reject unknown fields', function parsePlayListingSettings(): void {
-  assert.equal(parsePlayStoreListing(null), null);
+  assert.equal(parsePlayStoreListing(null), undefined);
   assert.throws(
     function parseUnknownField() {
       parsePlayStoreListing({ 'en-US': { subtitle: 'Demo' } });

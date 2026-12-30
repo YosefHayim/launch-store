@@ -65,9 +65,9 @@ export function parseApplePrice(candidate: unknown, label: string): ApplePrice {
   return price;
 }
 
-export function parseAppleAppPrice(candidate: unknown): ApplePrice | null {
+export function parseAppleAppPrice(candidate: unknown): ApplePrice | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   return parseApplePrice(candidate, APP_PRICE_LABEL);
@@ -85,16 +85,11 @@ async function planAppleAppPrice(
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
 
-  if (iosApp == null) {
+  if (iosApp == null || iosApp.price == null) {
     return null;
   }
 
   const plannedPrice = iosApp.price;
-
-  if (plannedPrice == null) {
-    return null;
-  }
-
   const client = await storeAccess.getAppleClient();
   const appleApp = await findApp(client, iosApp.bundleId);
   const livePrice = await getLiveAppPrice(client, appleApp.id, plannedPrice.territory);

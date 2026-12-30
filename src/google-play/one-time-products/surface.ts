@@ -21,16 +21,11 @@ async function planPlayOneTimeProducts(
 ): Promise<SurfacePlan | null> {
   const androidApp = settings.android;
 
-  if (androidApp == null) {
+  if (androidApp == null || androidApp.oneTimeProducts == null) {
     return null;
   }
 
   const plannedProducts = androidApp.oneTimeProducts;
-
-  if (plannedProducts == null) {
-    return null;
-  }
-
   const packageName = androidApp.packageName;
   const client = await storeAccess.getPlayOneTimeProductsClient(packageName);
   const liveProductsById = await listLiveProducts(client, packageName);

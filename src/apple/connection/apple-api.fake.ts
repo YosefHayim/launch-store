@@ -1,6 +1,7 @@
 // Test helpers: canned App Store Connect replies, for the real AppleClient or in its place.
 
 import { generateKeyPairSync } from 'node:crypto';
+import { mock, type Mock } from 'node:test';
 
 import type { AppleRequestClient } from '#src/apple/connection/client';
 import type { AppleDocument, AppleResource } from '#src/apple/connection/documents';
@@ -36,6 +37,40 @@ export function createDemoAppStore(demoAppStore: DemoAppStore): AppleRequestClie
       return demoAppStore.request(method, path, document);
     },
   };
+}
+
+interface FakeAppleRequest {
+  /** The method and path, such as GET /v1/apps. */
+  route: string;
+  url: URL;
+  /** What the client sent, as text. */
+  sentText: string | null;
+}
+
+/**
+ * A stand-in for the network under the real AppleClient. The test answers the routes it knows
+ * and returns null for the rest, which then get the 404 that App Store Connect sends.
+ */
+export function createFakeAppleFetch(
+  answerRoute: (appleRequest: FakeAppleRequest) => Response | null,
+): Mock<typeof fetch> {
+  return mock.fn<typeof fetch>(async function replyLikeAppStoreConnect(requestTarget, init) {
+    const url = new URL(String(requestTarget));
+    const route = `${init?.method ?? 'GET'} ${url.pathname}`;
+    let sentText: string | null = null;
+
+    if (init?.body != null) {
+      sentText = String(init.body);
+    }
+
+    const appleReply = answerRoute({ route, url, sentText });
+
+    if (appleReply == null) {
+      return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
+    }
+
+    return appleReply;
+  });
 }
 
 /** A reply shaped like App Store Connect's: a JSON:API document with a status. */

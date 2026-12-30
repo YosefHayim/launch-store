@@ -6,130 +6,64 @@ import test from 'node:test';
 
 import { getPlayTrack, listPlayTracks } from '#src/google-play/tracks';
 import { promotePlayRelease, releaseToPlay, setPlayRollout } from '#src/google-play/releases';
-import type { PlayEditClient, PlayRelease } from '#src/google-play/client';
+import { createFakePlayClient } from '#src/google-play/play-edit.fake';
+import { DEMO_ANDROID_APP } from '#src/settings/demo-app.fake';
 
-test('releaseToPlay uploads to the internal track, validates, and commits', async function release(): Promise<void> {
+test('a new Play build goes to the internal track, and is checked before it is published', async function release(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-play-'));
   const aabPath = join(directory, 'app.aab');
   await writeFile(aabPath, 'aab');
-  const calls: string[] = [];
-  let capturedRelease: PlayRelease | null = null;
-  let updatedTrack = '';
+  const play = createFakePlayClient([]);
   let reviewBehavior = '';
-  const client: PlayEditClient = {
-    edits: {
-      async insert() {
-        calls.push('insert');
 
-        return { data: { id: 'edit-1' } };
-      },
-      async validate() {
-        calls.push('validate');
-      },
-      bundles: {
-        async list() {
-          return { data: {} };
-        },
-        async upload(bundleUpload) {
-          calls.push('upload');
-          assert.equal(bundleUpload.editId, 'edit-1');
+  play.client.edits.bundles.upload = async function uploadBundle({ editId }) {
+    assert.equal(editId, 'edit-1');
+    play.calls.push('upload bundle');
 
-          return { data: { versionCode: 12 } };
-        },
-      },
-      deobfuscationfiles: {
-        async upload() {
-          return { data: {} };
-        },
-      },
-      tracks: {
-        async list() {
-          return { data: { tracks: [] } };
-        },
-        async get() {
-          return { data: { track: 'production', releases: [] } };
-        },
-        async update(trackUpdate) {
-          calls.push('update');
-          updatedTrack = trackUpdate.track;
-          // This flow sends exactly one release in the track update.
-          capturedRelease = trackUpdate.requestBody.releases[0] ?? null;
-        },
-      },
-      async commit(editCommit) {
-        calls.push('commit');
-        reviewBehavior = editCommit.changesInReviewBehavior;
-      },
-    },
+    return { data: { versionCode: 12 } };
   };
-  const versionCode = await releaseToPlay(client, {
-    app: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
-      version: '1.0.0',
-      versionCode: 1,
-      track: 'production',
-      projectPath: '.',
-    },
+  play.client.edits.commit = async function commitEdit({ changesInReviewBehavior }) {
+    play.calls.push('commit');
+    reviewBehavior = changesInReviewBehavior;
+  };
+
+  const versionCode = await releaseToPlay(play.client, {
+    app: { ...DEMO_ANDROID_APP, version: '1.0.0' },
     aabPath,
     mappingPath: null,
     versionCode: 12,
   });
 
   assert.equal(versionCode, '12');
-  assert.deepEqual(calls, ['insert', 'upload', 'update', 'validate', 'commit']);
-  assert.equal(updatedTrack, 'internal');
-  assert.deepEqual(capturedRelease, { versionCodes: ['12'], status: 'completed' });
+  assert.deepEqual(play.calls, [
+    'insert',
+    'upload bundle',
+    'list tracks',
+    'update internal',
+    'validate',
+    'commit',
+  ]);
+  assert.deepEqual(play.trackUpdates, [
+    { track: 'internal', releases: [{ versionCodes: ['12'], status: 'completed' }] },
+  ]);
   assert.equal(reviewBehavior, 'ERROR_IF_IN_REVIEW');
 });
 
-test('releaseToPlay sends release notes and ignores the rollout fraction on internal', async function internalNotes(): Promise<void> {
+test('an internal release has release notes but no rollout fraction', async function internalNotes(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-play-rollout-'));
   const aabPath = join(directory, 'app.aab');
   await writeFile(aabPath, 'aab');
-  let capturedRelease: PlayRelease | null = null;
-  const client: PlayEditClient = {
-    edits: {
-      async insert() {
-        return { data: { id: 'edit-2' } };
-      },
-      async validate() {},
-      bundles: {
-        async list() {
-          return { data: {} };
-        },
-        async upload() {
-          return { data: { versionCode: 13 } };
-        },
-      },
-      deobfuscationfiles: {
-        async upload() {
-          return { data: {} };
-        },
-      },
-      tracks: {
-        async list() {
-          return { data: { tracks: [] } };
-        },
-        async get() {
-          return { data: { track: 'production', releases: [] } };
-        },
-        async update(trackUpdate) {
-          // This flow sends exactly one release in the track update.
-          capturedRelease = trackUpdate.requestBody.releases[0] ?? null;
-        },
-      },
-      async commit() {},
-    },
+  const play = createFakePlayClient([]);
+
+  play.client.edits.bundles.upload = async function uploadBundle() {
+    return { data: { versionCode: 13 } };
   };
-  const versionCode = await releaseToPlay(client, {
+
+  const versionCode = await releaseToPlay(play.client, {
     app: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
+      ...DEMO_ANDROID_APP,
       version: '1.1.0',
       versionCode: 13,
-      track: 'production',
-      projectPath: '.',
       releaseNotes: { 'en-US': 'Faster startup.' },
       rolloutFraction: 0.1,
     },
@@ -139,146 +73,59 @@ test('releaseToPlay sends release notes and ignores the rollout fraction on inte
   });
 
   assert.equal(versionCode, '13');
-  assert.deepEqual(capturedRelease, {
-    versionCodes: ['13'],
-    status: 'completed',
-    releaseNotes: [{ language: 'en-US', text: 'Faster startup.' }],
-  });
+  assert.deepEqual(play.trackUpdates[0]?.releases, [
+    {
+      versionCodes: ['13'],
+      status: 'completed',
+      releaseNotes: [{ language: 'en-US', text: 'Faster startup.' }],
+    },
+  ]);
 });
 
-test('releaseToPlay uploads the R8 mapping file for the new version code', async function releaseWithMapping(): Promise<void> {
+test('the R8 mapping file is uploaded for the new version code', async function releaseWithMapping(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-play-mapping-'));
   const aabPath = join(directory, 'app.aab');
   const mappingPath = join(directory, 'mapping.txt');
   await writeFile(aabPath, 'aab');
   await writeFile(mappingPath, 'com.demo.Main -> a:');
-  const calls: string[] = [];
-  const client: PlayEditClient = {
-    edits: {
-      async insert() {
-        return { data: { id: 'edit-3' } };
-      },
-      async validate() {},
-      bundles: {
-        async list() {
-          return { data: {} };
-        },
-        async upload() {
-          calls.push('upload bundle');
+  const play = createFakePlayClient([]);
 
-          return { data: { versionCode: 14 } };
-        },
-      },
-      deobfuscationfiles: {
-        async upload(mappingUpload) {
-          calls.push(
-            `upload ${mappingUpload.deobfuscationFileType} for ${mappingUpload.apkVersionCode} in ${mappingUpload.editId}`,
-          );
+  play.client.edits.bundles.upload = async function uploadBundle() {
+    play.calls.push('upload bundle');
 
-          return { data: {} };
-        },
-      },
-      tracks: {
-        async list() {
-          return { data: { tracks: [] } };
-        },
-        async get() {
-          return { data: { track: 'internal', releases: [] } };
-        },
-        async update() {
-          calls.push('update track');
-        },
-      },
-      async commit() {
-        calls.push('commit');
-      },
-    },
+    return { data: { versionCode: 14 } };
   };
 
-  await releaseToPlay(client, {
-    app: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
-      version: '1.2.0',
-      versionCode: 1,
-      track: 'production',
-      projectPath: '.',
-    },
+  await releaseToPlay(play.client, {
+    app: { ...DEMO_ANDROID_APP, version: '1.2.0' },
     aabPath,
     mappingPath,
     versionCode: 14,
   });
 
-  assert.deepEqual(calls, [
+  assert.deepEqual(play.calls, [
+    'insert',
     'upload bundle',
-    'upload proguard for 14 in edit-3',
-    'update track',
+    'upload proguard for 14',
+    'list tracks',
+    'update internal',
+    'validate',
     'commit',
   ]);
 });
 
-test('getPlayTrack opens an edit without committing and returns releases', async function track(): Promise<void> {
-  const calls: string[] = [];
-  const client: PlayEditClient = {
-    edits: {
-      async insert() {
-        calls.push('insert');
-
-        return { data: { id: 'read-edit' } };
-      },
-      async validate() {
-        calls.push('validate');
-      },
-      bundles: {
-        async list() {
-          return { data: {} };
-        },
-        async upload() {
-          calls.push('upload');
-
-          return { data: { versionCode: 1 } };
-        },
-      },
-      deobfuscationfiles: {
-        async upload() {
-          return { data: {} };
-        },
-      },
-      tracks: {
-        async list() {
-          return { data: { tracks: [] } };
-        },
-        async get(trackLookup) {
-          calls.push('get');
-          assert.equal(trackLookup.editId, 'read-edit');
-          assert.equal(trackLookup.track, 'production');
-
-          return {
-            data: {
-              track: 'production',
-              releases: [
-                {
-                  versionCodes: ['12'],
-                  status: 'inProgress',
-                  userFraction: 0.1,
-                  releaseNotes: [{ language: 'en-US', text: 'Faster startup.' }],
-                },
-              ],
-            },
-          };
-        },
-        async update() {
-          calls.push('update');
-        },
-      },
-      async commit() {
-        calls.push('commit');
-      },
+test('reading a Play track shows its releases and publishes nothing', async function track(): Promise<void> {
+  const play = createFakePlayClient([
+    {
+      versionCodes: ['12'],
+      status: 'inProgress',
+      userFraction: 0.1,
+      releaseNotes: [{ language: 'en-US', text: 'Faster startup.' }],
     },
-  };
-  const status = await getPlayTrack(client, 'com.demo.app', 'production');
+  ]);
+  const status = await getPlayTrack(play.client, 'com.demo.app', 'production');
 
-  assert.deepEqual(calls, ['insert', 'get']);
+  assert.deepEqual(play.calls, ['insert', 'get production']);
   assert.deepEqual(status, {
     track: 'production',
     releases: [
@@ -292,76 +139,20 @@ test('getPlayTrack opens an edit without committing and returns releases', async
   });
 });
 
-function rolloutClient(releases: PlayRelease[]): {
-  client: PlayEditClient;
-  calls: string[];
-  updated: PlayRelease[];
-} {
-  const calls: string[] = [];
-  const updated: PlayRelease[] = [];
-
-  return {
-    calls,
-    updated,
-    client: {
-      edits: {
-        async insert() {
-          calls.push('insert');
-
-          return { data: { id: 'rollout-edit' } };
-        },
-        async validate() {
-          calls.push('validate');
-        },
-        bundles: {
-          async list() {
-            return { data: {} };
-          },
-          async upload() {
-            return { data: {} };
-          },
-        },
-        deobfuscationfiles: {
-          async upload() {
-            return { data: {} };
-          },
-        },
-        tracks: {
-          async list() {
-            return { data: { tracks: [] } };
-          },
-          async get() {
-            calls.push('get');
-
-            return { data: { track: 'production', releases } };
-          },
-          async update(trackUpdate) {
-            calls.push('update');
-            updated.push(...trackUpdate.requestBody.releases);
-          },
-        },
-        async commit() {
-          calls.push('commit');
-        },
-      },
-    },
-  };
-}
-
-test('releaseToPlay stops before any track change when the bundle has another version code', async function wrongVersionCode(): Promise<void> {
+test('a bundle with another version code stops the release before any track changes', async function wrongVersionCode(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-play-code-'));
   const aabPath = join(directory, 'app.aab');
   await writeFile(aabPath, 'aab');
-  const fixture = rolloutClient([]);
-  fixture.client.edits.bundles.upload = async function uploadOlderBundle() {
-    fixture.calls.push('upload');
+  const play = createFakePlayClient([]);
+  play.client.edits.bundles.upload = async function uploadOlderBundle() {
+    play.calls.push('upload');
 
     return { data: { versionCode: 11 } };
   };
 
   await assert.rejects(
     function releaseWrongBundle() {
-      return releaseToPlay(fixture.client, {
+      return releaseToPlay(play.client, {
         app: promotedApp,
         aabPath,
         mappingPath: null,
@@ -373,37 +164,45 @@ test('releaseToPlay stops before any track change when the bundle has another ve
         'Play read version code 11 from the bundle, not 12. Check versionCode in android/app/build.gradle.',
     },
   );
-  assert.deepEqual(fixture.calls, ['insert', 'upload']);
+  assert.deepEqual(play.calls, ['insert', 'upload']);
 });
 
-test('setPlayRollout halts the active staged release and commits', async function halt(): Promise<void> {
-  const fixture = rolloutClient([
+test('holding a rollout halts the active staged release on Play', async function halt(): Promise<void> {
+  const play = createFakePlayClient([
     { versionCodes: ['12'], status: 'inProgress', userFraction: 0.05 },
     { versionCodes: ['11'], status: 'completed' },
   ]);
-  const status = await setPlayRollout(fixture.client, {
+  const status = await setPlayRollout(play.client, {
     packageName: 'com.demo.app',
     track: 'production',
     status: 'halted',
   });
 
-  assert.deepEqual(fixture.calls, ['insert', 'get', 'update', 'validate', 'commit']);
-  assert.deepEqual(fixture.updated, [
+  assert.deepEqual(play.calls, [
+    'insert',
+    'get production',
+    'update production',
+    'validate',
+    'commit',
+  ]);
+  assert.deepEqual(play.trackUpdates[0]?.releases, [
     { versionCodes: ['12'], status: 'halted', userFraction: 0.05 },
     { versionCodes: ['11'], status: 'completed' },
   ]);
   assert.equal(status.releases[0]?.status, 'halted');
 });
 
-test('setPlayRollout resumes a halted staged release at its fraction', async function resume(): Promise<void> {
-  const fixture = rolloutClient([{ versionCodes: ['12'], status: 'halted', userFraction: 0.1 }]);
-  await setPlayRollout(fixture.client, {
+test('a halted staged release resumes at the fraction it had', async function resume(): Promise<void> {
+  const play = createFakePlayClient([
+    { versionCodes: ['12'], status: 'halted', userFraction: 0.1 },
+  ]);
+  await setPlayRollout(play.client, {
     packageName: 'com.demo.app',
     track: 'production',
     status: 'resume',
   });
 
-  assert.deepEqual(fixture.updated, [
+  assert.deepEqual(play.trackUpdates[0]?.releases, [
     { versionCodes: ['12'], status: 'inProgress', userFraction: 0.1 },
   ]);
 });
@@ -435,28 +234,28 @@ for (const { rolloutStatus, startStatus, savedRollout } of [
   },
 ] as const) {
   test(`a rollout set to ${rolloutStatus} keeps its name, notes, countries, priority and the drafts next to it`, async function keepRolloutDetails(): Promise<void> {
-    const fixture = rolloutClient([]);
+    const play = createFakePlayClient([
+      { ...detailedRollout, status: startStatus },
+      draftWithoutBundle,
+    ]);
 
-    fixture.client.edits.tracks.get = async function getDetailedTrack() {
-      const releases = [{ ...detailedRollout, status: startStatus }, draftWithoutBundle];
-
-      return { data: { track: 'production', releases } };
-    };
-
-    await setPlayRollout(fixture.client, {
+    await setPlayRollout(play.client, {
       packageName: 'com.demo.app',
       track: 'production',
       status: rolloutStatus,
     });
 
-    assert.deepEqual(fixture.updated, [savedRollout, { ...draftWithoutBundle, versionCodes: [] }]);
+    assert.deepEqual(play.trackUpdates[0]?.releases, [
+      savedRollout,
+      { ...draftWithoutBundle, versionCodes: [] },
+    ]);
   });
 }
 
 test('a completed rollout loses only its fraction and keeps every other detail', async function completeRollout(): Promise<void> {
-  const fixture = rolloutClient([detailedRollout]);
+  const play = createFakePlayClient([detailedRollout]);
 
-  await setPlayRollout(fixture.client, {
+  await setPlayRollout(play.client, {
     packageName: 'com.demo.app',
     track: 'production',
     status: 'completed',
@@ -464,11 +263,13 @@ test('a completed rollout loses only its fraction and keeps every other detail',
 
   const { userFraction: _stagedFraction, ...rolloutWithoutFraction } = detailedRollout;
 
-  assert.deepEqual(fixture.updated, [{ ...rolloutWithoutFraction, status: 'completed' }]);
+  assert.deepEqual(play.trackUpdates[0]?.releases, [
+    { ...rolloutWithoutFraction, status: 'completed' },
+  ]);
 });
 
 test('a promoted release keeps its name, update priority and notes', async function keepPromotedDetails(): Promise<void> {
-  const fixture = promotionClient([
+  const play = createFakePlayClient([
     {
       name: '1.1.0 (13)',
       versionCodes: ['13'],
@@ -479,13 +280,13 @@ test('a promoted release keeps its name, update priority and notes', async funct
   ]);
   const { releaseNotes: _configuredNotes, ...appWithoutNotes } = promotedApp;
 
-  await promotePlayRelease(fixture.client, {
+  await promotePlayRelease(play.client, {
     app: appWithoutNotes,
     versionCode: '13',
     fromTrack: 'internal',
   });
 
-  assert.deepEqual(fixture.trackUpdates[0]?.releases, [
+  assert.deepEqual(play.trackUpdates[0]?.releases, [
     {
       name: '1.1.0 (13)',
       versionCodes: ['13'],
@@ -499,21 +300,21 @@ test('a promoted release keeps its name, update priority and notes', async funct
 
 test('a promotion keeps the drafts that wait on the new track', async function keepWaitingDraft(): Promise<void> {
   const waitingDraft = { name: 'Summer', versionCodes: ['20'], status: 'draft' };
-  const fixture = promotionClient([{ versionCodes: ['13'], status: 'completed' }]);
+  const play = createFakePlayClient([{ versionCodes: ['13'], status: 'completed' }]);
 
-  fixture.client.edits.tracks.list = async function listTracksWithDraft() {
+  play.client.edits.tracks.list = async function listTracksWithDraft() {
     const releases = [{ versionCodes: ['11'], status: 'completed' }, waitingDraft];
 
     return { data: { tracks: [{ track: 'production', releases }] } };
   };
 
-  await promotePlayRelease(fixture.client, {
+  await promotePlayRelease(play.client, {
     app: promotedApp,
     versionCode: '13',
     fromTrack: 'internal',
   });
 
-  const promotedReleases = fixture.trackUpdates[0]?.releases ?? [];
+  const promotedReleases = play.trackUpdates[0]?.releases ?? [];
 
   assert.equal(promotedReleases.length, 2);
   assert.deepEqual(promotedReleases[0]?.versionCodes, ['13']);
@@ -522,114 +323,53 @@ test('a promotion keeps the drafts that wait on the new track', async function k
 
 test('an upload keeps the drafts that wait on the internal track', async function keepDraftOnUpload(): Promise<void> {
   const waitingDraft = { name: 'Summer', versionCodes: [], status: 'draft' };
-  const fixture = promotionClient([]);
+  const play = createFakePlayClient([]);
 
-  fixture.client.edits.bundles.upload = async function readUploadedVersion() {
+  play.client.edits.bundles.upload = async function readUploadedVersion() {
     return { data: { versionCode: 13 } };
   };
-  fixture.client.edits.tracks.list = async function listTracksWithDraft() {
+  play.client.edits.tracks.list = async function listTracksWithDraft() {
     return { data: { tracks: [{ track: 'internal', releases: [waitingDraft] }] } };
   };
 
-  await releaseToPlay(fixture.client, {
+  await releaseToPlay(play.client, {
     app: promotedApp,
     aabPath: import.meta.filename,
     mappingPath: null,
     versionCode: 13,
   });
 
-  const uploadedReleases = fixture.trackUpdates[0]?.releases ?? [];
+  const uploadedReleases = play.trackUpdates[0]?.releases ?? [];
 
   assert.equal(uploadedReleases.length, 2);
   assert.deepEqual(uploadedReleases[1], waitingDraft);
 });
 
-function promotionClient(internalReleases: PlayRelease[]): {
-  client: PlayEditClient;
-  calls: string[];
-  trackUpdates: { track: string; releases: PlayRelease[] }[];
-} {
-  const calls: string[] = [];
-  const trackUpdates: { track: string; releases: PlayRelease[] }[] = [];
-
-  return {
-    calls,
-    trackUpdates,
-    client: {
-      edits: {
-        async insert() {
-          calls.push('insert');
-
-          return { data: { id: 'promote-edit' } };
-        },
-        async validate() {
-          calls.push('validate');
-        },
-        bundles: {
-          async list() {
-            return { data: {} };
-          },
-          async upload() {
-            return { data: {} };
-          },
-        },
-        deobfuscationfiles: {
-          async upload() {
-            return { data: {} };
-          },
-        },
-        tracks: {
-          async list() {
-            return { data: { tracks: [] } };
-          },
-          async get(trackLookup) {
-            calls.push(`get ${trackLookup.track}`);
-
-            return { data: { track: trackLookup.track, releases: internalReleases } };
-          },
-          async update(trackUpdate) {
-            calls.push(`update ${trackUpdate.track}`);
-            trackUpdates.push({
-              track: trackUpdate.track,
-              releases: trackUpdate.requestBody.releases,
-            });
-          },
-        },
-        async commit() {
-          calls.push('commit');
-        },
-      },
-    },
-  };
-}
-
 const promotedApp = {
-  name: 'Demo',
-  packageName: 'com.demo.app',
+  ...DEMO_ANDROID_APP,
   version: '1.1.0',
   versionCode: 13,
-  track: 'production',
-  projectPath: '.',
   releaseNotes: { 'en-US': 'Faster startup.' },
   rolloutFraction: 0.1,
 };
 
-test('promotePlayRelease moves an internal build to the staged track and commits', async function promote(): Promise<void> {
-  const fixture = promotionClient([{ versionCodes: ['13'], status: 'completed' }]);
-  const trackStatus = await promotePlayRelease(fixture.client, {
+test('promoting an internal build publishes it as a staged release', async function promote(): Promise<void> {
+  const play = createFakePlayClient([{ versionCodes: ['13'], status: 'completed' }]);
+  const trackStatus = await promotePlayRelease(play.client, {
     app: promotedApp,
     versionCode: '13',
     fromTrack: 'internal',
   });
 
-  assert.deepEqual(fixture.calls, [
+  assert.deepEqual(play.calls, [
     'insert',
     'get internal',
+    'list tracks',
     'update production',
     'validate',
     'commit',
   ]);
-  assert.deepEqual(fixture.trackUpdates, [
+  assert.deepEqual(play.trackUpdates, [
     {
       track: 'production',
       releases: [
@@ -645,12 +385,12 @@ test('promotePlayRelease moves an internal build to the staged track and commits
   assert.equal(trackStatus.track, 'production');
 });
 
-test('promotePlayRelease refuses a version code that is not on internal', async function missingInternal(): Promise<void> {
-  const fixture = promotionClient([{ versionCodes: ['12'], status: 'completed' }]);
+test("a build that never reached internal testing can't be promoted", async function missingInternal(): Promise<void> {
+  const play = createFakePlayClient([{ versionCodes: ['12'], status: 'completed' }]);
 
   await assert.rejects(
     function promoteMissingBuild() {
-      return promotePlayRelease(fixture.client, {
+      return promotePlayRelease(play.client, {
         app: promotedApp,
         versionCode: '13',
         fromTrack: 'internal',
@@ -661,32 +401,33 @@ test('promotePlayRelease refuses a version code that is not on internal', async 
         'Version code 13 is not on the internal track. Run launch upload --platform android first.',
     },
   );
-  assert.deepEqual(fixture.calls, ['insert', 'get internal']);
+  assert.deepEqual(play.calls, ['insert', 'get internal']);
 });
 
-test('promotePlayRelease promotes from the chosen source track', async function promoteFromBeta(): Promise<void> {
-  const fixture = promotionClient([{ versionCodes: ['13'], status: 'completed' }]);
-  await promotePlayRelease(fixture.client, {
+test('a build can be promoted from another track, such as beta', async function promoteFromBeta(): Promise<void> {
+  const play = createFakePlayClient([{ versionCodes: ['13'], status: 'completed' }]);
+  await promotePlayRelease(play.client, {
     app: promotedApp,
     versionCode: '13',
     fromTrack: 'beta',
   });
 
-  assert.deepEqual(fixture.calls, [
+  assert.deepEqual(play.calls, [
     'insert',
     'get beta',
+    'list tracks',
     'update production',
     'validate',
     'commit',
   ]);
 });
 
-test('promotePlayRelease names the source track when the version code is missing', async function missingBeta(): Promise<void> {
-  const fixture = promotionClient([{ versionCodes: ['12'], status: 'completed' }]);
+test('a build missing from the chosen track is refused, and the error names the track', async function missingBeta(): Promise<void> {
+  const play = createFakePlayClient([{ versionCodes: ['12'], status: 'completed' }]);
 
   await assert.rejects(
     function promoteMissingBetaBuild() {
-      return promotePlayRelease(fixture.client, {
+      return promotePlayRelease(play.client, {
         app: promotedApp,
         versionCode: '13',
         fromTrack: 'beta',
@@ -696,10 +437,10 @@ test('promotePlayRelease names the source track when the version code is missing
   );
 });
 
-test('listPlayTracks reads every track and its releases in one uncommitted edit', async function listTracks(): Promise<void> {
-  const fixture = rolloutClient([]);
-  fixture.client.edits.tracks.list = async function listTrackHistory(editLookup) {
-    fixture.calls.push(`list ${editLookup.editId}`);
+test('every Play track is read with its releases, and nothing is published', async function listTracks(): Promise<void> {
+  const play = createFakePlayClient([]);
+  play.client.edits.tracks.list = async function listTrackHistory(editLookup) {
+    play.calls.push(`list ${editLookup.editId}`);
 
     return {
       data: {
@@ -714,9 +455,9 @@ test('listPlayTracks reads every track and its releases in one uncommitted edit'
       },
     };
   };
-  const playTracks = await listPlayTracks(fixture.client, 'com.demo.app');
+  const playTracks = await listPlayTracks(play.client, 'com.demo.app');
 
-  assert.deepEqual(fixture.calls, ['insert', 'list rollout-edit']);
+  assert.deepEqual(play.calls, ['insert', 'list edit-1']);
   assert.deepEqual(playTracks, [
     { track: 'production', releases: [{ versionCodes: ['11'], status: 'completed' }] },
     {

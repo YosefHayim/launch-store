@@ -47,9 +47,9 @@ export interface PlayTestersClient {
   };
 }
 
-export function parsePlayTesters(candidate: unknown): PlayTesters | null {
+export function parsePlayTesters(candidate: unknown): PlayTesters | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   return requireStringLists(candidate, PLAY_TESTERS_LABEL);
@@ -88,16 +88,11 @@ async function planPlayTesters(
 ): Promise<SurfacePlan | null> {
   const androidApp = settings.android;
 
-  if (androidApp == null) {
+  if (androidApp == null || androidApp.testers == null) {
     return null;
   }
 
   const playTesters = androidApp.testers;
-
-  if (playTesters == null) {
-    return null;
-  }
-
   const packageName = androidApp.packageName;
   const client = await storeAccess.getPlayTestersClient(packageName);
   const readOnlyEdit = await playEdits.open(client, packageName);

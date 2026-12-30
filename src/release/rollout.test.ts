@@ -4,29 +4,15 @@ import test from 'node:test';
 import { createDemoAppStore } from '#src/apple/connection/apple-api.fake';
 import type { AppleDocument } from '#src/apple/connection/documents';
 import type { AppleRequestClient } from '#src/apple/connection/client';
-import type { PlayEditClient, PlayRelease } from '#src/google-play/client';
+import { createFakePlayClient } from '#src/google-play/play-edit.fake';
 import { changeRollout } from '#src/release/rollout';
+import { DEMO_ANDROID_APP, DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 
 const settings: LaunchSettings = {
-  name: 'Demo',
-  projectPath: '.',
-  ios: {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
-    version: '1.2.0',
-    buildNumber: 7,
-    scheme: 'Demo',
-    projectPath: '.',
-  },
-  android: {
-    name: 'Demo',
-    packageName: 'com.demo.app',
-    version: '1.2.0',
-    versionCode: 7,
-    track: 'production',
-    projectPath: '.',
-  },
+  ...DEMO_PROJECT,
+  ios: { ...DEMO_IOS_APP, version: '1.2.0' },
+  android: { ...DEMO_ANDROID_APP, version: '1.2.0' },
 };
 
 interface SentChange {
@@ -53,7 +39,7 @@ function createStateChange(phasedReleaseState: string): SentChange {
   };
 }
 
-test('changeRollout schedules an Apple phased release once', async function scheduleIos(): Promise<void> {
+test('an Apple phased release is scheduled only once', async function scheduleIos(): Promise<void> {
   const sentChanges: SentChange[] = [];
   const dependencies = { appleClient: createPhasedReleaseStore({ data: null }, sentChanges) };
   const first = await changeRollout({
@@ -90,7 +76,7 @@ test('changeRollout schedules an Apple phased release once', async function sche
   ]);
 });
 
-test('changeRollout pauses an active Apple phased release', async function holdIos(): Promise<void> {
+test('pausing a rollout pauses the Apple phased release', async function holdIos(): Promise<void> {
   const sentChanges: SentChange[] = [];
   const client = createPhasedReleaseStore(activePhasedRelease, sentChanges);
   const change = await changeRollout({
@@ -105,7 +91,7 @@ test('changeRollout pauses an active Apple phased release', async function holdI
   assert.deepEqual(sentChanges, [createStateChange('PAUSED')]);
 });
 
-test('changeRollout completes an Apple phased release', async function completeIos(): Promise<void> {
+test('completing a rollout completes the Apple phased release', async function completeIos(): Promise<void> {
   const sentChanges: SentChange[] = [];
   const client = createPhasedReleaseStore(activePhasedRelease, sentChanges);
   const change = await changeRollout({
@@ -119,46 +105,10 @@ test('changeRollout completes an Apple phased release', async function completeI
   assert.deepEqual(sentChanges, [createStateChange('COMPLETE')]);
 });
 
-test('changeRollout completes the staged Play release without a user fraction', async function completeAndroid(): Promise<void> {
-  const updatedReleases: PlayRelease[] = [];
-  const client: PlayEditClient = {
-    edits: {
-      async insert() {
-        return { data: { id: 'edit-1' } };
-      },
-      async validate() {},
-      bundles: {
-        async list() {
-          return { data: {} };
-        },
-        async upload() {
-          return { data: {} };
-        },
-      },
-      deobfuscationfiles: {
-        async upload() {
-          return { data: {} };
-        },
-      },
-      tracks: {
-        async list() {
-          return { data: { tracks: [] } };
-        },
-        async get() {
-          return {
-            data: {
-              track: 'production',
-              releases: [{ versionCodes: ['12'], status: 'inProgress', userFraction: 0.05 }],
-            },
-          };
-        },
-        async update(trackUpdate) {
-          updatedReleases.push(...trackUpdate.requestBody.releases);
-        },
-      },
-      async commit() {},
-    },
-  };
+test('completing a rollout releases the staged Play build to everyone', async function completeAndroid(): Promise<void> {
+  const play = createFakePlayClient([
+    { versionCodes: ['12'], status: 'inProgress', userFraction: 0.05 },
+  ]);
   const change = await changeRollout({
     settings,
     action: 'complete',
@@ -168,16 +118,18 @@ test('changeRollout completes the staged Play release without a user fraction', 
         return '{}';
       },
       createPlayEditClient() {
-        return client;
+        return play.client;
       },
     },
   });
 
-  assert.deepEqual(updatedReleases, [{ versionCodes: ['12'], status: 'completed' }]);
+  assert.deepEqual(play.trackUpdates, [
+    { track: 'production', releases: [{ versionCodes: ['12'], status: 'completed' }] },
+  ]);
   assert.equal(change.changed, true);
 });
 
-test('changeRollout reports Play scheduling as an exact manual blocker', async function scheduleAndroid(): Promise<void> {
+test('scheduling a Play rollout is a step to do by hand', async function scheduleAndroid(): Promise<void> {
   const change = await changeRollout({
     settings,
     action: 'schedule',
@@ -195,46 +147,10 @@ test('changeRollout reports Play scheduling as an exact manual blocker', async f
   assert.ok((change.manualBlockers[0]?.source ?? '').includes('edits.tracks/update'));
 });
 
-test('changeRollout halts the active Play release', async function holdAndroid(): Promise<void> {
-  let updatedStatus = '';
-  const client: PlayEditClient = {
-    edits: {
-      async insert() {
-        return { data: { id: 'edit-1' } };
-      },
-      async validate() {},
-      bundles: {
-        async list() {
-          return { data: {} };
-        },
-        async upload() {
-          return { data: {} };
-        },
-      },
-      deobfuscationfiles: {
-        async upload() {
-          return { data: {} };
-        },
-      },
-      tracks: {
-        async list() {
-          return { data: { tracks: [] } };
-        },
-        async get() {
-          return {
-            data: {
-              track: 'production',
-              releases: [{ versionCodes: ['12'], status: 'inProgress', userFraction: 0.05 }],
-            },
-          };
-        },
-        async update(trackUpdate) {
-          updatedStatus = trackUpdate.requestBody.releases[0]?.status ?? '';
-        },
-      },
-      async commit() {},
-    },
-  };
+test('holding a rollout halts the active Play release', async function holdAndroid(): Promise<void> {
+  const play = createFakePlayClient([
+    { versionCodes: ['12'], status: 'inProgress', userFraction: 0.05 },
+  ]);
   const change = await changeRollout({
     settings,
     action: 'hold',
@@ -244,12 +160,12 @@ test('changeRollout halts the active Play release', async function holdAndroid()
         return '{}';
       },
       createPlayEditClient() {
-        return client;
+        return play.client;
       },
     },
   });
 
-  assert.equal(updatedStatus, 'halted');
+  assert.equal(play.trackUpdates[0]?.releases[0]?.status, 'halted');
   assert.equal(change.changed, true);
   assert.ok(change.detail.includes('production: halted 12'));
 });

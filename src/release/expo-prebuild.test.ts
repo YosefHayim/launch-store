@@ -16,6 +16,7 @@ import {
 } from '#src/release/expo-prebuild';
 import { planUpload } from '#src/release/upload-plan';
 import { uploadApp } from '#src/release/upload';
+import { DEMO_ANDROID_APP, DEMO_IOS_APP } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 
 interface SentCommand {
@@ -230,14 +231,7 @@ test('one prompt covers both apps, and prebuild runs per platform in order', asy
   const askedMessages: string[] = [];
   const settings: LaunchSettings = {
     ...createAndroidSettings(appProjectPath),
-    ios: {
-      name: 'Demo',
-      bundleId: 'com.demo.app',
-      version: '1.0.0',
-      buildNumber: 1,
-      scheme: 'Demo',
-      projectPath: appProjectPath,
-    },
+    ios: { ...DEMO_IOS_APP, projectPath: appProjectPath },
   };
 
   await createMissingNativeFolders(settings, ['ios', 'android'], {
@@ -451,14 +445,7 @@ function createAndroidSettings(appProjectPath: string): LaunchSettings {
   return {
     name: 'Demo',
     projectPath: appProjectPath,
-    android: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
-      version: '1.0.0',
-      versionCode: 1,
-      track: 'internal',
-      projectPath: appProjectPath,
-    },
+    android: { ...DEMO_ANDROID_APP, projectPath: appProjectPath },
   };
 }
 

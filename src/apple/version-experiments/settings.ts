@@ -25,9 +25,9 @@ export interface AppleExperiment {
 /** Each product page test keyed by its name. */
 export type AppleExperiments = Record<string, AppleExperiment>;
 
-export function parseAppleExperiments(candidate: unknown): AppleExperiments | null {
+export function parseAppleExperiments(candidate: unknown): AppleExperiments | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const fields = requireFields(candidate, APPLE_EXPERIMENTS_LABEL);

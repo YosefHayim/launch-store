@@ -52,9 +52,9 @@ export interface PlayStoreListingClient {
   };
 }
 
-export function parsePlayStoreListing(candidate: unknown): PlayStoreListing | null {
+export function parsePlayStoreListing(candidate: unknown): PlayStoreListing | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const listingByLanguage = requireFields(candidate, PLAY_LISTING_LABEL);
@@ -109,16 +109,11 @@ async function planPlayStoreListing(
 ): Promise<SurfacePlan | null> {
   const androidApp = settings.android;
 
-  if (androidApp == null) {
+  if (androidApp == null || androidApp.listing == null) {
     return null;
   }
 
   const storeListing = androidApp.listing;
-
-  if (storeListing == null) {
-    return null;
-  }
-
   const packageName = androidApp.packageName;
   const client = await storeAccess.getPlayStoreListingClient(packageName);
   const readOnlyEdit = await playEdits.open(client, packageName);

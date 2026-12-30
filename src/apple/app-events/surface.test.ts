@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/connection/apple-api.fake';
+import {
+  createAppleReply,
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/connection/apple-api.fake';
 import { appleAppEventsSurface } from '#src/apple/app-events/surface';
 import {
   parseAppleAppEvents,
@@ -10,6 +14,7 @@ import {
 } from '#src/apple/app-events/settings';
 import { AppleClient } from '#src/apple/connection/client';
 import type { IosAppSettings } from '#src/settings/ios-app';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
@@ -46,21 +51,14 @@ function createSummerCup(): AppleAppEvent {
 }
 
 function createAppEventSettings(appEvents: AppleAppEvents | null): LaunchSettings {
-  const iosApp: IosAppSettings = {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
-    version: '1.0.0',
-    buildNumber: 1,
-    scheme: 'Demo',
-    projectPath: '.',
-  };
+  const iosApp: IosAppSettings = { ...DEMO_IOS_APP };
   const hasAppEvents = appEvents != null;
 
   if (hasAppEvents) {
     iosApp.appEvents = appEvents;
   }
 
-  return { name: 'Demo', projectPath: '.', ios: iosApp };
+  return { ...DEMO_PROJECT, ios: iosApp };
 }
 
 function createLiveSummerCup(eventStatus: string): unknown {
@@ -95,45 +93,40 @@ describe('Apple in-app events', function describeAppleAppEvents() {
   beforeEach(function createAppleStoreAccess() {
     liveEvents = [];
     liveLocalizationsByEvent = {};
-    appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
-
-        switch (route) {
-          case 'GET /v1/apps':
-            return createAppleReply({
-              data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
-            });
-          case 'GET /v1/apps/app-1/appEvents':
-            return createAppleReply({ data: liveEvents, links: {} });
-          case 'GET /v1/appEvents/event-live/localizations':
-            return createAppleReply({ data: liveLocalizationsByEvent['event-live'] ?? [] });
-          case 'GET /v1/appEvents/event-new/localizations':
-            return createAppleReply({ data: liveLocalizationsByEvent['event-new'] ?? [] });
-          case 'POST /v1/appEvents':
-            return createAppleReply(
-              { data: { type: 'appEvents', id: 'event-new', attributes: {} } },
-              201,
-            );
-          case 'PATCH /v1/appEvents/event-live':
-            return createAppleReply({
-              data: { type: 'appEvents', id: 'event-live', attributes: {} },
-            });
-          case 'POST /v1/appEventLocalizations':
-            return createAppleReply(
-              { data: { type: 'appEventLocalizations', id: 'localization-new', attributes: {} } },
-              201,
-            );
-          case 'PATCH /v1/appEventLocalizations/localization-english':
-            return createAppleReply({
-              data: { type: 'appEventLocalizations', id: 'localization-english', attributes: {} },
-            });
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
-        }
-      },
-    );
+    appleFetch = createFakeAppleFetch(function answerRoute({ route }) {
+      switch (route) {
+        case 'GET /v1/apps':
+          return createAppleReply({
+            data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
+          });
+        case 'GET /v1/apps/app-1/appEvents':
+          return createAppleReply({ data: liveEvents, links: {} });
+        case 'GET /v1/appEvents/event-live/localizations':
+          return createAppleReply({ data: liveLocalizationsByEvent['event-live'] ?? [] });
+        case 'GET /v1/appEvents/event-new/localizations':
+          return createAppleReply({ data: liveLocalizationsByEvent['event-new'] ?? [] });
+        case 'POST /v1/appEvents':
+          return createAppleReply(
+            { data: { type: 'appEvents', id: 'event-new', attributes: {} } },
+            201,
+          );
+        case 'PATCH /v1/appEvents/event-live':
+          return createAppleReply({
+            data: { type: 'appEvents', id: 'event-live', attributes: {} },
+          });
+        case 'POST /v1/appEventLocalizations':
+          return createAppleReply(
+            { data: { type: 'appEventLocalizations', id: 'localization-new', attributes: {} } },
+            201,
+          );
+        case 'PATCH /v1/appEventLocalizations/localization-english':
+          return createAppleReply({
+            data: { type: 'appEventLocalizations', id: 'localization-english', attributes: {} },
+          });
+        default:
+          return null;
+      }
+    });
     storeAccess = createFakeStoreAccess({
       appleClient: new AppleClient(createTestAppleCredentials(), {
         fetchImpl: appleFetch,
@@ -418,7 +411,7 @@ describe('Apple in-app events', function describeAppleAppEvents() {
   });
 
   it('rejects unknown fields, unknown badges, and dates with no time zone', function rejectInvalidAppEvents() {
-    assert.equal(parseAppleAppEvents(undefined), null);
+    assert.equal(parseAppleAppEvents(undefined), undefined);
     assert.throws(
       function parseUnknownField() {
         return parseAppleAppEvents({ 'summer-cup': { ...createSummerCup(), media: 'card.png' } });

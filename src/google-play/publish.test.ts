@@ -12,6 +12,7 @@ import {
 } from '#src/google-play/store-listing';
 import { playTestersSurface, type PlayTestersClient } from '#src/google-play/testers';
 import type { AndroidAppSettings } from '#src/settings/android-app';
+import { DEMO_ANDROID_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import type { StoreSurface } from '#src/store-sync/store-surface';
@@ -34,19 +35,15 @@ interface PlayChange {
 }
 
 const androidApp: AndroidAppSettings = {
-  name: 'Demo',
-  packageName: 'com.demo.app',
-  version: '1.0.0',
+  ...DEMO_ANDROID_APP,
   versionCode: 12,
-  track: 'production',
-  projectPath: '.',
   testers: { alpha: ['friends@googlegroups.com'] },
   listing: { 'en-US': { title: 'Demo Puzzle' } },
   // An empty list removes the live image, so no image file is needed.
   images: { 'en-US': { icon: [] } },
 };
 
-const demoSettings: LaunchSettings = { name: 'Demo', projectPath: '.', android: androidApp };
+const demoSettings: LaunchSettings = { ...DEMO_PROJECT, android: androidApp };
 
 const playChanges: PlayChange[] = [
   {

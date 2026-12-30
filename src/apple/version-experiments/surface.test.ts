@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/connection/apple-api.fake';
+import {
+  createAppleReply,
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/connection/apple-api.fake';
 import { AppleClient } from '#src/apple/connection/client';
 import { appleExperimentsSurface } from '#src/apple/version-experiments/surface';
 import {
@@ -9,6 +13,7 @@ import {
   type AppleExperiments,
 } from '#src/apple/version-experiments/settings';
 import type { IosAppSettings } from '#src/settings/ios-app';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
@@ -21,21 +26,14 @@ interface SentAppleChange {
 }
 
 function createExperimentSettings(experiments: AppleExperiments | null): LaunchSettings {
-  const iosApp: IosAppSettings = {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
-    version: '1.0.0',
-    buildNumber: 1,
-    scheme: 'Demo',
-    projectPath: '.',
-  };
+  const iosApp: IosAppSettings = { ...DEMO_IOS_APP };
   const hasExperiments = experiments != null;
 
   if (hasExperiments) {
     iosApp.experiments = experiments;
   }
 
-  return { name: 'Demo', projectPath: '.', ios: iosApp };
+  return { ...DEMO_PROJECT, ios: iosApp };
 }
 
 function createIconTest(): AppleExperiments {
@@ -70,55 +68,50 @@ describe('Apple product page tests', function describeAppleExperiments() {
   beforeEach(function createAppleStoreAccess() {
     liveExperiments = [];
     liveTreatments = [];
-    appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
-
-        switch (route) {
-          case 'GET /v1/apps':
-            return createAppleReply({
-              data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
-            });
-          case 'GET /v1/apps/app-1/appStoreVersionExperimentsV2':
-            return createAppleReply({ data: liveExperiments, links: {} });
-          case 'GET /v2/appStoreVersionExperiments/experiment-live/appStoreVersionExperimentTreatments':
-            return createAppleReply({ data: liveTreatments });
-          case 'POST /v2/appStoreVersionExperiments':
-            return createAppleReply(
-              {
-                data: { type: 'appStoreVersionExperiments', id: 'experiment-new', attributes: {} },
-              },
-              201,
-            );
-          case 'PATCH /v2/appStoreVersionExperiments/experiment-live':
-            return createAppleReply({
-              data: { type: 'appStoreVersionExperiments', id: 'experiment-live', attributes: {} },
-            });
-          case 'POST /v1/appStoreVersionExperimentTreatments':
-            return createAppleReply(
-              {
-                data: {
-                  type: 'appStoreVersionExperimentTreatments',
-                  id: 'treatment-new',
-                  attributes: {},
-                },
-              },
-              201,
-            );
-          case 'PATCH /v1/appStoreVersionExperimentTreatments/treatment-blue':
-            return createAppleReply({
+    appleFetch = createFakeAppleFetch(function answerRoute({ route }) {
+      switch (route) {
+        case 'GET /v1/apps':
+          return createAppleReply({
+            data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
+          });
+        case 'GET /v1/apps/app-1/appStoreVersionExperimentsV2':
+          return createAppleReply({ data: liveExperiments, links: {} });
+        case 'GET /v2/appStoreVersionExperiments/experiment-live/appStoreVersionExperimentTreatments':
+          return createAppleReply({ data: liveTreatments });
+        case 'POST /v2/appStoreVersionExperiments':
+          return createAppleReply(
+            {
+              data: { type: 'appStoreVersionExperiments', id: 'experiment-new', attributes: {} },
+            },
+            201,
+          );
+        case 'PATCH /v2/appStoreVersionExperiments/experiment-live':
+          return createAppleReply({
+            data: { type: 'appStoreVersionExperiments', id: 'experiment-live', attributes: {} },
+          });
+        case 'POST /v1/appStoreVersionExperimentTreatments':
+          return createAppleReply(
+            {
               data: {
                 type: 'appStoreVersionExperimentTreatments',
-                id: 'treatment-blue',
+                id: 'treatment-new',
                 attributes: {},
               },
-            });
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
-        }
-      },
-    );
+            },
+            201,
+          );
+        case 'PATCH /v1/appStoreVersionExperimentTreatments/treatment-blue':
+          return createAppleReply({
+            data: {
+              type: 'appStoreVersionExperimentTreatments',
+              id: 'treatment-blue',
+              attributes: {},
+            },
+          });
+        default:
+          return null;
+      }
+    });
     storeAccess = createFakeStoreAccess({
       appleClient: new AppleClient(createTestAppleCredentials(), {
         fetchImpl: appleFetch,
@@ -396,7 +389,7 @@ describe('Apple product page tests', function describeAppleExperiments() {
   });
 
   it('rejects unknown fields, a traffic share outside 1 to 100, and a test with no treatment', function rejectInvalidExperiments() {
-    assert.equal(parseAppleExperiments(undefined), null);
+    assert.equal(parseAppleExperiments(undefined), undefined);
     assert.throws(
       function parseUnknownField() {
         return parseAppleExperiments({

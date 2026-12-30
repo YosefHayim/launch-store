@@ -5,19 +5,12 @@ import { createDemoAppStore } from '#src/apple/connection/apple-api.fake';
 import type { AppleDocument, AppleResource } from '#src/apple/connection/documents';
 import type { AppleRequestClient } from '#src/apple/connection/client';
 import { releaseApp } from '#src/release/release';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 
 const iosSettings: LaunchSettings = {
-  name: 'Demo',
-  projectPath: '.',
-  ios: {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
-    version: '1.0.0',
-    buildNumber: 4,
-    scheme: 'Demo',
-    projectPath: '.',
-  },
+  ...DEMO_PROJECT,
+  ios: { ...DEMO_IOS_APP, version: '1.0.0', buildNumber: 4 },
 };
 
 function createAppleClientFake(
@@ -133,7 +126,7 @@ test('release ios names the open version when it is not the configured one', asy
 
 test('release android explains that Play Console publishes held changes', async function androidRelease(): Promise<void> {
   const appRelease = await releaseApp({
-    settings: { name: 'Demo', projectPath: '.' },
+    settings: DEMO_PROJECT,
     platform: 'android',
     approval: { yes: true },
   });

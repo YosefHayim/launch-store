@@ -70,13 +70,12 @@ async function planAppleGameCenter(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
-  const plannedGameCenter = iosApp?.gameCenter;
-  const hasNoPlannedGameCenter = iosApp == null || plannedGameCenter == null;
 
-  if (hasNoPlannedGameCenter) {
+  if (iosApp == null || iosApp.gameCenter == null) {
     return null;
   }
 
+  const plannedGameCenter = iosApp.gameCenter;
   const client = await storeAccess.getAppleClient();
   const app = await findApp(client, iosApp.bundleId);
   const liveDetail = await findGameCenterDetail(client, app.id);
