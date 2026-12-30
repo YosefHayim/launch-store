@@ -141,7 +141,9 @@ function createFakePlay(refusedStep: PublishStep | null): FakePlay {
         async list() {
           return { data: {} };
         },
-        async upload() {
+        async upload({ editId }) {
+          recordStep('change', editId);
+
           return { data: { versionCode: 12 } };
         },
       },

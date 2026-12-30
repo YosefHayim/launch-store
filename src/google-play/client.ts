@@ -107,7 +107,8 @@ export interface OpenPlayEdit {
 }
 
 /**
- * Every change on Google Play: open an edit, change it, publish it.
+ * Changes to releases, the listing, images and testers: open an edit, change it, publish it.
+ * Products, subscriptions, data safety and review replies need no edit.
  * Play keeps one open edit per user, so a new one closes the last one.
  *
  * @see https://developers.google.com/android-publisher/edits

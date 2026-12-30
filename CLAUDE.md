@@ -37,7 +37,7 @@ Look here before you write a new helper.
 | Print a `--json` report | `printAgentReport` | `cli/ui.ts` |
 | Read a store key from the environment or the keychain | `loadAppleCredentials`, `loadGoogleCredentials` | `store-credentials.ts` |
 | Sign in to a store in a release command | `openAppleClient`, `openPlayClient` | `release/sign-in.ts` |
-| Read or change something on Google Play in an edit | `playEdits.open`, `playEdits.publish` | `google-play/client.ts` |
+| Read or change a Google Play release, listing, image or tester list | `playEdits.open`, `playEdits.publish` | `google-play/client.ts` |
 | Give a new Google Play client its edit calls | `createPlayEditCalls` | `google-play/client.ts` |
 | Keep a signing certificate for the next upload | `rememberIosSigning` | `release/launch-history.ts` |
 | Test: stores that `plan`, `sync` and `adopt` read | `createFakeStoreAccess` | `store-sync/store-access.fake.ts` |
