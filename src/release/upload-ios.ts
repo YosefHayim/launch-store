@@ -1,5 +1,5 @@
 import { findApp } from '#src/apple/apps';
-import { createAppleClient } from '#src/apple/client';
+import { openAppleClient } from '#src/release/sign-in';
 import { ensureSigning, hasStoredIdentity } from '#src/apple/signing';
 import type { SigningAssets } from '#src/apple/signing';
 import { uploadIpa, waitForBuild } from '#src/apple/upload';
@@ -25,8 +25,7 @@ export async function uploadIos({
   dependencies,
   runner,
 }: UploadIosOptions): Promise<UploadReport> {
-  const client =
-    dependencies.appleClient ?? (await createAppleClient(dependencies.appleCredentials));
+  const client = await openAppleClient(dependencies);
   const appleApp = await findApp(client, app.bundleId);
   const secrets = dependencies.secrets ?? macosKeychainRunner;
   const signingToReuse = await findSigningToReuse(settings.projectPath, secrets);

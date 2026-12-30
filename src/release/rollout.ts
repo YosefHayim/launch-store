@@ -9,16 +9,16 @@ import {
   type ApplePhasedRelease,
   type PhasedReleaseChange,
 } from '#src/apple/phased-release';
-import { createAppleClient, type AppleRequestClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import { pickAttribute } from '#src/apple/documents';
 import type { AppleCredentials } from '#src/apple/token';
-import { createPlayClient, type PlayEditClient, type PlayRelease } from '#src/google-play/client';
+import type { PlayEditClient, PlayRelease } from '#src/google-play/client';
 import {
   setPlayRollout,
   type PlayRolloutRequest,
   type PlayRolloutStatus,
 } from '#src/google-play/releases';
-import { loadGoogleCredentials } from '#src/store-credentials';
+import { openAppleClient, openPlayClient } from '#src/release/sign-in';
 import { PLAY_ROLLOUT_SCHEDULE, type ManualBlocker } from '#src/preflight/manual-blockers';
 import { requireAndroidApp, requireIosApp } from '#src/settings/launch-settings';
 import type { AndroidAppSettings } from '#src/settings/android-app';
@@ -69,8 +69,7 @@ async function changeIosRollout(
   action: RolloutChangeAction,
   dependencies: RolloutDependencies,
 ): Promise<RolloutChange> {
-  const client =
-    dependencies.appleClient ?? (await createAppleClient(dependencies.appleCredentials));
+  const client = await openAppleClient(dependencies);
   const storeApp = await findApp(client, app.bundleId);
   const version = await findEditableVersion(client, storeApp.id, app.version);
   const hasNoConfiguredVersion =
@@ -164,9 +163,7 @@ async function changeAndroidRollout(
     };
   }
 
-  const loadServiceAccountKey = dependencies.loadServiceAccountKey ?? loadGoogleCredentials;
-  const serviceAccountKey = await loadServiceAccountKey(app.packageName);
-  const createPlayEditClient = dependencies.createPlayEditClient ?? createPlayClient;
+  const play = await openPlayClient(app.packageName, dependencies);
   const requestedRollout: PlayRolloutRequest = {
     packageName: app.packageName,
     track: app.track,
@@ -178,10 +175,7 @@ async function changeAndroidRollout(
     requestedRollout.versionCode = versionCode;
   }
 
-  const updatedRelease = await setPlayRollout(
-    createPlayEditClient(serviceAccountKey),
-    requestedRollout,
-  );
+  const updatedRelease = await setPlayRollout(play, requestedRollout);
   const servingRelease = updatedRelease.releases.find(function isServing(release) {
     return (
       release.status == 'halted' || release.status == 'inProgress' || release.status == 'completed'
