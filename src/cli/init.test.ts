@@ -537,6 +537,9 @@ describe('runInitCommand', function describeInitCommand() {
     );
 
     assert.equal(await readFile(settingsPath, 'utf8'), brokenFileCode);
+    assert.deepEqual(scriptedUi.askedQuestions, [
+      'Start over and replace other.config.ts? All its settings and comments are lost. Say no to fix the file by hand.',
+    ]);
   });
 
   it('asks for the .p8 file again when the saved Apple key holds a path', async function replaceBrokenAppleKey() {

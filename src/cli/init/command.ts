@@ -121,7 +121,9 @@ async function loadSavedSettings(ui: CliUi, settingsPath: string): Promise<Launc
 
     ui.warn(`Could not load ${settingsFileName}: ${pickErrorMessage(error)}`);
 
-    const isStartOverChosen = await ui.confirm(`Start over and replace ${settingsFileName}?`);
+    const isStartOverChosen = await ui.confirm(
+      `Start over and replace ${settingsFileName}? All its settings and comments are lost. Say no to fix the file by hand.`,
+    );
 
     if (!isStartOverChosen) {
       throw new Error('Cancelled.');
