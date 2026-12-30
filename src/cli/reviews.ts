@@ -3,7 +3,12 @@ import { parseArgs } from 'node:util';
 import { findApp } from '#src/apple/apps';
 import { getAppleReview, listAppleReviews, replyToAppleReview } from '#src/apple/customer-reviews';
 import { confirmChange } from '#src/confirm-change';
-import { getPlayReview, listPlayReviews, replyToPlayReview } from '#src/google-play/reviews';
+import {
+  getPlayReview,
+  listPlayReviews,
+  replyToPlayReview,
+  requirePlayReplyLength,
+} from '#src/google-play/reviews';
 import {
   loadLaunchSettings,
   requireAndroidApp,
@@ -156,6 +161,10 @@ export async function runReviewsCommand(reviewsCommand: ReviewsCommandRequest): 
       return;
     }
     case 'reply': {
+      if (reviewsCommand.platform == 'android') {
+        requirePlayReplyLength(reviewsTask.replyComment);
+      }
+
       await confirmChange(
         { yes: reviewsCommand.yes, confirmation: reviewsCommand.ui },
         `Publish this reply to ${reviewsCommand.platform} review ${reviewsTask.reviewId}? It replaces any earlier reply.\n${reviewsTask.replyComment}`,

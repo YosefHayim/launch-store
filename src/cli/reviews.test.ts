@@ -55,3 +55,40 @@ test('a Google Play reply goes to the chosen review with the written text', asyn
     },
   ]);
 });
+
+test('a Google Play reply over 350 characters is refused before the user is asked', async function refuseLongReply(testContext: TestContext) {
+  const projectFolder = await createProjectFolder(testContext);
+  const settingsPath = await saveSettingsFile(projectFolder, {
+    name: 'Demo',
+    projectPath: projectFolder,
+    android: {
+      name: 'Demo',
+      packageName: 'com.demo.app',
+      version: '1.0.0',
+      versionCode: 4,
+      track: 'production',
+      projectPath: projectFolder,
+    },
+  });
+  let isUserAsked = false;
+
+  await assert.rejects(
+    runReviewsCommand({
+      ui: {
+        ...createQuietUi(true),
+        async confirm() {
+          isUserAsked = true;
+
+          return true;
+        },
+      },
+      settingsPath,
+      platform: 'android',
+      reviewsTask: { action: 'reply', reviewId: 'review-7', replyComment: 'a'.repeat(351) },
+      yes: false,
+      storeAccess: createFakeStoreAccess(),
+    }),
+    { message: 'A Play reply can have at most 350 characters.' },
+  );
+  assert.equal(isUserAsked, false);
+});

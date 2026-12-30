@@ -371,6 +371,75 @@ test('phased release endpoints post, patch, and read documented shapes', async f
   });
 });
 
+test('a create is not sent again after a server error, since Apple may have created it', async function createOnce(): Promise<void> {
+  const appleFetch = mock.fn<typeof fetch>(async function replyWithServerError() {
+    return createAppleReply({ errors: [{ detail: 'try later' }] }, 503);
+  });
+  const client = new AppleClient(credentials, {
+    fetchImpl: appleFetch,
+    async sleep() {},
+  });
+
+  await assert.rejects(client.request('POST', '/certificates', { data: {} }), {
+    message: 'App Store Connect POST /certificates failed (503): try later',
+  });
+  assert.equal(appleFetch.mock.callCount(), 1);
+});
+
+test('a create is sent again when Apple refused it for too many requests', async function retryLimitedCreate(): Promise<void> {
+  const appleFetch = mock.fn<typeof fetch>(async function replyOnSecondTry() {
+    if (appleFetch.mock.callCount() == 0) {
+      return createAppleReply({ errors: [{ detail: 'too many requests' }] }, 429);
+    }
+
+    return createAppleReply({ data: { id: 'certificate-1' } }, 201);
+  });
+  const client = new AppleClient(credentials, {
+    fetchImpl: appleFetch,
+    async sleep() {},
+  });
+
+  await client.request('POST', '/certificates', { data: {} });
+
+  assert.equal(appleFetch.mock.callCount(), 2);
+});
+
+test('an error page that is not JSON still shows the method, address and status', async function describeErrorPage(): Promise<void> {
+  const client = new AppleClient(credentials, {
+    async fetchImpl() {
+      return new Response('<html>Bad Gateway</html>', { status: 502 });
+    },
+    maxRetries: 0,
+  });
+
+  await assert.rejects(client.request('GET', '/apps'), {
+    message: 'App Store Connect GET /apps failed (502).',
+  });
+});
+
+test('a refusal whose text mentions (404) does not count as a missing resource', async function keepRealError(): Promise<void> {
+  const client = new AppleClient(credentials, {
+    async fetchImpl() {
+      return createAppleReply({ errors: [{ detail: 'The linked build is gone (404)' }] }, 409);
+    },
+  });
+
+  await assert.rejects(getPhasedRelease(client, 'version-1'), {
+    message:
+      'App Store Connect GET /appStoreVersions/version-1/appStoreVersionPhasedRelease?fields[appStoreVersionPhasedReleases]=phasedReleaseState failed (409): The linked build is gone (404)',
+  });
+});
+
+test('a phased release Apple does not have yet counts as missing', async function readMissingRelease(): Promise<void> {
+  const client = new AppleClient(credentials, {
+    async fetchImpl() {
+      return createAppleReply({ errors: [{ detail: 'Not found' }] }, 404);
+    },
+  });
+
+  assert.equal(await getPhasedRelease(client, 'version-1'), null);
+});
+
 function pickSentDocument(init: RequestInit | undefined): string | null {
   const sentDocument = init?.body;
   const hasSentDocument = sentDocument != null;

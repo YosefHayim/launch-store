@@ -209,6 +209,59 @@ test('one-time products apply creates a missing product and activates its buy op
   assert.equal(playStore.savedProducts[0]?.purchaseOptions?.[0]?.purchaseOptionId, 'buy');
 });
 
+const liveCoinsListings = {
+  listings: { 'en-US': { title: '100 coins', description: 'Old text.' } },
+  price: { currency: 'USD', amount: '0.99' },
+};
+
+test('a product that is saved but still a draft is shown as a change and put on sale', async function activateDraftProduct(): Promise<void> {
+  const draftCoinsProduct = {
+    ...liveCoinsProduct,
+    purchaseOptions: [{ ...liveCoinsProduct.purchaseOptions?.[0], state: 'DRAFT' }],
+  };
+  const playStore = createFakePlayStore([draftCoinsProduct]);
+  const surfacePlan = await playOneTimeProductsSurface.planChanges(
+    createProductSettings({ coins_100: liveCoinsListings }),
+    createFakeStoreAccess({ playOneTimeProductsClient: playStore.client }),
+  );
+
+  assert.ok(surfacePlan != null);
+  assert.deepEqual(surfacePlan.changes, [
+    { field: 'coins_100.state', live: 'DRAFT', planned: 'ACTIVE' },
+  ]);
+
+  await surfacePlan.applyChanges();
+
+  assert.equal(playStore.calls.at(-1), 'activate coins_100 buy');
+});
+
+test('a product that was taken off sale on purpose stays off sale', async function keepInactiveProduct(): Promise<void> {
+  const inactiveCoinsProduct = {
+    ...liveCoinsProduct,
+    purchaseOptions: [{ ...liveCoinsProduct.purchaseOptions?.[0], state: 'INACTIVE' }],
+  };
+  const playStore = createFakePlayStore([inactiveCoinsProduct]);
+  const surfacePlan = await playOneTimeProductsSurface.planChanges(
+    createProductSettings({ coins_100: liveCoinsListings }),
+    createFakeStoreAccess({ playOneTimeProductsClient: playStore.client }),
+  );
+
+  assert.deepEqual(surfacePlan?.changes, []);
+});
+
+test('a live product without a price gets one and is put on sale', async function activateNewOption(): Promise<void> {
+  const playStore = createFakePlayStore([{ ...liveCoinsProduct, purchaseOptions: [] }]);
+  const surfacePlan = await playOneTimeProductsSurface.planChanges(
+    createProductSettings({ coins_100: liveCoinsListings }),
+    createFakeStoreAccess({ playOneTimeProductsClient: playStore.client }),
+  );
+
+  assert.ok(surfacePlan != null);
+  await surfacePlan.applyChanges();
+
+  assert.equal(playStore.calls.at(-1), 'activate coins_100 buy');
+});
+
 test('parsePlayOneTimeProducts rejects an amount that is not a price', function rejectAmount(): void {
   assert.throws(
     function parseBadAmount() {

@@ -289,7 +289,6 @@ test('apple screenshots apply reuses library images, uploads new ones and orders
         data: { type: 'appAssetLibraryImages', id: 'image-second', attributes: { uploaded: true } },
       },
     },
-    { method: 'DELETE', path: '/appAssetLibraryPlacements/placement-old', document: undefined },
     {
       method: 'POST',
       path: '/appAssetLibraryPlacements',
@@ -318,6 +317,7 @@ test('apple screenshots apply reuses library images, uploads new ones and orders
         },
       },
     },
+    { method: 'DELETE', path: '/appAssetLibraryPlacements/placement-old', document: undefined },
     {
       method: 'POST',
       path: '/appAssetLibraryPlacementOrderingRequests',

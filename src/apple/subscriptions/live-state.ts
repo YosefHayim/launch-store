@@ -3,9 +3,13 @@ import {
   listDocumentResources,
   pickAttribute,
   pickListedAttribute,
-  pickResources,
+  pickRelationshipId,
 } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+import {
+  type AppleRequestClient,
+  listAllApplePages,
+  listAllAppleResources,
+} from '#src/apple/client';
 import { pickFields } from '#src/unknown-fields';
 import type { AppleSubscription, IntroductoryOffer } from '#src/apple/subscriptions/settings';
 
@@ -52,13 +56,13 @@ export async function listLiveGroupIds(
   client: AppleRequestClient,
   appId: string,
 ): Promise<Map<string, string>> {
-  const groupsDocument = await client.request(
-    'GET',
+  const liveGroups = await listAllAppleResources(
+    client,
     `/apps/${appId}/subscriptionGroups?fields[subscriptionGroups]=referenceName&limit=${LIST_PAGE_SIZE}`,
   );
   const liveGroupIdsByName = new Map<string, string>();
 
-  for (const liveGroup of pickResources(groupsDocument)) {
+  for (const liveGroup of liveGroups) {
     const referenceName = pickAttribute(liveGroup, 'referenceName');
 
     if (referenceName != null) {
@@ -81,19 +85,19 @@ export async function getLiveGroup(
     return null;
   }
 
-  const [localizationsByLocale, subscriptionsDocument] = await Promise.all([
+  const [localizationsByLocale, liveSubscriptions] = await Promise.all([
     listLiveLocalizations(
       client,
       `/subscriptionGroups/${groupId}/subscriptionGroupLocalizations?fields[subscriptionGroupLocalizations]=name,locale&limit=${LIST_PAGE_SIZE}`,
     ),
-    client.request(
-      'GET',
+    listAllAppleResources(
+      client,
       `/subscriptionGroups/${groupId}/subscriptions?fields[subscriptions]=name,productId,subscriptionPeriod&limit=${LIST_PAGE_SIZE}`,
     ),
   ]);
   const subscriptionsByProductId = new Map<string, LiveSubscriptionSummary>();
 
-  for (const liveSubscription of pickResources(subscriptionsDocument)) {
+  for (const liveSubscription of liveSubscriptions) {
     const productId = pickAttribute(liveSubscription, 'productId');
 
     if (productId != null) {
@@ -113,10 +117,10 @@ async function listLiveLocalizations(
   client: AppleRequestClient,
   localizationsPath: string,
 ): Promise<Map<string, LiveLocalization>> {
-  const localizationsDocument = await client.request('GET', localizationsPath);
+  const liveLocalizations = await listAllAppleResources(client, localizationsPath);
   const localizationsByLocale = new Map<string, LiveLocalization>();
 
-  for (const liveLocalization of pickResources(localizationsDocument)) {
+  for (const liveLocalization of liveLocalizations) {
     const locale = pickAttribute(liveLocalization, 'locale');
 
     if (locale != null) {
@@ -167,49 +171,45 @@ async function getLivePrice(
   subscriptionId: string,
   territory: string,
 ): Promise<string | null> {
-  const pricesDocument = await client.request(
-    'GET',
+  const pricesPages = await listAllApplePages(
+    client,
     `/subscriptions/${subscriptionId}/prices?filter[territory]=${encodeURIComponent(territory)}&include=subscriptionPricePoint&fields[subscriptionPrices]=startDate,subscriptionPricePoint&fields[subscriptionPricePoints]=customerPrice&limit=${LIST_PAGE_SIZE}`,
   );
   const today = new Date().toISOString().slice(0, 10);
-  const startedPrices = listDocumentResources(pricesDocument).filter(
-    function hasStarted(priceFields) {
-      const startDate = pickListedAttribute(priceFields, 'startDate');
+  const startedPrices: { startDate: string | null; customerPrice: string | null }[] = [];
 
-      return startDate == null || startDate <= today;
-    },
-  );
+  for (const pricesPage of pricesPages) {
+    for (const priceFields of listDocumentResources(pricesPage)) {
+      const startDate = pickListedAttribute(priceFields, 'startDate');
+      const hasStarted = startDate == null || startDate <= today;
+
+      if (hasStarted) {
+        const customerPrice = findIncludedCustomerPrice({
+          document: pricesPage,
+          priceResource: priceFields,
+          relationshipName: 'subscriptionPricePoint',
+          pricePointType: 'subscriptionPricePoints',
+        });
+
+        startedPrices.push({ startDate, customerPrice });
+      }
+    }
+  }
 
   // A price without a start date is the first one, so the latest start is the one in force.
   startedPrices.sort(function compareStartDates(firstPrice, secondPrice) {
-    const firstStart = pickListedAttribute(firstPrice, 'startDate');
-    const secondStart = pickListedAttribute(secondPrice, 'startDate');
-    const isFirstWithoutStart = firstStart == null;
-    const isSecondWithoutStart = secondStart == null;
-
-    if (isFirstWithoutStart) {
+    if (firstPrice.startDate == null) {
       return -1;
     }
 
-    if (isSecondWithoutStart) {
+    if (secondPrice.startDate == null) {
       return 1;
     }
 
-    return firstStart.localeCompare(secondStart);
+    return firstPrice.startDate.localeCompare(secondPrice.startDate);
   });
 
-  const currentPrice = startedPrices.at(-1);
-
-  if (currentPrice == null) {
-    return null;
-  }
-
-  return findIncludedCustomerPrice({
-    document: pricesDocument,
-    priceResource: currentPrice,
-    relationshipName: 'subscriptionPricePoint',
-    pricePointType: 'subscriptionPricePoints',
-  });
+  return startedPrices.at(-1)?.customerPrice ?? null;
 }
 
 interface GetLiveOfferOptions {
@@ -233,32 +233,72 @@ async function getLiveOffer({
     return null;
   }
 
-  const offersDocument = await client.request(
-    'GET',
+  const offersPages = await listAllApplePages(
+    client,
     `/subscriptions/${subscriptionId}/introductoryOffers?filter[territory]=${encodeURIComponent(territory)}&include=subscriptionPricePoint&fields[subscriptionIntroductoryOffers]=offerMode,duration,numberOfPeriods,endDate,subscriptionPricePoint&fields[subscriptionPricePoints]=customerPrice&limit=${LIST_PAGE_SIZE}`,
   );
-  const today = new Date().toISOString().slice(0, 10);
-  const runningOffer = listDocumentResources(offersDocument).find(function isRunning(offerFields) {
-    const endDate = pickListedAttribute(offerFields, 'endDate');
 
-    return endDate == null || endDate > today;
-  });
+  for (const offersPage of offersPages) {
+    const runningOffer = listDocumentResources(offersPage).find(isRunningOffer);
 
-  if (runningOffer == null) {
-    return null;
+    if (runningOffer != null) {
+      return {
+        mode: pickListedAttribute(runningOffer, 'offerMode'),
+        duration: pickListedAttribute(runningOffer, 'duration'),
+        periods: pickPeriodCount(runningOffer),
+        amount: findIncludedCustomerPrice({
+          document: offersPage,
+          priceResource: runningOffer,
+          relationshipName: 'subscriptionPricePoint',
+          pricePointType: 'subscriptionPricePoints',
+        }),
+      };
+    }
   }
 
-  return {
-    mode: pickListedAttribute(runningOffer, 'offerMode'),
-    duration: pickListedAttribute(runningOffer, 'duration'),
-    periods: pickPeriodCount(runningOffer),
-    amount: findIncludedCustomerPrice({
-      document: offersDocument,
-      priceResource: runningOffer,
-      relationshipName: 'subscriptionPricePoint',
-      pricePointType: 'subscriptionPricePoints',
-    }),
-  };
+  return null;
+}
+
+function isRunningOffer(offerFields: Record<string, unknown>): boolean {
+  const today = new Date().toISOString().slice(0, 10);
+  const endDate = pickListedAttribute(offerFields, 'endDate');
+
+  return endDate == null || endDate > today;
+}
+
+/** An introductory offer that has not ended, in the one territory it is for. */
+export interface RunningOffer {
+  territory: string | null;
+  mode: string | null;
+  duration: string | null;
+  periods: number | null;
+  pricePointId: string | null;
+}
+
+/**
+ * The introductory offers still running, in every territory.
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-subscriptions-_id_-introductoryoffers
+ */
+export async function listRunningOffers(
+  client: AppleRequestClient,
+  subscriptionId: string,
+): Promise<RunningOffer[]> {
+  // Relationship ids appear only for relationships named in the include parameter.
+  const offersPages = await listAllApplePages(
+    client,
+    `/subscriptions/${subscriptionId}/introductoryOffers?include=territory,subscriptionPricePoint&fields[subscriptionIntroductoryOffers]=offerMode,duration,numberOfPeriods,endDate,territory,subscriptionPricePoint&limit=${LIST_PAGE_SIZE}`,
+  );
+  const runningOffers = offersPages.flatMap(listDocumentResources).filter(isRunningOffer);
+
+  return runningOffers.map(function createRunningOffer(offerFields) {
+    return {
+      territory: pickRelationshipId(offerFields, 'territory'),
+      mode: pickListedAttribute(offerFields, 'offerMode'),
+      duration: pickListedAttribute(offerFields, 'duration'),
+      periods: pickPeriodCount(offerFields),
+      pricePointId: pickRelationshipId(offerFields, 'subscriptionPricePoint'),
+    };
+  });
 }
 
 function pickPeriodCount(offerFields: Record<string, unknown>): number | null {

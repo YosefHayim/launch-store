@@ -41,6 +41,17 @@ export interface AppleReportsClient {
   getReport(path: string): Promise<string>;
 }
 
+/** A refusal from App Store Connect, with the HTTP status it answered. */
+export class AppleRequestError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'AppleRequestError';
+    this.status = status;
+  }
+}
+
 interface StoredToken {
   bearerToken: string;
   expiresAtMilliseconds: number;
@@ -159,8 +170,7 @@ export class AppleClient implements AppleRequestClient, AppleReportsClient {
       const detail = await appleReply.text();
       const status = appleReply.status;
 
-      const isRetryableStatus = status == 429 || status >= 500;
-      const canRetry = attempt < this.maxRetries && isRetryableStatus;
+      const canRetry = attempt < this.maxRetries && isSafeToSendAgain(method, status);
 
       if (canRetry) {
         await this.sleep(pickRetryDelay(appleReply.headers, attempt));
@@ -168,8 +178,9 @@ export class AppleClient implements AppleRequestClient, AppleReportsClient {
         return this.sendWithRetries({ attempt: attempt + 1, method, pathOrUrl, init });
       }
 
-      throw new Error(
+      throw new AppleRequestError(
         describeAppleFailure({ method, path: pathOrUrl, status, errorReply: detail }),
+        status,
       );
     }
 
@@ -192,22 +203,41 @@ export async function listAllAppleResources(
   client: AppleRequestClient,
   firstPageUrl: string,
 ): Promise<AppleResource[]> {
-  const listedResources: AppleResource[] = [];
+  const pages = await listAllApplePages(client, firstPageUrl);
+
+  return pages.flatMap(pickResources);
+}
+
+/** Every page of a list, for reads that also need the resources Apple includes with each page. */
+export async function listAllApplePages(
+  client: AppleRequestClient,
+  firstPageUrl: string,
+): Promise<AppleDocument[]> {
+  const pages: AppleDocument[] = [];
   let pageUrl: string | null = firstPageUrl;
 
   while (pageUrl != null) {
     // biome-ignore lint/performance/noAwaitInLoops: each page needs the next link from the one before.
     const pageDocument = await client.request('GET', pageUrl);
 
-    listedResources.push(...pickResources(pageDocument));
+    pages.push(pageDocument);
     pageUrl = pickNextPageUrl(pageDocument);
   }
 
-  return listedResources;
+  return pages;
 }
 
 export function isMissingResource(error: unknown): boolean {
-  return error instanceof Error && error.message.includes('(404)');
+  return error instanceof AppleRequestError && error.status == 404;
+}
+
+/** After a server error Apple may have saved a create already, so sending it again could make a second one. */
+function isSafeToSendAgain(method: string, status: number): boolean {
+  if (status == 429) {
+    return true;
+  }
+
+  return status >= 500 && method != 'POST';
 }
 
 interface DescribeAppleFailureOptions {
@@ -233,8 +263,16 @@ function describeAppleFailure({
 }
 
 function parseAppleErrorDetail(errorReply: string): string | null {
-  const errorFields = pickFields(parseDocument(errorReply, 'App Store Connect error'));
-  const appleErrors = errorFields?.['errors'];
+  let errorDocument: unknown;
+
+  try {
+    errorDocument = parseDocument(errorReply, 'App Store Connect error');
+  } catch {
+    // A server in front of Apple can answer with a web page, which holds no detail to show.
+    return null;
+  }
+
+  const appleErrors = pickFields(errorDocument)?.['errors'];
 
   if (!Array.isArray(appleErrors)) {
     return null;

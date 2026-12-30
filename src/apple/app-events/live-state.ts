@@ -1,10 +1,5 @@
-import {
-  pickAttribute,
-  pickNextPageUrl,
-  pickResources,
-  type AppleResource,
-} from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+import { pickAttribute, type AppleResource } from '#src/apple/documents';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
 
 /**
  * Every in-app event of the app, keyed by reference name.
@@ -14,23 +9,18 @@ export async function listAppEvents(
   client: AppleRequestClient,
   appId: string,
 ): Promise<Map<string, AppleResource>> {
+  const listedEvents = await listAllAppleResources(
+    client,
+    `/apps/${appId}/appEvents?fields[appEvents]=referenceName,badge,eventState,deepLink,priority,purpose,territorySchedules&limit=200`,
+  );
   const liveEvents = new Map<string, AppleResource>();
-  let pageUrl: string | null =
-    `/apps/${appId}/appEvents?fields[appEvents]=referenceName,badge,eventState,deepLink,priority,purpose,territorySchedules&limit=200`;
 
-  while (pageUrl != null) {
-    // biome-ignore lint/performance/noAwaitInLoops: each page names the next one.
-    const pageDocument = await client.request('GET', pageUrl);
+  for (const liveEvent of listedEvents) {
+    const referenceName = pickAttribute(liveEvent, 'referenceName');
 
-    for (const liveEvent of pickResources(pageDocument)) {
-      const referenceName = pickAttribute(liveEvent, 'referenceName');
-
-      if (referenceName != null) {
-        liveEvents.set(referenceName, liveEvent);
-      }
+    if (referenceName != null) {
+      liveEvents.set(referenceName, liveEvent);
     }
-
-    pageUrl = pickNextPageUrl(pageDocument);
   }
 
   return liveEvents;
@@ -44,13 +34,13 @@ export async function listEventLocalizations(
   client: AppleRequestClient,
   eventId: string,
 ): Promise<Map<string, AppleResource>> {
-  const localizationsDocument = await client.request(
-    'GET',
+  const listedLocalizations = await listAllAppleResources(
+    client,
     `/appEvents/${eventId}/localizations?fields[appEventLocalizations]=locale,name,shortDescription,longDescription&limit=200`,
   );
   const liveLocalizations = new Map<string, AppleResource>();
 
-  for (const liveLocalization of pickResources(localizationsDocument)) {
+  for (const liveLocalization of listedLocalizations) {
     const locale = pickAttribute(liveLocalization, 'locale');
 
     if (locale != null) {

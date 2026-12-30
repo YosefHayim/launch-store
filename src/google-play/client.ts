@@ -8,11 +8,25 @@ export interface PlayReleaseNotes {
   text: string;
 }
 
+/** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks#countrytargeting */
+export interface PlayCountryTargeting {
+  countries?: string[];
+  includeRestOfWorld?: boolean;
+}
+
+/**
+ * Every detail Play has of a release. A rollout change sends the release back, so a detail
+ * that is missing here could be lost.
+ * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks#release
+ */
 export interface PlayRelease {
+  name?: string;
   versionCodes: string[];
   status: string;
   userFraction?: number;
   releaseNotes?: PlayReleaseNotes[];
+  countryTargeting?: PlayCountryTargeting;
+  inAppUpdatePriority?: number;
 }
 
 export interface PlayTrackStatus {

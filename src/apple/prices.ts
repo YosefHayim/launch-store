@@ -9,12 +9,15 @@ import {
   listDocumentResources,
   pickAttribute,
   pickListedAttribute,
-  pickNextPageUrl,
   pickRelationshipId,
-  pickResources,
   pickSingleResource,
 } from '#src/apple/documents';
-import { isMissingResource, type AppleRequestClient } from '#src/apple/client';
+import {
+  type AppleRequestClient,
+  isMissingResource,
+  listAllApplePages,
+  listAllAppleResources,
+} from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   StoreAccess,
@@ -162,32 +165,36 @@ async function getLiveAppPrice(
     return null;
   }
 
-  const pricesDocument = await client.request(
-    'GET',
+  const pricesPages = await listAllApplePages(
+    client,
     `/appPriceSchedules/${priceSchedule.id}/manualPrices?filter[territory]=${encodeURIComponent(territory)}&include=appPricePoint&fields[appPricePoints]=customerPrice&limit=${LIST_PAGE_SIZE}`,
   );
-  const today = new Date().toISOString().slice(0, 10);
-  const currentPrice = listDocumentResources(pricesDocument).find(
-    function isPriceInForce(priceFields) {
-      const startDate = pickListedAttribute(priceFields, 'startDate');
-      const endDate = pickListedAttribute(priceFields, 'endDate');
-      const hasStarted = startDate == null || startDate <= today;
-      const hasNotEnded = endDate == null || endDate > today;
 
-      return hasStarted && hasNotEnded;
-    },
-  );
+  for (const pricesPage of pricesPages) {
+    const currentPrice = listDocumentResources(pricesPage).find(isPriceInForceToday);
 
-  if (currentPrice == null) {
-    return null;
+    if (currentPrice != null) {
+      return findIncludedCustomerPrice({
+        document: pricesPage,
+        priceResource: currentPrice,
+        relationshipName: 'appPricePoint',
+        pricePointType: 'appPricePoints',
+      });
+    }
   }
 
-  return findIncludedCustomerPrice({
-    document: pricesDocument,
-    priceResource: currentPrice,
-    relationshipName: 'appPricePoint',
-    pricePointType: 'appPricePoints',
-  });
+  return null;
+}
+
+/** Whether a price of a price schedule has started and has not ended yet. */
+export function isPriceInForceToday(priceFields: Record<string, unknown>): boolean {
+  const today = new Date().toISOString().slice(0, 10);
+  const startDate = pickListedAttribute(priceFields, 'startDate');
+  const endDate = pickListedAttribute(priceFields, 'endDate');
+  const hasStarted = startDate == null || startDate <= today;
+  const hasNotEnded = endDate == null || endDate > today;
+
+  return hasStarted && hasNotEnded;
 }
 
 async function getAppPriceSchedule(
@@ -209,7 +216,7 @@ async function getAppPriceSchedule(
 
 /**
  * The app price tier that equals the amount in the territory. A territory can have more
- * tiers than one page holds, so this reads page after page until it finds the tier.
+ * tiers than one page holds.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-apppricepoints
  */
 export async function findAppPricePointId(
@@ -218,28 +225,23 @@ export async function findAppPricePointId(
   plannedPrice: ApplePrice,
 ): Promise<string> {
   const plannedAmount = Number(plannedPrice.amount);
-  let pageUrl: string | null =
-    `/apps/${appId}/appPricePoints?filter[territory]=${encodeURIComponent(plannedPrice.territory)}&fields[appPricePoints]=customerPrice&limit=${LIST_PAGE_SIZE}`;
+  const pricePoints = await listAllAppleResources(
+    client,
+    `/apps/${appId}/appPricePoints?filter[territory]=${encodeURIComponent(plannedPrice.territory)}&fields[appPricePoints]=customerPrice&limit=${LIST_PAGE_SIZE}`,
+  );
+  const pricePoint = pricePoints.find(function isPlannedTier(candidate) {
+    const customerPrice = pickAttribute(candidate, 'customerPrice');
 
-  while (pageUrl != null) {
-    // biome-ignore lint/performance/noAwaitInLoops: each page needs the next link from the one before.
-    const pricePointsDocument = await client.request('GET', pageUrl);
-    const pricePoint = pickResources(pricePointsDocument).find(function isPlannedTier(candidate) {
-      const customerPrice = pickAttribute(candidate, 'customerPrice');
+    return customerPrice != null && Number(customerPrice) == plannedAmount;
+  });
 
-      return customerPrice != null && Number(customerPrice) == plannedAmount;
-    });
-
-    if (pricePoint != null) {
-      return pricePoint.id;
-    }
-
-    pageUrl = pickNextPageUrl(pricePointsDocument);
+  if (pricePoint == null) {
+    throw new Error(
+      `${APP_PRICE_LABEL}: Apple has no ${plannedPrice.amount} price in ${plannedPrice.territory}. Pick an Apple price tier.`,
+    );
   }
 
-  throw new Error(
-    `${APP_PRICE_LABEL}: Apple has no ${plannedPrice.amount} price in ${plannedPrice.territory}. Pick an Apple price tier.`,
-  );
+  return pricePoint.id;
 }
 
 /**
@@ -251,24 +253,19 @@ export async function listEqualizedAppPrices(
   pricePointId: string,
 ): Promise<EqualizedApplePrice[]> {
   const equalizedPrices: EqualizedApplePrice[] = [];
-  let pageUrl: string | null =
-    `${APPLE_API_V3}/appPricePoints/${pricePointId}/equalizations?include=territory&fields[appPricePoints]=customerPrice,territory&fields[territories]=currency&limit=${LIST_PAGE_SIZE}`;
+  const equalizationsPages = await listAllApplePages(
+    client,
+    `${APPLE_API_V3}/appPricePoints/${pricePointId}/equalizations?include=territory&fields[appPricePoints]=customerPrice,territory&fields[territories]=currency&limit=${LIST_PAGE_SIZE}`,
+  );
 
-  while (pageUrl != null) {
-    // biome-ignore lint/performance/noAwaitInLoops: each page needs the next link from the one before.
-    const equalizationsDocument = await client.request('GET', pageUrl);
-
-    for (const pricePointFields of listDocumentResources(equalizationsDocument)) {
+  for (const equalizationsPage of equalizationsPages) {
+    for (const pricePointFields of listDocumentResources(equalizationsPage)) {
       const territory = pickRelationshipId(pricePointFields, 'territory');
       const customerPrice = pickListedAttribute(pricePointFields, 'customerPrice');
       const hasTerritoryPrice = territory != null && customerPrice != null;
 
       if (hasTerritoryPrice) {
-        const territoryFields = findIncludedResource(
-          equalizationsDocument,
-          'territories',
-          territory,
-        );
+        const territoryFields = findIncludedResource(equalizationsPage, 'territories', territory);
         let currency: string | null = null;
 
         if (territoryFields != null) {
@@ -278,8 +275,6 @@ export async function listEqualizedAppPrices(
         equalizedPrices.push({ territory, currency, customerPrice });
       }
     }
-
-    pageUrl = pickNextPageUrl(equalizationsDocument);
   }
 
   return equalizedPrices;

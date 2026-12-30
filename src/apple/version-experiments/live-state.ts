@@ -1,10 +1,5 @@
-import { APPLE_API_V2, type AppleRequestClient } from '#src/apple/client';
-import {
-  pickAttribute,
-  pickNextPageUrl,
-  pickResources,
-  type AppleResource,
-} from '#src/apple/documents';
+import { APPLE_API_V2, type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
+import { pickAttribute, type AppleResource } from '#src/apple/documents';
 
 /** launch.config.ts ios settings describe the iOS app, so launch only reads and writes iOS tests. */
 export const IOS_PLATFORM = 'IOS';
@@ -23,24 +18,20 @@ export async function listIosExperiments(
   client: AppleRequestClient,
   appId: string,
 ): Promise<Map<string, AppleResource>> {
+  const listedExperiments = await listAllAppleResources(
+    client,
+    `/apps/${appId}/appStoreVersionExperimentsV2?limit=200`,
+  );
   const liveExperiments = new Map<string, AppleResource>();
-  let pageUrl: string | null = `/apps/${appId}/appStoreVersionExperimentsV2?limit=200`;
 
-  while (pageUrl != null) {
-    // biome-ignore lint/performance/noAwaitInLoops: each page of results names the next one.
-    const pageDocument = await client.request('GET', pageUrl);
+  for (const liveExperiment of listedExperiments) {
+    const experimentName = pickAttribute(liveExperiment, 'name');
+    const isIosExperiment =
+      experimentName != null && pickAttribute(liveExperiment, 'platform') == IOS_PLATFORM;
 
-    for (const liveExperiment of pickResources(pageDocument)) {
-      const experimentName = pickAttribute(liveExperiment, 'name');
-      const isIosExperiment =
-        experimentName != null && pickAttribute(liveExperiment, 'platform') == IOS_PLATFORM;
-
-      if (isIosExperiment) {
-        liveExperiments.set(experimentName, liveExperiment);
-      }
+    if (isIosExperiment) {
+      liveExperiments.set(experimentName, liveExperiment);
     }
-
-    pageUrl = pickNextPageUrl(pageDocument);
   }
 
   return liveExperiments;
@@ -54,13 +45,13 @@ export async function listTreatments(
   client: AppleRequestClient,
   experimentId: string,
 ): Promise<Map<string, AppleResource>> {
-  const treatmentsDocument = await client.request(
-    'GET',
+  const listedTreatments = await listAllAppleResources(
+    client,
     `${APPLE_API_V2}/appStoreVersionExperiments/${experimentId}/appStoreVersionExperimentTreatments?limit=200`,
   );
   const liveTreatments = new Map<string, AppleResource>();
 
-  for (const liveTreatment of pickResources(treatmentsDocument)) {
+  for (const liveTreatment of listedTreatments) {
     const treatmentName = pickAttribute(liveTreatment, 'name');
 
     if (treatmentName != null) {

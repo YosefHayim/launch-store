@@ -32,6 +32,12 @@ export function createProductUpsert(
     changes.push({ field: `${productId}.price`, live: livePrice, planned: plannedPriceLabel });
   }
 
+  const liveBuyOption = findBuyOption(liveProduct?.purchaseOptions ?? []);
+
+  if (liveBuyOption?.state == 'DRAFT') {
+    changes.push({ field: `${productId}.state`, live: 'DRAFT', planned: 'ACTIVE' });
+  }
+
   return { productId, liveProduct, plannedProduct, changes, isPriceChanged };
 }
 

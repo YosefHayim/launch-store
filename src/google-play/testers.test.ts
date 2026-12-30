@@ -95,6 +95,30 @@ test('play testers apply updates the changed tracks in one committed edit', asyn
   ]);
 });
 
+test('an empty list of testers is not a change when Play has none either', async function planEmptyTesters(): Promise<void> {
+  const playStore = createFakePlayStore();
+  const surfacePlan = await playTestersSurface.planChanges(
+    {
+      name: 'Demo',
+      projectPath: '.',
+      android: {
+        name: 'Demo',
+        packageName: 'com.demo.app',
+        version: '1.0.0',
+        versionCode: 1,
+        track: 'production',
+        projectPath: '.',
+        testers: { alpha: [], internal: [] },
+      },
+    },
+    createFakeStoreAccess({ playTestersClient: playStore.client }),
+  );
+
+  assert.deepEqual(surfacePlan?.changes, [
+    { field: 'internal', live: 'qa@googlegroups.com, team@googlegroups.com', planned: '' },
+  ]);
+});
+
 test('parsePlayTesters rejects a track that is not a list of groups', function rejectPlayTesters(): void {
   assert.throws(
     function parseTrackWithoutList() {

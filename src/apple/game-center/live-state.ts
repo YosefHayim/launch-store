@@ -1,11 +1,10 @@
-import { APPLE_API_V2, isMissingResource, type AppleRequestClient } from '#src/apple/client';
 import {
-  pickAttribute,
-  pickNextPageUrl,
-  pickResources,
-  pickSingleResource,
-  type AppleResource,
-} from '#src/apple/documents';
+  APPLE_API_V2,
+  type AppleRequestClient,
+  isMissingResource,
+  listAllAppleResources,
+} from '#src/apple/client';
+import { pickAttribute, pickSingleResource, type AppleResource } from '#src/apple/documents';
 import type { GAME_CENTER_FIELDS } from '#src/apple/game-center/settings';
 
 /** The App Store Connect resource types of one kind: the parent, its versions, and their text. */
@@ -65,23 +64,18 @@ export async function listLiveResources(
   detailId: string,
   kind: GameCenterKind,
 ): Promise<LiveResourcesByKey> {
+  const listedResources = await listAllAppleResources(
+    client,
+    `/gameCenterDetails/${detailId}/${kind.detailRelationship}?limit=200`,
+  );
   const liveResources: LiveResourcesByKey = new Map();
-  let pageUrl: string | null =
-    `/gameCenterDetails/${detailId}/${kind.detailRelationship}?limit=200`;
 
-  while (pageUrl != null) {
-    // biome-ignore lint/performance/noAwaitInLoops: each page of results names the next one.
-    const pageDocument = await client.request('GET', pageUrl);
+  for (const liveResource of listedResources) {
+    const vendorIdentifier = pickAttribute(liveResource, 'vendorIdentifier');
 
-    for (const liveResource of pickResources(pageDocument)) {
-      const vendorIdentifier = pickAttribute(liveResource, 'vendorIdentifier');
-
-      if (vendorIdentifier != null) {
-        liveResources.set(vendorIdentifier, liveResource);
-      }
+    if (vendorIdentifier != null) {
+      liveResources.set(vendorIdentifier, liveResource);
     }
-
-    pageUrl = pickNextPageUrl(pageDocument);
   }
 
   return liveResources;
@@ -123,13 +117,13 @@ export async function findLatestVersion(
   kind: GameCenterKind,
   resourceId: string,
 ): Promise<AppleResource | null> {
-  const versionsDocument = await client.request(
-    'GET',
+  const liveVersions = await listAllAppleResources(
+    client,
     `${APPLE_API_V2}/${kind.types.parent}/${resourceId}/versions?limit=200`,
   );
   let latestVersion: AppleResource | null = null;
 
-  for (const liveVersion of pickResources(versionsDocument)) {
+  for (const liveVersion of liveVersions) {
     const isNewer =
       latestVersion == null || pickVersionNumber(liveVersion) > pickVersionNumber(latestVersion);
 
@@ -151,13 +145,13 @@ export async function listVersionLocalizations(
   kind: GameCenterKind,
   versionId: string,
 ): Promise<LiveResourcesByKey> {
-  const localizationsDocument = await client.request(
-    'GET',
+  const listedLocalizations = await listAllAppleResources(
+    client,
     `${APPLE_API_V2}/${kind.types.version}/${versionId}/localizations?limit=200`,
   );
   const liveLocalizations: LiveResourcesByKey = new Map();
 
-  for (const liveLocalization of pickResources(localizationsDocument)) {
+  for (const liveLocalization of listedLocalizations) {
     const locale = pickAttribute(liveLocalization, 'locale');
 
     if (locale != null) {

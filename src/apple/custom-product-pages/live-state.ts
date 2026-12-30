@@ -1,10 +1,5 @@
-import {
-  pickAttribute,
-  pickNextPageUrl,
-  pickResources,
-  type AppleResource,
-} from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+import { pickAttribute, type AppleResource } from '#src/apple/documents';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
 
 /**
  * The page version states in which the deep link and text can still change.
@@ -30,23 +25,18 @@ export async function listCustomProductPages(
   client: AppleRequestClient,
   appId: string,
 ): Promise<Map<string, AppleResource>> {
+  const listedProductPages = await listAllAppleResources(
+    client,
+    `/apps/${appId}/appCustomProductPages?fields[appCustomProductPages]=name,visible&limit=200`,
+  );
   const livePages = new Map<string, AppleResource>();
-  let pageUrl: string | null =
-    `/apps/${appId}/appCustomProductPages?fields[appCustomProductPages]=name,visible&limit=200`;
 
-  while (pageUrl != null) {
-    // biome-ignore lint/performance/noAwaitInLoops: each page of results names the next one.
-    const pageDocument = await client.request('GET', pageUrl);
+  for (const livePage of listedProductPages) {
+    const pageName = pickAttribute(livePage, 'name');
 
-    for (const livePage of pickResources(pageDocument)) {
-      const pageName = pickAttribute(livePage, 'name');
-
-      if (pageName != null) {
-        livePages.set(pageName, livePage);
-      }
+    if (pageName != null) {
+      livePages.set(pageName, livePage);
     }
-
-    pageUrl = pickNextPageUrl(pageDocument);
   }
 
   return livePages;
@@ -61,11 +51,10 @@ export async function getLiveCustomProductPage(
   client: AppleRequestClient,
   page: AppleResource,
 ): Promise<LiveCustomProductPage> {
-  const versionsDocument = await client.request(
-    'GET',
+  const liveVersions = await listAllAppleResources(
+    client,
     `/appCustomProductPages/${page.id}/appCustomProductPageVersions?fields[appCustomProductPageVersions]=version,state,deepLink&limit=200`,
   );
-  const liveVersions = pickResources(versionsDocument);
   const editableVersion = liveVersions.find(function isEditableVersion(liveVersion) {
     return EDITABLE_VERSION_STATES.some(function isLiveVersionState(editableStatus) {
       return editableStatus == pickAttribute(liveVersion, 'state');
@@ -92,13 +81,13 @@ async function listVersionLocalizations(
   client: AppleRequestClient,
   versionId: string,
 ): Promise<Map<string, AppleResource>> {
-  const localizationsDocument = await client.request(
-    'GET',
+  const listedLocalizations = await listAllAppleResources(
+    client,
     `/appCustomProductPageVersions/${versionId}/appCustomProductPageLocalizations?fields[appCustomProductPageLocalizations]=locale,promotionalText&limit=200`,
   );
   const liveLocalizations = new Map<string, AppleResource>();
 
-  for (const liveLocalization of pickResources(localizationsDocument)) {
+  for (const liveLocalization of listedLocalizations) {
     const locale = pickAttribute(liveLocalization, 'locale');
 
     if (locale != null) {

@@ -1,6 +1,6 @@
 // Where one app version stands in the App Store right now: state, build, review and rollout.
 
-import type { AppleRequestClient } from '#src/apple/client';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
 import { pickAttribute, pickResources, pickSingleResource } from '#src/apple/documents';
 import { getPhasedRelease } from '#src/apple/phased-release';
 
@@ -25,11 +25,10 @@ export async function getStoreStatus(
   appId: string,
   version: string,
 ): Promise<AppleLiveStatus> {
-  const versionsDocument = await client.request(
-    'GET',
+  const versions = await listAllAppleResources(
+    client,
     `/apps/${appId}/appStoreVersions?limit=50&fields[appStoreVersions]=versionString,appStoreState,releaseType`,
   );
-  const versions = pickResources(versionsDocument);
   const wantedVersion = versions.find(function hasVersionString(listedVersion) {
     return pickAttribute(listedVersion, 'versionString') == version;
   });

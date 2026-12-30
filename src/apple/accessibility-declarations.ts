@@ -3,8 +3,8 @@
 // features left out are published as not supported. Families left out stay as they are.
 
 import { findApp } from '#src/apple/apps';
-import { pickCreatedResource, pickResources, type AppleResource } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+import { pickCreatedResource, type AppleResource } from '#src/apple/documents';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   CapturedStoreSettings,
@@ -226,14 +226,13 @@ async function listFamilyDeclarations(
   client: AppleRequestClient,
   appId: string,
 ): Promise<Map<AppleDeviceFamily, FamilyDeclarations>> {
-  // Each family has at most one draft and one published declaration, so one page holds them all.
-  const declarationsDocument = await client.request(
-    'GET',
+  const declarationResources = await listAllAppleResources(
+    client,
     `/apps/${appId}/accessibilityDeclarations?filter[state]=DRAFT,PUBLISHED&fields[accessibilityDeclarations]=deviceFamily,state,${ACCESSIBILITY_FEATURES.join(',')}&limit=200`,
   );
   const familyDeclarations = new Map<AppleDeviceFamily, FamilyDeclarations>();
 
-  for (const declaration of pickResources(declarationsDocument)) {
+  for (const declaration of declarationResources) {
     const familyName = declaration.attributes?.['deviceFamily'];
     const family = APPLE_DEVICE_FAMILIES.find(function isDeclaredFamily(knownFamily) {
       return knownFamily == familyName;

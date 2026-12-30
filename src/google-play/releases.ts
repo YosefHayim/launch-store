@@ -9,7 +9,7 @@ import {
   requireEditId,
   type PlayRelease,
 } from '#src/google-play/client';
-import { getTrackInEdit, PLAY_INTERNAL_TRACK } from '#src/google-play/tracks';
+import { getTrackInEdit, listTracksInEdit, PLAY_INTERNAL_TRACK } from '#src/google-play/tracks';
 
 export interface PlayReleaseRequest {
   app: AndroidAppSettings;
@@ -164,15 +164,25 @@ export async function releaseToPlay(
     });
   }
 
+  const waitingDrafts = await listWaitingDrafts(client, {
+    packageName: releaseRequest.app.packageName,
+    editId,
+    track: PLAY_INTERNAL_TRACK,
+    versionCode: String(versionCode),
+  });
+  const uploadedRelease = createPlayRelease(
+    String(versionCode),
+    releaseRequest.app.releaseNotes,
+    undefined,
+  );
+
   await client.edits.tracks.update({
     packageName: releaseRequest.app.packageName,
     editId,
     track: PLAY_INTERNAL_TRACK,
     requestBody: {
       track: PLAY_INTERNAL_TRACK,
-      releases: [
-        createPlayRelease(String(versionCode), releaseRequest.app.releaseNotes, undefined),
-      ],
+      releases: [uploadedRelease, ...waitingDrafts],
     },
   });
 
@@ -210,15 +220,25 @@ export async function promotePlayRelease(
     editId,
     track: fromTrack,
   });
-  const hasVersionOnFromTrack = fromTrackInEdit.releases.some(function hasVersionCode(release) {
+  const sourceRelease = fromTrackInEdit.releases.find(function hasVersionCode(release) {
     return release.versionCodes.includes(versionCode);
   });
 
-  if (!hasVersionOnFromTrack) {
+  if (sourceRelease == null) {
     throw new Error(describeMissingPromotion(versionCode, fromTrack));
   }
 
-  const releases = [createPlayRelease(versionCode, app.releaseNotes, app.rolloutFraction)];
+  const waitingDrafts = await listWaitingDrafts(client, {
+    packageName: app.packageName,
+    editId,
+    track: app.track,
+    versionCode,
+  });
+  const promotedRelease: PlayRelease = {
+    ...pickDetailsToPromote(sourceRelease),
+    ...createPlayRelease(versionCode, app.releaseNotes, app.rolloutFraction),
+  };
+  const releases = [promotedRelease, ...waitingDrafts];
 
   await client.edits.tracks.update({
     packageName: app.packageName,
@@ -234,6 +254,47 @@ export async function promotePlayRelease(
   });
 
   return { track: app.track, releases };
+}
+
+/** The name, notes and update priority follow the release; its status, fraction and countries belong to the old track. */
+function pickDetailsToPromote(sourceRelease: PlayRelease): Partial<PlayRelease> {
+  const {
+    status: _oldStatus,
+    userFraction: _oldFraction,
+    countryTargeting: _oldCountries,
+    ...detailsToPromote
+  } = sourceRelease;
+
+  return detailsToPromote;
+}
+
+interface NewReleaseLocation {
+  packageName: string;
+  editId: string;
+  track: string;
+  versionCode: string;
+}
+
+/**
+ * The other drafts on the track. They reach no users yet, so a new release must not delete them.
+ * Reads every track, because a track that was never used has nothing to get.
+ */
+async function listWaitingDrafts(
+  client: PlayEditClient,
+  { packageName, editId, track, versionCode }: NewReleaseLocation,
+): Promise<PlayRelease[]> {
+  const playTracks = await listTracksInEdit(client, { packageName, editId });
+  const releaseTrack = playTracks.find(function isReleaseTrack(playTrack) {
+    return playTrack.track == track;
+  });
+
+  if (releaseTrack == null) {
+    return [];
+  }
+
+  return releaseTrack.releases.filter(function isOtherDraft(release) {
+    return release.status == 'draft' && !release.versionCodes.includes(versionCode);
+  });
 }
 
 function describeMissingPromotion(versionCode: string, fromTrack: string): string {

@@ -39,7 +39,7 @@ export async function saveSubscription(
     },
   });
 
-  for (const basePlanId of basePlanSteps.newBasePlanIds) {
+  for (const basePlanId of basePlanSteps.basePlanIdsToActivate) {
     // biome-ignore lint/performance/noAwaitInLoops: one base plan at a time, so a failure stops at a known base plan.
     await client.monetization.subscriptions.basePlans.activate({
       packageName,
@@ -62,8 +62,26 @@ export async function saveSubscription(
         freeTrial,
         regionsVersion: subscriptionPricing.regionsVersion,
       });
+      await activateFreeTrialOffer(client, { packageName, productId, basePlanId });
     }
   }
+
+  for (const basePlanId of basePlanSteps.draftTrialBasePlanIds) {
+    // biome-ignore lint/performance/noAwaitInLoops: one offer at a time, so a failure stops at a known offer.
+    await activateFreeTrialOffer(client, { packageName, productId, basePlanId });
+  }
+}
+
+/** A new offer starts as a draft; activating it lets new subscribers use it. */
+async function activateFreeTrialOffer(
+  client: PlaySubscriptionsClient,
+  basePlan: { packageName: string; productId: string; basePlanId: string },
+): Promise<void> {
+  await client.monetization.subscriptions.basePlans.offers.activate({
+    ...basePlan,
+    offerId: FREE_TRIAL_OFFER_ID,
+    requestBody: {},
+  });
 }
 
 /** Keeps the live base plans as they are, except new ones and ones with a converted price. */
@@ -117,7 +135,7 @@ interface FreeTrialOffer {
   regionsVersion: string;
 }
 
-/** Creates a free first phase for new subscribers in every region of the base plan, then activates it. */
+/** Creates a free first phase for new subscribers in every region of the base plan, as a draft. */
 async function createFreeTrialOffer(
   client: PlaySubscriptionsClient,
   packageName: string,
@@ -164,12 +182,5 @@ async function createFreeTrialOffer(
       otherRegionsConfig: { otherRegionsNewSubscriberAvailability: true },
       targeting: { acquisitionRule: { scope: { thisSubscription: {} } } },
     },
-  });
-  await client.monetization.subscriptions.basePlans.offers.activate({
-    packageName,
-    productId,
-    basePlanId,
-    offerId: FREE_TRIAL_OFFER_ID,
-    requestBody: {},
   });
 }

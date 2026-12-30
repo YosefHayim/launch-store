@@ -72,6 +72,31 @@ test('play countries plan has no changes when the production countries match', a
   assert.deepEqual(playStore.calls, ['insert edit-1', 'get edit-1 production']);
 });
 
+test('country codes in lower case match the same countries in Play', async function planLowerCaseCountries(): Promise<void> {
+  const playStore = createFakePlayStore();
+  const surfacePlan = await playCountriesSurface.planChanges(
+    createCountriesSettings(['us', 'GB']),
+    createFakeStoreAccess({ playCountriesClient: playStore.client }),
+  );
+
+  assert.deepEqual(surfacePlan?.changes, []);
+});
+
+test('rest of world still matches when Play offers the app in new countries', async function planRestOfWorld(): Promise<void> {
+  const playStore = createFakePlayStore();
+
+  playStore.client.edits.countryavailability.get = async function getEveryCountry() {
+    return { data: { countries: [{ countryCode: 'US' }], restOfWorld: true } };
+  };
+
+  const surfacePlan = await playCountriesSurface.planChanges(
+    createCountriesSettings(['rest of world', 'us']),
+    createFakeStoreAccess({ playCountriesClient: playStore.client }),
+  );
+
+  assert.deepEqual(surfacePlan?.changes, []);
+});
+
 test('play countries plan turns a difference into a Play Console blocker', async function planChangedCountries(): Promise<void> {
   const playStore = createFakePlayStore();
   const surfacePlan = await playCountriesSurface.planChanges(

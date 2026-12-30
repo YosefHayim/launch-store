@@ -1,5 +1,5 @@
-import { pickAttribute, pickResources, type AppleResource } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+import { pickAttribute, type AppleResource } from '#src/apple/documents';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
 
 /** Both list endpoints allow at most 200 localizations per page. */
 const LOCALIZATION_PAGE_SIZE = 200;
@@ -35,10 +35,10 @@ async function listLocalizationsByLocale(
   client: AppleRequestClient,
   path: string,
 ): Promise<Map<string, AppleResource>> {
-  const localizationsDocument = await client.request('GET', path);
+  const localizations = await listAllAppleResources(client, path);
   const localizationsByLocale = new Map<string, AppleResource>();
 
-  for (const localization of pickResources(localizationsDocument)) {
+  for (const localization of localizations) {
     const locale = pickAttribute(localization, 'locale');
 
     if (locale != null) {

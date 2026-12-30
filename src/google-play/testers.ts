@@ -123,7 +123,9 @@ async function planPlayTesters(
     }),
   );
   const changes = trackChanges.filter(function isTrackChanged(trackChange) {
-    return trackChange.live != trackChange.planned;
+    const liveGroups = trackChange.live ?? '';
+
+    return liveGroups != trackChange.planned;
   });
 
   async function applyChanges(): Promise<void> {

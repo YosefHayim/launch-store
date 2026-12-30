@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { createDemoAppStore } from '#src/apple/apple-api.fake';
 import type { AppleDocument, AppleResource } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+import { type AppleRequestClient, AppleRequestError } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { parseSubmissionDetails } from '#src/apple/submission-details/settings';
@@ -114,7 +114,7 @@ function createFakeAppleStore(storeSetup: AppleStoreSetup): FakeAppleStore {
         return reviewDetailDocument;
       }
 
-      throw new Error(`App Store Connect GET ${path} failed (404).`);
+      throw new AppleRequestError(`App Store Connect GET ${path} failed (404).`, 404);
     },
   });
 

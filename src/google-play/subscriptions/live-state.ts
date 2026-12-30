@@ -86,9 +86,12 @@ export interface PlaySubscriptionsClient {
 
 /** The base plan IDs that each save step touches. */
 export interface BasePlanSteps {
-  newBasePlanIds: string[];
+  /** New base plans, and ones an earlier sync saved but did not activate. */
+  basePlanIdsToActivate: string[];
   pricedBasePlanIds: string[];
   missingTrialBasePlanIds: string[];
+  /** Base plans whose free trial an earlier sync created but did not activate. */
+  draftTrialBasePlanIds: string[];
 }
 
 export function createPlaySubscriptionsClient(serviceAccountKey: string): PlaySubscriptionsClient {

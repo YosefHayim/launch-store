@@ -38,9 +38,10 @@ export function createSubscriptionUpsert({
     plannedSubscription.listings,
   );
   const basePlanSteps: BasePlanSteps = {
-    newBasePlanIds: [],
+    basePlanIdsToActivate: [],
     pricedBasePlanIds: [],
     missingTrialBasePlanIds: [],
+    draftTrialBasePlanIds: [],
   };
 
   for (const [basePlanId, plannedBasePlan] of Object.entries(plannedSubscription.basePlans)) {
@@ -49,9 +50,14 @@ export function createSubscriptionUpsert({
 
     if (liveBasePlan == null) {
       changes.push({ field: `${fieldPrefix}.period`, live: null, planned: plannedBasePlan.period });
-      basePlanSteps.newBasePlanIds.push(basePlanId);
+      basePlanSteps.basePlanIdsToActivate.push(basePlanId);
     } else {
       requireSamePeriod(liveBasePlan, plannedBasePlan, fieldPrefix);
+    }
+
+    if (liveBasePlan?.state == 'DRAFT') {
+      changes.push({ field: `${fieldPrefix}.state`, live: 'DRAFT', planned: 'ACTIVE' });
+      basePlanSteps.basePlanIdsToActivate.push(basePlanId);
     }
 
     const livePrice = findLivePrice(liveBasePlan, plannedBasePlan.price.currency);
@@ -84,6 +90,11 @@ export function createSubscriptionUpsert({
       throw new Error(
         `${fieldPrefix}.freeTrial is ${liveTrial} in Play, not ${plannedTrial}. launch does not edit offers: change or delete offer ${FREE_TRIAL_OFFER_ID} in Play Console.`,
       );
+    }
+
+    if (liveTrialOffer.state == 'DRAFT') {
+      changes.push({ field: `${fieldPrefix}.freeTrial.state`, live: 'DRAFT', planned: 'ACTIVE' });
+      basePlanSteps.draftTrialBasePlanIds.push(basePlanId);
     }
   }
 

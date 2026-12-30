@@ -168,7 +168,7 @@ test('play store images apply replaces each changed image type in one committed 
   ]);
 });
 
-test('play store images apply rejects a file that is not PNG or JPEG', async function rejectGifImage(t): Promise<void> {
+test('a file that is not PNG or JPEG is refused before the user approves the plan', async function rejectGifImage(t): Promise<void> {
   const projectPath = await createImageProject({ 'icon.png': ICON_IMAGE, 'moving.gif': 'gif' });
 
   t.after(function deleteImageProject() {
@@ -176,16 +176,17 @@ test('play store images apply rejects a file that is not PNG or JPEG', async fun
   });
 
   const playStore = createFakePlayStore();
-  const surfacePlan = await playStoreImagesSurface.planChanges(
-    createImageSettings(projectPath, ['moving.gif']),
-    createFakeStoreAccess({ playStoreImagesClient: playStore.client }),
-  );
 
-  assert.ok(surfacePlan != null);
-  await assert.rejects(surfacePlan.applyChanges(), {
-    message: `Google Play accepts PNG or JPEG images, not ${join(projectPath, 'moving.gif')}.`,
-  });
-  assert.ok(!playStore.calls.includes('commit edit-2 ERROR_IF_IN_REVIEW'));
+  await assert.rejects(
+    playStoreImagesSurface.planChanges(
+      createImageSettings(projectPath, ['moving.gif']),
+      createFakeStoreAccess({ playStoreImagesClient: playStore.client }),
+    ),
+    {
+      message: `Google Play accepts PNG or JPEG images, not ${join(projectPath, 'moving.gif')}.`,
+    },
+  );
+  assert.deepEqual(playStore.calls, []);
 });
 
 test('play store image settings allow only known image types', function parsePlayImageSettings(): void {
