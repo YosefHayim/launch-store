@@ -41,6 +41,26 @@ test('createUploadKeystore runs keytool with the password in the environment', a
   assert.ok(!keytoolArguments.flat().includes(uploadKeystore.storePassword));
 });
 
+test('an app name with a comma or another special character stays one whole name in the upload key', async function escapeAppName(): Promise<void> {
+  let certificateOwner = '';
+  const runner: CommandRunner = {
+    async run(_command, commandArguments) {
+      // The owner follows the -dname flag name.
+      certificateOwner = commandArguments[commandArguments.indexOf('-dname') + 1] ?? '';
+      await writeFile(
+        commandArguments[commandArguments.indexOf('-keystore') + 1] ?? '',
+        'keystore-file',
+      );
+
+      return { stdout: '', stderr: '' };
+    },
+  };
+
+  await createUploadKeystore('Rise, "Shine" + Co; a\\b #1 <x=y>', runner);
+
+  assert.equal(certificateOwner, 'CN=Rise\\, \\"Shine\\" \\+ Co\\; a\\\\b \\#1 \\<x\\=y\\>');
+});
+
 test('getUploadCertificateFingerprint reads the SHA-256 line', async function readFingerprint(): Promise<void> {
   const runner: CommandRunner = {
     async run(_command, commandArguments, runSettings) {

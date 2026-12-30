@@ -14,7 +14,8 @@ import {
 } from '#src/store-sync/store-snapshots.fake';
 import type { LaunchPlanDependencies } from '#src/store-sync/store-sync';
 import { parseDocument, requireFields } from '#src/unknown-fields';
-import { runAdoptCommand } from '#src/cli/adopt';
+import { type AdoptCommandRequest, runAdoptCommand } from '#src/cli/adopt';
+import type { CliUi } from '#src/cli/ui';
 import { createQuietUi } from '#src/cli/ui.fake';
 
 describe('runAdoptCommand', function describeAdoptCommand() {
@@ -84,6 +85,34 @@ describe('runAdoptCommand', function describeAdoptCommand() {
     );
 
     await assert.rejects(stat(settingsPath), { code: 'ENOENT' });
+  });
+
+  it('warns that comments are lost, also with --yes, but never inside the JSON report', async function warnBeforeRewrite() {
+    const printedWarnings: string[] = [];
+    const warningUi: CliUi = {
+      ...createQuietUi(false),
+      warn(message) {
+        printedWarnings.push(message);
+      },
+    };
+    const adoptCommand: AdoptCommandRequest = {
+      ui: warningUi,
+      out: collectAgentMessage,
+      yes: true,
+      settings: createListingSettings(projectPath, 'Planned Name'),
+      settingsPath,
+      dependencies: adoptStores,
+    };
+
+    await runAdoptCommand({ ...adoptCommand, isAgentReportRequested: true });
+
+    assert.deepEqual(printedWarnings, []);
+
+    await runAdoptCommand(adoptCommand);
+
+    assert.deepEqual(printedWarnings, [
+      'Rewriting launch.config.ts drops its comments and formatting.',
+    ]);
   });
 
   it('reports no fields when the file already matches', async function adoptMatchingSettings() {

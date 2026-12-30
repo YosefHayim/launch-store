@@ -3,10 +3,11 @@
 // the app when it is off, creates a missing achievement or leaderboard with its first version,
 // and sets its name and descriptions per locale. Text belongs to a version: launch edits the
 // version still being prepared or rejected, starts a new version once the latest one is live,
-// and stops while Apple is reviewing one. launch never deletes or archives anything, and images,
+// and leaves out one that Apple is reviewing, as a manual step. launch never deletes or archives anything, and images,
 // groups, sets, challenges, recurrence, and the review submission stay in App Store Connect.
 
 import { findApp } from '#src/apple/apps';
+import type { ManualBlocker } from '#src/preflight/manual-blockers';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   StoreAccess,
@@ -80,6 +81,7 @@ async function planAppleGameCenter(
   const app = await findApp(client, iosApp.bundleId);
   const liveDetail = await findGameCenterDetail(client, app.id);
   const changes: StoreChange[] = [];
+  const manualBlockers: ManualBlocker[] = [];
   const resourceWrites: GameCenterResourceWrite[] = [];
 
   if (liveDetail == null) {
@@ -109,7 +111,7 @@ async function planAppleGameCenter(
         live = await getLiveGameCenterResource(client, kind, liveResource);
       }
 
-      const resourceWrite = planResourceWrite({ kind, planned, live, changes });
+      const resourceWrite = planResourceWrite({ kind, planned, live, changes, manualBlockers });
 
       if (resourceWrite != null) {
         resourceWrites.push(resourceWrite);
@@ -136,7 +138,7 @@ async function planAppleGameCenter(
     surface: appleGameCenterSurface.name,
     store: appleGameCenterSurface.store,
     changes,
-    manualBlockers: [],
+    manualBlockers,
     applyChanges,
   };
 }

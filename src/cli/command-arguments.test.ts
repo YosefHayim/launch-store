@@ -278,6 +278,15 @@ test('credentials reads what to change for each kind', function readCredentialsT
   );
 });
 
+test('a version code for an iOS rollout is a usage error, not ignored', function refuseIosVersionCode(): void {
+  assert.throws(
+    function parseIosVersionCode() {
+      return parseRolloutArguments(['hold', '--platform', 'ios', '--version-code', '42']);
+    },
+    { message: '--version-code is for Android; an iOS rollout has none.' },
+  );
+});
+
 test('rollout needs a platform to change a rollout but not to read it', function readRollout(): void {
   const rolloutFlags = ['--platform', 'android', '--version-code', '42'];
 

@@ -327,7 +327,7 @@ describe('Apple in-app events', function describeAppleAppEvents() {
     ]);
   });
 
-  it('stops the plan when an approved event would change, and passes an unchanged one', async function rejectLockedAppEventChange() {
+  it('leaves out an approved event that would change, and still sends the other events', async function leaveOutLockedAppEvent() {
     liveEvents = [createLiveSummerCup('APPROVED')];
     liveLocalizationsByEvent['event-live'] = [
       {
@@ -347,15 +347,33 @@ describe('Apple in-app events', function describeAppleAppEvents() {
     const renamedCup = createSummerCup();
     renamedCup.badge = 'SPECIAL_EVENT';
 
-    await assert.rejects(
-      appleAppEventsSurface.planChanges(
-        createAppEventSettings({ 'summer-cup': renamedCup }),
-        storeAccess,
-      ),
-      // The error names the event and its state.
-      /"summer-cup" is APPROVED/,
+    const surfacePlan = await appleAppEventsSurface.planChanges(
+      createAppEventSettings({ 'summer-cup': renamedCup, 'winter-cup': createSummerCup() }),
+      storeAccess,
     );
-    assert.deepEqual(listSentChanges(), []);
+
+    assert.ok(surfacePlan != null);
+
+    const [blocker] = surfacePlan.manualBlockers;
+    const changedFields = surfacePlan.changes.map(function pickField(change) {
+      return change.field;
+    });
+
+    assert.equal(blocker?.code, 'APPLE_EVENT_LOCKED');
+    assert.equal(blocker?.leavesOut, 'item');
+    assert.equal(
+      blocker?.detail,
+      'It is APPROVED, and Apple limits what can change once an event is in review or approved. Change it in App Store Connect. Not sent: summer-cup.badge.',
+    );
+    assert.ok(changedFields.includes('winter-cup.badge'));
+    assert.equal(changedFields.includes('summer-cup.badge'), false);
+
+    await surfacePlan.applyChanges();
+
+    const sentChanges = JSON.stringify(listSentChanges());
+
+    assert.ok(sentChanges.includes('winter-cup'));
+    assert.equal(sentChanges.includes('event-live'), false);
   });
 
   it('takes schedule dates in time zones ahead of and behind UTC', function acceptTimeZones() {

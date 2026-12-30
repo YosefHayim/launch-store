@@ -9,6 +9,7 @@ import type { IosAppSettings } from '#src/settings/ios-app';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
+import { approveLaunchPlan } from '#src/store-sync/store-sync';
 import { parseDocument } from '#src/unknown-fields';
 
 interface SentAppleChange {
@@ -291,15 +292,35 @@ describe('Apple App Clip card', function describeAppleAppClip() {
     ]);
   });
 
-  it('stops the plan when the version is locked or the App Clip is missing', async function rejectLockedVersion() {
+  it('shows a card on a version in review as a manual step that leaves out the area', async function reportLockedVersion() {
     liveVersionStatus = 'WAITING_FOR_REVIEW';
 
-    await assert.rejects(
-      appleAppClipSurface.planChanges(createAppClipSettings(createCoffeeAppClip()), storeAccess),
-      // Matches the locked version message that names the version state.
-      /version 1\.0\.0 is WAITING_FOR_REVIEW/,
+    const surfacePlan = await appleAppClipSurface.planChanges(
+      createAppClipSettings(createCoffeeAppClip()),
+      storeAccess,
     );
+    const [blocker] = surfacePlan?.manualBlockers ?? [];
 
+    assert.equal(blocker?.code, 'APPLE_VERSION_LOCKED');
+    assert.equal(blocker?.leavesOut, 'area');
+  });
+
+  it('never plans the card onto another open version', async function refuseOtherVersion() {
+    const settings = createAppClipSettings(createCoffeeAppClip());
+
+    assert.ok(settings.ios != null);
+    settings.ios.version = '1.3.0';
+
+    const surfacePlan = await appleAppClipSurface.planChanges(settings, storeAccess);
+
+    assert.ok(surfacePlan != null);
+    assert.equal(surfacePlan.manualBlockers[0]?.code, 'APPLE_VERSION_MISMATCH');
+    await assert.rejects(approveLaunchPlan([surfacePlan], { yes: true }), {
+      message: 'Resolve the manual blockers first: App Clip.',
+    });
+  });
+
+  it('stops the plan when the App Clip is missing', async function rejectMissingAppClip() {
     liveAppClips = [];
 
     await assert.rejects(

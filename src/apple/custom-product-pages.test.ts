@@ -338,7 +338,7 @@ describe('Apple custom product pages', function describeAppleCustomProductPages(
     ]);
   });
 
-  it('stops the plan when a page in review would change, and passes an unchanged one', async function rejectLockedPageChange() {
+  it('leaves out a page in review that would change, and still sends the other pages', async function leaveOutLockedPage() {
     livePages = [
       {
         type: 'appCustomProductPages',
@@ -372,15 +372,35 @@ describe('Apple custom product pages', function describeAppleCustomProductPages(
     assert.ok(unchangedPlan != null);
     assert.deepEqual(unchangedPlan.changes, []);
 
-    await assert.rejects(
-      appleCustomProductPagesSurface.planChanges(
-        createCustomProductPageSettings({ 'winter-sale': createWinterSalePage() }),
-        storeAccess,
-      ),
-      // The error names the page and the state of its latest version.
-      /"winter-sale" has no version that can change; its latest version is IN_REVIEW/,
+    const surfacePlan = await appleCustomProductPagesSurface.planChanges(
+      createCustomProductPageSettings({
+        'winter-sale': createWinterSalePage(),
+        'spring-sale': createWinterSalePage(),
+      }),
+      storeAccess,
     );
-    assert.deepEqual(listSentChanges(), []);
+
+    assert.ok(surfacePlan != null);
+
+    const [blocker] = surfacePlan.manualBlockers;
+
+    assert.equal(blocker?.code, 'APPLE_PRODUCT_PAGE_LOCKED');
+    assert.equal(blocker?.leavesOut, 'item');
+    assert.ok(blocker?.detail.includes('its latest version is IN_REVIEW'));
+
+    const lockedPageChanges = surfacePlan.changes.filter(function isOfLockedPage(change) {
+      return change.field.startsWith('winter-sale');
+    });
+
+    assert.deepEqual(lockedPageChanges, []);
+
+    await surfacePlan.applyChanges();
+
+    const sentChanges = JSON.stringify(listSentChanges());
+
+    assert.ok(sentChanges.includes('spring-sale'));
+    assert.equal(sentChanges.includes('version-live'), false);
+    assert.equal(sentChanges.includes('localization-english'), false);
   });
 
   it('rejects unknown fields, a visible flag that is not true or false, and a page with no locale', function rejectInvalidPages() {

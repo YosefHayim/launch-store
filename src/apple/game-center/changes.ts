@@ -1,12 +1,13 @@
 import { pickAttribute, type AppleResource } from '#src/apple/documents';
-import type { StoreChange } from '#src/store-sync/store-surface';
+import type { ManualBlocker } from '#src/preflight/manual-blockers';
+import { joinChangedFields, type StoreChange } from '#src/store-sync/store-surface';
 import type { GameCenterKind, LiveGameCenterResource } from '#src/apple/game-center/live-state';
 import { APPLE_GAME_CENTER_LABEL } from '#src/apple/game-center/settings';
 
-/**
- * The version states in which the text can still change.
- * @see https://developer.apple.com/documentation/appstoreconnectapi/gamecenterversionstate
- */
+const GAME_CENTER_DOC_URL =
+  'https://developer.apple.com/documentation/appstoreconnectapi/gamecenterversionstate';
+
+/** The version states in which the text can still change; see GAME_CENTER_DOC_URL. */
 const EDITABLE_VERSION_STATES = ['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED'];
 
 /** The version states after which changed text needs a new version. */
@@ -41,24 +42,35 @@ interface PlanResourceWriteOptions {
   planned: PlannedGameCenterResource;
   live: LiveGameCenterResource | null;
   changes: StoreChange[];
+  manualBlockers: ManualBlocker[];
 }
 
 /**
  * Adds the changes of one achievement or leaderboard to the plan and returns its write, or null
- * when nothing changed. It stops the plan when the text must change while Apple reviews it.
+ * when there is nothing to send. An archived one, or one whose text must change while Apple
+ * reviews it, adds a manual step instead.
  */
 export function planResourceWrite({
   kind,
   planned,
   live,
   changes,
+  manualBlockers,
 }: PlanResourceWriteOptions): GameCenterResourceWrite | null {
   const resourceLabel = `${kind.settingsKey}.${planned.vendorIdentifier}`;
 
   if (live?.resource.attributes?.['archived'] == true) {
-    throw new Error(
-      `The Game Center ${kind.displayName} "${planned.vendorIdentifier}" is archived. Unarchive it in App Store Connect or remove it from ${APPLE_GAME_CENTER_LABEL}, then run sync again.`,
-    );
+    manualBlockers.push({
+      code: 'APPLE_GAME_CENTER_ARCHIVED',
+      store: 'apple',
+      label: `The Game Center ${kind.displayName} "${planned.vendorIdentifier}" is archived`,
+      detail: `launch sends nothing for it. Unarchive it in App Store Connect or remove it from ${APPLE_GAME_CENTER_LABEL}.`,
+      url: 'https://appstoreconnect.apple.com/apps',
+      source: GAME_CENTER_DOC_URL,
+      leavesOut: 'item',
+    });
+
+    return null;
   }
 
   const attributeChanges = listChangedAttributeNames(
@@ -104,9 +116,19 @@ export function planResourceWrite({
   const isLockedVersion = needsVersionChange && !canEditVersion && !isReleasedVersion;
 
   if (isLockedVersion) {
-    throw new Error(
-      `The Game Center ${kind.displayName} "${planned.vendorIdentifier}" has a version that is ${String(liveVersionStatus)}. Wait until Apple finishes its review, then run sync again.`,
-    );
+    const changedFields = joinChangedFields([...attributeChanges, ...localizationChanges]);
+
+    manualBlockers.push({
+      code: 'APPLE_GAME_CENTER_LOCKED',
+      store: 'apple',
+      label: `The Game Center ${kind.displayName} "${planned.vendorIdentifier}" is locked`,
+      detail: `Its version is ${String(liveVersionStatus)}. Wait until Apple finishes its review, then run launch sync again. Not sent: ${changedFields}.`,
+      url: 'https://appstoreconnect.apple.com/apps',
+      source: GAME_CENTER_DOC_URL,
+      leavesOut: 'item',
+    });
+
+    return null;
   }
 
   changes.push(...attributeChanges, ...localizationChanges);

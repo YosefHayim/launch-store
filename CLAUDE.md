@@ -1,0 +1,50 @@
+# launch-store
+
+A CLI that builds, signs, uploads and submits iOS and Android apps. TypeScript that Node runs directly, two runtime dependencies.
+
+## The gate
+
+- `pnpm check` runs lint, types, tests and the build. It must pass before every push, and the pre-push hook runs it.
+- `pnpm launch <command>` runs the CLI from the source.
+- Tests never contact a store or open the real keychain. Use the fakes below.
+
+## Folders in `src/`
+
+| Folder | Holds |
+|---|---|
+| `cli/` | One file per command: reads the flags, asks, prints |
+| `cli/init/` | The questions of `launch init` |
+| `settings/` | Reads, checks and writes `launch.config.ts` |
+| `store-sync/` | `plan`, `sync`, `adopt` and `snapshot` across all store surfaces |
+| `apple/` | App Store Connect, one file or folder per surface |
+| `google-play/` | Google Play, one file or folder per surface |
+| `release/` | Build, sign, upload, submit, roll out |
+| `preflight/` | `doctor` checks and the steps a person must do by hand |
+| `migrate/` | Reads EAS and fastlane setups |
+
+## Need X? Use Y
+
+Look here before you write a new helper.
+
+| Need | Use | From |
+|---|---|---|
+| Read a settings block and refuse typos | `requireKnownFields` | `unknown-fields.ts` |
+| Read a value from outside: text, lists, choices, numbers | `requireString`, `requireStringList`, `requireChoice`, `requireWholeNumber` | `unknown-fields.ts` |
+| Read a full list from Apple, page after page | `listAllAppleResources` | `apple/client.ts` |
+| Tell a 404 from Apple apart from other errors | `isMissingResource` | `apple/client.ts` |
+| Ask before a store changes, with `--yes` | `confirmChange` | `confirm-change.ts` |
+| Change a settings file the user already has | `rewriteSettingsFile` | `settings/settings-file.ts` |
+| Print a `--json` report | `printAgentReport` | `cli/ui.ts` |
+| Sign in to a store | `loadAppleCredentials`, `loadGoogleCredentials` | `store-credentials.ts` |
+| Test: stores that `plan`, `sync` and `adopt` read | `createFakeStoreAccess` | `store-sync/store-access.fake.ts` |
+| Test: replies from Apple | `createDemoAppStore`, `createAppleReply` | `apple/apple-api.fake.ts` |
+| Test: a terminal that answers | `createQuietUi` | `cli/ui.fake.ts` |
+| Test: a project folder with a settings file | `createProjectFolder`, `saveSettingsFile` | `cli/settings-folder.fake.ts` |
+| Test: a keychain | `createMemoryKeychain` | `keychain.fake.ts` |
+
+## Rules
+
+- A new setting goes in the interface and in the list of names under it, such as `IOS_SETTING_NAMES`. A name missing from the list is refused.
+- An optional setting with a wrong value is an error, never "not set": that could clear what is live in the store.
+- Never print a key, a password or a token. Name the variable instead.
+- A command that stops halfway must be safe to run again.

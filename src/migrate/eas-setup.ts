@@ -274,10 +274,15 @@ async function listCredentialsNotes(projectFolder: string): Promise<MigrationNot
 
   if (keystorePath != null) {
     const keyAlias = pickOptionalString(keystoreFields, 'keyAlias');
+    let keystoreDescription = keystorePath;
+
+    if (keyAlias != null) {
+      keystoreDescription = `${keystorePath} (key alias ${keyAlias})`;
+    }
 
     notes.push({
       level: 'manual',
-      message: `credentials.json points to the upload keystore ${keystorePath} (key alias ${String(keyAlias)}). Save it in the keychain with launch credentials keystore import ${keystorePath}; its passwords were not copied.`,
+      message: `credentials.json points to the upload keystore ${keystoreDescription}. Save it in the keychain with launch credentials keystore import ${keystorePath}; its passwords were not copied.`,
     });
   }
 

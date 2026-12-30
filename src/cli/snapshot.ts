@@ -13,12 +13,19 @@ import {
 } from '#src/store-sync/store-snapshots';
 import { createStoreAccess } from '#src/store-sync/store-surface';
 import {
-  applyLaunchPlan,
+  applyPlansUntilFailure,
   approveLaunchPlan,
   storeSurfaces,
   type LaunchPlanDependencies,
 } from '#src/store-sync/store-sync';
 import { rejectExtraWords, usageError } from '#src/cli/command-arguments';
+import {
+  createFailedArea,
+  createStoppedUpdateError,
+  joinAreaNames,
+  listUndoLines,
+  warnAboutManualSteps,
+} from '#src/cli/store-update';
 import { listReportedPlans, printSurfacePlans } from '#src/cli/sync';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 
@@ -177,15 +184,30 @@ export async function runSnapshotCommand(snapshotCommand: SnapshotCommandRequest
   }
 
   if (hasNoApprovedPlans) {
-    snapshotCommand.ui.outro('The stores already match the snapshot.');
+    warnAboutManualSteps(snapshotCommand.ui, restorePlan.surfacePlans);
+    snapshotCommand.ui.outro('No store changes to send.');
 
     return;
   }
 
   // A restore is a sync too, so it saves the state it replaces.
   const undoSnapshot = await saveStoreSnapshot({ settings, approvedPlans, snapshotStores });
+  const { appliedPlans, failure } = await applyPlansUntilFailure(approvedPlans);
 
-  await applyLaunchPlan(approvedPlans);
+  if (failure != null) {
+    if (isAgentReportRequested) {
+      printAgentReport(out, 'snapshot', {
+        snapshot: restorePlan.snapshot,
+        surfacePlans: listReportedPlans(restorePlan.surfacePlans),
+        applied: listReportedPlans(appliedPlans),
+        manualSteps: restorePlan.manualSteps,
+        undoSnapshot,
+        failed: createFailedArea(failure),
+      });
+    }
+
+    throw createStoppedUpdateError({ failure, appliedPlans, snapshot: undoSnapshot });
+  }
 
   if (isAgentReportRequested) {
     printAgentReport(out, 'snapshot', {
@@ -199,17 +221,18 @@ export async function runSnapshotCommand(snapshotCommand: SnapshotCommandRequest
     return;
   }
 
+  warnAboutManualSteps(snapshotCommand.ui, restorePlan.surfacePlans);
+
+  const restoredAreas = joinAreaNames(approvedPlans);
+  const undoLines = listUndoLines(undoSnapshot);
+
   snapshotCommand.ui.outro(
-    `Restored ${restorePlan.snapshot.id}. Undo with launch snapshot restore ${undoSnapshot.id}.`,
+    [`Restored ${restoredAreas} from ${restorePlan.snapshot.id}.`, ...undoLines].join('\n'),
   );
 }
 
 function describeSnapshot(snapshot: StoreSnapshotSummary): string {
-  const surfaceNames = [...snapshot.capturedSurfaces, ...snapshot.uncapturedSurfaces].map(
-    function describeSurface(surfaceIdentity) {
-      return `${surfaceIdentity.store} ${surfaceIdentity.surface}`;
-    },
-  );
+  const areaNames = joinAreaNames([...snapshot.capturedSurfaces, ...snapshot.uncapturedSurfaces]);
 
-  return `${snapshot.id}  ${surfaceNames.join(', ')}`;
+  return `${snapshot.id}  ${areaNames}`;
 }

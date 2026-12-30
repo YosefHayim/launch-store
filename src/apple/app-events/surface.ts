@@ -7,21 +7,23 @@
 
 import { findApp } from '#src/apple/apps';
 import { pickAttribute, type AppleResource } from '#src/apple/documents';
+import type { ManualBlocker } from '#src/preflight/manual-blockers';
 import type { LaunchSettings } from '#src/settings/launch-settings';
-import type {
-  StoreAccess,
-  StoreChange,
-  StoreSurface,
-  SurfacePlan,
+import {
+  joinChangedFields,
+  type StoreAccess,
+  type StoreChange,
+  type StoreSurface,
+  type SurfacePlan,
 } from '#src/store-sync/store-surface';
 import { listAppEvents, listEventLocalizations } from '#src/apple/app-events/live-state';
 import { type AppEventWrite, saveAppEvent } from '#src/apple/app-events/save';
 import { listEventFieldChanges, listLocalizationChanges } from '#src/apple/app-events/changes';
 
-/**
- * The event states in which every field can still change.
- * @see https://developer.apple.com/help/app-store-connect/offer-in-app-events/manage-events
- */
+const MANAGE_EVENTS_DOC_URL =
+  'https://developer.apple.com/help/app-store-connect/offer-in-app-events/manage-events';
+
+/** The event states in which every field can still change; see MANAGE_EVENTS_DOC_URL. */
 const EDITABLE_EVENT_STATES = ['DRAFT', 'REJECTED'];
 
 export const appleAppEventsSurface: StoreSurface = {
@@ -46,6 +48,7 @@ async function planAppleAppEvents(
   const app = await findApp(client, iosApp.bundleId);
   const liveEvents = await listAppEvents(client, app.id);
   const changes: StoreChange[] = [];
+  const manualBlockers: ManualBlocker[] = [];
   const eventWrites: AppEventWrite[] = [];
 
   for (const [referenceName, plannedEvent] of Object.entries(plannedEvents)) {
@@ -78,9 +81,19 @@ async function planAppleAppEvents(
       });
 
     if (isLockedEvent) {
-      throw new Error(
-        `The in-app event "${referenceName}" is ${String(liveEventStatus)}, and Apple limits what can change once an event is in review or approved. Change it in App Store Connect, then run sync again.`,
-      );
+      const changedFields = joinChangedFields([...eventChanges, ...localizationChanges]);
+
+      manualBlockers.push({
+        code: 'APPLE_EVENT_LOCKED',
+        store: 'apple',
+        label: `The in-app event "${referenceName}" is locked`,
+        detail: `It is ${String(liveEventStatus)}, and Apple limits what can change once an event is in review or approved. Change it in App Store Connect. Not sent: ${changedFields}.`,
+        url: 'https://appstoreconnect.apple.com/apps',
+        source: MANAGE_EVENTS_DOC_URL,
+        leavesOut: 'item',
+      });
+
+      continue;
     }
 
     changes.push(...eventChanges, ...localizationChanges);
@@ -104,7 +117,7 @@ async function planAppleAppEvents(
     surface: appleAppEventsSurface.name,
     store: appleAppEventsSurface.store,
     changes,
-    manualBlockers: [],
+    manualBlockers,
     applyChanges,
   };
 }

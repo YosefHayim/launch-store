@@ -1,7 +1,7 @@
 {
   "name": "launch-store",
   "version": "2.0.0",
-  "description": "A minimal interactive CLI that builds, signs, uploads, and submits iOS and Android apps with as little store UI as possible.",
+  "description": "Release React Native and Expo apps to the App Store and Google Play from your Mac: build, review, listing, prices and subscriptions, from one file.",
   "keywords": [
     "cli",
     "mobile",

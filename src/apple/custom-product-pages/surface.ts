@@ -7,12 +7,14 @@
 
 import { findApp } from '#src/apple/apps';
 import { pickAttribute } from '#src/apple/documents';
+import type { ManualBlocker } from '#src/preflight/manual-blockers';
 import type { LaunchSettings } from '#src/settings/launch-settings';
-import type {
-  StoreAccess,
-  StoreChange,
-  StoreSurface,
-  SurfacePlan,
+import {
+  joinChangedFields,
+  type StoreAccess,
+  type StoreChange,
+  type StoreSurface,
+  type SurfacePlan,
 } from '#src/store-sync/store-surface';
 import {
   listCustomProductPages,
@@ -48,6 +50,7 @@ async function planAppleCustomProductPages(
   const app = await findApp(client, iosApp.bundleId);
   const livePageResources = await listCustomProductPages(client, app.id);
   const changes: StoreChange[] = [];
+  const manualBlockers: ManualBlocker[] = [];
   const pageWrites: CustomProductPageWrite[] = [];
 
   for (const [pageName, plannedPage] of Object.entries(plannedPages)) {
@@ -77,9 +80,20 @@ async function planAppleCustomProductPages(
       });
 
     if (isLockedVersion) {
-      throw new Error(
-        `The custom product page "${pageName}" has no version that can change; its latest version is ${String(liveVersionStatus)}. Create a new version in App Store Connect, then run sync again.`,
-      );
+      const changedFields = joinChangedFields([...visibleChanges, ...versionChanges]);
+
+      manualBlockers.push({
+        code: 'APPLE_PRODUCT_PAGE_LOCKED',
+        store: 'apple',
+        label: `The custom product page "${pageName}" is locked`,
+        detail: `It has no version that can change; its latest version is ${String(liveVersionStatus)}. Create a new version in App Store Connect, then run launch sync again. Not sent: ${changedFields}.`,
+        url: 'https://appstoreconnect.apple.com/apps',
+        source:
+          'https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appcustomproductpageversions-_id_',
+        leavesOut: 'item',
+      });
+
+      continue;
     }
 
     changes.push(...visibleChanges, ...versionChanges);
@@ -97,7 +111,7 @@ async function planAppleCustomProductPages(
     surface: appleCustomProductPagesSurface.name,
     store: appleCustomProductPagesSurface.store,
     changes,
-    manualBlockers: [],
+    manualBlockers,
     applyChanges,
   };
 }

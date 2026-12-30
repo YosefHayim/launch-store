@@ -1,10 +1,10 @@
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { IosAppSettings } from '#src/settings/ios-app';
 import type { CommandRunner } from '#src/command-runner';
 import type { SigningAssets } from '#src/apple/signing';
-import { isPresent } from '#src/release/file-presence';
+import { isPresent, requireBuiltFile } from '#src/release/file-presence';
 
 interface NativeProject {
   flag: '-workspace' | '-project';
@@ -36,7 +36,6 @@ export async function compileIos({
   const ipaFolder = join(app.projectPath, 'build', 'ios');
   const archivePath = join(app.projectPath, 'build', `${app.scheme}.xcarchive`);
 
-  await mkdir(ipaFolder, { recursive: true });
   await stampIosInfoPlist({
     plistPath: join(iosDirectory, app.scheme, 'Info.plist'),
     version: app.version,
@@ -73,6 +72,10 @@ export async function compileIos({
   );
   await requireArchivedBuildNumber(archivePath, buildNumber, runner);
 
+  // Xcode names the .ipa after the app, so a renamed app would leave its old .ipa behind.
+  await rm(ipaFolder, { recursive: true, force: true });
+  await mkdir(ipaFolder, { recursive: true });
+
   const exportPlistPath = join(ipaFolder, 'ExportOptions.plist');
 
   await writeFile(
@@ -95,16 +98,7 @@ export async function compileIos({
     { cwd: iosDirectory },
   );
 
-  const files = await readdir(ipaFolder);
-  const ipa = files.find(function nameEndsWithIpa(name) {
-    return name.endsWith('.ipa');
-  });
-
-  if (ipa == null) {
-    throw new Error(`xcodebuild finished but no .ipa was found in ${ipaFolder}.`);
-  }
-
-  return join(ipaFolder, ipa);
+  return requireBuiltFile(ipaFolder, '.ipa');
 }
 
 interface StampIosInfoPlistOptions {
@@ -165,16 +159,8 @@ async function requireArchivedBuildNumber(
   runner: CommandRunner,
 ): Promise<void> {
   const applicationsFolder = join(archivePath, 'Products', 'Applications');
-  const archivedNames = await readdir(applicationsFolder);
-  const appName = archivedNames.find(function nameEndsWithApp(name) {
-    return name.endsWith('.app');
-  });
-
-  if (appName == null) {
-    throw new Error(`xcodebuild finished but no .app was found in ${applicationsFolder}.`);
-  }
-
-  const plistPath = join(applicationsFolder, appName, 'Info.plist');
+  const archivedAppPath = await requireBuiltFile(applicationsFolder, '.app');
+  const plistPath = join(archivedAppPath, 'Info.plist');
   const archived = await runner.run('plutil', [
     '-extract',
     'CFBundleVersion',

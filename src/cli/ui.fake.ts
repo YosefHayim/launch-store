@@ -2,6 +2,25 @@
 
 import type { CliUi } from '#src/cli/ui';
 
+/** A quiet UI that keeps every line it was asked to show, such as "warn: Xcode is missing". */
+export function createRecordingUi(confirmAnswer: boolean, shownLines: string[]): CliUi {
+  return {
+    ...createQuietUi(confirmAnswer),
+    step(message) {
+      shownLines.push(`step: ${message}`);
+    },
+    warn(message) {
+      shownLines.push(`warn: ${message}`);
+    },
+    error(message) {
+      shownLines.push(`error: ${message}`);
+    },
+    outro(message) {
+      shownLines.push(`outro: ${message}`);
+    },
+  };
+}
+
 export function createQuietUi(confirmAnswer: boolean): CliUi {
   return {
     intro() {},

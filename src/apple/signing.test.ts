@@ -4,12 +4,22 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { getKeychainSecret, SECURITY_TOOL_PATH } from '#src/keychain';
+import { getKeychainSecret, saveKeychainSecret, SECURITY_TOOL_PATH } from '#src/keychain';
 import { createMemoryKeychain } from '#src/keychain.fake';
 import type { CommandRunner } from '#src/command-runner';
 import type { AppleRequestClient } from '#src/apple/client';
 import type { AppleDocument } from '#src/apple/documents';
-import { ensureSigning } from '#src/apple/signing';
+import { ensureSigning, hasStoredIdentity } from '#src/apple/signing';
+import { parseDocument } from '#src/unknown-fields';
+
+test('a certificate saved by launch 2.0.0, without its password, is still used', async function useOldIdentity(): Promise<void> {
+  const { keychainRunner } = createMemoryKeychain();
+  const certificateFile = Buffer.from('p12').toString('base64');
+
+  await saveKeychainSecret(keychainRunner, 'ios:com.demo.app:identity', certificateFile);
+
+  assert.ok(await hasStoredIdentity('ios:com.demo.app:identity', keychainRunner));
+});
 
 test('ensureSigning creates a certificate and profile through ASC', async function createSigning(): Promise<void> {
   const commands: string[] = [];
@@ -101,10 +111,20 @@ test('ensureSigning creates a certificate and profile through ASC', async functi
       return stdinLines.startsWith('import "') && stdinLines.includes(` -P ${passphrase} `);
     }),
   );
-  assert.equal(
-    await getKeychainSecret(memoryKeychain.keychainRunner, 'ios:com.demo.app:identity'),
-    Buffer.from('p12').toString('base64'),
+
+  // The saved certificate file is only useful together with the password that opens it.
+  const savedIdentity = await getKeychainSecret(
+    memoryKeychain.keychainRunner,
+    'ios:com.demo.app:identity',
   );
+
+  assert.deepEqual(parseDocument(savedIdentity ?? '', 'saved identity'), {
+    certificateFile: Buffer.from('p12').toString('base64'),
+    password: passphrase,
+  });
+  assert.ok(!memoryKeychain.sentArgumentLists.flat().join(' ').includes(passphrase));
+  assert.ok(!JSON.stringify(assets).includes(passphrase));
+  assert.ok(await hasStoredIdentity(assets.identityAccount, memoryKeychain.keychainRunner));
   // Xcode 16 and newer read UserData; older Xcode reads MobileDevice.
   const xcodeProfileDirectories = [
     join(homeDirectory, 'Library', 'Developer', 'Xcode', 'UserData', 'Provisioning Profiles'),

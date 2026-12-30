@@ -4,6 +4,8 @@
 
 The file imports only a type, so it runs when `launch-store` is installed globally and not in the project. Node 24 runs this TypeScript file directly. There is no `jiti`, `tsx`, or schema runtime.
 
+A setting launch does not know, such as the typo `rolloutFractoin`, stops every command that reads the file, and the message lists the names it may use. `launch init` then offers to start over with a new file; say no to keep yours and fix it by hand. `launch init` and `launch adopt` rewrite the whole file when they change it, so comments and formatting are lost; both warn you and ask first.
+
 ## Full example
 
 ```ts

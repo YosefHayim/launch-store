@@ -521,18 +521,29 @@ describe('Apple Game Center', function describeAppleGameCenter() {
     ]);
   });
 
-  it('stops the plan while Apple reviews the text or when the achievement is archived', async function rejectLockedAchievement() {
+  it('leaves out an achievement whose text Apple is reviewing', async function leaveOutLockedAchievement() {
     useLiveFirstWin('WAITING_FOR_REVIEW');
 
-    await assert.rejects(
-      appleGameCenterSurface.planChanges(
-        createGameCenterSettings({ achievements: { 'first-win': createFirstWinAchievement() } }),
-        storeAccess,
-      ),
-      // Matches the locked version message that names the version state.
-      /"first-win" has a version that is WAITING_FOR_REVIEW/,
+    const surfacePlan = await appleGameCenterSurface.planChanges(
+      createGameCenterSettings({ achievements: { 'first-win': createFirstWinAchievement() } }),
+      storeAccess,
     );
 
+    assert.ok(surfacePlan != null);
+
+    const [blocker] = surfacePlan.manualBlockers;
+
+    assert.equal(blocker?.code, 'APPLE_GAME_CENTER_LOCKED');
+    assert.equal(blocker?.leavesOut, 'item');
+    assert.ok(blocker?.detail.startsWith('Its version is WAITING_FOR_REVIEW.'));
+    assert.deepEqual(surfacePlan.changes, []);
+
+    await surfacePlan.applyChanges();
+
+    assert.deepEqual(listSentChanges(), []);
+  });
+
+  it('leaves out an archived achievement', async function leaveOutArchivedAchievement() {
     useLiveFirstWin('PREPARE_FOR_SUBMISSION');
     const archivedAchievement = {
       type: 'gameCenterAchievements',
@@ -541,14 +552,17 @@ describe('Apple Game Center', function describeAppleGameCenter() {
     };
     liveAchievements = [archivedAchievement];
 
-    await assert.rejects(
-      appleGameCenterSurface.planChanges(
-        createGameCenterSettings({ achievements: { 'first-win': createFirstWinAchievement() } }),
-        storeAccess,
-      ),
-      // Matches the archived achievement message.
-      /"first-win" is archived/,
+    const surfacePlan = await appleGameCenterSurface.planChanges(
+      createGameCenterSettings({ achievements: { 'first-win': createFirstWinAchievement() } }),
+      storeAccess,
     );
+
+    assert.ok(surfacePlan != null);
+    assert.equal(surfacePlan.manualBlockers[0]?.code, 'APPLE_GAME_CENTER_ARCHIVED');
+    assert.equal(surfacePlan.manualBlockers[0]?.leavesOut, 'item');
+
+    await surfacePlan.applyChanges();
+
     assert.deepEqual(listSentChanges(), []);
   });
 

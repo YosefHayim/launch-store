@@ -3,7 +3,7 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { requireFields, requireString } from '#src/unknown-fields';
+import { requireFields, requireKnownFields, requireString } from '#src/unknown-fields';
 import { type IosAppSettings, parseIosAppSettings } from '#src/settings/ios-app';
 import { type AndroidAppSettings, parseAndroidAppSettings } from '#src/settings/android-app';
 
@@ -26,6 +26,14 @@ export interface LaunchSettings {
   android?: AndroidAppSettings;
 }
 
+const LAUNCH_SETTING_NAMES = [
+  'name',
+  'projectPath',
+  'appVersionSource',
+  'ios',
+  'android',
+] as const satisfies readonly (keyof LaunchSettings)[];
+
 export function defineConfig(settings: LaunchSettings): LaunchSettings {
   return parseLaunchSettings(settings);
 }
@@ -44,7 +52,7 @@ export async function loadLaunchSettings(settingsPath?: string): Promise<LaunchS
 }
 
 export function parseLaunchSettings(candidate: unknown): LaunchSettings {
-  const fields = requireFields(candidate, 'launch.config.ts');
+  const fields = requireKnownFields(candidate, LAUNCH_SETTING_NAMES, 'launch.config.ts');
   const name = requireString(fields, 'name', 'name');
   const projectPath = requireString(fields, 'projectPath', 'projectPath');
   const iosApp = parseIosAppSettings(fields['ios']);

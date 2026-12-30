@@ -5,7 +5,11 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
-import { saveStoreSnapshot, type SnapshotStores } from '#src/store-sync/store-snapshots';
+import {
+  listStoreSnapshots,
+  saveStoreSnapshot,
+  type SnapshotStores,
+} from '#src/store-sync/store-snapshots';
 import {
   createFakeListingStore,
   createListingSettings,
@@ -13,9 +17,9 @@ import {
   uncapturedSurface,
 } from '#src/store-sync/store-snapshots.fake';
 import { planLaunch } from '#src/store-sync/store-sync';
-import { parseDocument, requireFields } from '#src/unknown-fields';
+import { parseDocument, pickErrorMessage, requireFields } from '#src/unknown-fields';
 import { runSnapshotCommand } from '#src/cli/snapshot';
-import { createQuietUi } from '#src/cli/ui.fake';
+import { createQuietUi, createRecordingUi } from '#src/cli/ui.fake';
 
 const SNAPSHOT_TIME = new Date('2026-12-07T10:55:31.751Z');
 
@@ -145,5 +149,65 @@ describe('runSnapshotCommand', function describeSnapshotCommand() {
       { store: 'apple', surface: 'storeListing' },
     ]);
     assert.equal(snapshotFileNames.length, 2);
+  });
+
+  it('a restore names the areas it put back and how to undo them', async function describeRestore() {
+    const shownLines: string[] = [];
+
+    await runSnapshotCommand({
+      ui: createRecordingUi(true, shownLines),
+      snapshotTask: { action: 'restore', snapshotId: SNAPSHOT_ID },
+      yes: true,
+      settings: createListingSettings(projectPath, 'New Name'),
+      dependencies: snapshotStores,
+    });
+
+    const undoSnapshot = (await listStoreSnapshots(projectPath)).at(-1);
+
+    assert.equal(
+      shownLines.at(-1),
+      `outro: Restored apple storeListing from ${SNAPSHOT_ID}.\nUndo apple storeListing with launch snapshot restore ${undoSnapshot?.id}.`,
+    );
+  });
+
+  it('a restore that fails names the snapshot of the state before it', async function failRestore() {
+    fakeListingStore.surface.planChanges = async function planFailingRestore() {
+      return {
+        surface: 'storeListing',
+        store: 'apple',
+        changes: [{ field: 'en-US name', live: 'New Name', planned: 'Old Name' }],
+        manualBlockers: [],
+        async applyChanges() {
+          throw new Error('Apple is down.');
+        },
+      };
+    };
+
+    let stoppedMessage = '';
+
+    try {
+      await runSnapshotCommand({
+        ui: createQuietUi(true),
+        out: collectAgentMessage,
+        snapshotTask: { action: 'restore', snapshotId: SNAPSHOT_ID },
+        yes: true,
+        isAgentReportRequested: true,
+        settings: createListingSettings(projectPath, 'New Name'),
+        dependencies: snapshotStores,
+      });
+    } catch (error) {
+      stoppedMessage = pickErrorMessage(error);
+    }
+
+    const undoSnapshot = (await listStoreSnapshots(projectPath)).at(-1);
+
+    assert.ok(stoppedMessage.startsWith('Stopped at apple storeListing: Apple is down.'));
+    assert.ok(stoppedMessage.includes(`launch snapshot restore ${undoSnapshot?.id}`));
+    assert.deepEqual(pickAgentReport()['failed'], {
+      store: 'apple',
+      surface: 'storeListing',
+      message: 'Apple is down.',
+    });
+    assert.deepEqual(pickAgentReport()['applied'], []);
   });
 });
