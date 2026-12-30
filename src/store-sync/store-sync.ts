@@ -132,7 +132,7 @@ export async function approveLaunchPlan(
 }
 
 /** The changed plans whose whole area is locked, so launch sync sends none of their changes. */
-function listLockedPlans(surfacePlans: readonly SurfacePlan[]): SurfacePlan[] {
+export function listLockedPlans(surfacePlans: readonly SurfacePlan[]): SurfacePlan[] {
   return surfacePlans.filter(function isLockedArea(surfacePlan) {
     const hasAreaBlocker = surfacePlan.manualBlockers.some(function leavesOutTheArea(blocker) {
       return blocker.leavesOut == 'area';

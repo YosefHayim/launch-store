@@ -3,7 +3,7 @@
 
 import type { CliUi } from '#src/cli/ui';
 import type { StoreSnapshotSummary, SurfaceIdentity } from '#src/store-sync/store-snapshots';
-import type { LaunchPlanFailure } from '#src/store-sync/store-sync';
+import { listLockedPlans, type LaunchPlanFailure } from '#src/store-sync/store-sync';
 import type { SurfacePlan } from '#src/store-sync/store-surface';
 import { pickErrorMessage } from '#src/unknown-fields';
 
@@ -35,8 +35,14 @@ export function listUndoLines(snapshot: StoreSnapshotSummary): string[] {
   return undoLines;
 }
 
-/** Reminds the user of the locked items and other manual steps in the plan above. */
+/** Names the locked areas that were not sent, and reminds of the manual steps in the plan above. */
 export function warnAboutManualSteps(ui: CliUi, surfacePlans: readonly SurfacePlan[]): void {
+  const lockedPlans = listLockedPlans(surfacePlans);
+
+  if (lockedPlans.length > 0) {
+    ui.warn(`Not sent, because it is locked: ${joinAreaNames(lockedPlans)}.`);
+  }
+
   const manualBlockers = surfacePlans.flatMap(function pickManualBlockers(surfacePlan) {
     return surfacePlan.manualBlockers;
   });

@@ -229,4 +229,44 @@ describe('runSyncCommand', function describeSyncCommand() {
     ]);
     assert.equal(applyNotes.mock.callCount(), 0);
   });
+
+  it('a sync that leaves out a locked area names it, and never writes it', async function nameLockedArea() {
+    const shownLines: string[] = [];
+    const listingStore = createFakeListingStore({ 'en-US': 'Old Name' });
+    const lockedSurface: StoreSurface = {
+      name: 'App Clip',
+      store: 'apple',
+      async planChanges() {
+        return {
+          surface: 'App Clip',
+          store: 'apple',
+          changes: [{ field: 'action', live: 'VIEW', planned: 'OPEN' }],
+          manualBlockers: [
+            {
+              code: 'APPLE_VERSION_LOCKED',
+              store: 'apple',
+              label: 'The version is locked',
+              detail: 'It is in review.',
+              url: 'https://appstoreconnect.apple.com/apps',
+              source: 'https://developer.apple.com',
+              leavesOut: 'area',
+            },
+          ],
+          applyChanges: applyNotes,
+        };
+      },
+    };
+
+    await runSyncCommand({
+      ui: createRecordingUi(true, shownLines),
+      command: 'sync',
+      yes: true,
+      settings: createListingSettings(settings.projectPath, 'New Name'),
+      dependencies: { storeAccess, surfaces: [listingStore.surface, lockedSurface] },
+    });
+
+    assert.ok(shownLines.includes('warn: Not sent, because it is locked: apple App Clip.'));
+    assert.equal(listingStore.liveNames['en-US'], 'New Name');
+    assert.equal(applyNotes.mock.callCount(), 0);
+  });
 });
