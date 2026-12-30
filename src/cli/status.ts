@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 
 import { loadLaunchSettings } from '#src/settings/launch-settings';
 import { getLiveStatus, type LiveStatus } from '#src/release/live-status';
+import { runDoctor, type DoctorCheck } from '#src/preflight/doctor';
 import { listManualBlockers } from '#src/preflight/manual-blockers';
 import { loadLaunchHistory, type LaunchHistory } from '#src/release/launch-history';
 import type { LaunchSettings } from '#src/settings/launch-settings';
@@ -19,6 +20,7 @@ export interface StatusCommandRequest {
   settingsPath?: string | undefined;
   historyReader?: (projectPath: string) => Promise<LaunchHistory>;
   liveReader?: (settings: LaunchSettings) => Promise<LiveStatus>;
+  checks?: (settings: LaunchSettings) => Promise<DoctorCheck[]>;
 }
 
 type StatusMode = 'readiness' | 'live' | 'local';
@@ -50,10 +52,15 @@ export async function runStatusCommand(statusCommand: StatusCommandRequest): Pro
   const settings = statusCommand.settings ?? (await loadLaunchSettings(statusCommand.settingsPath));
   const historyReader = statusCommand.historyReader ?? loadLaunchHistory;
   const history = await historyReader(settings.projectPath);
-  const blockers = listManualBlockers(settings);
-  const live = await loadRequestedLiveStatus(statusCommand, settings);
-
   const isAgentReportRequested = statusCommand.isAgentReportRequested == true;
+
+  if (!isAgentReportRequested) {
+    statusCommand.ui.intro('launch status');
+  }
+
+  const checks = await loadReadinessChecks(statusCommand, settings);
+  const blockers = listManualBlockers(settings, checks);
+  const live = await loadRequestedLiveStatus(statusCommand, settings);
 
   if (isAgentReportRequested) {
     const out = statusCommand.out ?? console.log;
@@ -67,8 +74,6 @@ export async function runStatusCommand(statusCommand: StatusCommandRequest): Pro
 
     return;
   }
-
-  statusCommand.ui.intro('launch status');
 
   if (statusCommand.readiness == true) {
     blockers.forEach(function printBlocker(blocker) {
@@ -93,6 +98,26 @@ export async function runStatusCommand(statusCommand: StatusCommandRequest): Pro
   }
 
   statusCommand.ui.outro('Done.');
+}
+
+/** The doctor checks that show which manual steps are done. Only --readiness asks the stores. */
+async function loadReadinessChecks(
+  statusCommand: StatusCommandRequest,
+  settings: LaunchSettings,
+): Promise<DoctorCheck[]> {
+  if (statusCommand.readiness != true) {
+    return [];
+  }
+
+  const runChecks = statusCommand.checks ?? runDoctor;
+
+  if (statusCommand.isAgentReportRequested == true) {
+    return runChecks(settings);
+  }
+
+  return statusCommand.ui.waitFor('Checking what is already done', function checkSetup() {
+    return runChecks(settings);
+  });
 }
 
 async function loadRequestedLiveStatus(

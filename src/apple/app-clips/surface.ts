@@ -7,25 +7,12 @@
 
 import { findApp } from '#src/apple/apps';
 import { findEditableVersion } from '#src/apple/app-versions';
-import { pickAttribute } from '#src/apple/documents';
+import { listVersionEditBlockers } from '#src/apple/submission-details/changes';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess, StoreSurface, SurfacePlan } from '#src/store-sync/store-surface';
-import { isAllowedChoice } from '#src/unknown-fields';
 import { findAppClip, getLiveAppClipExperience } from '#src/apple/app-clips/live-state';
 import { listAppClipChanges, type AppClipWrite } from '#src/apple/app-clips/changes';
 import { saveAppClipExperience } from '#src/apple/app-clips/save';
-
-/**
- * The version states in which the App Clip card can still change.
- * @see https://developer.apple.com/documentation/appstoreconnectapi/appstoreversionstate
- */
-const EDITABLE_VERSION_STATES = [
-  'PREPARE_FOR_SUBMISSION',
-  'DEVELOPER_REJECTED',
-  'REJECTED',
-  'METADATA_REJECTED',
-  'INVALID_BINARY',
-] as const;
 
 export const appleAppClipSurface: StoreSurface = {
   name: 'App Clip',
@@ -60,15 +47,13 @@ async function planAppleAppClip(
 
   const liveExperience = await getLiveAppClipExperience(client, editableVersion.id);
   const changes = listAppClipChanges(plannedAppClip, liveExperience);
-  const hasChanges = changes.length > 0;
-  const versionStatus = pickAttribute(editableVersion, 'appStoreState');
-  const isLockedVersion = hasChanges && !isAllowedChoice(versionStatus, EDITABLE_VERSION_STATES);
-
-  if (isLockedVersion) {
-    throw new Error(
-      `The App Clip card can change only while the version is being prepared or was rejected; version ${String(pickAttribute(editableVersion, 'versionString'))} is ${String(versionStatus)}. Create a new version, then run sync again.`,
-    );
-  }
+  const manualBlockers = listVersionEditBlockers({
+    editableVersion,
+    // The card belongs to the version, so a locked app info does not lock it.
+    appInfo: { isEditable: true },
+    version: iosApp.version,
+    hasChanges: changes.length > 0,
+  });
 
   const appClipWrite: AppClipWrite = {
     appClipId: appClip.id,
@@ -85,7 +70,7 @@ async function planAppleAppClip(
     surface: appleAppClipSurface.name,
     store: appleAppClipSurface.store,
     changes,
-    manualBlockers: [],
+    manualBlockers,
     applyChanges,
   };
 }

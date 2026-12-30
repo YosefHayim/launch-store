@@ -55,10 +55,16 @@ export function parseRolloutArguments(commandArguments: string[]) {
     throw usageError('--platform is required to change a rollout.');
   }
 
+  const versionCode = parseVersionCodeFlag(flags['version-code']);
+
+  if (versionCode != null && platform == 'ios') {
+    throw usageError('--version-code is for Android; an iOS rollout has none.');
+  }
+
   return {
     action,
     platform,
-    versionCode: parseVersionCodeFlag(flags['version-code']),
+    versionCode,
     settingsPath: flags.config,
     yes: flags.yes,
     isAgentReportRequested: flags.json,

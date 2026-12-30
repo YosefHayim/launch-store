@@ -11,6 +11,12 @@ export interface ManualBlocker {
   url: string;
   /** Official documentation behind this blocker; `url` is where the user goes to resolve it. */
   source: string;
+  /**
+   * What launch sync leaves out while it sends the rest of the plan. item: the one thing this
+   * blocker names, whose changes are not in the plan. area: every change of the surface.
+   * When absent, launch sync sends nothing until the blocker is resolved.
+   */
+  leavesOut?: 'item' | 'area';
 }
 
 const RESOLVED_BY_CHECK: Record<string, string> = {

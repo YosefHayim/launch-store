@@ -51,6 +51,15 @@ export interface StoreChange {
   planned: string | null;
 }
 
+/** The changed fields in one line, for the manual step of an item whose changes are not sent. */
+export function joinChangedFields(changes: readonly StoreChange[]): string {
+  const changedFields = changes.map(function pickField(change) {
+    return change.field;
+  });
+
+  return changedFields.join(', ');
+}
+
 export interface SurfacePlan {
   surface: string;
   store: StoreName;

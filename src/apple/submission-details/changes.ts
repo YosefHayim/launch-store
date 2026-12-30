@@ -24,6 +24,9 @@ const EDITABLE_VERSION_STATES = [
 
 const HIDDEN_SECRET = '(hidden)';
 
+/** The plan line for a version that launch creates. Every area of that version lists it. */
+export const NEW_VERSION_FIELD = 'appStoreVersion';
+
 /** One App Store Connect attribute the settings file declares. */
 export interface PlannedAttribute {
   field: string;
@@ -156,7 +159,7 @@ export function listVersionChanges(
   version: string,
 ): StoreChange[] {
   if (editableVersion == null) {
-    return [{ field: 'appStoreVersion', live: null, planned: version }];
+    return [{ field: NEW_VERSION_FIELD, live: null, planned: version }];
   }
 
   return [];
@@ -164,7 +167,7 @@ export function listVersionChanges(
 
 interface ListVersionEditBlockersOptions {
   editableVersion: AppleResource | null;
-  appInfo: AppInfoSnapshot;
+  appInfo: Pick<AppInfoSnapshot, 'isEditable'>;
   version: string;
   hasChanges: boolean;
 }
@@ -210,6 +213,7 @@ export function listVersionEditBlockers({
         detail: `Version ${version} is ${String(versionStatus)}. Store details can change only while the version is being prepared or after a rejection.`,
         url: 'https://appstoreconnect.apple.com/apps',
         source: 'https://developer.apple.com/documentation/appstoreconnectapi/appstoreversionstate',
+        leavesOut: 'area',
       },
     ];
   }

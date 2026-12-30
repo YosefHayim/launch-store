@@ -12,6 +12,7 @@ import type { IosAppSettings } from '#src/settings/ios-app';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
+import { approveLaunchPlan } from '#src/store-sync/store-sync';
 import { parseDocument } from '#src/unknown-fields';
 
 interface SentAppleChange {
@@ -195,6 +196,11 @@ describe('Apple product page tests', function describeAppleExperiments() {
       { field: 'icon-test.treatments.Green icon', live: null, planned: 'Green icon' },
     ]);
 
+    // A test that still has to be reviewed can already be created.
+    const approvedPlans = await approveLaunchPlan([surfacePlan], { yes: true });
+
+    assert.deepEqual(approvedPlans, [surfacePlan]);
+
     await surfacePlan.applyChanges();
 
     const experimentLink = { data: { type: 'appStoreVersionExperiments', id: 'experiment-new' } };
@@ -285,7 +291,7 @@ describe('Apple product page tests', function describeAppleExperiments() {
     ]);
   });
 
-  it('starts a test App Review accepted, and stops the plan when a test in review would change', async function startAcceptedExperiment() {
+  it('starts a test App Review accepted', async function startAcceptedExperiment() {
     liveExperiments = [createLiveExperiment('ACCEPTED', null)];
     liveTreatments = [
       {
@@ -326,14 +332,27 @@ describe('Apple product page tests', function describeAppleExperiments() {
         },
       },
     ]);
+  });
 
+  it('leaves out a test in review that would change, and sends nothing for it', async function leaveOutLockedExperiment() {
     liveExperiments = [createLiveExperiment('IN_REVIEW', null)];
 
-    await assert.rejects(
-      appleExperimentsSurface.planChanges(createExperimentSettings(createIconTest()), storeAccess),
-      // The error names the test and its state.
-      /"icon-test" can no longer change; it is IN_REVIEW/,
+    const surfacePlan = await appleExperimentsSurface.planChanges(
+      createExperimentSettings(createIconTest()),
+      storeAccess,
     );
+
+    assert.ok(surfacePlan != null);
+
+    const [blocker] = surfacePlan.manualBlockers;
+
+    assert.equal(blocker?.code, 'APPLE_EXPERIMENT_LOCKED');
+    assert.equal(blocker?.leavesOut, 'item');
+    assert.deepEqual(surfacePlan.changes, []);
+
+    await surfacePlan.applyChanges();
+
+    assert.deepEqual(listSentChanges(), []);
   });
 
   it('saves every iOS test with its treatments for a snapshot', async function captureExperiments() {

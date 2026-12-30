@@ -3,9 +3,10 @@ import { parseArgs } from 'node:util';
 import { loadLaunchSettings } from '#src/settings/launch-settings';
 import type { Platform } from '#src/settings/launch-settings';
 import { submitApp, type AppSubmission, type SubmitDependencies } from '#src/release/submit';
-import { parsePlatformFlag, parseVersionCodeFlag } from '#src/cli/command-arguments';
+import { parsePlatformFlag, parseVersionCodeFlag, usageError } from '#src/cli/command-arguments';
 import { pickPlatforms } from '#src/cli/upload';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
+import { pickErrorMessage } from '#src/unknown-fields';
 
 export interface SubmitCommandRequest {
   ui: CliUi;
@@ -49,12 +50,16 @@ export async function runSubmitCommand(submitCommand: SubmitCommandRequest): Pro
   const isAgentReportRequested = submitCommand.isAgentReportRequested == true;
   const submitDependencies: SubmitDependencies = { ...submitCommand.dependencies };
   const versionCode = submitCommand.versionCode;
+  const fromTrack = submitCommand.fromTrack;
+  const hasPlayFlag = versionCode != null || fromTrack != null;
+
+  if (hasPlayFlag && !platforms.includes('android')) {
+    throw usageError('--version-code and --from-track are for Android; this run submits only iOS.');
+  }
 
   if (versionCode != null) {
     submitDependencies.playVersionCode = versionCode;
   }
-
-  const fromTrack = submitCommand.fromTrack;
 
   if (fromTrack != null) {
     submitDependencies.playFromTrack = fromTrack;
@@ -68,15 +73,39 @@ export async function runSubmitCommand(submitCommand: SubmitCommandRequest): Pro
 
   // Each store write finishes before the next platform starts.
   for (const platform of platforms) {
-    // biome-ignore lint/performance/noAwaitInLoops: store writes are intentionally sequential.
-    const appSubmission = await submitApp({
-      settings,
-      platform,
-      approval: { yes: submitCommand.yes, confirmation: submitCommand.ui },
-      dependencies: submitDependencies,
-    });
+    try {
+      // biome-ignore lint/performance/noAwaitInLoops: store writes are intentionally sequential.
+      const appSubmission = await submitApp({
+        settings,
+        platform,
+        approval: { yes: submitCommand.yes, confirmation: submitCommand.ui },
+        dependencies: submitDependencies,
+      });
 
-    appSubmissions.push(appSubmission);
+      appSubmissions.push(appSubmission);
+    } catch (error) {
+      const isFirstPlatform = appSubmissions.length == 0;
+
+      if (isFirstPlatform) {
+        throw error;
+      }
+
+      if (isAgentReportRequested) {
+        printAgentReport(out, 'submit', {
+          submissions: appSubmissions,
+          failed: { platform, message: pickErrorMessage(error) },
+        });
+
+        throw error;
+      }
+
+      printAppSubmissions(submitCommand.ui, appSubmissions);
+      submitCommand.ui.outro(
+        `Stopped at ${platform}. What launch did before that is listed above.`,
+      );
+
+      throw error;
+    }
   }
 
   if (isAgentReportRequested) {
@@ -85,13 +114,29 @@ export async function runSubmitCommand(submitCommand: SubmitCommandRequest): Pro
     return;
   }
 
-  appSubmissions.forEach(function printAppSubmission(appSubmission) {
-    submitCommand.ui.step(appSubmission.platform);
-    appSubmission.details.forEach(function printDetail(detail) {
-      submitCommand.ui.step(`  - ${detail}`);
-    });
+  printAppSubmissions(submitCommand.ui, appSubmissions);
+
+  const hasSubmittedApp = appSubmissions.some(function wasSubmitted(appSubmission) {
+    return appSubmission.submitted;
   });
+
+  if (!hasSubmittedApp) {
+    submitCommand.ui.outro('Nothing was submitted.');
+
+    return;
+  }
+
   submitCommand.ui.outro(
     'Submitted. Run launch status --live to follow review, and launch release when an approved manual-release version waits.',
   );
+}
+
+function printAppSubmissions(ui: CliUi, appSubmissions: readonly AppSubmission[]): void {
+  for (const appSubmission of appSubmissions) {
+    ui.step(appSubmission.platform);
+
+    for (const detail of appSubmission.details) {
+      ui.step(`  - ${detail}`);
+    }
+  }
 }

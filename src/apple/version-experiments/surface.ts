@@ -9,12 +9,13 @@ import { findApp } from '#src/apple/apps';
 import { pickAttribute, type AppleResource } from '#src/apple/documents';
 import type { ManualBlocker } from '#src/preflight/manual-blockers';
 import type { LaunchSettings } from '#src/settings/launch-settings';
-import type {
-  CapturedStoreSettings,
-  StoreAccess,
-  StoreChange,
-  StoreSurface,
-  SurfacePlan,
+import {
+  type CapturedStoreSettings,
+  joinChangedFields,
+  type StoreAccess,
+  type StoreChange,
+  type StoreSurface,
+  type SurfacePlan,
 } from '#src/store-sync/store-surface';
 import {
   listIosExperiments,
@@ -91,9 +92,19 @@ async function planAppleExperiments(
       });
 
     if (isLockedExperiment) {
-      throw new Error(
-        `The product page test "${experimentName}" can no longer change; it is ${String(liveStatus)}. Create a new test with another name, then run sync again.`,
-      );
+      const changedFields = joinChangedFields(testChanges);
+
+      manualBlockers.push({
+        code: 'APPLE_EXPERIMENT_LOCKED',
+        store: 'apple',
+        label: `The product page test "${experimentName}" is locked`,
+        detail: `It can no longer change; it is ${String(liveStatus)}. Create a new test with another name, then run launch sync again. Not sent: ${changedFields}.`,
+        url: 'https://appstoreconnect.apple.com/apps',
+        source: EXPERIMENTS_DOC_URL,
+        leavesOut: 'item',
+      });
+
+      continue;
     }
 
     const isStartWanted =
@@ -209,5 +220,6 @@ function createReviewBlocker(experimentName: string): ManualBlocker {
       'Add the treatment screenshots and submit the test in App Store Connect. launch starts it on the next sync once App Review accepts it.',
     url: 'https://appstoreconnect.apple.com/apps',
     source: EXPERIMENTS_DOC_URL,
+    leavesOut: 'item',
   };
 }

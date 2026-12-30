@@ -50,7 +50,43 @@ test('doctor --json emits a stable envelope and manual blockers', async function
   assert.ok(Array.isArray(doctorReport['manualBlockers']));
 });
 
-test('doctor groups passed checks and lists each problem on its own', async function printDoctorChecks(): Promise<void> {
+test('doctor --json ends with exit code 1 for a failed check, and 0 for a warning', async function setExitCode(testContext): Promise<void> {
+  testContext.after(clearExitCode);
+
+  const messages: string[] = [];
+
+  async function runDoctorWith(status: DoctorCheck['status']): Promise<void> {
+    await runDoctorCommand({
+      ui: rejectUi(),
+      out(message) {
+        messages.push(message);
+      },
+      isAgentReportRequested: true,
+      settings,
+      async checks() {
+        return [{ code: 'xcode', label: 'Xcode', status, detail: 'Xcode' }];
+      },
+    });
+  }
+
+  await runDoctorWith('warn');
+  assert.equal(process.exitCode, undefined);
+
+  await runDoctorWith('fail');
+  assert.equal(process.exitCode, 1);
+
+  const failedReport = requireFields(parseDocument(messages[1] ?? '', 'doctor json'), 'doctor');
+
+  assert.equal(failedReport['ok'], false);
+});
+
+function clearExitCode(): void {
+  process.exitCode = undefined;
+}
+
+test('doctor groups passed checks, lists each problem on its own, and ends with exit code 1', async function printDoctorChecks(testContext): Promise<void> {
+  testContext.after(clearExitCode);
+
   const printedSteps: string[] = [];
   const printedWarnings: string[] = [];
   const printedErrors: string[] = [];
@@ -109,6 +145,7 @@ test('doctor groups passed checks and lists each problem on its own', async func
     'iOS project: ios does not exist. Create the native project first.',
   ]);
   assert.deepEqual(printedOutros, ['1 check(s) need attention.']);
+  assert.equal(process.exitCode, 1);
 });
 
 function rejectUi(): CliUi {

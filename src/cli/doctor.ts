@@ -35,12 +35,17 @@ export async function runDoctorCommand(doctorCommand: DoctorCommandRequest): Pro
   if (isAgentReportRequested) {
     const checks = await runChecks(settings);
     const out = doctorCommand.out ?? console.log;
+    const hasNoFailedChecks = countFailedChecks(checks) == 0;
 
     printAgentReport(out, 'doctor', {
-      ok: countFailedChecks(checks) == 0,
+      ok: hasNoFailedChecks,
       checks,
       manualBlockers: listManualBlockers(settings, checks),
     });
+
+    if (!hasNoFailedChecks) {
+      process.exitCode = 1;
+    }
 
     return;
   }
@@ -52,6 +57,23 @@ export async function runDoctorCommand(doctorCommand: DoctorCommandRequest): Pro
   const checks = await ui.waitFor('Checking tools, keys, and stores', function checkSetup() {
     return runChecks(settings);
   });
+
+  printDoctorChecks(ui, checks);
+
+  const failedCount = countFailedChecks(checks);
+
+  if (failedCount == 0) {
+    ui.outro('Ready to upload.');
+
+    return;
+  }
+
+  ui.outro(`${String(failedCount)} check(s) need attention.`);
+  process.exitCode = 1;
+}
+
+/** The passed checks together, then each warning and each failure on its own. */
+export function printDoctorChecks(ui: CliUi, checks: readonly DoctorCheck[]): void {
   const passedChecks = checks.filter(function isPassed(check) {
     return check.status == 'ok';
   });
@@ -76,16 +98,6 @@ export async function runDoctorCommand(doctorCommand: DoctorCommandRequest): Pro
         return;
     }
   });
-
-  const failedCount = countFailedChecks(checks);
-
-  if (failedCount == 0) {
-    ui.outro('Ready to upload.');
-
-    return;
-  }
-
-  ui.outro(`${String(failedCount)} check(s) need attention.`);
 }
 
 function countFailedChecks(checks: readonly DoctorCheck[]): number {

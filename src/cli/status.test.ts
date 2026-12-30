@@ -76,7 +76,7 @@ test('status --live --json includes local state, live state, and blockers', asyn
   assert.ok(Array.isArray(statusReport['manualBlockers']));
 });
 
-test('status --readiness --json emits blockers without live calls', async function emitReadinessEnvelope(): Promise<void> {
+test('status --readiness drops a manual step once its check passes', async function dropFinishedSteps(): Promise<void> {
   const messages: string[] = [];
   let liveCalls = 0;
 
@@ -96,6 +96,12 @@ test('status --readiness --json emits blockers without live calls', async functi
 
       return { ios: null, android: null, androidTracks: null };
     },
+    async checks() {
+      return [
+        { code: 'apple.key', label: 'Apple API key', status: 'ok', detail: 'Key K is available.' },
+        { code: 'apple.app', label: 'App Store app', status: 'fail', detail: 'No app.' },
+      ];
+    },
   });
   const statusReport = requireFields(
     parseDocument(messages[0] ?? '', 'status json'),
@@ -105,7 +111,11 @@ test('status --readiness --json emits blockers without live calls', async functi
   assert.equal(statusReport['mode'], 'readiness');
   assert.equal(statusReport['live'], null);
   assert.equal(liveCalls, 0);
-  assert.ok(Array.isArray(statusReport['manualBlockers']));
+
+  const listedBlockers = JSON.stringify(statusReport['manualBlockers']);
+
+  assert.equal(listedBlockers.includes('ASC_API_KEY'), false);
+  assert.ok(listedBlockers.includes('APP_RECORD'));
 });
 
 function rejectUi(): CliUi {
