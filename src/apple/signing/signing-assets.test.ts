@@ -9,7 +9,7 @@ import { createMemoryKeychain } from '#src/keychain.fake';
 import type { CommandRunner } from '#src/command-runner';
 import type { AppleRequestClient } from '#src/apple/connection/client';
 import type { AppleDocument } from '#src/apple/connection/documents';
-import { ensureSigning, hasStoredIdentity } from '#src/apple/signing';
+import { ensureSigning, hasStoredIdentity } from '#src/apple/signing/signing-assets';
 import { parseDocument } from '#src/unknown-fields';
 
 test('a certificate saved by launch 2.0.0, without its password, is still used', async function useOldIdentity(): Promise<void> {

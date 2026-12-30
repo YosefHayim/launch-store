@@ -2,8 +2,8 @@ import {
   deleteProvisioningProfile,
   listProvisioningProfiles,
   type ProvisioningProfile,
-} from '#src/apple/signing-credentials';
-import { createAppStoreProfile, type SigningAssets } from '#src/apple/signing';
+} from '#src/apple/signing/credentials';
+import { createAppStoreProfile, type SigningAssets } from '#src/apple/signing/signing-assets';
 import { confirmChange } from '#src/confirm-change';
 import { loadLaunchHistory, rememberIosSigning } from '#src/release/launch-history';
 import { loadLaunchSettings, requireIosApp } from '#src/settings/launch-settings';

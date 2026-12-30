@@ -1,5 +1,5 @@
 import type { AppleRequestClient } from '#src/apple/connection/client';
-import type { SigningAssets, SigningDependencies } from '#src/apple/signing';
+import type { SigningAssets, SigningDependencies } from '#src/apple/signing/signing-assets';
 import { childProcessRunner } from '#src/command-runner';
 import { macosKeychainRunner } from '#src/keychain';
 import { createStoreAccess } from '#src/store-sync/store-surface';

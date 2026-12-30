@@ -2,8 +2,8 @@ import {
   listSigningCertificates,
   revokeSigningCertificate,
   type SigningCertificate,
-} from '#src/apple/signing-credentials';
-import { ensureSigning } from '#src/apple/signing';
+} from '#src/apple/signing/credentials';
+import { ensureSigning } from '#src/apple/signing/signing-assets';
 import { confirmChange } from '#src/confirm-change';
 import {
   loadLaunchHistory,

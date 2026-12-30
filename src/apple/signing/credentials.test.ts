@@ -14,7 +14,7 @@ import {
   listSigningCertificates,
   registerDevice,
   revokeSigningCertificate,
-} from '#src/apple/signing-credentials';
+} from '#src/apple/signing/credentials';
 import { parseDocument } from '#src/unknown-fields';
 
 const SECOND_CERTIFICATES_PAGE =

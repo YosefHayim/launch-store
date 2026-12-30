@@ -11,7 +11,7 @@ import {
   findOrCreateBundleId,
   createCertificate,
   createProfile,
-} from '#src/apple/signing-credentials';
+} from '#src/apple/signing/credentials';
 import {
   getKeychainSecret,
   macosKeychainRunner,

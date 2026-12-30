@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 
-import type { DeviceRegistration } from '#src/apple/signing-credentials';
+import type { DeviceRegistration } from '#src/apple/signing/credentials';
 import type { CommandRunner } from '#src/command-runner';
 import type { KeychainRunner } from '#src/keychain';
 import type { StoreAccess } from '#src/store-sync/store-surface';

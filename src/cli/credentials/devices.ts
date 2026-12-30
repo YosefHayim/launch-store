@@ -3,7 +3,7 @@ import {
   listDevices,
   registerDevice,
   type RegisteredDevice,
-} from '#src/apple/signing-credentials';
+} from '#src/apple/signing/credentials';
 import { confirmChange } from '#src/confirm-change';
 import type { CommandReport } from '#src/cli/command-report';
 import type { CredentialsCommandRequest, CredentialsTask } from '#src/cli/credentials/task';

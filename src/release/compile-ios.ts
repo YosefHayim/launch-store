@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import type { IosAppSettings } from '#src/settings/ios-app';
 import type { CommandRunner } from '#src/command-runner';
-import type { SigningAssets } from '#src/apple/signing';
+import type { SigningAssets } from '#src/apple/signing/signing-assets';
 import { isPresent, requireBuiltFile } from '#src/release/file-presence';
 
 interface NativeProject {
