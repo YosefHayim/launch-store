@@ -513,7 +513,7 @@ test('subscriptions apply stops before any write when Apple has no such price ti
   assert.deepEqual(appleStore.sentRequests, []);
 });
 
-test('parseAppleSubscriptionGroups rejects an amount on a free trial', function rejectFreeTrialAmount(): void {
+test('a free trial can not have an amount', function rejectFreeTrialAmount(): void {
   assert.throws(
     function parseFreeTrialAmount() {
       return parseAppleSubscriptionGroups({
@@ -532,7 +532,7 @@ test('parseAppleSubscriptionGroups rejects an amount on a free trial', function 
   );
 });
 
-test('parseAppleSubscriptionGroups rejects a period count that is not a whole number', function rejectPeriodCount(): void {
+test('the period count of an introductory offer must be a whole number', function rejectPeriodCount(): void {
   assert.throws(
     function parseZeroPeriods() {
       return parseAppleSubscriptionGroups({

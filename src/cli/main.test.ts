@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { main, runCli } from '#src/cli/main';
 
-test('runCli prints the command help', async function help(): Promise<void> {
+test('--help prints the commands', async function help(): Promise<void> {
   const lines: string[] = [];
   await runCli(['--help'], {
     out(message) {
@@ -31,7 +31,7 @@ test('runCli prints the command help', async function help(): Promise<void> {
   assert.ok(printedHelp.includes('migrate eas|fastlane'));
 });
 
-test('runCli rejects --dry-run outside upload, sync, and migrate', async function badDryRun(): Promise<void> {
+test('--dry-run works only with upload, sync, and migrate', async function badDryRun(): Promise<void> {
   await assert.rejects(
     function parseBadDryRun() {
       return runCli(['plan', '--dry-run']);
@@ -40,7 +40,7 @@ test('runCli rejects --dry-run outside upload, sync, and migrate', async functio
   );
 });
 
-test('runCli asks migrate for eas or fastlane', async function badMigratedTool(): Promise<void> {
+test('migrate needs eas or fastlane', async function badMigratedTool(): Promise<void> {
   await assert.rejects(
     function parseBadMigratedTool() {
       return runCli(['migrate', 'gradle']);
@@ -49,7 +49,7 @@ test('runCli asks migrate for eas or fastlane', async function badMigratedTool()
   );
 });
 
-test('runCli rejects --force outside migrate', async function badForce(): Promise<void> {
+test('--force works only with migrate', async function badForce(): Promise<void> {
   await assert.rejects(
     function parseBadForce() {
       return runCli(['plan', '--force']);
@@ -58,7 +58,7 @@ test('runCli rejects --force outside migrate', async function badForce(): Promis
   );
 });
 
-test('runCli rejects --out outside migrate', async function badOut(): Promise<void> {
+test('--out works only with migrate', async function badOut(): Promise<void> {
   await assert.rejects(
     function parseBadOut() {
       return runCli(['plan', '--out', 'launch']);
@@ -67,7 +67,7 @@ test('runCli rejects --out outside migrate', async function badOut(): Promise<vo
   );
 });
 
-test('runCli rejects --yes on a read-only command', async function badYes(): Promise<void> {
+test('--yes is refused on a read-only command', async function badYes(): Promise<void> {
   await assert.rejects(
     function parseBadYes() {
       return runCli(['plan', '--yes']);
@@ -76,7 +76,7 @@ test('runCli rejects --yes on a read-only command', async function badYes(): Pro
   );
 });
 
-test('runCli asks for a snapshot action', async function badSnapshotAction(): Promise<void> {
+test('snapshot needs list, diff, or restore', async function badSnapshotAction(): Promise<void> {
   await assert.rejects(
     function parseBadSnapshotAction() {
       return runCli(['snapshot', 'undo']);
@@ -85,7 +85,7 @@ test('runCli asks for a snapshot action', async function badSnapshotAction(): Pr
   );
 });
 
-test('runCli asks restore for a snapshot ID', async function missingSnapshotId(): Promise<void> {
+test('snapshot restore needs a snapshot ID', async function missingSnapshotId(): Promise<void> {
   await assert.rejects(
     function parseMissingSnapshotId() {
       return runCli(['snapshot', 'restore', '--yes']);
@@ -94,7 +94,7 @@ test('runCli asks restore for a snapshot ID', async function missingSnapshotId()
   );
 });
 
-test('runCli asks for a testflight action', async function badTestFlightAction(): Promise<void> {
+test('testflight needs status, submit, feedback, or crash-log', async function badTestFlightAction(): Promise<void> {
   await assert.rejects(
     function runUnknownTestFlightAction() {
       return runCli(['testflight', 'undo']);
@@ -103,7 +103,7 @@ test('runCli asks for a testflight action', async function badTestFlightAction()
   );
 });
 
-test('runCli asks crash-log for a feedback ID', async function missingFeedbackId(): Promise<void> {
+test('testflight crash-log needs a feedback ID', async function missingFeedbackId(): Promise<void> {
   await assert.rejects(
     function runCrashLogWithoutId() {
       return runCli(['testflight', 'crash-log', '--yes']);
@@ -112,7 +112,7 @@ test('runCli asks crash-log for a feedback ID', async function missingFeedbackId
   );
 });
 
-test('runCli asks for a team action', async function badTeamAction(): Promise<void> {
+test('team needs users or sandbox-testers', async function badTeamAction(): Promise<void> {
   await assert.rejects(
     function runUnknownTeamAction() {
       return runCli(['team', '--json']);
@@ -121,7 +121,7 @@ test('runCli asks for a team action', async function badTeamAction(): Promise<vo
   );
 });
 
-test('runCli asks reports for a date', async function missingReportDate(): Promise<void> {
+test('a sales report needs a day, month, or year', async function missingReportDate(): Promise<void> {
   await assert.rejects(
     function runSalesWithoutDate() {
       return runCli(['reports', 'sales', '--json']);
@@ -130,7 +130,7 @@ test('runCli asks reports for a date', async function missingReportDate(): Promi
   );
 });
 
-test('runCli keeps team read only', async function teamRejectsYes(): Promise<void> {
+test('team only reads, so it refuses --yes', async function teamRejectsYes(): Promise<void> {
   await assert.rejects(
     function runTeamWithYes() {
       return runCli(['team', 'users', '--yes']);
@@ -139,7 +139,7 @@ test('runCli keeps team read only', async function teamRejectsYes(): Promise<voi
   );
 });
 
-test('runCli rejects an invalid platform with a usage error', async function invalidPlatform(): Promise<void> {
+test('the platform must be ios or android', async function invalidPlatform(): Promise<void> {
   await assert.rejects(
     function parseBadPlatform() {
       return runCli(['upload', '--platform', 'windows']);
@@ -148,7 +148,7 @@ test('runCli rejects an invalid platform with a usage error', async function inv
   );
 });
 
-test('runCli rejects a missing config value', async function rejectMissingSettingsPath(): Promise<void> {
+test('--config needs a path', async function rejectMissingSettingsPath(): Promise<void> {
   await assert.rejects(
     function parseMissingSettingsPath() {
       return runCli(['doctor', '--config']);
@@ -157,7 +157,7 @@ test('runCli rejects a missing config value', async function rejectMissingSettin
   );
 });
 
-test('runCli rejects live status on other commands', async function badLive(): Promise<void> {
+test('--live works only with status', async function badLive(): Promise<void> {
   await assert.rejects(
     function parseBadLive() {
       return runCli(['doctor', '--live']);
@@ -166,7 +166,7 @@ test('runCli rejects live status on other commands', async function badLive(): P
   );
 });
 
-test('runCli rejects conflicting status modes', async function badStatusModes(): Promise<void> {
+test('status takes --live or --readiness, not both', async function badStatusModes(): Promise<void> {
   await assert.rejects(
     function parseBothModes() {
       return runCli(['status', '--live', '--readiness']);
@@ -175,7 +175,7 @@ test('runCli rejects conflicting status modes', async function badStatusModes():
   );
 });
 
-test('runCli rejects --from-track outside submit', async function badFromTrack(): Promise<void> {
+test('--from-track works only with submit', async function badFromTrack(): Promise<void> {
   await assert.rejects(
     function parseBadFromTrack() {
       return runCli(['plan', '--from-track', 'beta']);
@@ -184,7 +184,7 @@ test('runCli rejects --from-track outside submit', async function badFromTrack()
   );
 });
 
-test('runCli rejects --from-track without a track name', async function missingFromTrack(): Promise<void> {
+test('--from-track needs a track name', async function missingFromTrack(): Promise<void> {
   await assert.rejects(
     function parseMissingFromTrack() {
       return runCli(['submit', '--from-track']);
@@ -193,7 +193,7 @@ test('runCli rejects --from-track without a track name', async function missingF
   );
 });
 
-test('runCli lists complete among the rollout actions', async function badRolloutAction(): Promise<void> {
+test('rollout needs status, hold, resume, complete, or schedule', async function badRolloutAction(): Promise<void> {
   await assert.rejects(
     function parseBadRolloutAction() {
       return runCli(['rollout', 'finish']);
@@ -202,7 +202,7 @@ test('runCli lists complete among the rollout actions', async function badRollou
   );
 });
 
-test('runCli rejects --aab outside share', async function badAab(): Promise<void> {
+test('--aab works only with share', async function badAab(): Promise<void> {
   await assert.rejects(
     function parseBadAab() {
       return runCli(['upload', '--aab', 'app.aab']);
@@ -211,7 +211,7 @@ test('runCli rejects --aab outside share', async function badAab(): Promise<void
   );
 });
 
-test('runCli rejects --aab without a path', async function missingAab(): Promise<void> {
+test('--aab needs a path', async function missingAab(): Promise<void> {
   await assert.rejects(
     function parseMissingAab() {
       return runCli(['share', '--aab']);
@@ -220,7 +220,7 @@ test('runCli rejects --aab without a path', async function missingAab(): Promise
   );
 });
 
-test('runCli rejects prices without an amount and a code', async function missingBasePrice(): Promise<void> {
+test('prices needs an amount and a territory or currency', async function missingBasePrice(): Promise<void> {
   await assert.rejects(
     function parseMissingBasePrice() {
       return runCli(['prices', '0.99', '--platform', 'ios']);
@@ -229,7 +229,7 @@ test('runCli rejects prices without an amount and a code', async function missin
   );
 });
 
-test('runCli rejects prices without a platform', async function missingPricesPlatform(): Promise<void> {
+test('prices needs a platform', async function missingPricesPlatform(): Promise<void> {
   await assert.rejects(
     function parseMissingPricesPlatform() {
       return runCli(['prices', '0.99', 'USA']);
@@ -238,7 +238,7 @@ test('runCli rejects prices without a platform', async function missingPricesPla
   );
 });
 
-test('runCli rejects an unknown reviews action', async function badReviewsAction(): Promise<void> {
+test('reviews needs list, get, or reply', async function badReviewsAction(): Promise<void> {
   await assert.rejects(
     function parseBadReviewsAction() {
       return runCli(['reviews', 'delete', '--platform', 'ios']);
@@ -247,7 +247,7 @@ test('runCli rejects an unknown reviews action', async function badReviewsAction
   );
 });
 
-test('runCli rejects a reviews reply without the reply', async function missingReviewReply(): Promise<void> {
+test('reviews reply needs the text of the reply', async function missingReviewReply(): Promise<void> {
   await assert.rejects(
     function parseMissingReviewReply() {
       return runCli(['reviews', 'reply', 'review-1', '--platform', 'android']);
@@ -256,7 +256,7 @@ test('runCli rejects a reviews reply without the reply', async function missingR
   );
 });
 
-test('runCli rejects reviews without a platform', async function missingReviewsPlatform(): Promise<void> {
+test('reviews needs a platform', async function missingReviewsPlatform(): Promise<void> {
   await assert.rejects(
     function parseMissingReviewsPlatform() {
       return runCli(['reviews', 'list']);
@@ -265,7 +265,7 @@ test('runCli rejects reviews without a platform', async function missingReviewsP
   );
 });
 
-test('runCli asks for a credentials kind', async function badCredentialsKind(): Promise<void> {
+test('credentials needs certificates, profiles, devices, or keystore', async function badCredentialsKind(): Promise<void> {
   await assert.rejects(
     function runCredentialsWithoutKind() {
       return runCli(['credentials', '--json']);
@@ -274,7 +274,7 @@ test('runCli asks for a credentials kind', async function badCredentialsKind(): 
   );
 });
 
-test('runCli asks devices register for a name and a UDID', async function missingDeviceUdid(): Promise<void> {
+test('registering a device needs a name and a UDID', async function missingDeviceUdid(): Promise<void> {
   await assert.rejects(
     function registerDeviceWithoutUdid() {
       return runCli(['credentials', 'devices', 'register', 'Test iPhone']);
@@ -283,7 +283,7 @@ test('runCli asks devices register for a name and a UDID', async function missin
   );
 });
 
-test('runCli asks keystore import for a file', async function missingKeystoreFile(): Promise<void> {
+test('importing a keystore needs a file', async function missingKeystoreFile(): Promise<void> {
   await assert.rejects(
     function importKeystoreWithoutFile() {
       return runCli(['credentials', 'keystore', 'import', '--yes']);

@@ -313,7 +313,7 @@ test('in-app purchases apply stops before any write when Apple has no such price
   assert.deepEqual(appleStore.sentRequests, []);
 });
 
-test('parseAppleInAppPurchases rejects an unknown product type', function rejectProductType(): void {
+test('an in-app purchase with an unknown product type is refused', function rejectProductType(): void {
   assert.throws(
     function parseBadType() {
       return parseAppleInAppPurchases({ coins_100: { ...coinsProduct, type: 'SUBSCRIPTION' } });

@@ -15,7 +15,7 @@ async function createBundleFile(): Promise<string> {
   return aabPath;
 }
 
-test('uploadSharedBundle returns the install link Play made for the bundle', async function shareBundle(): Promise<void> {
+test('a shared bundle gets the install link that Play made for it', async function shareBundle(): Promise<void> {
   const aabPath = await createBundleFile();
   const uploads: string[] = [];
   const client: PlayAppSharingClient = {
@@ -44,7 +44,7 @@ test('uploadSharedBundle returns the install link Play made for the bundle', asy
   assert.deepEqual(uploads, [`com.demo.app application/octet-stream ${aabPath}`]);
 });
 
-test('uploadSharedBundle fails when Play returns no download link', async function rejectMissingLink(): Promise<void> {
+test('sharing a bundle fails when Play returns no download link', async function rejectMissingLink(): Promise<void> {
   const aabPath = await createBundleFile();
   const client: PlayAppSharingClient = {
     internalappsharingartifacts: {

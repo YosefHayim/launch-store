@@ -18,7 +18,7 @@ import { signAppleToken } from '#src/apple/token';
 
 const credentials = createTestAppleCredentials();
 
-test('signAppleToken creates an ES256 JWT with the Apple audience', function signToken(): void {
+test('the token for Apple is an ES256 JWT with the Apple audience', function signToken(): void {
   const token = signAppleToken(credentials);
   // A JWT is three base64url parts: header, claims, signature.
   const parts = token.split('.');
@@ -106,7 +106,7 @@ test('request throws a plain error with the store status and detail', async func
   );
 });
 
-test('findBuild asks for the app version and the exact build number', async function findExactBuild(): Promise<void> {
+test('a build is found by its app version and exact build number', async function findExactBuild(): Promise<void> {
   const appleFetch = mock.fn<typeof fetch>(async function replyWithBuild() {
     return createAppleReply({
       data: [
@@ -124,7 +124,7 @@ test('findBuild asks for the app version and the exact build number', async func
   assert.equal(buildsUrl.searchParams.get('filter[processingState]'), 'VALID');
 });
 
-test('findBuild without a build number asks for the newest processed build', async function findNewestBuild(): Promise<void> {
+test('without a build number, the newest processed build is used', async function findNewestBuild(): Promise<void> {
   const appleFetch = mock.fn<typeof fetch>(async function replyWithBuild() {
     return createAppleReply({
       data: [
@@ -142,7 +142,7 @@ test('findBuild without a build number asks for the newest processed build', asy
   assert.equal(buildsUrl.searchParams.get('filter[processingState]'), 'VALID');
 });
 
-test('getStoreStatus returns live version, build, review, and phased-release state', async function liveStoreStatus(): Promise<void> {
+test('the App Store status shows the live version, build, review, and phased release', async function liveStoreStatus(): Promise<void> {
   const client = new AppleClient(credentials, {
     async fetchImpl(requestTarget: Parameters<typeof fetch>[0]): Promise<Response> {
       const url = String(requestTarget);
@@ -202,7 +202,7 @@ test('getStoreStatus returns live version, build, review, and phased-release sta
   });
 });
 
-test('ensureVersion creates a version and attaches the processed build', async function createVersion(): Promise<void> {
+test('a missing App Store version is created with the processed build attached', async function createVersion(): Promise<void> {
   const calls: { method: string; url: string; sentDocument: string | null }[] = [];
   const client = new AppleClient(credentials, {
     async fetchImpl(
@@ -250,7 +250,7 @@ test('ensureVersion creates a version and attaches the processed build', async f
   );
 });
 
-test('ensureVersion honors a manual release type', async function manualRelease(): Promise<void> {
+test('a new App Store version keeps the manual release type', async function manualRelease(): Promise<void> {
   const calls: { method: string; sentDocument: string | null }[] = [];
   const client = new AppleClient(credentials, {
     async fetchImpl(
@@ -292,7 +292,7 @@ test('ensureVersion honors a manual release type', async function manualRelease(
   );
 });
 
-test('submitForReview creates a submission and submits it', async function submit(): Promise<void> {
+test('sending a version to App Review creates a submission and submits it', async function submit(): Promise<void> {
   const methods: string[] = [];
   const client = new AppleClient(credentials, {
     async fetchImpl(

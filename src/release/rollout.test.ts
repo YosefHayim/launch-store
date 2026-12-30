@@ -53,7 +53,7 @@ function createStateChange(phasedReleaseState: string): SentChange {
   };
 }
 
-test('changeRollout schedules an Apple phased release once', async function scheduleIos(): Promise<void> {
+test('an Apple phased release is scheduled only once', async function scheduleIos(): Promise<void> {
   const sentChanges: SentChange[] = [];
   const dependencies = { appleClient: createPhasedReleaseStore({ data: null }, sentChanges) };
   const first = await changeRollout({
@@ -90,7 +90,7 @@ test('changeRollout schedules an Apple phased release once', async function sche
   ]);
 });
 
-test('changeRollout pauses an active Apple phased release', async function holdIos(): Promise<void> {
+test('pausing a rollout pauses the Apple phased release', async function holdIos(): Promise<void> {
   const sentChanges: SentChange[] = [];
   const client = createPhasedReleaseStore(activePhasedRelease, sentChanges);
   const change = await changeRollout({
@@ -105,7 +105,7 @@ test('changeRollout pauses an active Apple phased release', async function holdI
   assert.deepEqual(sentChanges, [createStateChange('PAUSED')]);
 });
 
-test('changeRollout completes an Apple phased release', async function completeIos(): Promise<void> {
+test('completing a rollout completes the Apple phased release', async function completeIos(): Promise<void> {
   const sentChanges: SentChange[] = [];
   const client = createPhasedReleaseStore(activePhasedRelease, sentChanges);
   const change = await changeRollout({
@@ -119,7 +119,7 @@ test('changeRollout completes an Apple phased release', async function completeI
   assert.deepEqual(sentChanges, [createStateChange('COMPLETE')]);
 });
 
-test('changeRollout completes the staged Play release without a user fraction', async function completeAndroid(): Promise<void> {
+test('completing a rollout releases the staged Play build to everyone', async function completeAndroid(): Promise<void> {
   const updatedReleases: PlayRelease[] = [];
   const client: PlayEditClient = {
     edits: {
@@ -177,7 +177,7 @@ test('changeRollout completes the staged Play release without a user fraction', 
   assert.equal(change.changed, true);
 });
 
-test('changeRollout reports Play scheduling as an exact manual blocker', async function scheduleAndroid(): Promise<void> {
+test('scheduling a Play rollout is a step to do by hand', async function scheduleAndroid(): Promise<void> {
   const change = await changeRollout({
     settings,
     action: 'schedule',
@@ -195,7 +195,7 @@ test('changeRollout reports Play scheduling as an exact manual blocker', async f
   assert.ok((change.manualBlockers[0]?.source ?? '').includes('edits.tracks/update'));
 });
 
-test('changeRollout halts the active Play release', async function holdAndroid(): Promise<void> {
+test('holding a rollout halts the active Play release', async function holdAndroid(): Promise<void> {
   let updatedStatus = '';
   const client: PlayEditClient = {
     edits: {

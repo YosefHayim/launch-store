@@ -364,7 +364,7 @@ test('submission details fail when the required demo password is missing', async
   );
 });
 
-test('parseSubmissionDetails rejects an unknown age rating question', function rejectUnknownQuestion(): void {
+test('an unknown age rating question is refused', function rejectUnknownQuestion(): void {
   assert.throws(
     function parseUnknownQuestion() {
       parseSubmissionDetails({ ageRating: { dragons: true } });
@@ -373,7 +373,7 @@ test('parseSubmissionDetails rejects an unknown age rating question', function r
   );
 });
 
-test('parseSubmissionDetails rejects a demo password in the settings file', function rejectDemoPasswordInSettings(): void {
+test('a demo password in the settings file is refused', function rejectDemoPasswordInSettings(): void {
   assert.throws(
     function parsePasswordInSettings() {
       parseSubmissionDetails({ demoAccount: { required: true, name: 'a', password: 'b' } });
@@ -385,7 +385,7 @@ test('parseSubmissionDetails rejects a demo password in the settings file', func
   );
 });
 
-test('parseSubmissionDetails rejects a frequency outside the list', function rejectUnknownFrequency(): void {
+test('an age rating answer must be one of the listed frequencies', function rejectUnknownFrequency(): void {
   assert.throws(
     function parseUnknownFrequency() {
       parseSubmissionDetails({ ageRating: { violenceCartoonOrFantasy: 'SOMETIMES' } });

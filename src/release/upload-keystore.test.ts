@@ -15,7 +15,7 @@ const UPLOAD_KEYSTORE = {
   keyPassword: 'key-password',
 };
 
-test('createUploadKeystore runs keytool with the password in the environment', async function createKeystore(): Promise<void> {
+test('a new upload keystore is made with the password in the environment', async function createKeystore(): Promise<void> {
   const keytoolArguments: (readonly string[])[] = [];
   let keytoolStorePassword: string | undefined;
   const runner: CommandRunner = {
@@ -61,7 +61,7 @@ test('an app name with a comma or another special character stays one whole name
   assert.equal(certificateOwner, 'CN=Rise\\, \\"Shine\\" \\+ Co\\; a\\\\b \\#1 \\<x\\=y\\>');
 });
 
-test('getUploadCertificateFingerprint reads the SHA-256 line', async function readFingerprint(): Promise<void> {
+test('the fingerprint of the upload certificate is its SHA-256 line', async function readFingerprint(): Promise<void> {
   const runner: CommandRunner = {
     async run(_command, commandArguments, runSettings) {
       assert.ok(!commandArguments.includes('store-password'));
@@ -77,7 +77,7 @@ test('getUploadCertificateFingerprint reads the SHA-256 line', async function re
   assert.equal(await getUploadCertificateFingerprint(UPLOAD_KEYSTORE, runner), 'AB:CD:EF');
 });
 
-test('getUploadCertificateFingerprint fails when keytool lists none', async function missingFingerprint(): Promise<void> {
+test('an upload certificate without a fingerprint is an error', async function missingFingerprint(): Promise<void> {
   const runner: CommandRunner = {
     async run() {
       return { stdout: 'Alias name: upload\n', stderr: '' };

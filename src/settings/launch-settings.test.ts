@@ -81,7 +81,7 @@ test('a written settings file keeps every iOS and Android setting', function kee
   }
 });
 
-test('defineConfig validates both platforms', function validateBothPlatforms(): void {
+test('a settings file can have an iOS app and an Android app', function validateBothPlatforms(): void {
   const settings = defineConfig({
     name: 'Demo',
     projectPath: '.',
@@ -107,7 +107,7 @@ test('defineConfig validates both platforms', function validateBothPlatforms(): 
   assert.equal(settings.android?.versionCode, 1);
 });
 
-test('defineConfig validates release metadata options', function validateReleaseMetadata(): void {
+test('the release type, release notes and rollout fraction are kept, and a wrong fraction is refused', function validateReleaseMetadata(): void {
   const settings = defineConfig({
     name: 'Demo',
     projectPath: '.',
@@ -155,7 +155,7 @@ test('defineConfig validates release metadata options', function validateRelease
   );
 });
 
-test('defineConfig rejects a config with no platforms', function rejectSettingsWithoutPlatforms(): void {
+test('a settings file needs an iOS app or an Android app', function rejectSettingsWithoutPlatforms(): void {
   assert.throws(
     function defineEmpty() {
       defineConfig({ name: 'Demo', projectPath: '.' });
@@ -164,7 +164,7 @@ test('defineConfig rejects a config with no platforms', function rejectSettingsW
   );
 });
 
-test('loadLaunchSettings imports a plain TypeScript config file', async function loadPlainSettingsFile(): Promise<void> {
+test('a plain TypeScript settings file can be loaded', async function loadPlainSettingsFile(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-config-'));
   const settingsPath = join(directory, 'launch.config.ts');
   await writeFile(
@@ -177,7 +177,7 @@ test('loadLaunchSettings imports a plain TypeScript config file', async function
   assert.equal(settings.ios?.buildNumber, 2);
 });
 
-test('createLaunchSettingsFileCode includes the Android version code', function createAndroidSettingsFileCode(): void {
+test('a written settings file has the Android version code', function createAndroidSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       name: 'Demo',
@@ -222,7 +222,7 @@ test('a written settings file loads back with its TestFlight details and vendor 
   assert.deepEqual(loadedSettings, settings);
 });
 
-test('createLaunchSettingsFileCode keeps the store listing of both apps', function createListingSettingsFileCode(): void {
+test('a written settings file keepsthe store listing of both apps', function createListingSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       name: 'Demo',
@@ -254,7 +254,7 @@ test('createLaunchSettingsFileCode keeps the store listing of both apps', functi
   assert.ok(settingsFileCode.includes('listing: {"en-US":{"title":"Demo Puzzle"}},'));
 });
 
-test('createLaunchSettingsFileCode keeps the store images of both apps', function createImageSettingsFileCode(): void {
+test('a written settings file keepsthe store images of both apps', function createImageSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       name: 'Demo',
@@ -286,7 +286,7 @@ test('createLaunchSettingsFileCode keeps the store images of both apps', functio
   assert.ok(settingsFileCode.includes('images: {"en-US":{"icon":["icon.png"]}},'));
 });
 
-test('createLaunchSettingsFileCode keeps the Play data safety CSV path', function createDataSafetySettingsFileCode(): void {
+test('a written settings file keepsthe Play data safety CSV path', function createDataSafetySettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       name: 'Demo',
@@ -306,7 +306,7 @@ test('createLaunchSettingsFileCode keeps the Play data safety CSV path', functio
   assert.ok(settingsFileCode.includes('dataSafety: "store/data-safety.csv",'));
 });
 
-test('createLaunchSettingsFileCode keeps the testers of both apps', function createTestersSettingsFileCode(): void {
+test('a written settings file keepsthe testers of both apps', function createTestersSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       name: 'Demo',
@@ -336,7 +336,7 @@ test('createLaunchSettingsFileCode keeps the testers of both apps', function cre
   assert.ok(settingsFileCode.includes('testers: {"internal":["team@googlegroups.com"]},'));
 });
 
-test('createLaunchSettingsFileCode keeps the Play subscriptions', function createSubscriptionsSettingsFileCode(): void {
+test('a written settings file keepsthe Play subscriptions', function createSubscriptionsSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       name: 'Demo',
@@ -371,7 +371,7 @@ test('createLaunchSettingsFileCode keeps the Play subscriptions', function creat
   );
 });
 
-test('createLaunchSettingsFileCode keeps the Play one-time products', function createOneTimeProductsSettingsFileCode(): void {
+test('a written settings file keepsthe Play one-time products', function createOneTimeProductsSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       name: 'Demo',
@@ -400,7 +400,7 @@ test('createLaunchSettingsFileCode keeps the Play one-time products', function c
   );
 });
 
-test('createLaunchSettingsFileCode keeps the App Store in-app purchases', function createInAppPurchasesSettingsFileCode(): void {
+test('a written settings file keepsthe App Store in-app purchases', function createInAppPurchasesSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       name: 'Demo',
@@ -431,7 +431,7 @@ test('createLaunchSettingsFileCode keeps the App Store in-app purchases', functi
   );
 });
 
-test('createLaunchSettingsFileCode keeps the App Store subscription groups', function createSubscriptionGroupsSettingsFileCode(): void {
+test('a written settings file keepsthe App Store subscription groups', function createSubscriptionGroupsSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       name: 'Demo',
@@ -473,7 +473,7 @@ test('createLaunchSettingsFileCode keeps the App Store subscription groups', fun
   );
 });
 
-test('createLaunchSettingsFileCode keeps the App Store app price', function createAppPriceSettingsFileCode(): void {
+test('a written settings file keepsthe App Store app price', function createAppPriceSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       name: 'Demo',
@@ -493,7 +493,7 @@ test('createLaunchSettingsFileCode keeps the App Store app price', function crea
   assert.ok(settingsFileCode.includes('price: {"territory":"USA","amount":"1.99"},'));
 });
 
-test('createLaunchSettingsFileCode keeps the store countries', function createCountriesSettingsFileCode(): void {
+test('a written settings file keepsthe store countries', function createCountriesSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       name: 'Demo',
@@ -523,7 +523,7 @@ test('createLaunchSettingsFileCode keeps the store countries', function createCo
   assert.ok(settingsFileCode.includes('countries: ["US"],'));
 });
 
-test('createLaunchSettingsFileCode keeps the accessibility labels', function createAccessibilitySettingsFileCode(): void {
+test('a written settings file keepsthe accessibility labels', function createAccessibilitySettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       name: 'Demo',
@@ -545,7 +545,7 @@ test('createLaunchSettingsFileCode keeps the accessibility labels', function cre
   );
 });
 
-test('createLaunchSettingsFileCode keeps the Wallet IDs', function createWalletIdsSettingsFileCode(): void {
+test('a written settings file keepsthe Wallet IDs', function createWalletIdsSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       name: 'Demo',
@@ -567,7 +567,7 @@ test('createLaunchSettingsFileCode keeps the Wallet IDs', function createWalletI
   );
 });
 
-test('createLaunchSettingsFileCode keeps the EU distribution settings', function createEuDistributionSettingsFileCode(): void {
+test('a written settings file keepsthe EU distribution settings', function createEuDistributionSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       name: 'Demo',
@@ -591,7 +591,7 @@ test('createLaunchSettingsFileCode keeps the EU distribution settings', function
   );
 });
 
-test('createLaunchSettingsFileCode keeps the in-app events', function createAppEventsSettingsFileCode(): void {
+test('a written settings file keepsthe in-app events', function createAppEventsSettingsFileCode(): void {
   const summerSchedule = {
     territories: ['USA'],
     publishStart: '2027-06-01T09:00:00Z',
@@ -637,7 +637,7 @@ test('createLaunchSettingsFileCode keeps the in-app events', function createAppE
   assert.ok(settingsFileCode.includes(`appEvents: ${JSON.stringify(plannedAppEvents)},`));
 });
 
-test('createLaunchSettingsFileCode keeps the custom product pages', function createCustomProductPagesSettingsFileCode(): void {
+test('a written settings file keepsthe custom product pages', function createCustomProductPagesSettingsFileCode(): void {
   const plannedCustomProductPages = {
     'winter-sale': {
       localizations: { 'en-US': { promotionalText: 'Save on every winter plan.' } },
@@ -666,7 +666,7 @@ test('createLaunchSettingsFileCode keeps the custom product pages', function cre
   );
 });
 
-test('createLaunchSettingsFileCode keeps the App Clip card', function createAppClipSettingsFileCode(): void {
+test('a written settings file keepsthe App Clip card', function createAppClipSettingsFileCode(): void {
   const plannedAppClip: AppleAppClip = {
     localizations: { 'en-US': { subtitle: 'Order a coffee in seconds.' } },
     action: 'OPEN',
@@ -690,7 +690,7 @@ test('createLaunchSettingsFileCode keeps the App Clip card', function createAppC
   assert.ok(settingsFileCode.includes(`appClip: ${JSON.stringify(plannedAppClip)},`));
 });
 
-test('createLaunchSettingsFileCode keeps the Game Center achievements and leaderboards', function createGameCenterSettingsFileCode(): void {
+test('a written settings file keepsthe Game Center achievements and leaderboards', function createGameCenterSettingsFileCode(): void {
   const plannedGameCenter: AppleGameCenter = {
     achievements: {
       'first-win': {
@@ -727,7 +727,7 @@ test('createLaunchSettingsFileCode keeps the Game Center achievements and leader
   assert.ok(settingsFileCode.includes(`gameCenter: ${JSON.stringify(plannedGameCenter)},`));
 });
 
-test('createLaunchSettingsFileCode keeps the product page tests', function createExperimentsSettingsFileCode(): void {
+test('a written settings file keepsthe product page tests', function createExperimentsSettingsFileCode(): void {
   const plannedExperiments: AppleExperiments = {
     'icon-test': {
       trafficProportion: 30,
@@ -754,7 +754,7 @@ test('createLaunchSettingsFileCode keeps the product page tests', function creat
   assert.ok(settingsFileCode.includes(`experiments: ${JSON.stringify(plannedExperiments)},`));
 });
 
-test('defineConfig rejects Play testers that are not lists', function rejectPlayTestersSettings(): void {
+test('Play testers in the settings file must be lists', function rejectPlayTestersSettings(): void {
   assert.throws(
     function defineBadPlayTesters() {
       return defineConfig({
@@ -775,7 +775,7 @@ test('defineConfig rejects Play testers that are not lists', function rejectPlay
   );
 });
 
-test('defineConfig rejects a Play data safety path that is not text', function rejectDataSafetyPath(): void {
+test('the path of the Play data safety file must be text', function rejectDataSafetyPath(): void {
   assert.throws(
     function defineBadDataSafety() {
       return defineConfig({

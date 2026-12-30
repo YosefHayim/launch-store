@@ -262,7 +262,7 @@ test('a live product without a price gets one and is put on sale', async functio
   assert.equal(playStore.calls.at(-1), 'activate coins_100 buy');
 });
 
-test('parsePlayOneTimeProducts rejects an amount that is not a price', function rejectAmount(): void {
+test('a one-time product with an amount that is not a price is refused', function rejectAmount(): void {
   assert.throws(
     function parseBadAmount() {
       return parsePlayOneTimeProducts({

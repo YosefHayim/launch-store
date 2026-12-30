@@ -152,7 +152,7 @@ function createFakeAppleStore(hasPriceSchedule: boolean): FakeAppleStore {
   return { client, sentRequests };
 }
 
-test('parseAppleAppPrice rejects an amount that is not a number', function rejectBadAmount(): void {
+test('an app price with an amount that is not a number is refused', function rejectBadAmount(): void {
   assert.equal(parseAppleAppPrice(undefined), undefined);
   assert.throws(
     function parseWordAmount() {
@@ -226,7 +226,7 @@ test('app price plan stops when Apple has no tier for the amount', async functio
   );
 });
 
-test('listEqualizedAppPrices lists the price in each other territory', async function listOtherTerritories(): Promise<void> {
+test('an app price is shown with its equal price in each other territory', async function listOtherTerritories(): Promise<void> {
   const appleStore = createFakeAppleStore(true);
   const equalizedPrices = await listEqualizedAppPrices(appleStore.client, 'point-199');
 

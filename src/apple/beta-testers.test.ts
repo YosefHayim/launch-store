@@ -164,7 +164,7 @@ test('apple testers apply creates the missing group and adds known and new teste
   ]);
 });
 
-test('parseAppleBetaTesters rejects a group that is not a list of emails', function rejectAppleTesters(): void {
+test('TestFlight testers must be a list of emails for each group', function rejectAppleTesters(): void {
   assert.throws(
     function parseGroupWithoutList() {
       return parseAppleBetaTesters({ Friends: 'a@demo.app' });

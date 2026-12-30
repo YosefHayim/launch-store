@@ -27,7 +27,7 @@ const settings: LaunchSettings = {
   },
 };
 
-test('getLiveStatus reads both stores without publishing', async function live(): Promise<void> {
+test('the live status reads both stores and publishes nothing', async function live(): Promise<void> {
   const playCalls: string[] = [];
   const playClient: PlayEditClient = {
     edits: {

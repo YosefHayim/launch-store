@@ -334,7 +334,7 @@ test('subscriptions plan rejects a changed free trial', async function rejectCha
   });
 });
 
-test('parsePlaySubscriptions rejects unknown fields and a subscription without base plans', function rejectBadSubscriptions(): void {
+test('a Play subscription with an unknown field or without base plans is refused', function rejectBadSubscriptions(): void {
   assert.throws(
     function parseUnknownField() {
       parsePlaySubscriptions({ premium: { ...premiumSubscription, offers: {} } });

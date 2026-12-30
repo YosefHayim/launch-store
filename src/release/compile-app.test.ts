@@ -71,7 +71,7 @@ function createIosApp(projectPath: string): IosAppSettings {
   };
 }
 
-test('compileIos archives with the build number, exports, and returns the IPA', async function buildIos(): Promise<void> {
+test('an iOS build archives with the build number and exports the IPA', async function buildIos(): Promise<void> {
   const projectPath = await createIosProject('launch-ios-');
   const commands: string[][] = [];
   const runner = createXcodeRunner(commands, { CFBundleVersion: '7' });
@@ -97,7 +97,7 @@ test('compileIos archives with the build number, exports, and returns the IPA', 
   assert.ok((await readFile(plistPath, 'utf8')).includes('<string>TEAM1</string>'));
 });
 
-test('compileIos writes the numbers into an Info.plist that does not refer to build settings', async function stampPlist(): Promise<void> {
+test('the numbers are written into an Info.plist that does not refer to build settings', async function stampPlist(): Promise<void> {
   const projectPath = await createIosProject('launch-ios-plist-');
   const plistPath = join(projectPath, 'ios', 'Demo', 'Info.plist');
   const commands: string[][] = [];
@@ -119,7 +119,7 @@ test('compileIos writes the numbers into an Info.plist that does not refer to bu
   ]);
 });
 
-test('compileIos fails before export when the archive has another build number', async function archiveMismatch(): Promise<void> {
+test('an archive with another build number stops the iOS build before export', async function archiveMismatch(): Promise<void> {
   const projectPath = await createIosProject('launch-ios-mismatch-');
   const commands: string[][] = [];
   const runner = createXcodeRunner(commands, { CFBundleVersion: '1' });
@@ -236,7 +236,7 @@ const gradleRunner: CommandRunner = {
   },
 };
 
-test('compileAndroid stamps a Groovy build.gradle before the build', async function stampGroovy(): Promise<void> {
+test('the version is written into a Groovy build.gradle before the build', async function stampGroovy(): Promise<void> {
   const projectPath = await createAndroidProject(
     'launch-groovy-',
     'build.gradle',
@@ -256,7 +256,7 @@ test('compileAndroid stamps a Groovy build.gradle before the build', async funct
   assert.ok(stampedScript.includes("applicationId 'com.demo.app'"));
 });
 
-test('compileAndroid stamps a Kotlin build.gradle.kts', async function stampKotlin(): Promise<void> {
+test('the version is written into a Kotlin build.gradle.kts', async function stampKotlin(): Promise<void> {
   const kotlinScript =
     'android {\n  defaultConfig {\n    versionCode = 3\n    versionName = "0.9"\n  }\n}\n';
   const projectPath = await createAndroidProject('launch-kts-', 'build.gradle.kts', kotlinScript);
@@ -278,7 +278,7 @@ test('compileAndroid stamps a Kotlin build.gradle.kts', async function stampKotl
   );
 });
 
-test('compileAndroid fails before Gradle when build.gradle has no version lines', async function missingVersionLines(): Promise<void> {
+test('a build.gradle without version lines stops the Android build before Gradle runs', async function missingVersionLines(): Promise<void> {
   const projectPath = await createAndroidProject(
     'launch-no-version-',
     'build.gradle',
@@ -302,7 +302,7 @@ test('compileAndroid fails before Gradle when build.gradle has no version lines'
   assert.equal(hasRunGradle, false);
 });
 
-test('compileAndroid runs Gradle and returns the AAB', async function buildAndroid(): Promise<void> {
+test('an Android build runs Gradle and gives back the AAB', async function buildAndroid(): Promise<void> {
   const projectPath = await createAndroidProject(
     'launch-android-',
     'build.gradle',
@@ -328,7 +328,7 @@ test('compileAndroid runs Gradle and returns the AAB', async function buildAndro
   assert.ok(aabPath.endsWith('app-release.aab'));
 });
 
-test('findAndroidMappingFile returns the R8 mapping file when the build made one', async function findMapping(): Promise<void> {
+test('the R8 mapping file is found when the build made one', async function findMapping(): Promise<void> {
   const projectPath = await mkdtemp(join(tmpdir(), 'launch-mapping-'));
   const mappingFolder = join(
     projectPath,
@@ -353,7 +353,7 @@ test('findAndroidMappingFile returns the R8 mapping file when the build made one
   assert.equal(await findAndroidMappingFile(app), join(mappingFolder, 'mapping.txt'));
 });
 
-test('findAndroidMappingFile returns null when minifying is off', async function missingMapping(): Promise<void> {
+test('there is no R8 mapping file when minifying is off', async function missingMapping(): Promise<void> {
   const projectPath = await mkdtemp(join(tmpdir(), 'launch-no-mapping-'));
   const app = {
     name: 'Demo',
@@ -367,7 +367,7 @@ test('findAndroidMappingFile returns null when minifying is off', async function
   assert.equal(await findAndroidMappingFile(app), null);
 });
 
-test('compileAndroid signs with the upload keystore and keeps its passwords off the command line', async function buildSignedAndroid(): Promise<void> {
+test('the Android build is signed with the upload keystore, and its passwords stay off the command line', async function buildSignedAndroid(): Promise<void> {
   const projectPath = await createAndroidProject(
     'launch-android-',
     'build.gradle',

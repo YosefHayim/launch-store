@@ -8,7 +8,7 @@ import { getPlayTrack, listPlayTracks } from '#src/google-play/tracks';
 import { promotePlayRelease, releaseToPlay, setPlayRollout } from '#src/google-play/releases';
 import type { PlayEditClient, PlayRelease } from '#src/google-play/client';
 
-test('releaseToPlay uploads to the internal track, validates, and commits', async function release(): Promise<void> {
+test('a new Play build goes to the internal track, and is checked before it is published', async function release(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-play-'));
   const aabPath = join(directory, 'app.aab');
   await writeFile(aabPath, 'aab');
@@ -83,7 +83,7 @@ test('releaseToPlay uploads to the internal track, validates, and commits', asyn
   assert.equal(reviewBehavior, 'ERROR_IF_IN_REVIEW');
 });
 
-test('releaseToPlay sends release notes and ignores the rollout fraction on internal', async function internalNotes(): Promise<void> {
+test('an internal release has release notes but no rollout fraction', async function internalNotes(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-play-rollout-'));
   const aabPath = join(directory, 'app.aab');
   await writeFile(aabPath, 'aab');
@@ -146,7 +146,7 @@ test('releaseToPlay sends release notes and ignores the rollout fraction on inte
   });
 });
 
-test('releaseToPlay uploads the R8 mapping file for the new version code', async function releaseWithMapping(): Promise<void> {
+test('the R8 mapping file is uploaded for the new version code', async function releaseWithMapping(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-play-mapping-'));
   const aabPath = join(directory, 'app.aab');
   const mappingPath = join(directory, 'mapping.txt');
@@ -217,7 +217,7 @@ test('releaseToPlay uploads the R8 mapping file for the new version code', async
   ]);
 });
 
-test('getPlayTrack opens an edit without committing and returns releases', async function track(): Promise<void> {
+test('reading a Play track shows its releases and publishes nothing', async function track(): Promise<void> {
   const calls: string[] = [];
   const client: PlayEditClient = {
     edits: {
@@ -348,7 +348,7 @@ function rolloutClient(releases: PlayRelease[]): {
   };
 }
 
-test('releaseToPlay stops before any track change when the bundle has another version code', async function wrongVersionCode(): Promise<void> {
+test('a bundle with another version code stops the release before any track changes', async function wrongVersionCode(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-play-code-'));
   const aabPath = join(directory, 'app.aab');
   await writeFile(aabPath, 'aab');
@@ -376,7 +376,7 @@ test('releaseToPlay stops before any track change when the bundle has another ve
   assert.deepEqual(fixture.calls, ['insert', 'upload']);
 });
 
-test('setPlayRollout halts the active staged release and commits', async function halt(): Promise<void> {
+test('holding a rollout halts the active staged release on Play', async function halt(): Promise<void> {
   const fixture = rolloutClient([
     { versionCodes: ['12'], status: 'inProgress', userFraction: 0.05 },
     { versionCodes: ['11'], status: 'completed' },
@@ -395,7 +395,7 @@ test('setPlayRollout halts the active staged release and commits', async functio
   assert.equal(status.releases[0]?.status, 'halted');
 });
 
-test('setPlayRollout resumes a halted staged release at its fraction', async function resume(): Promise<void> {
+test('a halted staged release resumes at the fraction it had', async function resume(): Promise<void> {
   const fixture = rolloutClient([{ versionCodes: ['12'], status: 'halted', userFraction: 0.1 }]);
   await setPlayRollout(fixture.client, {
     packageName: 'com.demo.app',
@@ -614,7 +614,7 @@ const promotedApp = {
   rolloutFraction: 0.1,
 };
 
-test('promotePlayRelease moves an internal build to the staged track and commits', async function promote(): Promise<void> {
+test('promoting an internal build publishes it as a staged release', async function promote(): Promise<void> {
   const fixture = promotionClient([{ versionCodes: ['13'], status: 'completed' }]);
   const trackStatus = await promotePlayRelease(fixture.client, {
     app: promotedApp,
@@ -645,7 +645,7 @@ test('promotePlayRelease moves an internal build to the staged track and commits
   assert.equal(trackStatus.track, 'production');
 });
 
-test('promotePlayRelease refuses a version code that is not on internal', async function missingInternal(): Promise<void> {
+test("a build that never reached internal testing can't be promoted", async function missingInternal(): Promise<void> {
   const fixture = promotionClient([{ versionCodes: ['12'], status: 'completed' }]);
 
   await assert.rejects(
@@ -664,7 +664,7 @@ test('promotePlayRelease refuses a version code that is not on internal', async 
   assert.deepEqual(fixture.calls, ['insert', 'get internal']);
 });
 
-test('promotePlayRelease promotes from the chosen source track', async function promoteFromBeta(): Promise<void> {
+test('a build can be promoted from another track, such as beta', async function promoteFromBeta(): Promise<void> {
   const fixture = promotionClient([{ versionCodes: ['13'], status: 'completed' }]);
   await promotePlayRelease(fixture.client, {
     app: promotedApp,
@@ -681,7 +681,7 @@ test('promotePlayRelease promotes from the chosen source track', async function 
   ]);
 });
 
-test('promotePlayRelease names the source track when the version code is missing', async function missingBeta(): Promise<void> {
+test('a build missing from the chosen track is refused, and the error names the track', async function missingBeta(): Promise<void> {
   const fixture = promotionClient([{ versionCodes: ['12'], status: 'completed' }]);
 
   await assert.rejects(
@@ -696,7 +696,7 @@ test('promotePlayRelease names the source track when the version code is missing
   );
 });
 
-test('listPlayTracks reads every track and its releases in one uncommitted edit', async function listTracks(): Promise<void> {
+test('every Play track is read with its releases, and nothing is published', async function listTracks(): Promise<void> {
   const fixture = rolloutClient([]);
   fixture.client.edits.tracks.list = async function listTrackHistory(editLookup) {
     fixture.calls.push(`list ${editLookup.editId}`);

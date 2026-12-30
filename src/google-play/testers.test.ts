@@ -119,7 +119,7 @@ test('an empty list of testers is not a change when Play has none either', async
   ]);
 });
 
-test('parsePlayTesters rejects a track that is not a list of groups', function rejectPlayTesters(): void {
+test('testers must be a list of groups for each track', function rejectPlayTesters(): void {
   assert.throws(
     function parseTrackWithoutList() {
       return parsePlayTesters({ internal: 'team@googlegroups.com' });
