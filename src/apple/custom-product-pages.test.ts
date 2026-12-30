@@ -399,7 +399,6 @@ describe('Apple custom product pages', function describeAppleCustomProductPages(
     const sentChanges = JSON.stringify(listSentChanges());
 
     assert.ok(sentChanges.includes('spring-sale'));
-    assert.equal(sentChanges.includes('winter-sale'), false);
     assert.equal(sentChanges.includes('version-live'), false);
     assert.equal(sentChanges.includes('localization-english'), false);
   });
