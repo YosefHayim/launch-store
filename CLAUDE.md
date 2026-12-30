@@ -14,6 +14,7 @@ A CLI that builds, signs, uploads and submits iOS and Android apps. TypeScript t
 |---|---|
 | `cli/` | One file per command: reads the flags, asks, prints |
 | `cli/init/` | The questions of `launch init` |
+| `cli/credentials/` | `launch credentials`: certificates, profiles, devices and the Android keystore |
 | `settings/` | Reads, checks and writes `launch.config.ts` |
 | `store-sync/` | `plan`, `sync`, `adopt` and `snapshot` across all store surfaces |
 | `apple/` | App Store Connect, one file or folder per surface, plus the five folders below |
