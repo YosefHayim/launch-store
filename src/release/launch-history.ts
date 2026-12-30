@@ -48,6 +48,19 @@ export async function saveLaunchHistory(
   await writeFile(path, `${JSON.stringify(history, null, 2)}\n`, 'utf8');
 }
 
+/** Keeps a new certificate for the next upload, even when this one fails later. */
+export async function rememberIosSigning(
+  projectPath: string,
+  signing: SigningAssets,
+): Promise<void> {
+  const history = await loadLaunchHistory(projectPath);
+
+  await saveLaunchHistory(projectPath, {
+    ...history,
+    signing: { ...history.signing, ios: signing },
+  });
+}
+
 export async function saveLastUpload(
   projectPath: string,
   uploadReports: UploadReport[],

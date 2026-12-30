@@ -138,6 +138,53 @@ test('compileIos fails before export when the archive has another build number',
   assert.equal(hasExported, false);
 });
 
+test('an iOS build left from before the app was renamed is never picked for upload', async function ignoreOldBuild(): Promise<void> {
+  const projectPath = await createIosProject('launch-ios-renamed-');
+  const ipaFolder = join(projectPath, 'build', 'ios');
+  const androidBuildPath = join(projectPath, 'build', 'android.aab');
+  const runner = createXcodeRunner([], { CFBundleVersion: '7' });
+
+  await mkdir(ipaFolder, { recursive: true });
+  // This name sorts before Demo.ipa, so the first .ipa in the folder would be the old one.
+  await writeFile(join(ipaFolder, 'AncientDemo.ipa'), 'old ipa');
+  await writeFile(androidBuildPath, 'aab');
+
+  const ipaPath = await compileIos({
+    app: createIosApp(projectPath),
+    buildNumber: 7,
+    signing,
+    runner,
+  });
+
+  assert.equal(ipaPath, join(ipaFolder, 'Demo.ipa'));
+  // Only build/ios is launch's own folder, so its neighbours stay.
+  assert.equal(await readFile(androidBuildPath, 'utf8'), 'aab');
+});
+
+test('a failed iOS archive keeps the last exported build', async function keepLastBuild(): Promise<void> {
+  const projectPath = await createIosProject('launch-ios-failed-');
+  const lastIpaPath = join(projectPath, 'build', 'ios', 'Demo.ipa');
+  const failingRunner: CommandRunner = {
+    async run() {
+      throw new Error('xcodebuild exited 65.');
+    },
+  };
+
+  await mkdir(join(projectPath, 'build', 'ios'), { recursive: true });
+  await writeFile(lastIpaPath, 'last ipa');
+
+  await assert.rejects(
+    compileIos({
+      app: createIosApp(projectPath),
+      buildNumber: 7,
+      signing,
+      runner: failingRunner,
+    }),
+    { message: 'xcodebuild exited 65.' },
+  );
+  assert.equal(await readFile(lastIpaPath, 'utf8'), 'last ipa');
+});
+
 const GROOVY_DEFAULT_CONFIG = `android {
     defaultConfig {
         applicationId 'com.demo.app'

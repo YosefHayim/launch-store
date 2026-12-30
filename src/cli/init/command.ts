@@ -11,7 +11,7 @@ import { createAppleClient, listAllAppleResources } from '#src/apple/client';
 import { pickAttribute } from '#src/apple/documents';
 import { type KeychainRunner, macosKeychainRunner } from '#src/keychain';
 import type { AndroidAppSettings } from '#src/settings/android-app';
-import { createLaunchSettingsFileCode } from '#src/settings/settings-file';
+import { createLaunchSettingsFileCode, rewriteSettingsFile } from '#src/settings/settings-file';
 import type { IosAppSettings } from '#src/settings/ios-app';
 import { type LaunchSettings, loadLaunchSettings } from '#src/settings/launch-settings';
 import { pickErrorMessage } from '#src/unknown-fields';
@@ -92,7 +92,14 @@ export async function runInitCommand(initCommand: InitCommandRequest): Promise<L
     return settings;
   }
 
-  await writeFile(settingsPath, settingsFileCode, 'utf8');
+  await rewriteSettingsFile({
+    settingsPath,
+    settings,
+    question: `Rewrite ${settingsFileName} with your answers?`,
+    ui,
+    yes: false,
+    shouldWarn: true,
+  });
 
   ui.outro(`Updated ${settingsPath}`);
 
@@ -114,7 +121,9 @@ async function loadSavedSettings(ui: CliUi, settingsPath: string): Promise<Launc
 
     ui.warn(`Could not load ${settingsFileName}: ${pickErrorMessage(error)}`);
 
-    const isStartOverChosen = await ui.confirm(`Start over and replace ${settingsFileName}?`);
+    const isStartOverChosen = await ui.confirm(
+      `Start over and replace ${settingsFileName}? All its settings and comments are lost. Say no to fix the file by hand.`,
+    );
 
     if (!isStartOverChosen) {
       throw new Error('Cancelled.');

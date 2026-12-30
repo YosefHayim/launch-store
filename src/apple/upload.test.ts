@@ -4,11 +4,12 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { inspect } from 'node:util';
 
-import { requireFields, pickString } from '#src/unknown-fields';
+import { pickErrorMessage, requireFields, pickString } from '#src/unknown-fields';
 import type { AppleDocument } from '#src/apple/documents';
 import type { AppleRequestClient } from '#src/apple/client';
-import { uploadIpa, waitForBuild } from '#src/apple/upload';
+import { putUploadParts, uploadIpa, waitForBuild } from '#src/apple/upload';
 
 test('uploadIpa sends reserved chunks and commits the checksum', async function upload(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-upload-'));
@@ -114,6 +115,101 @@ test('uploadIpa sends reserved chunks and commits the checksum', async function 
     readCommittedChecksum(committedAttributes),
     createHash('md5').update(bytes).digest('hex'),
   );
+});
+
+const SECRET_UPLOAD_URL = 'https://upload.example/part?access-key=made-up-key';
+
+/** Uploads a one-part file. Apple's storage answers with the replies in order, then with the last one. */
+async function uploadOnePart(storageReplies: readonly (Response | Error)[]) {
+  const directory = await mkdtemp(join(tmpdir(), 'launch-upload-part-'));
+  const filePath = join(directory, 'app.ipa');
+  const waits: number[] = [];
+  const sentParts: string[] = [];
+
+  await writeFile(filePath, 'hello');
+
+  async function replyLikeStorage(
+    _requestTarget: Parameters<typeof fetch>[0],
+    init?: RequestInit,
+  ): Promise<Response> {
+    sentParts.push(readUploadPart(init?.body).toString('utf8'));
+
+    const storageReply = storageReplies[sentParts.length - 1] ?? storageReplies.at(-1);
+
+    if (storageReply instanceof Response) {
+      return storageReply;
+    }
+
+    throw storageReply;
+  }
+
+  let problem: unknown = null;
+
+  try {
+    await putUploadParts({
+      operations: [{ url: SECRET_UPLOAD_URL, method: 'PUT', offset: 0, length: 5, headers: {} }],
+      filePath,
+      fileSize: 5,
+      fetchImpl: replyLikeStorage,
+      async sleep(milliseconds) {
+        waits.push(milliseconds);
+      },
+    });
+  } catch (error) {
+    problem = error;
+  }
+
+  return { problem, waits, sentParts };
+}
+
+/** What fetch throws when the connection drops, with an address in it as the worst case. */
+function createDroppedConnection(): Error {
+  const connectionProblem = Object.assign(new Error(`reset ${SECRET_UPLOAD_URL}`), {
+    code: 'ECONNRESET',
+  });
+
+  return new TypeError(`Failed to fetch ${SECRET_UPLOAD_URL}`, { cause: connectionProblem });
+}
+
+test('a file part that fails is sent again, whole, after a short wait', async function retryPart(): Promise<void> {
+  const { problem, waits, sentParts } = await uploadOnePart([
+    createDroppedConnection(),
+    new Response(null, { status: 503 }),
+    new Response(null, { status: 200 }),
+  ]);
+
+  assert.equal(problem, null);
+  assert.deepEqual(sentParts, ['hello', 'hello', 'hello']);
+  assert.deepEqual(waits, [1000, 2000]);
+});
+
+test('a file part Apple throttles is sent again', async function retryThrottledPart(): Promise<void> {
+  const { problem, sentParts } = await uploadOnePart([
+    new Response(null, { status: 429 }),
+    new Response(null, { status: 200 }),
+  ]);
+
+  assert.equal(problem, null);
+  assert.equal(sentParts.length, 2);
+});
+
+test('a file part stops after three tries and never shows the secret upload address', async function hideUploadAddress(): Promise<void> {
+  const { problem, sentParts } = await uploadOnePart([createDroppedConnection()]);
+  // inspect also prints the cause of an error, as an uncaught error does.
+  const printedProblem = inspect(problem);
+
+  assert.equal(sentParts.length, 3);
+  assert.ok(printedProblem.includes('Could not upload a file part to Apple (ECONNRESET).'));
+  assert.ok(!printedProblem.includes('upload.example'));
+  assert.ok(!printedProblem.includes('made-up-key'));
+});
+
+test('a file part Apple refuses is not sent again', async function refusedPart(): Promise<void> {
+  const { problem, waits, sentParts } = await uploadOnePart([new Response(null, { status: 403 })]);
+
+  assert.equal(pickErrorMessage(problem), 'App Store Connect file part upload failed (403).');
+  assert.equal(sentParts.length, 1);
+  assert.deepEqual(waits, []);
 });
 
 const processingUpload: AppleDocument = {

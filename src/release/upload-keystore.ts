@@ -14,6 +14,7 @@ import type { UploadKeystore } from '#src/saved-upload-keystore';
 const UPLOAD_KEY_ALIAS = 'upload';
 const STORE_PASSWORD_VARIABLE = 'LAUNCH_KEYTOOL_STORE_PASSWORD';
 const KEY_PASSWORD_VARIABLE = 'LAUNCH_KEYTOOL_KEY_PASSWORD';
+const OWNER_NAME_SPECIAL_CHARACTERS = ',=+<>#;"\\';
 
 /**
  * A new RSA upload key with a random password, valid for about 27 years.
@@ -46,7 +47,7 @@ export async function createUploadKeystore(
         '-validity',
         '10000',
         '-dname',
-        `CN=${appName}`,
+        `CN=${escapeOwnerName(appName)}`,
         '-storepass:env',
         STORE_PASSWORD_VARIABLE,
       ],
@@ -59,6 +60,24 @@ export async function createUploadKeystore(
   } finally {
     await rm(keystoreFolder, { recursive: true, force: true });
   }
+}
+
+/**
+ * Puts a backslash before each character that keytool would read as the end of the name.
+ * @see https://docs.oracle.com/en/java/javase/21/docs/specs/man/keytool.html
+ */
+function escapeOwnerName(appName: string): string {
+  let escapedName = '';
+
+  for (const character of appName) {
+    if (OWNER_NAME_SPECIAL_CHARACTERS.includes(character)) {
+      escapedName += '\\';
+    }
+
+    escapedName += character;
+  }
+
+  return escapedName;
 }
 
 /**
