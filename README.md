@@ -1,269 +1,123 @@
 # launch-store
 
-A command-line tool that builds, signs, uploads, and submits React Native and Expo apps to the App Store and Google Play. It runs on your Mac with your own store keys.
+**Uploading your app is only half of a release. launch does the other half too.**
 
-This is a community project. It is not affiliated with, authorized or endorsed by Apple or Google.
+[![npm](https://img.shields.io/npm/v/launch-store)](https://www.npmjs.com/package/launch-store) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](#license)
 
-## Why
+You finish a feature in your React Native or Expo app and run your build tool. The build reaches TestFlight, and your tool says it is done.
 
-You **spend as little time as possible in App Store Connect and Play Console**. After a few one-time steps, one command takes a release from source to testers, and another sends it to review or to its Play track. Store listings, screenshots, testers, prices, and products live in one `launch.config.ts` file, next to your code.
+The rest is still yours. You open App Store Connect, create the version, attach the build, paste the text, replace the screenshots and send it to review. You open Play Console and do it again with different field names. Next month you raise the subscription from $4.99 to $5.99, and you do that twice too.
 
-It talks to the official App Store Connect API and the official Google Play SDK. There is no cloud build and no relay server, and your keys stay in the macOS keychain.
+launch keeps all of it in one file next to your code, for both stores:
 
-## Quick start
+```ts
+ios: {
+  version: '1.3.0',
+  listing: { 'en-US': { appInfo: { name: 'Demo', subtitle: 'Calm puzzles' } } },
+  subscriptionGroups: {
+    Premium: { subscriptions: { premium_monthly: { price: { territory: 'USA', amount: '5.99' } /* ... */ } } },
+  },
+},
+android: {
+  version: '1.3.0',
+  rolloutFraction: 0.1,
+  subscriptions: {
+    premium: { basePlans: { monthly: { price: { currency: 'USD', amount: '5.99' } /* ... */ } } },
+  },
+},
+```
 
-You need [Node.js](https://nodejs.org/) 24.18 or newer. iOS builds need macOS and Xcode. Android builds use the Gradle wrapper of your app.
+Before anything reaches a store, you see what will change:
 
-### 1. Do the one-time store steps
+```
+$ launch plan
 
-Apple has no API for these, so do them once in App Store Connect:
+◇  apple storeListing en-US.subtitle: Puzzles → Calm puzzles
+◇  apple screenshots: up to date
+◇  apple subscriptions premium_monthly.price: 4.99 USA → 5.99 USA
+◇  google subscriptions premium.monthly.price: 4.99 USD → 5.99 USD
+◇  google countries: up to date
+└  Dry run: no store changes were made.
+```
 
-1. In **Users and Access → Integrations**, create an **App Manager** API key and download its `.p8` file. Note the key ID and the issuer ID.
-2. Create the app record and connect its bundle ID. There is no `POST /v1/apps`.
-3. Accept the agreements, and fill in tax and banking.
+`launch sync` asks once, then applies that plan. A new price also updates the other countries, and `launch prices 5.99 USA --platform ios` shows you each one first.
 
-For Android, create a Play service account with Android Publisher access and download its `.json` key.
+## A release, start to finish
 
-### 2. Install and set up
+```bash
+launch upload    # build, sign, send to TestFlight and the Play internal track
+launch sync      # listing, screenshots, prices, products, testers
+launch submit    # send iOS to App Review, promote Android to production or the track you chose
+launch rollout hold --platform android   # something is wrong? stop the rollout
+```
+
+It runs on your Mac with your own store keys. You don't need a launch account, wait in a build queue or pay per build.
+
+## Which tool should you use?
+
+Checked on 30 December 2026 in each tool's own documentation, linked in the table.
+
+| | launch | [EAS](https://docs.expo.dev/submit/introduction/) | [fastlane](https://docs.fastlane.tools/) | [asc](https://github.com/rorkai/App-Store-Connect-CLI) |
+| --- | --- | --- | --- | --- |
+| Builds | On your Mac | In the cloud, or [on your Mac with an Expo login](https://docs.expo.dev/build-reference/local-builds/) | On your Mac | Mac, Linux or Xcode Cloud, Apple apps only |
+| Sends iOS to App Review | Yes | [No, you do it in App Store Connect](https://docs.expo.dev/submit/ios/) | Yes | Yes |
+| Store text | Both stores | [Apple only, in beta](https://docs.expo.dev/eas/metadata/) | Both stores | Apple only |
+| Screenshots | Both stores | No | Both stores | Apple only |
+| Subscriptions and in-app products | Both stores | Not in EAS Submit or Metadata | Not in [deliver](https://docs.fastlane.tools/actions/deliver/) or [supply](https://docs.fastlane.tools/actions/supply/) | Apple only |
+| You write | One typed file | JSON files | Ruby lanes and text folders | Commands and JSON files |
+| Price | Free | [Free for up to 15 Android and 15 iOS builds, then paid](https://expo.dev/pricing) | Free | Free |
+
+**Use EAS** if you have no Mac, or want builds to run in the cloud. **Use fastlane** if you need custom steps or one of its many plugins. **Use asc** if you only ship to Apple.
+
+**Use launch** if you ship a React Native or Expo app to both stores, and you are tired of keeping two store websites in step by hand.
+
+Already on EAS or fastlane? `launch migrate eas` or `launch migrate fastlane` reads your setup, writes `launch.config.ts`, and lists what it could not move. Your old files stay as they are.
+
+## Start
+
+You need [Node.js](https://nodejs.org/) 24.18 or newer. iOS needs a Mac with Xcode. Android uses your app's own Gradle wrapper.
 
 ```bash
 npm install -g launch-store
-launch init
-```
-
-Run `launch init` from your app folder. It writes `launch.config.ts`, asks for the path of the `.p8` key and the service account `.json` file, and saves their contents in the macOS keychain. It never stores the path.
-
-### 3. Check the setup
-
-```bash
-launch doctor
-```
-
-It checks your tools, credentials, and store prerequisites, and names each step that is still missing.
-
-### 4. Upload a build
-
-```bash
+cd your-app
+launch init      # asks a few questions, saves your keys, writes launch.config.ts
+launch doctor    # names every step that is still missing
 launch upload --dry-run
 launch upload
 ```
 
-The dry run shows the plan and the next build numbers without changing anything. `launch upload` builds, signs, and uploads to TestFlight and the Play internal track.
+### What you still do by hand, once
 
-## Usage
+The official Apple and Google APIs don't cover these:
 
-### Release flow
+1. **App Store Connect:** create an App Manager API key under **Users and Access → Integrations** and download its `.p8` file. Create the app record. Accept the agreements and fill in tax and banking. Answer the App Privacy and export compliance questions.
+2. **Play Console:** create the app, turn on Play App Signing and upload the first build. Give a service account Android Publisher access and download its `.json` key. To sell anything, add a payments profile.
 
-| Command | What it does |
-| --- | --- |
-| `launch upload` | Build, sign, and upload to TestFlight and the Play internal track. |
-| `launch submit` | Send the processed iOS build to App Review. Promote the Play version code from `internal` (or `--from-track`) to the configured track. |
-| `launch release` | Publish an approved iOS version that waits for you (`ios.releaseType: 'manual'`). |
-| `launch share` | Upload an AAB to Play internal app sharing and print its install link. |
-| `launch status` | Show the last upload. `--live` reads live store state, `--readiness` lists the manual steps left. |
-| `launch rollout status\|hold\|resume\|schedule\|complete` | Read, pause, resume, start, or finish an Apple phased release or a Play staged rollout. |
+`launch status --readiness` lists these steps, each with a link to the official page. When a later step has no API either, launch tells you where to do it.
 
-On iOS, `upload` creates the bundle ID, signing certificate, and App Store profile when they are missing, then builds, exports, uploads, and waits about 30 minutes at most for Apple to process the build. If Apple rejects the build, `upload` stops and shows the reason. `submit` creates or attaches the version, sets the release timing, and submits for review. iOS versions release on their own after approval unless `ios.releaseType` is `'manual'`.
+## Safety and limits
 
-On Android, `upload` opens a Play edit, uploads the AAB to the internal track, uploads the R8 `mapping.txt` when the build made one (so Play crash reports are readable), checks the edit, and commits it. Release notes, staged rollout, and the "error if changes are already in review" commit are set in `launch.config.ts`.
+- **It asks first.** Uploading, submitting, changing a price or revoking a certificate all need your yes. `plan` and `doctor` only read.
+- **Undo is limited.** `launch snapshot restore` puts back the Apple listing text, accessibility labels, product page tests, Wallet IDs and EU distribution domains. Prices, screenshots and Google Play changes can't be put back, so read the plan.
+- **Your keys stay in your macOS keychain.** Xcode, Gradle and Expo never see your store keys, and launch has no server to send them to.
+- **Two dependencies.** Google's official Play client and the library that draws the prompts. Releases are published to npm with provenance.
+- **It works in CI and with coding agents.** Use `--yes`, `--json` and environment variables instead of prompts.
 
-Google Play has no API to publish changes that managed publishing holds, so `launch release --platform android` explains where to publish them in Play Console. Play has no API to schedule a future rollout either, so `rollout schedule --platform android` returns the `PLAY_ROLLOUT_SCHEDULE` manual step with its source link. Apple has no API for an instant install link; TestFlight is the way there.
+## Documentation
 
-### Build numbers
+- [Every command and flag](docs/commands.md), with CI variables and what each store can't do
+- [Every setting](docs/settings.md), with a full example
 
-You write `ios.version` and `android.version` in `launch.config.ts`. launch picks the build number and version code.
+Not included: cloud builds, over-the-air updates, Apple promotional offers, and a keychain on Windows or Linux (use environment variables there). There is no MCP server; agents use `--json`.
 
-- With `appVersionSource: 'remote'` (the default, like the [EAS remote version source](https://docs.expo.dev/build-reference/app-versions/)), `upload` takes the highest build number of that version in App Store Connect and the highest version code in Play, and adds 1. It never goes below `ios.buildNumber` and `android.versionCode`.
-- With `appVersionSource: 'local'`, every command uses the numbers in `launch.config.ts` as written, so raise them before each upload.
-
-`upload` writes the numbers into the Xcode and Gradle projects before it builds, so commit or discard that change afterwards. `submit` and `testflight` use the newest processed build of `ios.version` and the newest version code on the track they promote from.
-
-### Expo apps without ios/ or android/
-
-When `ios/` or `android/` is missing in an Expo app, `launch upload` asks to run the app's own [Expo prebuild](https://docs.expo.dev/workflow/prebuild/) (`node_modules/.bin/expo prebuild --platform <platform>`), and `--yes` approves it. Prebuild may change `package.json`, installs packages, and needs network, so commit or stash your changes first. launch never passes `--clean`, never downloads Expo, and adds no dependency of its own. `launch doctor` warns about a folder that prebuild can create, and fails when Expo is not installed or the app is not an Expo app.
-
-### Store settings
-
-| Command | What it does |
-| --- | --- |
-| `launch plan` | Show what `launch.config.ts` would change in the stores. Read only. |
-| `launch sync` | Apply that change after one confirmation. |
-| `launch snapshot list\|diff\|restore <id>` | List, compare, or put back the store states `sync` saved before it wrote. |
-| `launch adopt` | Pull live store settings into `launch.config.ts` after one confirmation. |
-| `launch prices <amount> <code>` | List what one price becomes in every region, before you write it. |
-
-`plan` and `sync` cover store listing text, Apple screenshots and Play images, Apple review details, TestFlight groups and Play testers, in-app purchases, subscriptions with intro offers and offer codes, Play one-time products and subscriptions, app price, countries, accessibility labels, Wallet IDs, EU distribution, in-app events, custom product pages, the App Clip card, Game Center, and product page tests. Images are compared by SHA-256, so an unchanged group is never uploaded again. Apple listing and screenshot changes apply only while the app and version can still be edited. Play changes go into one edit committed with `ERROR_IF_IN_REVIEW`.
-
-`adopt` reads the live store listing, accessibility labels, product page tests, and the declared Wallet IDs and EU distribution domains. The rewrite drops comments; other settings stay as you wrote them.
-
-### TestFlight, reviews, and reports
-
-| Command | What it does |
-| --- | --- |
-| `launch testflight status` | Beta review state and what to test for the build in `launch.config.ts`. |
-| `launch testflight submit` | Set what to test, add the build to groups, and send it to beta review. |
-| `launch testflight feedback` | The 50 newest tester screenshots and the 50 newest crash reports. |
-| `launch testflight crash-log <id>` | The crash log of one crash report. |
-| `launch reviews list\|get <id>` | The newest customer reviews and their replies. |
-| `launch reviews reply <id> "<reply>"` | Publish or replace the reply to one review. |
-| `launch team users\|sandbox-testers` | App Store Connect team members, and sandbox Apple Accounts. Read only. |
-| `launch reports sales <date>` | Sales summary for a `YYYY-MM-DD`, `YYYY-MM`, or `YYYY`. Needs `ios.vendorNumber`. |
-| `launch reports finance <YYYY-MM>` | Finance report for one Apple fiscal month, every region (`ZZ`). |
-| `launch reports vitals` | Daily Play crash and ANR rates for the last 28 days. |
-
-Play returns only production reviews with words written or changed in the last week, and a Play reply can have at most 350 characters. `launch reports vitals` reads the daily crash rate, user-perceived crash rate, ANR rate, and user-perceived ANR rate from the Play Developer Reporting API, for the 28 days before the newest day Play has finished counting; dates are in America/Los_Angeles, and the service account needs “View app information (read-only)”. Report columns keep the names Apple sends.
-
-### Signing
-
-| Command | What it does |
-| --- | --- |
-| `launch credentials certificates list\|create\|revoke <id>` | Apple distribution certificates. `create` also makes an App Store profile. |
-| `launch credentials profiles list\|create\|delete <id>` | App Store provisioning profiles. |
-| `launch credentials devices list\|register <name> <udid>\|disable <id>` | Apple test devices. Apple cannot delete one, so `disable` retires it. |
-| `launch credentials keystore status\|create\|import <file>` | The Android upload keystore. |
-
-`keystore create` makes an upload key with `keytool`, and `keystore import` reads an existing one with the `LAUNCH_ANDROID_UPLOAD_*` passwords. Both refuse to replace a saved keystore, because a new upload key needs a reset in Play Console. `keystore status` shows only where the keystore is stored, its alias, and its SHA-256 fingerprint.
-
-### Moving from EAS or fastlane
-
-```bash
-launch migrate eas --dry-run
-launch migrate fastlane --out ./launch --force --json
-```
-
-`launch migrate` reads `eas.json`, `app.json`, and `credentials.json`, or the fastlane `Appfile`, `Fastfile`, `Matchfile`, `Supplyfile`, `Deliverfile`, and `metadata/` folder. It writes `launch.config.ts` and `migration-report.md`, which lists what was mapped, what was skipped, and what needs your attention. It keeps an existing `launch.config.ts` unless you pass `--force`. It never copies passwords, tokens, `.env` values, the match `git_url`, or fastlane `review_information`: only key names, file paths, and the key alias move over.
-
-### Flags
-
-| Flag | What it does |
-| --- | --- |
-| `--platform ios\|android` | Work on one platform. |
-| `--yes`, `-y` | Skip confirmation prompts, for CI. |
-| `--json` | Print `{ "schemaVersion": 1, ... }` for scripts and agents. |
-| `--dry-run` | Preview `upload`, `sync`, or `migrate` without writing. |
-| `--config <path>` | Use another `launch.config.ts`. |
-| `--version-code <n>` | Target one Play release (`submit`, `rollout`). |
-| `--from-track <name>` | Promote from this Play track instead of `internal` (`submit`). |
-| `--aab <path>` | Share this AAB instead of building one (`share`). |
-
-Exit codes are `0` for success, `1` for a runtime or preflight failure, and `2` for a usage error. `launch --help` lists every command and flag.
-
-### Settings
-
-`launch init` writes `launch.config.ts`. Run it again to change one part: it shows a menu (project, iOS app, iOS release, Apple key, Android app, Android release, Play key, or adding the other platform), asks only about the parts you pick with your saved answers filled in, and leaves the rest alone.
-
-A short example:
-
-```ts
-import type { LaunchSettings } from 'launch-store';
-
-export default {
-  name: 'Demo',
-  projectPath: '.',
-  appVersionSource: 'remote',
-  ios: {
-    name: 'Demo',
-    bundleId: 'com.example.demo',
-    version: '1.0.0',
-    buildNumber: 1,
-    scheme: 'Demo',
-    projectPath: '.',
-    releaseType: 'afterApproval',
-  },
-  android: {
-    name: 'Demo',
-    packageName: 'com.example.demo',
-    version: '1.0.0',
-    versionCode: 1,
-    track: 'production',
-    projectPath: '.',
-    rolloutFraction: 0.1,
-  },
-} satisfies LaunchSettings;
-```
-
-[docs/settings.md](docs/settings.md) has a full example and every setting: listings, screenshots, prices, countries, testers, products, subscriptions, events, and more.
-
-### Credentials
-
-Interactive runs save secrets in the macOS keychain:
-
-| Keychain item | What it holds |
-| --- | --- |
-| `launch:apple` | Apple key ID, issuer ID, and `.p8` private key |
-| `launch:google:<package>` | Play service account JSON |
-| `launch:ios:<bundle>:identity` | The signing identity launch made |
-| `launch:android:<package>:upload-keystore` | Android upload keystore with its passwords and alias |
-
-For CI, or on a machine without the macOS keychain, use environment variables:
-
-```bash
-LAUNCH_APPLE_KEY_ID=...
-LAUNCH_APPLE_ISSUER_ID=...
-LAUNCH_APPLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----..."
-LAUNCH_GOOGLE_SERVICE_ACCOUNT='{"client_email":"...","private_key":"..."}'
-LAUNCH_ANDROID_UPLOAD_KEYSTORE="<base64 keystore>"
-LAUNCH_ANDROID_UPLOAD_KEYSTORE_PASSWORD=...
-LAUNCH_ANDROID_UPLOAD_KEY_ALIAS=upload
-LAUNCH_ANDROID_UPLOAD_KEY_PASSWORD=...   # optional; defaults to the keystore password
-```
-
-## How it works
-
-One runner starts every outside tool: `xcodebuild`, `openssl`, the Gradle wrapper, `keytool`, Expo, and the macOS `security` command. It can stop a command that runs past its time limit, and it strips every `LAUNCH_*` variable from the environment, so Xcode, Gradle, and Expo never see your keys. A command gets a secret only when launch hands it over on purpose, as Gradle does through `ORG_GRADLE_PROJECT_` variables, never on the command line.
-
-Apple calls use `fetch` and `node:crypto` to sign the App Store Connect token. Play calls use the official `@googleapis/androidpublisher` SDK. Those two, plus `@clack/prompts` for the prompts, are the only runtime dependencies.
-
-Secrets are never written to `.launch`, logs, or the repo. Local state in `.launch/state.json` under `projectPath` holds only signing IDs and the last upload result. Before `sync` writes, it saves the store state it is about to change in `.launch/snapshots`, so `launch snapshot restore` can put it back.
-
-When a step has no API, launch does not pretend to automate it. It stops with the exact manual step and the official page that says so.
-
-Releases are published to npm with provenance from a GitHub release.
-
-## Upgrading to 1.0.0
-
-Version 1.0 is a full rebuild with a new command set. It is not compatible with the 0.x commands.
-
-- Run `launch init`, or `launch migrate eas|fastlane`, to write a new `launch.config.ts`.
-- Run `launch doctor` to see what is still missing.
-- The 0.x CLI stays on npm as `launch-store@0.33.2` and in git as the `v0.33.2` tag.
-
-## Status and scope
-
-Active. Version **1.0.0** is the current npm release.
-
-Included:
-
-- Every command above, with `--json` output, a read-only `plan`, `status`, and upload dry run, and exact manual steps with official source links
-- iOS signing, upload, App Review submission, and phased release through the App Store Connect API
-- Android AAB upload, release notes, staged rollout, and track release through the official Google SDK
-- Plain config checks with no schema runtime
-- The macOS keychain, and `LAUNCH_*` environment variables for CI
-
-Not included:
-
-- Apple promotional offers, an MCP server, cloud builds, and a provider registry
-- Compatibility with the 0.x CLI
-- A Windows or Linux keychain; use environment variables there
+Coming from 0.x? The commands are different, so run `launch init` again. The old version stays on npm as `launch-store@0.33.2`.
 
 ## Help
 
-Start with `launch doctor`. It lists each check that needs attention and why. `launch status --readiness` lists the store steps that still need a person, with the official page for each.
+Run `launch doctor` first. If it doesn't explain the problem, or a store step is missing, [open an issue](https://github.com/YosefHayim/launch-store/issues).
 
-Found a bug or a missing store step? [Open an issue](https://github.com/YosefHayim/launch-store/issues).
-
-## Development
-
-From the repo root, with [Node.js](https://nodejs.org/) 24.18 and [pnpm](https://pnpm.io/) 10:
-
-```bash
-pnpm install
-pnpm check
-pnpm launch --help
-```
-
-`pnpm check` lints, typechecks, tests, then builds. Tests use `node:test` with fake `fetch`, command runners, keychain, and store clients, so they make no live store calls.
+To work on launch itself, use Node.js 24.18 and pnpm 10: `pnpm install`, then `pnpm check`. `pnpm launch --help` runs your copy. The tests use stand-in stores, so they never touch a real one.
 
 ## License
 
-MIT.
+MIT. A community project, not affiliated with, authorized or endorsed by Apple or Google.
