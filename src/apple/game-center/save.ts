@@ -9,8 +9,9 @@ import {
   type GameCenterLocaleFields,
   listChangedLocaleFieldNames,
 } from '#src/apple/game-center/changes';
+import { saveAppleLocalization } from '#src/apple/localizations';
 import {
-  listVersionLocalizations,
+  listGameCenterLocalizations,
   type GameCenterKind,
   findLatestVersion,
   type LiveResourcesByKey,
@@ -71,7 +72,7 @@ export async function saveGameCenterResource(
 
   if (createsVersion) {
     const versionId = await createGameCenterVersion(client, kind, resourceId);
-    const copiedLocalizations = await listVersionLocalizations(client, kind, versionId);
+    const copiedLocalizations = await listGameCenterLocalizations(client, kind, versionId);
 
     await saveVersionLocalizations({
       client,
@@ -199,24 +200,9 @@ async function saveVersionLocalizations({
   localizationsWrite,
 }: SaveVersionLocalizationsOptions): Promise<void> {
   const { plannedLocales, liveLocalizations } = localizationsWrite;
-  const localizationType = kind.types.localization;
 
   for (const [locale, plannedFields] of Object.entries(plannedLocales)) {
     const liveLocalization = liveLocalizations.get(locale) ?? null;
-
-    if (liveLocalization == null) {
-      // biome-ignore lint/performance/noAwaitInLoops: one locale at a time keeps a failure easy to trace.
-      await client.request('POST', `${APPLE_API_V2}/${localizationType}`, {
-        data: {
-          type: localizationType,
-          attributes: { locale, ...plannedFields },
-          relationships: { version: { data: { type: kind.types.version, id: versionId } } },
-        },
-      });
-
-      continue;
-    }
-
     const changedFields: GameCenterLocaleFields = {};
 
     for (const fieldName of listChangedLocaleFieldNames(plannedFields, liveLocalization)) {
@@ -228,8 +214,14 @@ async function saveVersionLocalizations({
     }
 
     if (Object.keys(changedFields).length > 0) {
-      await client.request('PATCH', `${APPLE_API_V2}/${localizationType}/${liveLocalization.id}`, {
-        data: { type: localizationType, id: liveLocalization.id, attributes: changedFields },
+      // biome-ignore lint/performance/noAwaitInLoops: one locale at a time keeps a failure easy to trace.
+      await saveAppleLocalization(client, {
+        type: kind.types.localization,
+        apiRoot: APPLE_API_V2,
+        locale,
+        liveLocalization,
+        attributes: changedFields,
+        parent: { relationshipName: 'version', type: kind.types.version, id: versionId },
       });
     }
   }

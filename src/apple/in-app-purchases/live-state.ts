@@ -1,17 +1,18 @@
 import {
   APPLE_API_V2,
   type AppleRequestClient,
-  isMissingResource,
+  findAppleResource,
   listAllApplePages,
   listAllAppleResources,
 } from '#src/apple/client';
 import {
+  type AppleResource,
   findIncludedCustomerPrice,
   listDocumentResources,
+  mapByAttribute,
   pickAttribute,
-  pickSingleResource,
 } from '#src/apple/documents';
-import { isPriceInForceToday } from '#src/apple/prices';
+import { getTodayDate, priceRules } from '#src/apple/price-rules';
 import {
   type AppleInAppPurchase,
   IN_APP_PURCHASES_LABEL,
@@ -20,17 +21,11 @@ import {
 /** The product and localization list endpoints allow at most 200 per page. */
 const LIST_PAGE_SIZE = 200;
 
-export interface LiveLocalization {
-  id: string;
-  name: string | null;
-  description: string | null;
-}
-
 /** A product App Store Connect already has. livePrice is null when it has no price yet. */
 export interface LiveInAppPurchase {
   id: string;
   referenceName: string | null;
-  localizationsByLocale: Map<string, LiveLocalization>;
+  localizationsByLocale: Map<string, AppleResource>;
   livePrice: string | null;
 }
 
@@ -110,26 +105,13 @@ export async function getLiveInAppPurchase({
 async function listLiveLocalizations(
   client: AppleRequestClient,
   inAppPurchaseId: string,
-): Promise<Map<string, LiveLocalization>> {
+): Promise<Map<string, AppleResource>> {
   const liveLocalizations = await listAllAppleResources(
     client,
     `${APPLE_API_V2}/inAppPurchases/${inAppPurchaseId}/inAppPurchaseLocalizations?fields[inAppPurchaseLocalizations]=name,locale,description&limit=${LIST_PAGE_SIZE}`,
   );
-  const localizationsByLocale = new Map<string, LiveLocalization>();
 
-  for (const liveLocalization of liveLocalizations) {
-    const locale = pickAttribute(liveLocalization, 'locale');
-
-    if (locale != null) {
-      localizationsByLocale.set(locale, {
-        id: liveLocalization.id,
-        name: pickAttribute(liveLocalization, 'name'),
-        description: pickAttribute(liveLocalization, 'description'),
-      });
-    }
-  }
-
-  return localizationsByLocale;
+  return mapByAttribute(liveLocalizations, 'locale');
 }
 
 /**
@@ -142,19 +124,27 @@ async function getLivePrice(
   inAppPurchaseId: string,
   territory: string,
 ): Promise<string | null> {
-  const priceSchedule = await getPriceSchedule(client, inAppPurchaseId);
+  const priceSchedule = await findAppleResource(
+    client,
+    `${APPLE_API_V2}/inAppPurchases/${inAppPurchaseId}/iapPriceSchedule`,
+  );
 
   if (priceSchedule == null) {
     return null;
   }
 
+  const today = getTodayDate();
   const pricesPages = await listAllApplePages(
     client,
     `/inAppPurchasePriceSchedules/${priceSchedule.id}/manualPrices?filter[territory]=${encodeURIComponent(territory)}&include=inAppPurchasePricePoint&fields[inAppPurchasePricePoints]=customerPrice&limit=${LIST_PAGE_SIZE}`,
   );
 
   for (const pricesPage of pricesPages) {
-    const currentPrice = listDocumentResources(pricesPage).find(isPriceInForceToday);
+    const currentPrice = listDocumentResources(pricesPage).find(
+      function isCurrentPrice(priceFields) {
+        return priceRules.isInForce(priceFields, today);
+      },
+    );
 
     if (currentPrice != null) {
       return findIncludedCustomerPrice({
@@ -167,24 +157,4 @@ async function getLivePrice(
   }
 
   return null;
-}
-
-async function getPriceSchedule(
-  client: AppleRequestClient,
-  inAppPurchaseId: string,
-): Promise<{ id: string } | null> {
-  try {
-    const scheduleDocument = await client.request(
-      'GET',
-      `${APPLE_API_V2}/inAppPurchases/${inAppPurchaseId}/iapPriceSchedule`,
-    );
-
-    return pickSingleResource(scheduleDocument);
-  } catch (error) {
-    if (isMissingResource(error)) {
-      return null;
-    }
-
-    throw error;
-  }
 }

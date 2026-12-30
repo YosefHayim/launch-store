@@ -234,7 +234,7 @@ test('prices needs a platform', async function missingPricesPlatform(): Promise<
     function parseMissingPricesPlatform() {
       return runCli(['prices', '0.99', 'USA']);
     },
-    { message: 'prices needs --platform ios or android.' },
+    { message: 'Choose a store: add --platform ios or --platform android.' },
   );
 });
 
@@ -261,7 +261,7 @@ test('reviews needs a platform', async function missingReviewsPlatform(): Promis
     function parseMissingReviewsPlatform() {
       return runCli(['reviews', 'list']);
     },
-    { message: 'reviews needs --platform ios or android.' },
+    { message: 'Choose a store: add --platform ios or --platform android.' },
   );
 });
 

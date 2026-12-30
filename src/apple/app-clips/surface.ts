@@ -11,7 +11,7 @@ import { listVersionEditBlockers } from '#src/apple/submission-details/changes';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess, StoreSurface, SurfacePlan } from '#src/store-sync/store-surface';
 import { findAppClip, getLiveAppClipExperience } from '#src/apple/app-clips/live-state';
-import { listAppClipChanges, type AppClipWrite } from '#src/apple/app-clips/changes';
+import { findAppClipChanges } from '#src/apple/app-clips/changes';
 import { saveAppClipExperience } from '#src/apple/app-clips/save';
 
 export const appleAppClipSurface: StoreSurface = {
@@ -45,20 +45,20 @@ async function planAppleAppClip(
   }
 
   const liveExperience = await getLiveAppClipExperience(client, editableVersion.id);
-  const changes = listAppClipChanges(plannedAppClip, liveExperience);
+  const appClipChanges = findAppClipChanges(plannedAppClip, liveExperience);
   const manualBlockers = listVersionEditBlockers({
     editableVersion,
     // The card belongs to the version, so a locked app info does not lock it.
     appInfo: { isEditable: true },
     version: iosApp.version,
-    hasChanges: changes.length > 0,
+    hasChanges: appClipChanges.changes.length > 0,
   });
 
-  const appClipWrite: AppClipWrite = {
+  const appClipWrite = {
     appClipId: appClip.id,
     versionId: editableVersion.id,
-    plannedAppClip,
-    liveExperience,
+    liveExperience: liveExperience.experience,
+    appClipChanges,
   };
 
   async function applyChanges(): Promise<void> {
@@ -68,7 +68,7 @@ async function planAppleAppClip(
   return {
     surface: appleAppClipSurface.name,
     store: appleAppClipSurface.store,
-    changes,
+    changes: appClipChanges.changes,
     manualBlockers,
     applyChanges,
   };

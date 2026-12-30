@@ -3,6 +3,7 @@ import type { StoreChange } from '#src/store-sync/store-surface';
 import { pickString, requireFields, requireStringList } from '#src/unknown-fields';
 import {
   type AppleAppEvent,
+  type AppEventLocalization,
   type AppEventLocalizations,
   APP_EVENT_LOCALIZATION_FIELDS,
 } from '#src/apple/app-events/settings';
@@ -49,15 +50,29 @@ export function listEventFieldChanges(
   return changes;
 }
 
-export function listLocalizationChanges(
+interface ChangedEventLocalization {
+  locale: string;
+  plannedLocalization: AppEventLocalization;
+  liveLocalization: AppleResource | null;
+}
+
+/** What the plan shows, and the changed localizations to save. */
+export interface EventLocalizationChanges {
+  changes: StoreChange[];
+  changedLocalizations: ChangedEventLocalization[];
+}
+
+export function findLocalizationChanges(
   referenceName: string,
   plannedLocalizations: AppEventLocalizations,
   liveLocalizations: Map<string, AppleResource>,
-): StoreChange[] {
+): EventLocalizationChanges {
   const changes: StoreChange[] = [];
+  const changedLocalizations: ChangedEventLocalization[] = [];
 
   for (const [locale, plannedLocalization] of Object.entries(plannedLocalizations)) {
-    const liveLocalization = liveLocalizations.get(locale);
+    const liveLocalization = liveLocalizations.get(locale) ?? null;
+    let isLocalizationChanged = false;
 
     for (const fieldName of APP_EVENT_LOCALIZATION_FIELDS) {
       const planned = plannedLocalization[fieldName];
@@ -69,11 +84,16 @@ export function listLocalizationChanges(
           live,
           planned,
         });
+        isLocalizationChanged = true;
       }
+    }
+
+    if (isLocalizationChanged) {
+      changedLocalizations.push({ locale, plannedLocalization, liveLocalization });
     }
   }
 
-  return changes;
+  return { changes, changedLocalizations };
 }
 
 function createPlannedEventLabels(plannedEvent: AppleAppEvent): AppEventLabels {

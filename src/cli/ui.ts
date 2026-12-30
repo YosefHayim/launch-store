@@ -18,6 +18,8 @@ import {
   text,
 } from '@clack/prompts';
 
+import type { ManualBlocker } from '#src/preflight/manual-blockers';
+
 export interface PromptOption {
   value: string;
   label: string;
@@ -56,7 +58,8 @@ export interface CliUi {
     choices: readonly PromptOption[],
     chosenValues?: readonly string[],
   ): Promise<string[]>;
-  confirm(message: string): Promise<boolean>;
+  /** adviceWithoutTerminal is the error when nobody can answer; it says to add --yes by default. */
+  confirm(message: string, adviceWithoutTerminal?: string): Promise<boolean>;
   /** Shows a spinner with the message while load runs, then clears it. */
   waitFor<Loaded>(message: string, load: () => Promise<Loaded>): Promise<Loaded>;
 }
@@ -92,13 +95,31 @@ export function createCliUi(): CliUi {
   };
 }
 
-// Matches any control character (ESC, carriage return, backspace, bell, C1 codes) except a
-// new line or a tab, and the bidirectional embedding, override, and isolate marks.
-const terminalControlPattern = /(?![\n\t])[\p{Cc}\u202A-\u202E\u2066-\u2069]/gu;
+/**
+ * Whether a terminal would act on the character instead of showing it: a control character such
+ * as ESC, or a mark that flips the text direction. New lines and tabs are fine.
+ * @see https://www.unicode.org/charts/PDF/U0080.pdf
+ */
+function isTerminalControl(character: string): boolean {
+  if (character == '\n' || character == '\t') {
+    return false;
+  }
+
+  const isControlCode = character < ' ' || (character >= '\u007F' && character <= '\u009F');
+  const isDirectionMark =
+    (character >= '\u202A' && character <= '\u202E') ||
+    (character >= '\u2066' && character <= '\u2069');
+
+  return isControlCode || isDirectionMark;
+}
 
 /** The message without control characters and text-direction marks; new lines and tabs stay. */
 export function removeTerminalControls(message: string): string {
-  return message.replace(terminalControlPattern, '');
+  const shownCharacters = Array.from(message).filter(function isShown(character) {
+    return !isTerminalControl(character);
+  });
+
+  return shownCharacters.join('');
 }
 
 /**
@@ -106,9 +127,15 @@ export function removeTerminalControls(message: string): string {
  * the terminal cannot act on it and a JSON line still parses to the same text.
  */
 export function escapeTerminalControls(line: string): string {
-  return line.replace(terminalControlPattern, function writeControlEscape(control) {
-    return `\\u${control.charCodeAt(0).toString(16).padStart(4, '0')}`;
+  const safeCharacters = Array.from(line, function escapeControl(character) {
+    if (isTerminalControl(character)) {
+      return `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`;
+    }
+
+    return character;
   });
+
+  return safeCharacters.join('');
 }
 
 function showIntro(message: string): void {
@@ -134,7 +161,7 @@ async function askQuestion(
   suggestedAnswer?: string | null,
   findAnswerProblem?: FindAnswerProblem,
 ): Promise<string> {
-  assertInteractive('text prompt');
+  requireTerminalForSetup();
   const questionPrompt: TextOptions = {
     message: removeTerminalControls(message),
     validate: function findRequiredAnswerProblem(answer) {
@@ -162,7 +189,7 @@ async function askOptionalQuestion(
   suggestedAnswer?: string | null,
   findAnswerProblem?: FindAnswerProblem,
 ): Promise<string | null> {
-  assertInteractive('text prompt');
+  requireTerminalForSetup();
   const questionPrompt: TextOptions = {
     message: removeTerminalControls(message),
     validate: function findOptionalAnswerProblem(answer) {
@@ -195,7 +222,7 @@ async function askOptionalQuestion(
 
 // @see https://bomb.sh/docs/clack/packages/prompts/#path-selection
 async function askFilePath(message: string, findFileProblem: FindFileProblem): Promise<string> {
-  assertInteractive('path prompt');
+  requireTerminalForSetup();
   const answer = await path({
     message: removeTerminalControls(message),
     // The prompt does not expand ~, so it starts in the home folder instead.
@@ -219,7 +246,7 @@ async function askSelect(
   choices: readonly PromptOption[],
   chosenValue?: string | null,
 ): Promise<string> {
-  assertInteractive('select prompt');
+  requireTerminalForSetup();
   const selectPrompt: Parameters<typeof select<string>>[0] = {
     message: removeTerminalControls(message),
     options: choices.map(createClackOption),
@@ -239,7 +266,7 @@ async function chooseMany(
   choices: readonly PromptOption[],
   chosenValues: readonly string[] = [],
 ): Promise<string[]> {
-  assertInteractive('multiple choice prompt');
+  requireTerminalForSetup();
   const answer = await multiselect({
     message: removeTerminalControls(message),
     options: choices.map(createClackOption),
@@ -276,8 +303,14 @@ function pickShownProblem(problem: string | null): string | undefined {
   return removeTerminalControls(problem);
 }
 
-async function askConfirm(message: string): Promise<boolean> {
-  assertInteractive('confirmation');
+async function askConfirm(
+  message: string,
+  adviceWithoutTerminal = 'This change needs your approval. Run the command in a terminal, or add --yes.',
+): Promise<boolean> {
+  if (!isTTY(process.stdin)) {
+    throw new Error(adviceWithoutTerminal);
+  }
+
   const answer = await confirm({ message: removeTerminalControls(message) });
 
   return requireYesNoAnswer(answer, message);
@@ -304,11 +337,13 @@ async function waitFor<Loaded>(message: string, load: () => Promise<Loaded>): Pr
   }
 }
 
-function assertInteractive(kind: string): void {
+export const INIT_NEEDS_TERMINAL =
+  'launch init asks questions, so it needs a terminal. In CI, commit launch.config.ts and set the LAUNCH_* environment variables.';
+
+/** Only launch init asks for text, files, and choices. */
+function requireTerminalForSetup(): void {
   if (!isTTY(process.stdin)) {
-    throw new Error(
-      `${kind} needs a terminal. Pass flags or set the LAUNCH_* environment variables.`,
-    );
+    throw new Error(INIT_NEEDS_TERMINAL);
   }
 }
 
@@ -337,6 +372,14 @@ function requireYesNoAnswer(answer: unknown, label: string): boolean {
 function rejectCancellation(answer: unknown, label: string): void {
   if (isCancel(answer)) {
     throw new Error(`Cancelled at ${label}.`);
+  }
+}
+
+/** Each step the store APIs can't do, with the page where the user does it. */
+export function printManualSteps(ui: CliUi, manualBlockers: readonly ManualBlocker[]): void {
+  for (const manualBlocker of manualBlockers) {
+    ui.warn(`${manualBlocker.label} — ${manualBlocker.detail}`);
+    ui.step(`Do it here: ${manualBlocker.url}`);
   }
 }
 

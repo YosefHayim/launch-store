@@ -265,6 +265,64 @@ test('the version is written into a Kotlin build.gradle.kts', async function sta
   );
 });
 
+test('a new version replaces only the version, not the comments and lines around it', async function keepGradleLayout(): Promise<void> {
+  const projectPath = await createAndroidProject(
+    'launch-gradle-layout-',
+    'build.gradle',
+    [
+      '// versionCode 1',
+      'def versionCodeOffset = 5',
+      '\tversionCode=3 // raised by launch',
+      "\tversionName   '0.9-beta' // shown in Play\r",
+      '  versionCode 7',
+      '  versionName "7.0"',
+      '',
+    ].join('\n'),
+  );
+
+  await compileAndroid({
+    app: createAndroidApp(projectPath),
+    versionCode: 42,
+    runner: gradleRunner,
+  });
+
+  const stampedScript = await readFile(join(projectPath, 'android', 'app', 'build.gradle'), 'utf8');
+
+  assert.deepEqual(stampedScript.split('\n'), [
+    '// versionCode 1',
+    'def versionCodeOffset = 5',
+    '\tversionCode=42 // raised by launch',
+    '\tversionName   "1.2.0" // shown in Play\r',
+    '  versionCode 7',
+    '  versionName "7.0"',
+    '',
+  ]);
+});
+
+test('a version that Gradle works out by itself is refused, not overwritten', async function refuseComputedVersion(): Promise<void> {
+  const projectPath = await createAndroidProject(
+    'launch-gradle-computed-',
+    'build.gradle',
+    'versionCode getVersionCode()\nversionName "1.0"\n',
+  );
+
+  await assert.rejects(
+    compileAndroid({
+      app: createAndroidApp(projectPath),
+      versionCode: 42,
+      runner: gradleRunner,
+    }),
+    function isMissingVersionError(error) {
+      return (
+        error instanceof Error &&
+        error.message.endsWith(
+          'needs written versionCode and versionName lines for launch to stamp.',
+        )
+      );
+    },
+  );
+});
+
 test('a build.gradle without version lines stops the Android build before Gradle runs', async function missingVersionLines(): Promise<void> {
   const projectPath = await createAndroidProject(
     'launch-no-version-',

@@ -36,14 +36,6 @@ export interface CredentialsCommandRequest {
   dependencies?: CredentialsDependencies;
 }
 
-/** What one credentials task prints: the --json fields, or a note and a closing line. */
-export interface CredentialsReport {
-  agentFields: Record<string, unknown>;
-  noteTitle: string | null;
-  noteLines: string[];
-  closingLine: string;
-}
-
 export function parseCredentialsArguments(commandArguments: string[]) {
   const { values: flags, positionals: words } = parseArgs({
     args: commandArguments,

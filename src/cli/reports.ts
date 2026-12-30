@@ -19,7 +19,8 @@ import {
 } from '#src/settings/launch-settings';
 import { createStoreAccess, type StoreAccess } from '#src/store-sync/store-surface';
 import { rejectExtraWords, usageError } from '#src/cli/command-arguments';
-import { type CliUi, printAgentReport } from '#src/cli/ui';
+import { type CommandReport, runReportedCommand } from '#src/cli/command-report';
+import type { CliUi } from '#src/cli/ui';
 
 export interface AppStoreReportTask {
   action: 'sales' | 'finance';
@@ -91,15 +92,17 @@ function parseReportsTask(words: readonly string[]): ReportsTask {
   }
 }
 
-export async function runReportsCommand(reportsCommand: ReportsCommandRequest): Promise<void> {
+export function runReportsCommand(reportsCommand: ReportsCommandRequest): Promise<void> {
+  return runReportedCommand('reports', reportsCommand, downloadReport);
+}
+
+async function downloadReport(reportsCommand: ReportsCommandRequest): Promise<CommandReport> {
   const settings =
     reportsCommand.settings ?? (await loadLaunchSettings(reportsCommand.settingsPath));
   const reportsTask = reportsCommand.reportsTask;
 
   if (reportsTask.action == 'vitals') {
-    await reportPlayVitals(reportsCommand, requireAndroidApp(settings).packageName);
-
-    return;
+    return reportPlayVitals(reportsCommand, requireAndroidApp(settings).packageName);
   }
 
   const vendorNumber = requireIosApp(settings).vendorNumber;
@@ -110,66 +113,52 @@ export async function runReportsCommand(reportsCommand: ReportsCommandRequest): 
     );
   }
 
-  const out = reportsCommand.out ?? console.log;
-  const isAgentReportRequested = reportsCommand.isAgentReportRequested == true;
   const storeAccess = reportsCommand.storeAccess ?? createStoreAccess();
 
-  if (!isAgentReportRequested) {
-    reportsCommand.ui.intro('launch reports');
-  }
+  reportsCommand.ui.intro('launch reports');
 
   const client = await storeAccess.getAppleReportsClient();
   const report = await getReport(client, vendorNumber, reportsTask);
-
-  if (isAgentReportRequested) {
-    printAgentReport(out, 'reports', { report });
-
-    return;
-  }
-
-  out(report.columns.join('\t'));
-
-  for (const reportLine of report.reportLines) {
+  const tableLines = report.reportLines.map(function joinReportLine(reportLine) {
     const cells = report.columns.map(function pickCell(column) {
       return reportLine[column];
     });
 
-    out(cells.join('\t'));
-  }
+    return cells.join('\t');
+  });
 
-  reportsCommand.ui.outro('Read only.');
+  return {
+    agentFields: { report },
+    plainLines: [report.columns.join('\t'), ...tableLines],
+    noteTitle: null,
+    noteLines: [],
+    closingLine: 'Read only.',
+  };
 }
 
 async function reportPlayVitals(
   reportsCommand: ReportsCommandRequest,
   packageName: string,
-): Promise<void> {
-  const out = reportsCommand.out ?? console.log;
-  const isAgentReportRequested = reportsCommand.isAgentReportRequested == true;
+): Promise<CommandReport> {
   const storeAccess = reportsCommand.storeAccess ?? createStoreAccess();
 
-  if (!isAgentReportRequested) {
-    reportsCommand.ui.intro('launch reports vitals');
-  }
+  reportsCommand.ui.intro('launch reports vitals');
 
   const client = await storeAccess.getPlayVitalsClient(packageName);
   const vitals = await getPlayVitals(client, packageName);
 
-  if (isAgentReportRequested) {
-    printAgentReport(out, 'reports', { vitals });
-
-    return;
-  }
-
-  out('Crashes: date, crash rate, user-perceived crash rate, distinct users');
-  vitals.crashes.forEach(function printDailyCrashRate(dailyRate) {
-    out(joinDailyRate(dailyRate));
-  });
-  out('ANRs: date, ANR rate, user-perceived ANR rate, distinct users');
-  vitals.anrs.forEach(function printDailyAnrRate(dailyRate) {
-    out(joinDailyRate(dailyRate));
-  });
-  reportsCommand.ui.outro('Read only. Dates are in the Play time zone, America/Los_Angeles.');
+  return {
+    agentFields: { vitals },
+    plainLines: [
+      'Crashes: date, crash rate, user-perceived crash rate, distinct users',
+      ...vitals.crashes.map(joinDailyRate),
+      'ANRs: date, ANR rate, user-perceived ANR rate, distinct users',
+      ...vitals.anrs.map(joinDailyRate),
+    ],
+    noteTitle: null,
+    noteLines: [],
+    closingLine: 'Read only. Dates are in the Play time zone, America/Los_Angeles.',
+  };
 }
 
 function joinDailyRate(dailyRate: PlayDailyRate): string {

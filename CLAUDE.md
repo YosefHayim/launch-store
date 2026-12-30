@@ -31,10 +31,20 @@ Look here before you write a new helper.
 | Read a settings block and refuse typos | `requireKnownFields` | `unknown-fields.ts` |
 | Read a value from outside: text, lists, choices, numbers | `requireString`, `requireStringList`, `requireChoice`, `requireWholeNumber` | `unknown-fields.ts` |
 | Read a full list from Apple, page after page | `listAllAppleResources` | `apple/client.ts` |
-| Tell a 404 from Apple apart from other errors | `isMissingResource` | `apple/client.ts` |
+| Read one thing Apple may not have (404 becomes null) | `findAppleResource` | `apple/client.ts` |
+| Look up Apple's answers by locale, name or another field | `mapByAttribute` | `apple/documents.ts` |
+| Add or update one translated text at Apple | `saveAppleLocalization` | `apple/localizations.ts` |
+| Apple prices: did it change, which tier, does it count today | `priceRules` | `apple/price-rules.ts` |
+| Know if an App Store version can still change | `EDITABLE_APP_VERSION_STATES` | `apple/app-versions.ts` |
 | Ask before a store changes, with `--yes` | `confirmChange` | `confirm-change.ts` |
 | Change a settings file the user already has | `rewriteSettingsFile` | `settings/settings-file.ts` |
 | Print a `--json` report | `printAgentReport` | `cli/ui.ts` |
+| End a command, as text or as `--json` | return a `CommandReport` through `runReportedCommand` | `cli/command-report.ts` |
+| Print a step the user does by hand, with its page | `printManualSteps` | `cli/ui.ts` |
+| Read a `--platform` flag that is required | `requirePlatformFlag` | `cli/command-arguments.ts` |
+| Turn another tool's setup into launch settings | `createMigratedSettings` | `migrate/migrated-setup.ts` |
+| Read names and quoted text from Ruby or `.env` lines | `listWords`, `isName`, `readQuotedText` | `migrate/setup-words.ts` |
+| Check the characters of a text, without a regular expression | `hasOnlyCharacters`, `removeLeadingCharacters` | `character-checks.ts` |
 | Read a store key from the environment or the keychain | `loadAppleCredentials`, `loadGoogleCredentials` | `store-credentials.ts` |
 | Sign in to a store in a release command | `openAppleClient`, `openPlayClient` | `release/sign-in.ts` |
 | Read or change a Google Play release, listing, image or tester list | `playEdits.open`, `playEdits.publish` | `google-play/client.ts` |
@@ -53,4 +63,6 @@ Look here before you write a new helper.
 - A new setting goes in the interface and in the list of names under it, such as `IOS_SETTING_NAMES`. A name missing from the list is refused.
 - An optional setting with a wrong value is an error, never "not set": that could clear what is live in the store.
 - Never print a key, a password or a token. Name the variable instead.
+- No regular expressions in new code. The shipped code has none; some tests and `keychain.fake.ts` still do. Biome has no rule for this, so check it yourself.
+- Every question before a change has a test that "no" changes nothing.
 - A command that stops halfway must be safe to run again.

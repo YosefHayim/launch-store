@@ -4,6 +4,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { safeName } from '#src/cli/init/app-ids';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { parseDocument, pickFields, requireFields } from '#src/unknown-fields';
 
@@ -17,6 +18,56 @@ export interface MigrationNote {
 export interface MigratedSetup {
   settings: LaunchSettings;
   notes: MigrationNote[];
+}
+
+/** What another tool knows about the app. An ID that is null leaves that store out. */
+interface MigratedApp {
+  name: string;
+  version: string;
+  bundleId: string | null;
+  buildNumber: number;
+  /** When null, the scheme is made from the app name. */
+  scheme: string | null;
+  packageName: string | null;
+  versionCode: number;
+  playTrack: string | null;
+  /** The error when the tool knows neither a bundle ID nor a package name. */
+  missingAppMessage: string;
+}
+
+/** The launch.config.ts settings of an app that comes from another tool. */
+export function createMigratedSettings(migratedApp: MigratedApp): LaunchSettings {
+  const { name, version, bundleId, packageName } = migratedApp;
+
+  if (bundleId == null && packageName == null) {
+    throw new Error(migratedApp.missingAppMessage);
+  }
+
+  const settings: LaunchSettings = { name, projectPath: '.' };
+
+  if (bundleId != null) {
+    settings.ios = {
+      name,
+      bundleId,
+      version,
+      buildNumber: migratedApp.buildNumber,
+      scheme: migratedApp.scheme ?? safeName(name),
+      projectPath: '.',
+    };
+  }
+
+  if (packageName != null) {
+    settings.android = {
+      name,
+      packageName,
+      version,
+      versionCode: migratedApp.versionCode,
+      track: migratedApp.playTrack ?? 'production',
+      projectPath: '.',
+    };
+  }
+
+  return settings;
 }
 
 /** The file's text, or null when the file is not there. */

@@ -9,7 +9,8 @@ import { loadLaunchSettings, type LaunchSettings } from '#src/settings/launch-se
 import { planStoreAdoption } from '#src/store-sync/store-adoption';
 import { createStoreAccess } from '#src/store-sync/store-surface';
 import { storeSurfaces, type LaunchPlanDependencies } from '#src/store-sync/store-sync';
-import { type CliUi, printAgentReport } from '#src/cli/ui';
+import { type CommandReport, runReportedCommand } from '#src/cli/command-report';
+import type { CliUi } from '#src/cli/ui';
 
 export interface AdoptCommandRequest {
   ui: CliUi;
@@ -38,42 +39,35 @@ export function parseAdoptArguments(commandArguments: string[]) {
   };
 }
 
-export async function runAdoptCommand(adoptCommand: AdoptCommandRequest): Promise<void> {
+export function runAdoptCommand(adoptCommand: AdoptCommandRequest): Promise<void> {
+  return runReportedCommand('adopt', adoptCommand, adoptLiveSettings);
+}
+
+async function adoptLiveSettings(adoptCommand: AdoptCommandRequest): Promise<CommandReport> {
   const settingsPath = resolve(process.cwd(), adoptCommand.settingsPath ?? 'launch.config.ts');
   const settings = adoptCommand.settings ?? (await loadLaunchSettings(settingsPath));
-  const out = adoptCommand.out ?? console.log;
-  const isAgentReportRequested = adoptCommand.isAgentReportRequested == true;
 
-  if (!isAgentReportRequested) {
-    adoptCommand.ui.intro('launch adopt');
-  }
+  adoptCommand.ui.intro('launch adopt');
 
   const storeAdoption = await planStoreAdoption(settings, {
     storeAccess: adoptCommand.dependencies?.storeAccess ?? createStoreAccess(),
     surfaces: adoptCommand.dependencies?.surfaces ?? storeSurfaces,
   });
   const changedFields = storeAdoption.changedFields;
-  const hasNoChangedFields = changedFields.length == 0;
-  const isEmptyReportRequested = hasNoChangedFields && isAgentReportRequested;
 
-  if (isEmptyReportRequested) {
-    printAgentReport(out, 'adopt', { changedFields, settingsPath });
-
-    return;
+  if (changedFields.length == 0) {
+    return {
+      agentFields: { changedFields, settingsPath },
+      noteTitle: null,
+      noteLines: [],
+      closingLine: 'launch.config.ts already matches the stores.',
+    };
   }
 
-  if (hasNoChangedFields) {
-    adoptCommand.ui.outro('launch.config.ts already matches the stores.');
-
-    return;
-  }
-
-  if (!isAgentReportRequested) {
-    adoptCommand.ui.note(
-      changedFields.join('\n'),
-      'Live store fields that differ from launch.config.ts',
-    );
-  }
+  adoptCommand.ui.note(
+    changedFields.join('\n'),
+    'Live store fields that differ from launch.config.ts',
+  );
 
   await rewriteSettingsFile({
     settingsPath,
@@ -81,14 +75,12 @@ export async function runAdoptCommand(adoptCommand: AdoptCommandRequest): Promis
     question: `Rewrite launch.config.ts with ${String(changedFields.length)} live store fields?`,
     ui: adoptCommand.ui,
     yes: adoptCommand.yes,
-    shouldWarn: !isAgentReportRequested,
   });
 
-  if (isAgentReportRequested) {
-    printAgentReport(out, 'adopt', { changedFields, settingsPath });
-
-    return;
-  }
-
-  adoptCommand.ui.outro(`Wrote ${settingsPath}. Check it with launch plan.`);
+  return {
+    agentFields: { changedFields, settingsPath },
+    noteTitle: null,
+    noteLines: [],
+    closingLine: `Wrote ${settingsPath}. Check it with launch plan.`,
+  };
 }

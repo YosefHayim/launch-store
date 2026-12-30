@@ -5,10 +5,11 @@ import { type AppleResource, pickAttribute, pickCreatedResource } from '#src/app
 import type { AppReleaseType } from '#src/settings/ios-app';
 
 /**
- * The states in which a version is still open, so Apple takes no other new version.
+ * The states in which a version can still change. Until it leaves them, Apple takes no other
+ * new version.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/appstoreversionstate
  */
-const OPEN_VERSION_STATES = [
+export const EDITABLE_APP_VERSION_STATES = [
   'PREPARE_FOR_SUBMISSION',
   'DEVELOPER_REJECTED',
   'REJECTED',
@@ -41,7 +42,7 @@ export async function findEditableVersion(
   }
 
   const openVersion = versions.find(function isOpenVersion(version) {
-    return OPEN_VERSION_STATES.includes(pickAttribute(version, 'appStoreState') ?? '');
+    return EDITABLE_APP_VERSION_STATES.includes(pickAttribute(version, 'appStoreState') ?? '');
   });
 
   return openVersion ?? null;

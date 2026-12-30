@@ -7,17 +7,16 @@ import {
   findIncludedCustomerPrice,
   findIncludedResource,
   listDocumentResources,
-  pickAttribute,
   pickListedAttribute,
   pickRelationshipId,
-  pickSingleResource,
 } from '#src/apple/documents';
 import {
   type AppleRequestClient,
-  isMissingResource,
+  findAppleResource,
   listAllApplePages,
   listAllAppleResources,
 } from '#src/apple/client';
+import { getTodayDate, priceRules } from '#src/apple/price-rules';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   StoreAccess,
@@ -94,14 +93,14 @@ async function planAppleAppPrice(
   const client = await storeAccess.getAppleClient();
   const appleApp = await findApp(client, iosApp.bundleId);
   const livePrice = await getLiveAppPrice(client, appleApp.id, plannedPrice.territory);
-  const isPriceChanged = livePrice == null || Number(livePrice) != Number(plannedPrice.amount);
+  const priceChange = priceRules.findChange(livePrice, plannedPrice);
   const changes: StoreChange[] = [];
   let pricePointId: string | null = null;
 
-  if (isPriceChanged) {
+  if (priceChange != null) {
     // Found before the plan is shown, so a price Apple does not offer stops early.
     pricePointId = await findAppPricePointId(client, appleApp.id, plannedPrice);
-    changes.push(createPriceChange(livePrice, plannedPrice));
+    changes.push({ field: 'price', ...priceChange });
   }
 
   const plannedTerritory = plannedPrice.territory;
@@ -130,20 +129,6 @@ async function planAppleAppPrice(
   };
 }
 
-function createPriceChange(livePrice: string | null, plannedPrice: ApplePrice): StoreChange {
-  let livePriceLabel: string | null = null;
-
-  if (livePrice != null) {
-    livePriceLabel = `${livePrice} ${plannedPrice.territory}`;
-  }
-
-  return {
-    field: 'price',
-    live: livePriceLabel,
-    planned: `${plannedPrice.amount} ${plannedPrice.territory}`,
-  };
-}
-
 /**
  * The app's customer price in force today in the territory, or null when it has none.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-apppriceschedule
@@ -154,19 +139,24 @@ async function getLiveAppPrice(
   appId: string,
   territory: string,
 ): Promise<string | null> {
-  const priceSchedule = await getAppPriceSchedule(client, appId);
+  const priceSchedule = await findAppleResource(client, `/apps/${appId}/appPriceSchedule`);
 
   if (priceSchedule == null) {
     return null;
   }
 
+  const today = getTodayDate();
   const pricesPages = await listAllApplePages(
     client,
     `/appPriceSchedules/${priceSchedule.id}/manualPrices?filter[territory]=${encodeURIComponent(territory)}&include=appPricePoint&fields[appPricePoints]=customerPrice&limit=${LIST_PAGE_SIZE}`,
   );
 
   for (const pricesPage of pricesPages) {
-    const currentPrice = listDocumentResources(pricesPage).find(isPriceInForceToday);
+    const currentPrice = listDocumentResources(pricesPage).find(
+      function isCurrentPrice(priceFields) {
+        return priceRules.isInForce(priceFields, today);
+      },
+    );
 
     if (currentPrice != null) {
       return findIncludedCustomerPrice({
@@ -181,34 +171,6 @@ async function getLiveAppPrice(
   return null;
 }
 
-/** Whether a price of a price schedule has started and has not ended yet. */
-export function isPriceInForceToday(priceFields: Record<string, unknown>): boolean {
-  const today = new Date().toISOString().slice(0, 10);
-  const startDate = pickListedAttribute(priceFields, 'startDate');
-  const endDate = pickListedAttribute(priceFields, 'endDate');
-  const hasStarted = startDate == null || startDate <= today;
-  const hasNotEnded = endDate == null || endDate > today;
-
-  return hasStarted && hasNotEnded;
-}
-
-async function getAppPriceSchedule(
-  client: AppleRequestClient,
-  appId: string,
-): Promise<{ id: string } | null> {
-  try {
-    const scheduleDocument = await client.request('GET', `/apps/${appId}/appPriceSchedule`);
-
-    return pickSingleResource(scheduleDocument);
-  } catch (error) {
-    if (isMissingResource(error)) {
-      return null;
-    }
-
-    throw error;
-  }
-}
-
 /**
  * The app price tier that equals the amount in the territory. A territory can have more
  * tiers than one page holds.
@@ -219,24 +181,12 @@ export async function findAppPricePointId(
   appId: string,
   plannedPrice: ApplePrice,
 ): Promise<string> {
-  const plannedAmount = Number(plannedPrice.amount);
   const pricePoints = await listAllAppleResources(
     client,
     `/apps/${appId}/appPricePoints?filter[territory]=${encodeURIComponent(plannedPrice.territory)}&fields[appPricePoints]=customerPrice&limit=${LIST_PAGE_SIZE}`,
   );
-  const pricePoint = pricePoints.find(function isPlannedTier(candidate) {
-    const customerPrice = pickAttribute(candidate, 'customerPrice');
 
-    return customerPrice != null && Number(customerPrice) == plannedAmount;
-  });
-
-  if (pricePoint == null) {
-    throw new Error(
-      `${APP_PRICE_LABEL}: Apple has no ${plannedPrice.amount} price in ${plannedPrice.territory}. Pick an Apple price tier.`,
-    );
-  }
-
-  return pricePoint.id;
+  return priceRules.findTier(pricePoints, plannedPrice, APP_PRICE_LABEL).id;
 }
 
 /**

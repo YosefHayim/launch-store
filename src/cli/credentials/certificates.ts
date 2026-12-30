@@ -11,11 +11,8 @@ import {
   requireIosApp,
   type LaunchSettings,
 } from '#src/settings/launch-settings';
-import type {
-  CredentialsCommandRequest,
-  CredentialsTask,
-  CredentialsReport,
-} from '#src/cli/credentials/task';
+import type { CommandReport } from '#src/cli/command-report';
+import type { CredentialsCommandRequest, CredentialsTask } from '#src/cli/credentials/task';
 import {
   getAppleClient,
   createSigningDependencies,
@@ -27,7 +24,7 @@ import {
 export async function runCertificatesTask(
   credentialsCommand: CredentialsCommandRequest,
   certificatesTask: Extract<CredentialsTask, { kind: 'certificates' }>,
-): Promise<CredentialsReport> {
+): Promise<CommandReport> {
   const client = await getAppleClient(credentialsCommand);
 
   switch (certificatesTask.action) {

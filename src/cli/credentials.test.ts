@@ -49,9 +49,11 @@ describe('runCredentialsCommand', function describeCredentialsCommand() {
   let settingsPath: string;
   let client: AppleClient;
   let agentMessages: string[];
+  let sentStoreChanges: string[];
 
   beforeEach(async function createProjectAndAppleClient() {
     agentMessages = [];
+    sentStoreChanges = [];
     projectPath = await mkdtemp(join(tmpdir(), 'launch-credentials-'));
     settingsPath = join(projectPath, 'launch.config.mjs');
 
@@ -65,6 +67,12 @@ describe('runCredentialsCommand', function describeCredentialsCommand() {
     await writeFile(settingsPath, `export default ${JSON.stringify(launchSettings)};\n`);
 
     const appleFetch = createFakeAppleFetch(function answerRoute({ route }) {
+      const isRead = route.startsWith('GET ');
+
+      if (!isRead) {
+        sentStoreChanges.push(route);
+      }
+
       switch (route) {
         case 'POST /v1/devices':
           return createAppleReply(
@@ -242,6 +250,116 @@ describe('runCredentialsCommand', function describeCredentialsCommand() {
 
     assert.equal(pickAgentReport()['revokedCertificateId'], 'cert-1');
     assert.equal(launchHistory.signing?.ios, undefined);
+  });
+
+  it('keeps the saved signing when another certificate is revoked', async function revokeOtherCertificate() {
+    const otherSigning = { ...SAVED_SIGNING, certificateId: 'cert-2' };
+
+    await saveLaunchHistory(projectPath, { signing: { ios: otherSigning } });
+    await runAgentCredentialsTask(
+      { kind: 'certificates', action: 'revoke', certificateId: 'cert-1' },
+      {},
+      emptyKeychain,
+    );
+
+    const launchHistory = await loadLaunchHistory(projectPath);
+
+    assert.deepEqual(launchHistory.signing?.ios, otherSigning);
+  });
+
+  async function declineCredentialsTask(
+    credentialsTask: CredentialsTask,
+    environment: NodeJS.ProcessEnv,
+    secrets: KeychainRunner,
+  ): Promise<void> {
+    await assert.rejects(
+      runCredentialsCommand({
+        ui: createQuietUi(false),
+        out: collectAgentMessage,
+        credentialsTask,
+        yes: false,
+        settingsPath,
+        dependencies: {
+          storeAccess: createFakeStoreAccess({ appleClient: client }),
+          runner: listingKeytool,
+          secrets,
+          environment,
+        },
+      }),
+      { message: 'Cancelled.' },
+    );
+  }
+
+  const appleChanges: { change: string; credentialsTask: CredentialsTask }[] = [
+    {
+      change: 'creating a certificate',
+      credentialsTask: { kind: 'certificates', action: 'create' },
+    },
+    {
+      change: 'revoking a certificate',
+      credentialsTask: { kind: 'certificates', action: 'revoke', certificateId: 'cert-1' },
+    },
+    {
+      change: 'registering a device',
+      credentialsTask: {
+        kind: 'devices',
+        action: 'register',
+        deviceRegistration: { name: 'Test iPhone', udid: 'UDID-1' },
+      },
+    },
+    {
+      change: 'disabling a device',
+      credentialsTask: { kind: 'devices', action: 'disable', deviceId: 'device-1' },
+    },
+    {
+      change: 'creating a profile',
+      credentialsTask: { kind: 'profiles', action: 'create' },
+    },
+    {
+      change: 'deleting a profile',
+      credentialsTask: { kind: 'profiles', action: 'delete', profileId: 'profile-1' },
+    },
+  ];
+
+  for (const { change, credentialsTask } of appleChanges) {
+    it(`saying "no" to ${change} changes nothing`, async function declineAppleChange() {
+      await saveLaunchHistory(projectPath, { signing: { ios: SAVED_SIGNING } });
+      await declineCredentialsTask(credentialsTask, {}, emptyKeychain);
+
+      const launchHistory = await loadLaunchHistory(projectPath);
+
+      assert.deepEqual(sentStoreChanges, []);
+      assert.deepEqual(launchHistory.signing?.ios, SAVED_SIGNING);
+    });
+  }
+
+  it('saying "no" to a new upload keystore saves nothing in the keychain', async function declineNewKeystore() {
+    const memoryKeychain = createMemoryKeychain();
+
+    await declineCredentialsTask(
+      { kind: 'keystore', action: 'create' },
+      {},
+      memoryKeychain.keychainRunner,
+    );
+
+    assert.equal(memoryKeychain.storedSecrets.size, 0);
+  });
+
+  it('saying "no" to a keystore import saves nothing in the keychain', async function declineImport() {
+    const keystorePath = join(projectPath, 'upload.jks');
+    const memoryKeychain = createMemoryKeychain();
+
+    await writeFile(keystorePath, 'keystore-file');
+    await declineCredentialsTask(
+      { kind: 'keystore', action: 'import', keystorePath },
+      {
+        LAUNCH_ANDROID_UPLOAD_KEYSTORE_PASSWORD: STORE_PASSWORD,
+        LAUNCH_ANDROID_UPLOAD_KEY_ALIAS: 'upload',
+      },
+      memoryKeychain.keychainRunner,
+    );
+
+    assert.equal(memoryKeychain.storedSecrets.size, 0);
   });
 
   it('asks for saved signing before creating a profile', async function needsSavedSigning() {

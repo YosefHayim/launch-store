@@ -13,7 +13,10 @@ import type {
 } from '#src/store-sync/store-surface';
 import { pickAttribute, type AppleResource } from '#src/apple/documents';
 import { getAppInfoSnapshot, getVersionIdToEdit } from '#src/apple/submission-details/live-state';
-import { listVersionChanges, listVersionEditBlockers } from '#src/apple/submission-details/changes';
+import {
+  listNewVersionChanges,
+  listVersionEditBlockers,
+} from '#src/apple/submission-details/changes';
 import { requireEditableAppInfo } from '#src/apple/submission-details/surface';
 import {
   listAppInfoLocalizations,
@@ -63,7 +66,7 @@ async function planAppleStoreListing(
 
   const appInfoChanges = listListingChanges(plannedAppInfoListings, appInfoLocalizations);
   const versionListingChanges = listListingChanges(plannedVersionListings, versionLocalizations);
-  const versionChanges = listVersionChanges(editableVersion, iosApp.version);
+  const versionChanges = listNewVersionChanges(editableVersion, iosApp.version);
   const changes = [...versionChanges, ...appInfoChanges, ...versionListingChanges];
   const manualBlockers = listVersionEditBlockers({
     editableVersion,
@@ -95,12 +98,8 @@ async function planAppleStoreListing(
         client,
         plannedListings: plannedAppInfoListings,
         localizationsByLocale: editableAppInfoLocalizations,
-        localizationParent: {
-          localizationType: 'appInfoLocalizations',
-          relationshipName: 'appInfo',
-          parentType: 'appInfos',
-          parentId: editableAppInfo.id,
-        },
+        localizationType: 'appInfoLocalizations',
+        parent: { relationshipName: 'appInfo', type: 'appInfos', id: editableAppInfo.id },
       });
     }
 
@@ -112,12 +111,8 @@ async function planAppleStoreListing(
         client,
         plannedListings: plannedVersionListings,
         localizationsByLocale: editableVersionLocalizations,
-        localizationParent: {
-          localizationType: 'appStoreVersionLocalizations',
-          relationshipName: 'appStoreVersion',
-          parentType: 'appStoreVersions',
-          parentId: versionId,
-        },
+        localizationType: 'appStoreVersionLocalizations',
+        parent: { relationshipName: 'appStoreVersion', type: 'appStoreVersions', id: versionId },
       });
     }
   }

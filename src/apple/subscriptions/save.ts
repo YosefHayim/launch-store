@@ -1,5 +1,6 @@
-import { pickCreatedResource } from '#src/apple/documents';
+import { pickAttribute, pickCreatedResource } from '#src/apple/documents';
 import type { AppleRequestClient } from '#src/apple/client';
+import { saveAppleLocalization } from '#src/apple/localizations';
 import {
   type GroupUpsert,
   type SubscriptionUpsert,
@@ -10,9 +11,9 @@ import {
   listNewOfferPrices,
   type EqualPricePoint,
 } from '#src/apple/subscriptions/prices';
-import type { LiveLocalization } from '#src/apple/subscriptions/live-state';
 import type { IntroductoryOffer } from '#src/apple/subscriptions/settings';
 
+/** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-subscriptiongrouplocalizations */
 export async function saveSubscriptionGroup(
   client: AppleRequestClient,
   appId: string,
@@ -25,14 +26,14 @@ export async function saveSubscriptionGroup(
   )) {
     const liveLocalization = groupUpsert.liveGroup?.localizationsByLocale.get(locale) ?? null;
 
-    if (liveLocalization?.name != plannedLocalization.name) {
+    if (pickAttribute(liveLocalization, 'name') != plannedLocalization.name) {
       // biome-ignore lint/performance/noAwaitInLoops: one locale at a time, so a failure stops at a known locale.
-      await saveLocalization(client, {
-        resourceType: 'subscriptionGroupLocalizations',
-        parentLink: { subscriptionGroup: { data: { type: 'subscriptionGroups', id: groupId } } },
+      await saveAppleLocalization(client, {
+        type: 'subscriptionGroupLocalizations',
         locale,
         liveLocalization,
-        plannedAttributes: { name: plannedLocalization.name },
+        attributes: { name: plannedLocalization.name },
+        parent: { relationshipName: 'subscriptionGroup', type: 'subscriptionGroups', id: groupId },
       });
     }
   }
@@ -72,6 +73,7 @@ async function getGroupIdToEdit(
   return pickCreatedResource(groupDocument).id;
 }
 
+/** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-subscriptionlocalizations */
 async function saveSubscription(
   client: AppleRequestClient,
   groupId: string,
@@ -103,21 +105,22 @@ async function saveSubscription(
 
   for (const [locale, plannedLocalization] of Object.entries(plannedSubscription.localizations)) {
     const liveLocalization = liveSubscription?.localizationsByLocale.get(locale) ?? null;
-    const isNameChanged = liveLocalization?.name != plannedLocalization.name;
-    const isDescriptionChanged = liveLocalization?.description != plannedLocalization.description;
+    const isNameChanged = pickAttribute(liveLocalization, 'name') != plannedLocalization.name;
+    const isDescriptionChanged =
+      pickAttribute(liveLocalization, 'description') != plannedLocalization.description;
     const isLocalizationChanged = isNameChanged || isDescriptionChanged;
 
     if (isLocalizationChanged) {
       // biome-ignore lint/performance/noAwaitInLoops: one locale at a time, so a failure stops at a known locale.
-      await saveLocalization(client, {
-        resourceType: 'subscriptionLocalizations',
-        parentLink: { subscription: { data: { type: 'subscriptions', id: subscriptionId } } },
+      await saveAppleLocalization(client, {
+        type: 'subscriptionLocalizations',
         locale,
         liveLocalization,
-        plannedAttributes: {
+        attributes: {
           name: plannedLocalization.name,
           description: plannedLocalization.description,
         },
+        parent: { relationshipName: 'subscription', type: 'subscriptions', id: subscriptionId },
       });
     }
   }
@@ -164,41 +167,6 @@ async function getSubscriptionIdToEdit(
   });
 
   return pickCreatedResource(subscriptionDocument).id;
-}
-
-interface PlannedLocalization {
-  resourceType: 'subscriptionGroupLocalizations' | 'subscriptionLocalizations';
-  parentLink: Record<string, unknown>;
-  locale: string;
-  liveLocalization: LiveLocalization | null;
-  plannedAttributes: Record<string, string>;
-}
-
-/**
- * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-subscriptiongrouplocalizations
- * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-subscriptionlocalizations
- */
-async function saveLocalization(
-  client: AppleRequestClient,
-  plannedLocalization: PlannedLocalization,
-): Promise<void> {
-  const { resourceType, liveLocalization, plannedAttributes } = plannedLocalization;
-
-  if (liveLocalization == null) {
-    await client.request('POST', `/${resourceType}`, {
-      data: {
-        type: resourceType,
-        attributes: { locale: plannedLocalization.locale, ...plannedAttributes },
-        relationships: plannedLocalization.parentLink,
-      },
-    });
-
-    return;
-  }
-
-  await client.request('PATCH', `/${resourceType}/${liveLocalization.id}`, {
-    data: { type: resourceType, id: liveLocalization.id, attributes: plannedAttributes },
-  });
 }
 
 interface SetTerritoryPriceOptions {

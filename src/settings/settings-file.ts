@@ -13,17 +13,13 @@ interface SettingsFileRewrite {
   ui: ChangeConfirmation & { warn(message: string): void };
   /** Skips the question, not the warning. */
   yes: boolean;
-  /** False when the command prints JSON, where a warning would break the report. */
-  shouldWarn: boolean;
 }
 
 /** Replaces a settings file the user already has, after a warning and one question. */
 export async function rewriteSettingsFile(rewrite: SettingsFileRewrite): Promise<void> {
-  const { settingsPath, settings, question, ui, yes, shouldWarn } = rewrite;
+  const { settingsPath, settings, question, ui, yes } = rewrite;
 
-  if (shouldWarn) {
-    ui.warn(`Rewriting ${basename(settingsPath)} drops its comments and formatting.`);
-  }
+  ui.warn(`Rewriting ${basename(settingsPath)} drops its comments and formatting.`);
 
   await confirmChange({ yes, confirmation: ui }, question);
 

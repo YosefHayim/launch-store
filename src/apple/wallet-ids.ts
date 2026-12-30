@@ -3,7 +3,7 @@
 // Certificates, Identifiers & Profiles. launch creates missing IDs and renames
 // changed ones; it never deletes an ID, since passes and payments may still use it.
 
-import type { AppleResource } from '#src/apple/documents';
+import { type AppleResource, mapByAttribute, pickAttribute } from '#src/apple/documents';
 import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
@@ -193,29 +193,22 @@ async function listWalletIds(
   kind: WalletIdKind,
   identifiers: readonly string[],
 ): Promise<Map<string, AppleResource>> {
-  const liveWalletIds = new Map<string, AppleResource>();
-
   if (identifiers.length == 0) {
-    return liveWalletIds;
+    return new Map();
   }
 
   const listedWalletIds = await listAllAppleResources(
     client,
     `/${kind}?filter[identifier]=${identifiers.join(',')}&fields[${kind}]=name,identifier&limit=200`,
   );
+  // The filter is Apple's to define, so keep only exact identifiers.
+  const configuredWalletIds = listedWalletIds.filter(function isConfiguredWalletId(walletId) {
+    const liveIdentifier = pickAttribute(walletId, 'identifier');
 
-  for (const walletId of listedWalletIds) {
-    const liveIdentifier = walletId.attributes?.['identifier'];
-    // The filter is Apple's to define, so keep only exact identifiers.
-    const isConfiguredIdentifier =
-      typeof liveIdentifier == 'string' && identifiers.includes(liveIdentifier);
+    return liveIdentifier != null && identifiers.includes(liveIdentifier);
+  });
 
-    if (isConfiguredIdentifier) {
-      liveWalletIds.set(liveIdentifier, walletId);
-    }
-  }
-
-  return liveWalletIds;
+  return mapByAttribute(configuredWalletIds, 'identifier');
 }
 
 /**

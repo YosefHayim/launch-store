@@ -331,6 +331,35 @@ describe('Apple custom product pages', function describeAppleCustomProductPages(
     ]);
   });
 
+  it('does not send a text that did not change', async function keepUnchangedText() {
+    livePages = [
+      { type: 'appCustomProductPages', id: 'page-live', attributes: { name: 'winter-sale' } },
+    ];
+    liveVersions = [createLiveVersion('PREPARE_FOR_SUBMISSION')];
+    liveLocalizations = [
+      {
+        type: 'appCustomProductPageLocalizations',
+        id: 'localization-english',
+        attributes: { locale: 'en-US', promotionalText: 'Save on every winter plan.' },
+      },
+    ];
+
+    const surfacePlan = await appleCustomProductPagesSurface.planChanges(
+      createCustomProductPageSettings({ 'winter-sale': createWinterSalePage() }),
+      storeAccess,
+    );
+
+    assert.ok(surfacePlan != null);
+
+    await surfacePlan.applyChanges();
+
+    const sentRoutes = listSentChanges().map(function pickRoute(sentChange) {
+      return sentChange.route;
+    });
+
+    assert.deepEqual(sentRoutes, ['PATCH /v1/appCustomProductPageVersions/version-live']);
+  });
+
   it('leaves out a page in review that would change, and still sends the other pages', async function leaveOutLockedPage() {
     livePages = [
       {

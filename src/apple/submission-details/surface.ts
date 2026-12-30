@@ -18,7 +18,7 @@ import {
   listCategoryAttributes,
   listReviewAttributes,
   listChangedAttributes,
-  listVersionChanges,
+  listNewVersionChanges,
   listVersionEditBlockers,
 } from '#src/apple/submission-details/changes';
 import {
@@ -71,7 +71,7 @@ async function planSubmissionDetails(
     reviewDetail?.attributes ?? null,
     plannedReviewAttributes,
   );
-  const versionChanges = listVersionChanges(editableVersion, iosApp.version);
+  const versionChanges = listNewVersionChanges(editableVersion, iosApp.version);
   const changes = [...versionChanges, ...ageRatingChanges, ...categoryChanges, ...reviewChanges];
   const manualBlockers = listVersionEditBlockers({
     editableVersion,

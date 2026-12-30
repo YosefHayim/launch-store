@@ -27,7 +27,8 @@ import {
   warnAboutManualSteps,
 } from '#src/cli/store-update';
 import { listReportedPlans, printSurfacePlans } from '#src/cli/sync';
-import { type CliUi, printAgentReport } from '#src/cli/ui';
+import { type CommandReport, runReportedCommand } from '#src/cli/command-report';
+import type { CliUi } from '#src/cli/ui';
 
 /** What launch snapshot does: list the snapshots, or diff or restore one. */
 export type SnapshotTask = SnapshotListing | SnapshotChoice;
@@ -93,41 +94,35 @@ function parseSnapshotTask(words: readonly string[]): SnapshotTask {
   }
 }
 
-export async function runSnapshotCommand(snapshotCommand: SnapshotCommandRequest): Promise<void> {
+export function runSnapshotCommand(snapshotCommand: SnapshotCommandRequest): Promise<void> {
+  return runReportedCommand('snapshot', snapshotCommand, runSnapshotTask);
+}
+
+async function runSnapshotTask(snapshotCommand: SnapshotCommandRequest): Promise<CommandReport> {
   const settings =
     snapshotCommand.settings ?? (await loadLaunchSettings(snapshotCommand.settingsPath));
-  const out = snapshotCommand.out ?? console.log;
-  const isAgentReportRequested = snapshotCommand.isAgentReportRequested == true;
   const snapshotTask = snapshotCommand.snapshotTask;
 
   if (snapshotTask.action == 'list') {
     const snapshots = await listStoreSnapshots(settings.projectPath);
 
-    if (isAgentReportRequested) {
-      printAgentReport(out, 'snapshot', { snapshots });
-
-      return;
-    }
-
     snapshotCommand.ui.intro('launch snapshot list');
 
-    const snapshotSummaries = snapshots.map(describeSnapshot);
-
-    if (snapshotSummaries.length == 0) {
-      snapshotCommand.ui.outro(
-        'No snapshots yet. launch sync saves one before it changes a store.',
-      );
-
-      return;
+    if (snapshots.length == 0) {
+      return {
+        agentFields: { snapshots },
+        noteTitle: null,
+        noteLines: [],
+        closingLine: 'No snapshots yet. launch sync saves one before it changes a store.',
+      };
     }
 
-    snapshotCommand.ui.note(
-      snapshotSummaries.join('\n'),
-      `${snapshots.length} snapshots, oldest first`,
-    );
-    snapshotCommand.ui.outro('Compare one with launch snapshot diff <id>.');
-
-    return;
+    return {
+      agentFields: { snapshots },
+      noteTitle: `${snapshots.length} snapshots, oldest first`,
+      noteLines: snapshots.map(describeSnapshot),
+      closingLine: 'Compare one with launch snapshot diff <id>.',
+    };
   }
 
   const snapshotStores: SnapshotStores = {
@@ -137,57 +132,44 @@ export async function runSnapshotCommand(snapshotCommand: SnapshotCommandRequest
   const restorePlan = await planSnapshotRestore(settings, snapshotTask.snapshotId, snapshotStores);
   const command = `snapshot ${snapshotTask.action}`;
 
-  if (!isAgentReportRequested) {
-    printSurfacePlans(snapshotCommand.ui, command, restorePlan.surfacePlans);
+  const { snapshot, manualSteps } = restorePlan;
+  const reportedPlans = listReportedPlans(restorePlan.surfacePlans);
 
-    for (const manualStep of restorePlan.manualSteps) {
-      snapshotCommand.ui.warn(manualStep);
-    }
+  printSurfacePlans(snapshotCommand.ui, command, restorePlan.surfacePlans);
+
+  for (const manualStep of manualSteps) {
+    snapshotCommand.ui.warn(manualStep);
   }
 
-  const isDiffOnly = snapshotTask.action == 'diff';
-  const isDiffReportRequested = isDiffOnly && isAgentReportRequested;
-
-  if (isDiffReportRequested) {
-    printAgentReport(out, 'snapshot', {
-      snapshot: restorePlan.snapshot,
-      surfacePlans: listReportedPlans(restorePlan.surfacePlans),
-      manualSteps: restorePlan.manualSteps,
-    });
-
-    return;
-  }
-
-  if (isDiffOnly) {
-    snapshotCommand.ui.outro('Read only. Restore it with launch snapshot restore <id>.');
-
-    return;
+  if (snapshotTask.action == 'diff') {
+    return {
+      agentFields: { snapshot, surfacePlans: reportedPlans, manualSteps },
+      noteTitle: null,
+      noteLines: [],
+      closingLine: 'Read only. Restore it with launch snapshot restore <id>.',
+    };
   }
 
   const approvedPlans = await approveLaunchPlan(restorePlan.surfacePlans, {
     yes: snapshotCommand.yes,
     confirmation: snapshotCommand.ui,
   });
-  const hasNoApprovedPlans = approvedPlans.length == 0;
-  const isEmptyRestoreReportRequested = hasNoApprovedPlans && isAgentReportRequested;
 
-  if (isEmptyRestoreReportRequested) {
-    printAgentReport(out, 'snapshot', {
-      snapshot: restorePlan.snapshot,
-      surfacePlans: listReportedPlans(restorePlan.surfacePlans),
-      applied: [],
-      manualSteps: restorePlan.manualSteps,
-      undoSnapshot: null,
-    });
-
-    return;
-  }
-
-  if (hasNoApprovedPlans) {
+  if (approvedPlans.length == 0) {
     warnAboutManualSteps(snapshotCommand.ui, restorePlan.surfacePlans);
-    snapshotCommand.ui.outro('No store changes to send.');
 
-    return;
+    return {
+      agentFields: {
+        snapshot,
+        surfacePlans: reportedPlans,
+        applied: [],
+        manualSteps,
+        undoSnapshot: null,
+      },
+      noteTitle: null,
+      noteLines: [],
+      closingLine: 'No store changes to send.',
+    };
   }
 
   // A restore is a sync too, so it saves the state it replaces.
@@ -195,30 +177,20 @@ export async function runSnapshotCommand(snapshotCommand: SnapshotCommandRequest
   const { appliedPlans, failure } = await applyPlansUntilFailure(approvedPlans);
 
   if (failure != null) {
-    if (isAgentReportRequested) {
-      printAgentReport(out, 'snapshot', {
-        snapshot: restorePlan.snapshot,
-        surfacePlans: listReportedPlans(restorePlan.surfacePlans),
+    return {
+      agentFields: {
+        snapshot,
+        surfacePlans: reportedPlans,
         applied: listReportedPlans(appliedPlans),
-        manualSteps: restorePlan.manualSteps,
+        manualSteps,
         undoSnapshot,
         failed: createFailedArea(failure),
-      });
-    }
-
-    throw createStoppedUpdateError({ failure, appliedPlans, snapshot: undoSnapshot });
-  }
-
-  if (isAgentReportRequested) {
-    printAgentReport(out, 'snapshot', {
-      snapshot: restorePlan.snapshot,
-      surfacePlans: listReportedPlans(restorePlan.surfacePlans),
-      applied: listReportedPlans(approvedPlans),
-      manualSteps: restorePlan.manualSteps,
-      undoSnapshot,
-    });
-
-    return;
+      },
+      noteTitle: null,
+      noteLines: [],
+      closingLine: null,
+      stoppedBy: createStoppedUpdateError({ failure, appliedPlans, snapshot: undoSnapshot }),
+    };
   }
 
   warnAboutManualSteps(snapshotCommand.ui, restorePlan.surfacePlans);
@@ -226,9 +198,18 @@ export async function runSnapshotCommand(snapshotCommand: SnapshotCommandRequest
   const restoredAreas = joinAreaNames(approvedPlans);
   const undoLines = listUndoLines(undoSnapshot);
 
-  snapshotCommand.ui.outro(
-    [`Restored ${restoredAreas} from ${restorePlan.snapshot.id}.`, ...undoLines].join('\n'),
-  );
+  return {
+    agentFields: {
+      snapshot,
+      surfacePlans: reportedPlans,
+      applied: listReportedPlans(approvedPlans),
+      manualSteps,
+      undoSnapshot,
+    },
+    noteTitle: null,
+    noteLines: [],
+    closingLine: [`Restored ${restoredAreas} from ${snapshot.id}.`, ...undoLines].join('\n'),
+  };
 }
 
 function describeSnapshot(snapshot: StoreSnapshotSummary): string {

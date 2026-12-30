@@ -1,4 +1,5 @@
 import type { MigrationNote, MigrationNoteLevel } from '#src/migrate/migrated-setup';
+import { isName, listWords, splitAtSpaces } from '#src/migrate/setup-words';
 
 /** fastlane actions that a Launch command replaces, or that still need a person. */
 interface LaneActionGroup {
@@ -91,14 +92,12 @@ export function listLaneNotes(fastfile: string | null): MigrationNote[] {
 
   for (const lane of listFastlaneLanes(fastfile)) {
     const laneName = pickLaneName(lane);
+    const laneWords = listWords(lane.laneCode);
     let hasKnownAction = false;
 
     for (const actionGroup of LANE_ACTION_GROUPS) {
       const calledActionNames = actionGroup.actionNames.filter(function isCalledInLane(actionName) {
-        // The action name as a whole word, so gym does not hit gymnastics.
-        const actionPattern = new RegExp(`\\b${actionName}\\b`);
-
-        return actionPattern.test(lane.laneCode);
+        return laneWords.includes(actionName);
       });
 
       if (calledActionNames.length > 0) {
@@ -135,24 +134,43 @@ function pickLaneName(lane: FastlaneLane): string {
 
 /** Each lane with the code from its opening line to the next lane, and the platform block it sits in. */
 function listFastlaneLanes(fastfile: string): FastlaneLane[] {
-  // A platform block opening such as platform :ios do; captures the platform name.
-  const platformPattern = /^[ \t]*platform\s+:([A-Za-z_]\w*)\s+do\b/gm;
-  // A lane opening such as lane :beta do or private_lane :build do; captures the lane name.
-  const lanePattern = /^[ \t]*(?:private_)?lane\s+:([A-Za-z_]\w*)\s+do\b/gm;
-  const platformOpenings = Array.from(fastfile.matchAll(platformPattern));
-  const laneOpenings = Array.from(fastfile.matchAll(lanePattern));
+  const lanes: FastlaneLane[] = [];
+  let platform: string | null = null;
 
-  return laneOpenings.map(function createFastlaneLane(laneOpening, laneIndex) {
-    const nextLaneOpening = laneOpenings[laneIndex + 1];
-    const laneCode = fastfile.slice(laneOpening.index, nextLaneOpening?.index);
-    const platformOpening = platformOpenings.findLast(function isBeforeLane(opening) {
-      return opening.index < laneOpening.index;
-    });
+  for (const line of fastfile.split('\n')) {
+    platform = findBlockName(line, ['platform']) ?? platform;
 
-    return {
-      name: laneOpening[1] ?? 'unnamed',
-      platform: platformOpening?.[1] ?? null,
-      laneCode,
-    };
-  });
+    const laneName = findBlockName(line, ['lane', 'private_lane']);
+
+    if (laneName != null) {
+      lanes.push({ name: laneName, platform, laneCode: '' });
+    }
+
+    const openLane = lanes.at(-1);
+
+    if (openLane != null) {
+      openLane.laneCode += `${line}\n`;
+    }
+  }
+
+  return lanes;
+}
+
+/** The name in a line that opens a block, such as beta in `lane :beta do |options|`. */
+function findBlockName(line: string, blockKeywords: readonly string[]): string | null {
+  const [keyword, nameWithColon, blockStart] = splitAtSpaces(line);
+  const isBlockLine = keyword != null && blockKeywords.includes(keyword);
+
+  if (!isBlockLine || nameWithColon == null || blockStart == null) {
+    return null;
+  }
+
+  const name = nameWithColon.slice(1);
+  const opensBlock = blockStart.startsWith('do') && listWords(blockStart)[0] == 'do';
+
+  if (!nameWithColon.startsWith(':') || !isName(name) || !opensBlock) {
+    return null;
+  }
+
+  return name;
 }

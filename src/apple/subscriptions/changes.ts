@@ -1,4 +1,6 @@
 import type { AppleRequestClient } from '#src/apple/client';
+import { pickAttribute } from '#src/apple/documents';
+import { priceRules } from '#src/apple/price-rules';
 import type { StoreChange } from '#src/store-sync/store-surface';
 import {
   type LiveSubscription,
@@ -50,7 +52,7 @@ export async function listGroupChanges({
   }
 
   for (const [locale, plannedLocalization] of Object.entries(plannedGroup.localizations)) {
-    const liveName = liveGroup?.localizationsByLocale.get(locale)?.name ?? null;
+    const liveName = pickAttribute(liveGroup?.localizationsByLocale.get(locale), 'name');
 
     if (liveName != plannedLocalization.name) {
       changes.push({
@@ -125,8 +127,8 @@ function listSubscriptionChanges({
 
   for (const [locale, plannedLocalization] of Object.entries(plannedSubscription.localizations)) {
     const liveLocalization = liveSubscription?.localizationsByLocale.get(locale);
-    const liveName = liveLocalization?.name ?? null;
-    const liveDescription = liveLocalization?.description ?? null;
+    const liveName = pickAttribute(liveLocalization, 'name');
+    const liveDescription = pickAttribute(liveLocalization, 'description');
     const isNameChanged = liveName != plannedLocalization.name;
     const isDescriptionChanged = liveDescription != plannedLocalization.description;
 
@@ -147,22 +149,11 @@ function listSubscriptionChanges({
     }
   }
 
-  const plannedPrice = plannedSubscription.price;
   const livePrice = liveSubscription?.livePrice ?? null;
-  const isPriceChanged = livePrice == null || Number(livePrice) != Number(plannedPrice.amount);
+  const priceChange = priceRules.findChange(livePrice, plannedSubscription.price);
 
-  if (isPriceChanged) {
-    let livePriceLabel: string | null = null;
-
-    if (livePrice != null) {
-      livePriceLabel = `${livePrice} ${plannedPrice.territory}`;
-    }
-
-    changes.push({
-      field: `${productId}.price`,
-      live: livePriceLabel,
-      planned: `${plannedPrice.amount} ${plannedPrice.territory}`,
-    });
+  if (priceChange != null) {
+    changes.push({ field: `${productId}.price`, ...priceChange });
   }
 
   const plannedOffer = plannedSubscription.introductoryOffer;

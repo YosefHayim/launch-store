@@ -8,7 +8,8 @@ import { loadLaunchHistory, type LaunchHistory } from '#src/release/launch-histo
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { PlayTrackStatus } from '#src/google-play/client';
 import { usageError } from '#src/cli/command-arguments';
-import { type CliUi, printAgentReport } from '#src/cli/ui';
+import { type CommandReport, runReportedCommand } from '#src/cli/command-report';
+import { type CliUi, printManualSteps } from '#src/cli/ui';
 
 export interface StatusCommandRequest {
   ui: CliUi;
@@ -48,56 +49,52 @@ export function parseStatusArguments(commandArguments: string[]) {
   };
 }
 
-export async function runStatusCommand(statusCommand: StatusCommandRequest): Promise<void> {
+export function runStatusCommand(statusCommand: StatusCommandRequest): Promise<void> {
+  return runReportedCommand('status', statusCommand, showStatus);
+}
+
+async function showStatus(statusCommand: StatusCommandRequest): Promise<CommandReport> {
   const settings = statusCommand.settings ?? (await loadLaunchSettings(statusCommand.settingsPath));
   const historyReader = statusCommand.historyReader ?? loadLaunchHistory;
   const history = await historyReader(settings.projectPath);
-  const isAgentReportRequested = statusCommand.isAgentReportRequested == true;
 
-  if (!isAgentReportRequested) {
-    statusCommand.ui.intro('launch status');
-  }
+  statusCommand.ui.intro('launch status');
 
   const checks = await loadReadinessChecks(statusCommand, settings);
-  const blockers = listManualBlockers(settings, checks);
+  const manualBlockers = listManualBlockers(settings, checks);
   const live = await loadRequestedLiveStatus(statusCommand, settings);
-
-  if (isAgentReportRequested) {
-    const out = statusCommand.out ?? console.log;
-
-    printAgentReport(out, 'status', {
-      mode: pickStatusMode(statusCommand),
-      local: history.lastUpload ?? null,
-      live,
-      manualBlockers: blockers,
-    });
-
-    return;
-  }
+  let closingLine = 'Done.';
 
   if (statusCommand.readiness == true) {
-    blockers.forEach(function printBlocker(blocker) {
-      statusCommand.ui.warn(`${blocker.code}: ${blocker.label} — ${blocker.detail}`);
-    });
-
-    if (blockers.length == 0) {
-      statusCommand.ui.outro('No manual blockers found.');
-
-      return;
-    }
-
-    statusCommand.ui.outro(`${String(blockers.length)} manual step(s) remain.`);
-
-    return;
+    printManualSteps(statusCommand.ui, manualBlockers);
+    closingLine = describeRemainingSteps(manualBlockers.length);
+  } else {
+    printLastUpload(statusCommand.ui, history);
   }
-
-  printLastUpload(statusCommand.ui, history);
 
   if (live != null) {
     printLiveStatus(statusCommand.ui, live);
   }
 
-  statusCommand.ui.outro('Done.');
+  return {
+    agentFields: {
+      mode: pickStatusMode(statusCommand),
+      local: history.lastUpload ?? null,
+      live,
+      manualBlockers,
+    },
+    noteTitle: null,
+    noteLines: [],
+    closingLine,
+  };
+}
+
+function describeRemainingSteps(manualStepCount: number): string {
+  if (manualStepCount == 0) {
+    return 'No manual steps left.';
+  }
+
+  return `${String(manualStepCount)} manual step(s) remain.`;
 }
 
 /** The doctor checks that show which manual steps are done. Only --readiness asks the stores. */
@@ -110,10 +107,6 @@ async function loadReadinessChecks(
   }
 
   const runChecks = statusCommand.checks ?? runDoctor;
-
-  if (statusCommand.isAgentReportRequested == true) {
-    return runChecks(settings);
-  }
 
   return statusCommand.ui.waitFor('Checking what is already done', function checkSetup() {
     return runChecks(settings);

@@ -5,10 +5,11 @@ import { createDemoAppStore } from '#src/apple/apple-api.fake';
 import type { AppleDocument } from '#src/apple/documents';
 import { runReleaseCommand } from '#src/cli/release';
 import { createProjectFolder, saveSettingsFile } from '#src/cli/settings-folder.fake';
-import { createQuietUi } from '#src/cli/ui.fake';
+import { createQuietUi, createRecordingUi } from '#src/cli/ui.fake';
 import { DEMO_IOS_APP } from '#src/settings/demo-app.fake';
 
-test('launch release without --yes changes nothing in the store after a "no"', async function declinedRelease(testContext: TestContext) {
+/** An approved iOS version that waits for the developer, and the changes App Store Connect received. */
+async function createWaitingVersion(testContext: TestContext) {
   const projectFolder = await createProjectFolder(testContext);
   const settingsPath = await saveSettingsFile(projectFolder, {
     name: 'Demo',
@@ -29,6 +30,47 @@ test('launch release without --yes changes nothing in the store after a "no"', a
       return { data: { id: 'release-request-1' } };
     },
   });
+
+  return { settingsPath, appleClient, storeChanges };
+}
+
+test('release --json names the released version and prints nothing else', async function reportRelease(testContext: TestContext) {
+  const { settingsPath, appleClient } = await createWaitingVersion(testContext);
+  const printedLines: string[] = [];
+  const shownLines: string[] = [];
+
+  await runReleaseCommand({
+    ui: createRecordingUi(true, shownLines),
+    out(line) {
+      printedLines.push(line);
+    },
+    settingsPath,
+    yes: true,
+    isAgentReportRequested: true,
+    dependencies: { appleClient },
+  });
+
+  assert.deepEqual(shownLines, []);
+  assert.deepEqual(printedLines, [
+    `{
+  "schemaVersion": 1,
+  "command": "release",
+  "releases": [
+    {
+      "platform": "ios",
+      "released": true,
+      "details": [
+        "Version 1.0.0",
+        "Released to the App Store after approval"
+      ]
+    }
+  ]
+}`,
+  ]);
+});
+
+test('launch release without --yes changes nothing in the store after a "no"', async function declinedRelease(testContext: TestContext) {
+  const { settingsPath, appleClient, storeChanges } = await createWaitingVersion(testContext);
 
   await assert.rejects(
     function releaseAndSayNo() {

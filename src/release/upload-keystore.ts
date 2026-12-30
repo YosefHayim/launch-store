@@ -8,9 +8,11 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { DIGITS, hasOnlyCharacters } from '#src/character-checks';
 import type { CommandRunner } from '#src/command-runner';
 import type { UploadKeystore } from '#src/saved-upload-keystore';
 
+const SHA256_LABEL = 'SHA256:';
 const UPLOAD_KEY_ALIAS = 'upload';
 const STORE_PASSWORD_VARIABLE = 'LAUNCH_KEYTOOL_STORE_PASSWORD';
 const KEY_PASSWORD_VARIABLE = 'LAUNCH_KEYTOOL_KEY_PASSWORD';
@@ -127,9 +129,23 @@ export async function getUploadCertificateFingerprint(
   }
 }
 
+/** The hex pairs in a line such as "SHA256: 1A:2B:9F". */
 function findSha256Fingerprint(keystoreListing: string): string | null {
-  // A line such as "SHA256: 1A:2B:...:9F"; the fingerprint is the colon-separated hex pairs.
-  const fingerprintLine = /SHA256:\s*([0-9A-F]{2}(?::[0-9A-F]{2})+)/.exec(keystoreListing);
+  for (const listingLine of keystoreListing.split('\n')) {
+    const trimmedLine = listingLine.trim();
 
-  return fingerprintLine?.[1] ?? null;
+    if (trimmedLine.startsWith(SHA256_LABEL)) {
+      const fingerprint = trimmedLine.slice(SHA256_LABEL.length).trim();
+      const hexPairs = fingerprint.split(':');
+      const hasOnlyHexPairs = hexPairs.every(function isHexPair(hexPair) {
+        return hexPair.length == 2 && hasOnlyCharacters(hexPair, `${DIGITS}ABCDEF`);
+      });
+
+      if (hasOnlyHexPairs && hexPairs.length > 1) {
+        return fingerprint;
+      }
+    }
+  }
+
+  return null;
 }

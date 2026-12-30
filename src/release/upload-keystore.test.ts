@@ -77,6 +77,20 @@ test('the fingerprint of the upload certificate is its SHA-256 line', async func
   assert.equal(await getUploadCertificateFingerprint(UPLOAD_KEYSTORE, runner), 'AB:CD:EF');
 });
 
+test('the fingerprint is read from an indented line, not from the signature algorithm', async function readIndentedFingerprint(): Promise<void> {
+  const runner: CommandRunner = {
+    async run() {
+      return {
+        stdout:
+          'Signature algorithm name: SHA256withRSA\nCertificate fingerprints:\r\n\t SHA1: 11:22\r\n\t SHA256: 1A:2B:9F\r\nSHA256: 00:11\n',
+        stderr: '',
+      };
+    },
+  };
+
+  assert.equal(await getUploadCertificateFingerprint(UPLOAD_KEYSTORE, runner), '1A:2B:9F');
+});
+
 test('an upload certificate without a fingerprint is an error', async function missingFingerprint(): Promise<void> {
   const runner: CommandRunner = {
     async run() {

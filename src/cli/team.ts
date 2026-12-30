@@ -11,7 +11,8 @@ import {
 } from '#src/apple/team-accounts';
 import { createStoreAccess, type StoreAccess } from '#src/store-sync/store-surface';
 import { rejectExtraWords, usageError } from '#src/cli/command-arguments';
-import { type CliUi, printAgentReport } from '#src/cli/ui';
+import { type CommandReport, runReportedCommand } from '#src/cli/command-report';
+import type { CliUi } from '#src/cli/ui';
 
 export interface TeamTask {
   action: 'users' | 'sandbox-testers';
@@ -50,14 +51,14 @@ function parseTeamTask(action: string | undefined): TeamTask {
   }
 }
 
-export async function runTeamCommand(teamCommand: TeamCommandRequest): Promise<void> {
-  const out = teamCommand.out ?? console.log;
-  const isAgentReportRequested = teamCommand.isAgentReportRequested == true;
+export function runTeamCommand(teamCommand: TeamCommandRequest): Promise<void> {
+  return runReportedCommand('team', teamCommand, listTeamAccounts);
+}
+
+async function listTeamAccounts(teamCommand: TeamCommandRequest): Promise<CommandReport> {
   const storeAccess = teamCommand.storeAccess ?? createStoreAccess();
 
-  if (!isAgentReportRequested) {
-    teamCommand.ui.intro('launch team');
-  }
+  teamCommand.ui.intro('launch team');
 
   const client = await storeAccess.getAppleClient();
 
@@ -65,48 +66,40 @@ export async function runTeamCommand(teamCommand: TeamCommandRequest): Promise<v
     case 'users': {
       const teamMembers = await listTeamMembers(client);
 
-      if (isAgentReportRequested) {
-        printAgentReport(out, 'team', { teamMembers });
-
-        return;
-      }
-
       if (teamMembers.length == 0) {
-        teamCommand.ui.outro('No team members.');
-
-        return;
+        return {
+          agentFields: { teamMembers },
+          noteTitle: null,
+          noteLines: [],
+          closingLine: 'No team members.',
+        };
       }
 
-      teamCommand.ui.note(
-        teamMembers.map(describeTeamMember).join('\n'),
-        `${teamMembers.length} team members`,
-      );
-      teamCommand.ui.outro('Read only.');
-
-      return;
+      return {
+        agentFields: { teamMembers },
+        noteTitle: `${teamMembers.length} team members`,
+        noteLines: teamMembers.map(describeTeamMember),
+        closingLine: 'Read only.',
+      };
     }
     case 'sandbox-testers': {
       const sandboxTesters = await listSandboxTesters(client);
 
-      if (isAgentReportRequested) {
-        printAgentReport(out, 'team', { sandboxTesters });
-
-        return;
-      }
-
       if (sandboxTesters.length == 0) {
-        teamCommand.ui.outro('No sandbox testers.');
-
-        return;
+        return {
+          agentFields: { sandboxTesters },
+          noteTitle: null,
+          noteLines: [],
+          closingLine: 'No sandbox testers.',
+        };
       }
 
-      teamCommand.ui.note(
-        sandboxTesters.map(describeSandboxTester).join('\n'),
-        `${sandboxTesters.length} sandbox testers`,
-      );
-      teamCommand.ui.outro('Read only.');
-
-      return;
+      return {
+        agentFields: { sandboxTesters },
+        noteTitle: `${sandboxTesters.length} sandbox testers`,
+        noteLines: sandboxTesters.map(describeSandboxTester),
+        closingLine: 'Read only.',
+      };
     }
   }
 }
