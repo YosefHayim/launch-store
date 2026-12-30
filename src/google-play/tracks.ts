@@ -1,8 +1,9 @@
 import { pickFields, pickString, requireFields } from '#src/unknown-fields';
 import {
+  type OpenPlayEdit,
+  playEdits,
   type PlayEditClient,
   type PlayTrackStatus,
-  requireEditId,
   type PlayRelease,
   type PlayReleaseNotes,
 } from '#src/google-play/client';
@@ -10,42 +11,36 @@ import {
 /** upload always lands a new bundle here first; submit promotes it to the configured track. */
 export const PLAY_INTERNAL_TRACK = 'internal';
 
-/**
- * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/insert
- * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/get
- */
+/** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/get */
 export async function getPlayTrack(
   client: PlayEditClient,
   packageName: string,
   track: string,
 ): Promise<PlayTrackStatus> {
-  // A read opens an edit but never validates, commits, or publishes it.
-  const edit = await client.edits.insert({ packageName });
+  const readOnlyEdit = await playEdits.open(client, packageName);
 
-  return getTrackInEdit({ client, packageName, editId: requireEditId(edit), track });
+  return getTrackInEdit({ client, ...readOnlyEdit, track });
 }
 
 /**
  * Every track of the app with its releases, the release history Play keeps.
  *
- * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/insert
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/list
  */
 export async function listPlayTracks(
   client: PlayEditClient,
   packageName: string,
 ): Promise<PlayTrackStatus[]> {
-  // A read opens an edit but never validates, commits, or publishes it.
-  const edit = await client.edits.insert({ packageName });
+  const readOnlyEdit = await playEdits.open(client, packageName);
 
-  return listTracksInEdit(client, { packageName, editId: requireEditId(edit) });
+  return listTracksInEdit(client, readOnlyEdit);
 }
 
 export async function listTracksInEdit(
   client: PlayEditClient,
-  playEdit: { packageName: string; editId: string },
+  openEdit: OpenPlayEdit,
 ): Promise<PlayTrackStatus[]> {
-  const tracksReply = await client.edits.tracks.list(playEdit);
+  const tracksReply = await client.edits.tracks.list(openEdit);
   const fields = requireFields(tracksReply.data, 'Play track list');
   const listedTracks = fields['tracks'];
 
@@ -68,7 +63,6 @@ export async function listTracksInEdit(
  * version code on any track (which also covers older APK releases).
  * Returns null for an app with nothing uploaded yet.
  *
- * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/insert
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.bundles/list
  * @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks/list
  */
@@ -76,11 +70,9 @@ export async function findHighestPlayVersionCode(
   client: PlayEditClient,
   packageName: string,
 ): Promise<number | null> {
-  // A read opens an edit but never validates, commits, or publishes it.
-  const edit = await client.edits.insert({ packageName });
-  const editId = requireEditId(edit);
-  const bundlesReply = await client.edits.bundles.list({ packageName, editId });
-  const tracksReply = await client.edits.tracks.list({ packageName, editId });
+  const readOnlyEdit = await playEdits.open(client, packageName);
+  const bundlesReply = await client.edits.bundles.list(readOnlyEdit);
+  const tracksReply = await client.edits.tracks.list(readOnlyEdit);
   const versionCodes = [
     ...listBundleVersionCodes(bundlesReply.data),
     ...listTrackVersionCodes(tracksReply.data),

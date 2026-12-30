@@ -98,6 +98,39 @@ test('release ios points to launch submit when no version exists', async functio
   );
 });
 
+test('release ios names the open version when it is not the configured one', async function otherVersionOpen(): Promise<void> {
+  const appleRequests: string[] = [];
+  const appleClient = createDemoAppStore({
+    versions: [
+      {
+        id: 'version-2',
+        attributes: { versionString: '1.1.0', appStoreState: 'PREPARE_FOR_SUBMISSION' },
+      },
+    ],
+    async request(method: string, path: string): Promise<AppleDocument> {
+      appleRequests.push(`${method} ${path}`);
+
+      return { data: [] };
+    },
+  });
+
+  await assert.rejects(
+    function releaseOtherVersion() {
+      return releaseApp({
+        settings: iosSettings,
+        platform: 'ios',
+        approval: { yes: true },
+        dependencies: { appleClient },
+      });
+    },
+    {
+      message:
+        'App Store Connect has version 1.1.0 open (PREPARE_FOR_SUBMISSION), but launch.config.ts declares 1.0.0. launch release only publishes the declared version.',
+    },
+  );
+  assert.deepEqual(appleRequests, []);
+});
+
 test('release android explains that Play Console publishes held changes', async function androidRelease(): Promise<void> {
   const appRelease = await releaseApp({
     settings: { name: 'Demo', projectPath: '.' },

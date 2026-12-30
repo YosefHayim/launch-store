@@ -6,7 +6,8 @@ import type { androidpublisher_v3 } from '@googleapis/androidpublisher';
 
 import {
   createAndroidPublisher,
-  requireEditId,
+  createPlayEditCalls,
+  playEdits,
   type PlayEditClient,
 } from '#src/google-play/client';
 import type { ManualBlocker } from '#src/preflight/manual-blockers';
@@ -59,9 +60,7 @@ export function createPlayCountriesClient(serviceAccountKey: string): PlayCountr
   // Adapt overloaded SDK methods to the one call shape this CLI uses.
   return {
     edits: {
-      async insert(appPackage) {
-        return client.edits.insert(appPackage);
-      },
+      ...createPlayEditCalls(client),
       countryavailability: {
         async get(countriesLookup) {
           const countriesReply = await client.edits.countryavailability.get(countriesLookup);
@@ -97,11 +96,9 @@ async function planPlayCountries(
 
   const packageName = androidApp.packageName;
   const client = await storeAccess.getPlayCountriesClient(packageName);
-  // A read-only edit: it is never committed and Play discards it.
-  const readEdit = await client.edits.insert({ packageName });
+  const readOnlyEdit = await playEdits.open(client, packageName);
   const liveAvailability = await client.edits.countryavailability.get({
-    packageName,
-    editId: requireEditId(readEdit),
+    ...readOnlyEdit,
     track: PLAY_PRODUCTION_TRACK,
   });
   const liveList = listLiveCountries(liveAvailability.data).join(', ');

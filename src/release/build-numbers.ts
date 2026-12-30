@@ -4,12 +4,12 @@
 
 import { findApp } from '#src/apple/apps';
 import { findBuild } from '#src/apple/builds';
-import { createAppleClient, type AppleRequestClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import { pickAttribute, pickResources } from '#src/apple/documents';
 import type { AppleCredentials } from '#src/apple/token';
-import { createPlayClient, type PlayEditClient } from '#src/google-play/client';
+import type { PlayEditClient } from '#src/google-play/client';
 import { findHighestPlayVersionCode } from '#src/google-play/tracks';
-import { loadGoogleCredentials } from '#src/store-credentials';
+import { openAppleClient, openPlayClient } from '#src/release/sign-in';
 import { isLocalAppVersionSource, type LaunchSettings } from '#src/settings/launch-settings';
 import type { AndroidAppSettings } from '#src/settings/android-app';
 import type { IosAppSettings } from '#src/settings/ios-app';
@@ -50,7 +50,7 @@ export async function listNextBuildNumbers(
   const iosApp = settings.ios;
 
   if (iosApp != null) {
-    const client = await createAppleClient(dependencies.appleCredentials, dependencies.appleFetch);
+    const client = await openAppleClient(dependencies);
     const appleApp = await findApp(client, iosApp.bundleId);
 
     ios = await findNextIosBuildNumber({ client, appId: appleApp.id, iosApp, settings });
@@ -59,15 +59,9 @@ export async function listNextBuildNumbers(
   const androidApp = settings.android;
 
   if (androidApp != null) {
-    const loadServiceAccountKey = dependencies.loadServiceAccountKey ?? loadGoogleCredentials;
-    const serviceAccountKey = await loadServiceAccountKey(androidApp.packageName);
-    const createPlayEditClient = dependencies.createPlayEditClient ?? createPlayClient;
+    const play = await openPlayClient(androidApp.packageName, dependencies);
 
-    android = await findNextPlayVersionCode(
-      createPlayEditClient(serviceAccountKey),
-      androidApp,
-      settings,
-    );
+    android = await findNextPlayVersionCode(play, androidApp, settings);
   }
 
   return { ios, android };
