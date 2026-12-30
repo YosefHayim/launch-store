@@ -545,7 +545,7 @@ describe('runInitCommand', function describeInitCommand() {
   it('says what to do in CI when the settings file is broken and nobody can answer', async function explainMissingTerminal() {
     const initProject = await createInitProject();
     const settingsPath = join(initProject.projectFolder, 'launch.config.ts');
-    const launchScript = join(import.meta.dirname, 'main.ts');
+    const launchScript = join(import.meta.dirname, '..', 'main.ts');
 
     await writeFile(settingsPath, 'export default {};\n');
 
