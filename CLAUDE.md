@@ -56,7 +56,9 @@ Look here before you write a new helper.
 | Print a step the user does by hand, with its page | `printManualSteps` | `cli/ui.ts` |
 | Read a `--platform` flag that is required | `requirePlatformFlag` | `cli/command-arguments.ts` |
 | Turn another tool's setup into launch settings | `createMigratedSettings` | `migrate/migrated-setup.ts` |
-| Read names and quoted text from Ruby or `.env` lines | `listWords`, `isName`, `readQuotedText` | `migrate/setup-words.ts` |
+| Read store surfaces without two open Google Play edits | `readSurfaces` | `store-sync/surface-reads.ts` |
+| Read names and quoted text from Ruby lines | `listWords`, `isName`, `readQuotedText` | `migrate/setup-words.ts` |
+| Name the keys of a `.env` file, never a line of a secret | `readEnvironmentNames` | `migrate/environment-names.ts` |
 | Check the characters of a text, without a regular expression | `hasOnlyCharacters`, `removeLeadingCharacters` | `character-checks.ts` |
 | Test: stores that `plan`, `sync` and `adopt` read | `createFakeStoreAccess` | `store-sync/store-access.fake.ts` |
 | Test: the demo app | `DEMO_PROJECT`, `DEMO_IOS_APP`, `DEMO_ANDROID_APP` | `settings/demo-app.fake.ts` |
@@ -72,6 +74,7 @@ Look here before you write a new helper.
 - An optional setting with a wrong value is an error, never "not set": that could clear what is live in the store.
 - Never print a key, a password or a token. Name the variable instead.
 - No regular expressions in new code. The shipped code has none; some tests and `keychain.fake.ts` still do. Biome has no rule for this, so check it yourself.
+- Only `release/sign-in.ts` and `store-sync/store-surface.ts` create Google Play clients or load the Google key. Biome refuses it elsewhere: list a new client in `biome.json` too.
 - Every question before a change has a test that "no" changes nothing.
 - A command that stops halfway must be safe to run again.
 - `src/index.ts` is what npm users get. Each name there is a promise, so add one only when a settings file needs it.

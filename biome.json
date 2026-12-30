@@ -36,6 +36,61 @@
       "style": {
         "noDefaultExport": "error",
         "noNonNullAssertion": "error",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "#src/store-credentials": {
+                "importNames": ["loadGoogleCredentials"],
+                "message": "Use openPlayClient from #src/release/sign-in in a release command, or a StoreAccess from #src/store-sync/store-surface."
+              },
+              "#src/google-play/client": {
+                "importNames": ["createPlayClient"],
+                "message": "Use openPlayClient from #src/release/sign-in."
+              },
+              "#src/google-play/app-sharing": {
+                "importNames": ["createPlayAppSharingClient"],
+                "message": "Use openPlayAppSharingClient from #src/release/sign-in."
+              },
+              "#src/google-play/store-listing": {
+                "importNames": ["createPlayStoreListingClient"],
+                "message": "Use getPlayStoreListingClient of a StoreAccess from #src/store-sync/store-surface."
+              },
+              "#src/google-play/store-images": {
+                "importNames": ["createPlayStoreImagesClient"],
+                "message": "Use getPlayStoreImagesClient of a StoreAccess from #src/store-sync/store-surface."
+              },
+              "#src/google-play/data-safety": {
+                "importNames": ["createPlayDataSafetyClient"],
+                "message": "Use getPlayDataSafetyClient of a StoreAccess from #src/store-sync/store-surface."
+              },
+              "#src/google-play/testers": {
+                "importNames": ["createPlayTestersClient"],
+                "message": "Use getPlayTestersClient of a StoreAccess from #src/store-sync/store-surface."
+              },
+              "#src/google-play/countries": {
+                "importNames": ["createPlayCountriesClient"],
+                "message": "Use getPlayCountriesClient of a StoreAccess from #src/store-sync/store-surface."
+              },
+              "#src/google-play/one-time-products/live-state": {
+                "importNames": ["createPlayOneTimeProductsClient"],
+                "message": "Use getPlayOneTimeProductsClient of a StoreAccess from #src/store-sync/store-surface."
+              },
+              "#src/google-play/subscriptions/live-state": {
+                "importNames": ["createPlaySubscriptionsClient"],
+                "message": "Use getPlaySubscriptionsClient of a StoreAccess from #src/store-sync/store-surface."
+              },
+              "#src/google-play/reviews": {
+                "importNames": ["createPlayReviewsClient"],
+                "message": "Use getPlayReviewsClient of a StoreAccess from #src/store-sync/store-surface."
+              },
+              "#src/google-play/vitals": {
+                "importNames": ["createPlayVitalsClient"],
+                "message": "Use getPlayVitalsClient of a StoreAccess from #src/store-sync/store-surface."
+              }
+            }
+          }
+        },
         "noJsxLiterals": "off",
         "useComponentExportOnlyModules": "off",
         "noTernary": "off",
@@ -84,6 +139,10 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["src/release/sign-in.ts", "src/store-sync/store-surface.ts"],
+      "linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
+    },
     {
       "includes": ["**/*.config.ts"],
       "linter": { "rules": { "style": { "noDefaultExport": "off" } } }

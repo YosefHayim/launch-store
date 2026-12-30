@@ -20,7 +20,8 @@ import {
 } from '#src/migrate/migrated-setup';
 import { loadAppleListing, loadPlayListing } from '#src/migrate/fastlane-listings';
 import { listLaneNotes } from '#src/migrate/fastlane-lanes';
-import { isName, listWords, readQuotedText, splitAtSpaces } from '#src/migrate/setup-words';
+import { readEnvironmentNames } from '#src/migrate/environment-names';
+import { listWords, readQuotedText } from '#src/migrate/setup-words';
 
 export async function loadFastlaneSetup(projectFolder: string): Promise<MigratedSetup> {
   const [appfile, fastfile, matchfile, supplyfile, deliverfile] = await Promise.all([
@@ -259,10 +260,10 @@ async function listEnvironmentFileNotes(fastlaneFolder: string): Promise<Migrati
   return Promise.all(
     environmentFileNames.map(async function createEnvironmentFileNote(fileName) {
       const environmentFile = await readFile(join(fastlaneFolder, fileName), 'utf8');
-      const keyNames = listEnvironmentKeyNames(environmentFile);
+      const foundNames = describeEnvironmentNames(environmentFile);
       const environmentNote: MigrationNote = {
         level: 'manual',
-        message: `fastlane/${fileName} sets ${keyNames.join(', ')}. Values were not copied; set them in your shell or CI.`,
+        message: `fastlane/${fileName} ${foundNames} Values were not copied; set them in your shell or CI.`,
       };
 
       return environmentNote;
@@ -270,26 +271,18 @@ async function listEnvironmentFileNotes(fastlaneFolder: string): Promise<Migrati
   );
 }
 
-/** The key names of lines such as KEY=value and export KEY=value. */
-function listEnvironmentKeyNames(environmentFile: string): string[] {
-  const keyNames: string[] = [];
+function describeEnvironmentNames(environmentFile: string): string {
+  const { names, mayMissNames } = readEnvironmentNames(environmentFile);
 
-  for (const fileLine of environmentFile.split('\n')) {
-    // trim also drops the invisible byte order mark that some Windows editors put first.
-    const line = fileLine.trim();
-    const equalsPosition = line.indexOf('=');
-    const wordsBeforeEquals = splitAtSpaces(line.slice(0, Math.max(equalsPosition, 0)));
-
-    if (wordsBeforeEquals.length == 2 && wordsBeforeEquals[0] == 'export') {
-      wordsBeforeEquals.shift();
-    }
-
-    const [keyName, extraWord] = wordsBeforeEquals;
-
-    if (keyName != null && extraWord == null && isName(keyName)) {
-      keyNames.push(keyName);
-    }
+  if (names.length == 0) {
+    return 'has no name that launch can read safely.';
   }
 
-  return keyNames;
+  const setNames = `sets ${names.join(', ')}.`;
+
+  if (mayMissNames) {
+    return `${setNames} Some names may be missing, because the end of a value was not clear.`;
+  }
+
+  return setNames;
 }
