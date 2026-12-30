@@ -132,7 +132,7 @@ export async function approveLaunchPlan(
 }
 
 /** The changed plans whose whole area is locked, so launch sync sends none of their changes. */
-export function listLockedPlans(surfacePlans: readonly SurfacePlan[]): SurfacePlan[] {
+function listLockedPlans(surfacePlans: readonly SurfacePlan[]): SurfacePlan[] {
   return surfacePlans.filter(function isLockedArea(surfacePlan) {
     const hasAreaBlocker = surfacePlan.manualBlockers.some(function leavesOutTheArea(blocker) {
       return blocker.leavesOut == 'area';
@@ -168,7 +168,7 @@ function countStoreChanges(surfacePlans: readonly SurfacePlan[]): number {
 }
 
 /** How far a launch plan got: the areas that are written, and the one that failed, if any. */
-export interface LaunchPlanProgress {
+interface LaunchPlanProgress {
   appliedPlans: SurfacePlan[];
   failure: LaunchPlanFailure | null;
 }
