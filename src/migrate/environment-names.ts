@@ -10,8 +10,8 @@ const UNCLEAR_MARKS = ['"', "'", '`', '\\', '<<'];
 
 interface EnvironmentNames {
   names: string[];
-  /** True when reading stopped early, so later names are missing. */
-  hasUnreadLines: boolean;
+  /** True when a name was skipped or reading stopped early. */
+  mayMissNames: boolean;
 }
 
 interface NamedValue {
@@ -24,6 +24,7 @@ type ValueEnd = 'ends on this line' | 'goes on' | 'unclear';
 export function readEnvironmentNames(environmentFile: string): EnvironmentNames {
   const names: string[] = [];
   let openQuote: string | null = null;
+  let hasSkippedName = false;
 
   for (const fileLine of environmentFile.split('\n')) {
     // trim also drops the invisible byte order mark that some Windows editors put first.
@@ -40,13 +41,17 @@ export function readEnvironmentNames(environmentFile: string): EnvironmentNames 
       const namedValue = readNamedValue(line);
 
       if (namedValue == null) {
-        return { names, hasUnreadLines: true };
+        return { names, mayMissNames: true };
       }
 
       const { name, valueStart } = namedValue;
+      const [textBeforeComment = ''] = valueStart.split('#');
+      const valueBeforeComment = textBeforeComment.trim();
 
       // The last line of a base64 secret looks the same: letters, then = or ==.
-      if (valueStart == '' || valueStart == '=') {
+      if (valueBeforeComment == '' || valueBeforeComment == '=') {
+        hasSkippedName = true;
+
         continue;
       }
 
@@ -63,7 +68,7 @@ export function readEnvironmentNames(environmentFile: string): EnvironmentNames 
     }
 
     if (valueEnd == 'unclear') {
-      return { names, hasUnreadLines: true };
+      return { names, mayMissNames: true };
     }
 
     if (valueEnd == 'ends on this line') {
@@ -71,7 +76,7 @@ export function readEnvironmentNames(environmentFile: string): EnvironmentNames 
     }
   }
 
-  return { names, hasUnreadLines: openQuote != null };
+  return { names, mayMissNames: hasSkippedName || openQuote != null };
 }
 
 /** Reads KEY=value and export KEY=value, or returns null for any other line. */
@@ -100,6 +105,11 @@ function readNamedValue(line: string): NamedValue | null {
 function findQuotedValueEnd(quotedText: string, quote: string): ValueEnd {
   // Some readers end the value at \' and others read on.
   if (quote == "'" && quotedText.includes("\\'")) {
+    return 'unclear';
+  }
+
+  // The same goes for \\" in double quotes.
+  if (quote == '"' && quotedText.includes('\\\\"')) {
     return 'unclear';
   }
 

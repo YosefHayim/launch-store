@@ -253,7 +253,30 @@ describe('loadFastlaneSetup', function describeFastlaneSetup() {
 
     assert.equal(
       environmentNote,
-      'fastlane/.env sets SIGNING_KEY, LAST_KEY. Values were not copied; set them in your shell or CI.',
+      'fastlane/.env sets SIGNING_KEY, LAST_KEY. Some names may be missing, because the end of a value was not clear. Values were not copied; set them in your shell or CI.',
+    );
+  });
+
+  it('never names the last line of a secret that has a comment after it', async function skipCommentedSecretEnd() {
+    const environmentNote = await readEnvironmentNote([
+      'SIGNING_KEY=bWFkZXVwbWFkZXVw',
+      'bWFkZXVw== # note',
+      'bWFkZXVw= # note',
+      'LAST_KEY=1',
+    ]);
+
+    assert.equal(
+      environmentNote,
+      'fastlane/.env sets SIGNING_KEY, LAST_KEY. Some names may be missing, because the end of a value was not clear. Values were not copied; set them in your shell or CI.',
+    );
+  });
+
+  it('says that names may be missing when it skips a name without a value', async function reportSkippedName() {
+    const environmentNote = await readEnvironmentNote(['FIRST_KEY=1', 'EMPTY_KEY=', 'LAST_KEY=2']);
+
+    assert.equal(
+      environmentNote,
+      'fastlane/.env sets FIRST_KEY, LAST_KEY. Some names may be missing, because the end of a value was not clear. Values were not copied; set them in your shell or CI.',
     );
   });
 
@@ -263,6 +286,7 @@ describe('loadFastlaneSetup', function describeFastlaneSetup() {
     { form: 'a quote in the middle', secretLines: ['first"line'] },
     { form: 'text after the closing quote', secretLines: ['"first"second"'] },
     { form: 'an escaped single quote', secretLines: ["'first\\'"] },
+    { form: 'two backslashes before a double quote', secretLines: ['"first\\\\"'] },
     { form: 'a line that goes on after a backslash', secretLines: ['first\\'] },
   ];
 

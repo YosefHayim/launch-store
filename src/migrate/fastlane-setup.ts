@@ -272,7 +272,7 @@ async function listEnvironmentFileNotes(fastlaneFolder: string): Promise<Migrati
 }
 
 function describeEnvironmentNames(environmentFile: string): string {
-  const { names, hasUnreadLines } = readEnvironmentNames(environmentFile);
+  const { names, mayMissNames } = readEnvironmentNames(environmentFile);
 
   if (names.length == 0) {
     return 'has no name that launch can read safely.';
@@ -280,7 +280,7 @@ function describeEnvironmentNames(environmentFile: string): string {
 
   const setNames = `sets ${names.join(', ')}.`;
 
-  if (hasUnreadLines) {
+  if (mayMissNames) {
     return `${setNames} Some names may be missing, because the end of a value was not clear.`;
   }
 
