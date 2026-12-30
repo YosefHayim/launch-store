@@ -146,6 +146,8 @@ LAUNCH_ANDROID_UPLOAD_KEY_PASSWORD=...   # optional; defaults to the keystore pa
 
 ## Where your keys go
 
-One runner starts every outside tool: `xcodebuild`, `openssl`, the Gradle wrapper, `keytool`, Expo, and the macOS `security` command. It strips every `LAUNCH_*` variable from the environment, so Xcode, Gradle, and Expo never see your keys. A command gets a secret only when launch hands it over on purpose, as Gradle does through `ORG_GRADLE_PROJECT_` variables.
+One runner starts every outside tool: `xcodebuild`, `openssl`, the Gradle wrapper, `keytool`, Expo, and the macOS `security` command. It strips every `LAUNCH_*` variable from the environment, so Xcode, Gradle, and Expo never see your keys. A command gets a secret only when launch hands it over on purpose, as Gradle does through `ORG_GRADLE_PROJECT_` variables, never on the command line. The runner can also stop a command that runs past its time limit.
+
+launch talks to the official App Store Connect API with Node's own `fetch` and `node:crypto`, and to Google Play with the official `@googleapis/androidpublisher` SDK. `launch init` asks for the path of each key file, saves the contents in the keychain, and never stores the path.
 
 Secrets are never written to `.launch`, logs, or the repo. `.launch/state.json` holds only signing IDs and the last upload result.

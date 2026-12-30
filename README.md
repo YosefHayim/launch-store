@@ -6,7 +6,7 @@
 
 You finish a feature in your React Native or Expo app and run your build tool. The build reaches TestFlight, and your tool says it is done.
 
-Then your evening starts. You open App Store Connect, create the version, attach the build, paste the text, replace the screenshots and send it to review. You open Play Console and do it again with different field names. Next month you raise the subscription from $4.99 to $5.99, and you do that twice too.
+The rest is still yours. You open App Store Connect, create the version, attach the build, paste the text, replace the screenshots and send it to review. You open Play Console and do it again with different field names. Next month you raise the subscription from $4.99 to $5.99, and you do that twice too.
 
 launch keeps all of it in one file next to your code, for both stores:
 
@@ -40,26 +40,26 @@ $ launch plan
 └  Dry run: no store changes were made.
 ```
 
-`launch sync` asks once, then makes those changes and no others.
+`launch sync` asks once, then applies that plan. A new price also updates the other countries, and `launch prices 5.99 USA --platform ios` shows you each one first.
 
 ## A release, start to finish
 
 ```bash
 launch upload    # build, sign, send to TestFlight and the Play internal track
 launch sync      # listing, screenshots, prices, products, testers
-launch submit    # send iOS to App Review, move Android to its track
+launch submit    # send iOS to App Review, promote Android to production or the track you chose
 launch rollout hold --platform android   # something is wrong? stop the rollout
 ```
 
-It runs on your Mac with your own store keys. You don't wait in a build queue, sign up for anything or pay per build.
+It runs on your Mac with your own store keys. You don't need a launch account, wait in a build queue or pay per build.
 
 ## Which tool should you use?
 
-They are all good at something. This is what each one's own documentation says, checked on 30 December 2026.
+Checked on 30 December 2026 in each tool's own documentation, linked in the table.
 
 | | launch | [EAS](https://docs.expo.dev/submit/introduction/) | [fastlane](https://docs.fastlane.tools/) | [asc](https://github.com/rorkai/App-Store-Connect-CLI) |
 | --- | --- | --- | --- | --- |
-| Builds | On your Mac | In the cloud, or on your Mac with an Expo login | On your Mac | On your Mac, Apple apps only |
+| Builds | On your Mac | In the cloud, or [on your Mac with an Expo login](https://docs.expo.dev/build-reference/local-builds/) | On your Mac | Mac, Linux or Xcode Cloud, Apple apps only |
 | Sends iOS to App Review | Yes | [No, you do it in App Store Connect](https://docs.expo.dev/submit/ios/) | Yes | Yes |
 | Store text | Both stores | [Apple only, in beta](https://docs.expo.dev/eas/metadata/) | Both stores | Apple only |
 | Screenshots | Both stores | No | Both stores | Apple only |
@@ -90,12 +90,12 @@ launch upload
 
 The official Apple and Google APIs don't cover these:
 
-1. **App Store Connect:** create an App Manager API key under **Users and Access → Integrations** and download its `.p8` file. Create the app record. Accept the agreements and fill in tax and banking. Answer the App Privacy questions.
-2. **Play Console:** create the app, then give a service account Android Publisher access and download its `.json` key.
+1. **App Store Connect:** create an App Manager API key under **Users and Access → Integrations** and download its `.p8` file. Create the app record. Accept the agreements and fill in tax and banking. Answer the App Privacy and export compliance questions.
+2. **Play Console:** create the app, turn on Play App Signing and upload the first build. Give a service account Android Publisher access and download its `.json` key. To sell anything, add a payments profile.
 
-`launch status --readiness` lists the ones that are left, each with a link to the official page. When a later step has no API either, launch tells you where to do it.
+`launch status --readiness` lists these steps, each with a link to the official page. When a later step has no API either, launch tells you where to do it.
 
-## Before you trust it with your app
+## Safety and limits
 
 - **It asks first.** Uploading, submitting, changing a price or revoking a certificate all need your yes. `plan` and `doctor` only read.
 - **Undo is limited.** `launch snapshot restore` puts back the Apple listing text, accessibility labels, product page tests, Wallet IDs and EU distribution domains. Prices, screenshots and Google Play changes can't be put back, so read the plan.
@@ -108,13 +108,15 @@ The official Apple and Google APIs don't cover these:
 - [Every command and flag](docs/commands.md), with CI variables and what each store can't do
 - [Every setting](docs/settings.md), with a full example
 
-Not included: cloud builds, over-the-air updates, Apple promotional offers, and a keychain on Windows or Linux (use environment variables there). Version 2 does not read a 0.x setup: run `launch init` or `launch migrate`.
+Not included: cloud builds, over-the-air updates, Apple promotional offers, and a keychain on Windows or Linux (use environment variables there). There is no MCP server; agents use `--json`.
+
+Coming from 0.x? The commands are different, so run `launch init` again. The old version stays on npm as `launch-store@0.33.2`.
 
 ## Help
 
 Run `launch doctor` first. If it doesn't explain the problem, or a store step is missing, [open an issue](https://github.com/YosefHayim/launch-store/issues).
 
-To work on launch itself: `pnpm install`, then `pnpm check`. The tests use stand-in stores, so they never touch a real one.
+To work on launch itself, use Node.js 24.18 and pnpm 10: `pnpm install`, then `pnpm check`. `pnpm launch --help` runs your copy. The tests use stand-in stores, so they never touch a real one.
 
 ## License
 
