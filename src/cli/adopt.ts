@@ -75,7 +75,6 @@ async function adoptLiveSettings(adoptCommand: AdoptCommandRequest): Promise<Com
     question: `Rewrite launch.config.ts with ${String(changedFields.length)} live store fields?`,
     ui: adoptCommand.ui,
     yes: adoptCommand.yes,
-    shouldWarn: true,
   });
 
   return {

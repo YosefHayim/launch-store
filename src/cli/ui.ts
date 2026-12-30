@@ -58,7 +58,8 @@ export interface CliUi {
     choices: readonly PromptOption[],
     chosenValues?: readonly string[],
   ): Promise<string[]>;
-  confirm(message: string): Promise<boolean>;
+  /** adviceWithoutTerminal is the error when nobody can answer; it says to add --yes by default. */
+  confirm(message: string, adviceWithoutTerminal?: string): Promise<boolean>;
   /** Shows a spinner with the message while load runs, then clears it. */
   waitFor<Loaded>(message: string, load: () => Promise<Loaded>): Promise<Loaded>;
 }
@@ -302,11 +303,12 @@ function pickShownProblem(problem: string | null): string | undefined {
   return removeTerminalControls(problem);
 }
 
-async function askConfirm(message: string): Promise<boolean> {
+async function askConfirm(
+  message: string,
+  adviceWithoutTerminal = 'This change needs your approval. Run the command in a terminal, or add --yes.',
+): Promise<boolean> {
   if (!isTTY(process.stdin)) {
-    throw new Error(
-      'This change needs your approval. Run the command in a terminal, or add --yes.',
-    );
+    throw new Error(adviceWithoutTerminal);
   }
 
   const answer = await confirm({ message: removeTerminalControls(message) });
@@ -335,12 +337,13 @@ async function waitFor<Loaded>(message: string, load: () => Promise<Loaded>): Pr
   }
 }
 
+export const INIT_NEEDS_TERMINAL =
+  'launch init asks questions, so it needs a terminal. In CI, commit launch.config.ts and set the LAUNCH_* environment variables.';
+
 /** Only launch init asks for text, files, and choices. */
 function requireTerminalForSetup(): void {
   if (!isTTY(process.stdin)) {
-    throw new Error(
-      'launch init asks questions, so it needs a terminal. In CI, commit launch.config.ts and set the LAUNCH_* environment variables.',
-    );
+    throw new Error(INIT_NEEDS_TERMINAL);
   }
 }
 

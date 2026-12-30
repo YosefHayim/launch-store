@@ -15,7 +15,7 @@ import { createLaunchSettingsFileCode, rewriteSettingsFile } from '#src/settings
 import type { IosAppSettings } from '#src/settings/ios-app';
 import { type LaunchSettings, loadLaunchSettings } from '#src/settings/launch-settings';
 import { pickErrorMessage } from '#src/unknown-fields';
-import type { CliUi } from '#src/cli/ui';
+import { type CliUi, INIT_NEEDS_TERMINAL } from '#src/cli/ui';
 import {
   type ListAppleApps,
   type InitSession,
@@ -98,7 +98,6 @@ export async function runInitCommand(initCommand: InitCommandRequest): Promise<L
     question: `Rewrite ${settingsFileName} with your answers?`,
     ui,
     yes: false,
-    shouldWarn: true,
   });
 
   ui.outro(`Updated ${settingsPath}`);
@@ -123,6 +122,7 @@ async function loadSavedSettings(ui: CliUi, settingsPath: string): Promise<Launc
 
     const isStartOverChosen = await ui.confirm(
       `Start over and replace ${settingsFileName}? All its settings and comments are lost. Say no to fix the file by hand.`,
+      INIT_NEEDS_TERMINAL,
     );
 
     if (!isStartOverChosen) {
