@@ -1,6 +1,6 @@
 {
   "name": "launch-store",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Release React Native and Expo apps to the App Store and Google Play from your Mac: build, review, listing, prices and subscriptions, from one file.",
   "keywords": [
     "cli",
