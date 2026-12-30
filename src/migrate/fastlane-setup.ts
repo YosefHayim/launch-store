@@ -11,18 +11,16 @@
 import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
-import { safeName } from '#src/cli/init/app-ids';
 import {
+  createMigratedSettings,
   listFolderNames,
   loadOptionalFile,
   type MigratedSetup,
   type MigrationNote,
 } from '#src/migrate/migrated-setup';
-import type { AndroidAppSettings } from '#src/settings/android-app';
-import type { IosAppSettings } from '#src/settings/ios-app';
-import type { LaunchSettings } from '#src/settings/launch-settings';
 import { loadAppleListing, loadPlayListing } from '#src/migrate/fastlane-listings';
 import { listLaneNotes } from '#src/migrate/fastlane-lanes';
+import { isName, listWords, readQuotedText, splitAtSpaces } from '#src/migrate/setup-words';
 
 export async function loadFastlaneSetup(projectFolder: string): Promise<MigratedSetup> {
   const [appfile, fastfile, matchfile, supplyfile, deliverfile] = await Promise.all([
@@ -78,13 +76,18 @@ export async function loadFastlaneSetup(projectFolder: string): Promise<Migrated
     });
   }
 
-  const settings = createFastlaneLaunchSettings({
-    projectFolder,
+  const settings = createMigratedSettings({
+    name: basename(projectFolder),
+    version: '1.0.0',
     bundleId: pickRubyString(appfile, 'app_identifier'),
+    buildNumber: 1,
+    scheme: pickFastfileScheme(fastfile),
     packageName:
       pickRubyString(appfile, 'package_name') ?? pickRubyString(supplyfile, 'package_name'),
-    scheme: pickFastfileScheme(fastfile),
+    versionCode: 1,
     playTrack: pickRubyString(supplyfile, 'track'),
+    missingAppMessage:
+      'fastlane has no app_identifier or package_name in the Appfile or Supplyfile. Add one, or run launch init.',
   });
 
   const iosApp = settings.ios;
@@ -129,22 +132,47 @@ async function loadFastlaneFile(projectFolder: string, fileName: string): Promis
   return loadOptionalFile(join(projectFolder, fileName));
 }
 
-/** The quoted string a Ruby setting line sets, or null when the line is missing or not a plain string. */
+/**
+ * The quoted string a Ruby setting sets, such as app_identifier("com.example.app") or
+ * track 'beta', or null when the setting is missing, empty or not a plain string.
+ */
 function pickRubyString(rubyCode: string | null, settingName: string): string | null {
   if (rubyCode == null) {
     return null;
   }
 
-  // A setting line such as app_identifier("com.example.app") or track 'beta'; captures the quoted string.
-  const settingPattern = new RegExp(`^\\s*${settingName}\\s*\\(?\\s*["']([^"']*)["']`, 'm');
-  const settingString = settingPattern.exec(rubyCode)?.[1]?.trim();
-  const hasSettingString = settingString != null && settingString.length > 0;
+  const rubyLines = rubyCode.split('\n');
 
-  if (!hasSettingString) {
-    return null;
+  for (const [linePosition, rubyLine] of rubyLines.entries()) {
+    if (rubyLine.trimStart().startsWith(settingName)) {
+      // The string may stand on a line below the opening bracket.
+      const codeFromSetting = rubyLines.slice(linePosition).join('\n').trimStart();
+      const settingString = readRubyString(codeFromSetting.slice(settingName.length))?.trim();
+
+      if (settingString == '') {
+        return null;
+      }
+
+      if (settingString != null) {
+        return settingString;
+      }
+    }
   }
 
-  return settingString;
+  return null;
+}
+
+/** The quoted string after a setting name, with or without an opening bracket before it. */
+function readRubyString(codeAfterName: string): string | null {
+  const trimmedCode = codeAfterName.trimStart();
+
+  if (trimmedCode.startsWith('(')) {
+    const codeInBrackets = trimmedCode.slice(1).trimStart();
+
+    return readQuotedText(codeInBrackets);
+  }
+
+  return readQuotedText(trimmedCode);
 }
 
 function pickFastfileScheme(fastfile: string | null): string | null {
@@ -152,10 +180,24 @@ function pickFastfileScheme(fastfile: string | null): string | null {
     return null;
   }
 
-  // A build option such as scheme: "MyApp"; captures the scheme name.
-  const schemePattern = /\bscheme\s*:\s*["']([^"']+)["']/;
+  const codeParts = fastfile.split('scheme');
 
-  return schemePattern.exec(fastfile)?.[1] ?? null;
+  for (const partPosition of codeParts.keys()) {
+    const codeBefore = codeParts.slice(0, partPosition).join('scheme');
+    const codeAfter = codeParts.slice(partPosition).join('scheme').trimStart();
+    // Not the end of a longer name, such as myscheme.
+    const isWholeWord = listWords(codeBefore.slice(-1)).length == 0;
+
+    if (partPosition > 0 && isWholeWord && codeAfter.startsWith(':')) {
+      const schemeName = readQuotedText(codeAfter.slice(1).trimStart());
+
+      if (schemeName != null && schemeName != '') {
+        return schemeName;
+      }
+    }
+  }
+
+  return null;
 }
 
 function listAccountNotes(appfile: string | null, supplyfile: string | null): MigrationNote[] {
@@ -228,65 +270,24 @@ async function listEnvironmentFileNotes(fastlaneFolder: string): Promise<Migrati
   );
 }
 
-function listEnvironmentKeyNames(environmentFile: string): (string | undefined)[] {
-  // A line such as KEY=value or export KEY=value; captures the key name.
-  const keyPattern = /^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/gm;
+/** The key names of lines such as KEY=value and export KEY=value. */
+function listEnvironmentKeyNames(environmentFile: string): string[] {
+  const keyNames: string[] = [];
 
-  return Array.from(environmentFile.matchAll(keyPattern), function pickKeyName(keyLine) {
-    return keyLine[1];
-  });
-}
+  for (const line of environmentFile.split('\n')) {
+    const equalsPosition = line.indexOf('=');
+    const wordsBeforeEquals = splitAtSpaces(line.slice(0, Math.max(equalsPosition, 0)));
 
-interface FastlaneAppIds {
-  projectFolder: string;
-  bundleId: string | null;
-  packageName: string | null;
-  scheme: string | null;
-  playTrack: string | null;
-}
+    if (wordsBeforeEquals.length == 2 && wordsBeforeEquals[0] == 'export') {
+      wordsBeforeEquals.shift();
+    }
 
-function createFastlaneLaunchSettings(appIds: FastlaneAppIds): LaunchSettings {
-  const name = basename(appIds.projectFolder);
-  const settings: LaunchSettings = { name, projectPath: '.' };
-  const bundleId = appIds.bundleId;
-  const hasBundleId = bundleId != null;
+    const [keyName, extraWord] = wordsBeforeEquals;
 
-  if (hasBundleId) {
-    const iosApp: IosAppSettings = {
-      name,
-      bundleId,
-      version: '1.0.0',
-      buildNumber: 1,
-      scheme: appIds.scheme ?? safeName(name),
-      projectPath: '.',
-    };
-
-    settings.ios = iosApp;
+    if (keyName != null && extraWord == null && isName(keyName)) {
+      keyNames.push(keyName);
+    }
   }
 
-  const packageName = appIds.packageName;
-  const hasPackageName = packageName != null;
-
-  if (hasPackageName) {
-    const androidApp: AndroidAppSettings = {
-      name,
-      packageName,
-      version: '1.0.0',
-      versionCode: 1,
-      track: appIds.playTrack ?? 'production',
-      projectPath: '.',
-    };
-
-    settings.android = androidApp;
-  }
-
-  const hasNoApp = !hasBundleId && !hasPackageName;
-
-  if (hasNoApp) {
-    throw new Error(
-      'fastlane has no app_identifier or package_name in the Appfile or Supplyfile. Add one, or run launch init.',
-    );
-  }
-
-  return settings;
+  return keyNames;
 }

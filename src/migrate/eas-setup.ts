@@ -7,15 +7,13 @@
 
 import { basename, join } from 'node:path';
 
-import { safeName } from '#src/cli/init/app-ids';
 import {
+  createMigratedSettings,
   loadExpoAppFields,
   loadOptionalFile,
   type MigratedSetup,
   type MigrationNote,
 } from '#src/migrate/migrated-setup';
-import type { AndroidAppSettings } from '#src/settings/android-app';
-import type { IosAppSettings } from '#src/settings/ios-app';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import {
   parseDocument,
@@ -342,50 +340,21 @@ function createEasLaunchSettings(
 ): LaunchSettings {
   const name = pickOptionalString(expoFields, 'name') ?? basename(projectFolder);
   const version = pickOptionalString(expoFields, 'version') ?? '1.0.0';
-  const settings: LaunchSettings = { name, projectPath: '.' };
   const iosFields = pickFields(expoFields?.['ios']);
-  const bundleId = pickOptionalString(iosFields, 'bundleIdentifier');
-  const hasBundleId = bundleId != null;
-
-  if (hasBundleId) {
-    const iosApp: IosAppSettings = {
-      name,
-      bundleId,
-      version,
-      buildNumber: pickWholeNumber(iosFields?.['buildNumber']),
-      scheme: safeName(name),
-      projectPath: '.',
-    };
-
-    settings.ios = iosApp;
-  }
-
   const androidFields = pickFields(expoFields?.['android']);
-  const packageName = pickOptionalString(androidFields, 'package');
-  const hasPackageName = packageName != null;
 
-  if (hasPackageName) {
-    const androidApp: AndroidAppSettings = {
-      name,
-      packageName,
-      version,
-      versionCode: pickWholeNumber(androidFields?.['versionCode']),
-      track: playTrack ?? 'production',
-      projectPath: '.',
-    };
-
-    settings.android = androidApp;
-  }
-
-  const hasNoApp = !hasBundleId && !hasPackageName;
-
-  if (hasNoApp) {
-    throw new Error(
+  return createMigratedSettings({
+    name,
+    version,
+    bundleId: pickOptionalString(iosFields, 'bundleIdentifier'),
+    buildNumber: pickWholeNumber(iosFields?.['buildNumber']),
+    scheme: null,
+    packageName: pickOptionalString(androidFields, 'package'),
+    versionCode: pickWholeNumber(androidFields?.['versionCode']),
+    playTrack,
+    missingAppMessage:
       'app.json has no expo.ios.bundleIdentifier or expo.android.package. Add one, or run launch init.',
-    );
-  }
-
-  return settings;
+  });
 }
 
 /** A build number from app.json, which may be a string; 1 when it is missing or not a whole number. */

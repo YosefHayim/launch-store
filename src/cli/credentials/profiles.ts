@@ -7,11 +7,8 @@ import { createAppStoreProfile, type SigningAssets } from '#src/apple/signing';
 import { confirmChange } from '#src/confirm-change';
 import { loadLaunchHistory } from '#src/release/launch-history';
 import { loadLaunchSettings, requireIosApp } from '#src/settings/launch-settings';
-import type {
-  CredentialsCommandRequest,
-  CredentialsTask,
-  CredentialsReport,
-} from '#src/cli/credentials/task';
+import type { CommandReport } from '#src/cli/command-report';
+import type { CredentialsCommandRequest, CredentialsTask } from '#src/cli/credentials/task';
 import {
   getAppleClient,
   createSigningDependencies,
@@ -23,7 +20,7 @@ import {
 export async function runProfilesTask(
   credentialsCommand: CredentialsCommandRequest,
   profilesTask: Extract<CredentialsTask, { kind: 'profiles' }>,
-): Promise<CredentialsReport> {
+): Promise<CommandReport> {
   const client = await getAppleClient(credentialsCommand);
 
   switch (profilesTask.action) {

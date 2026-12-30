@@ -17,7 +17,8 @@ import {
 import { createLaunchSettingsFileCode } from '#src/settings/settings-file';
 import { type LaunchSettings, parseLaunchSettings } from '#src/settings/launch-settings';
 import { rejectExtraWords, usageError } from '#src/cli/command-arguments';
-import { type CliUi, printAgentReport } from '#src/cli/ui';
+import { type CommandReport, runReportedCommand } from '#src/cli/command-report';
+import type { CliUi } from '#src/cli/ui';
 
 export type MigratedToolName = 'eas' | 'fastlane';
 
@@ -88,16 +89,16 @@ function parseMigratedToolName(toolName: string | undefined): MigratedToolName {
   }
 }
 
-export async function runMigrateCommand(migrateCommand: MigrateCommandRequest): Promise<void> {
-  const out = migrateCommand.out ?? console.log;
-  const isAgentReportRequested = migrateCommand.isAgentReportRequested == true;
+export function runMigrateCommand(migrateCommand: MigrateCommandRequest): Promise<void> {
+  return runReportedCommand('migrate', migrateCommand, migrateSetup);
+}
+
+async function migrateSetup(migrateCommand: MigrateCommandRequest): Promise<CommandReport> {
   const migrationTarget = migrateCommand.migrationTarget;
   const projectFolder = resolve(migrateCommand.projectFolder ?? process.cwd());
   const outFolder = resolve(migrationTarget.outFolder ?? projectFolder);
 
-  if (!isAgentReportRequested) {
-    migrateCommand.ui.intro(`launch migrate ${migrateCommand.migratedTool}`);
-  }
+  migrateCommand.ui.intro(`launch migrate ${migrateCommand.migratedTool}`);
 
   const migratedSetup = await loadMigratedSetup(migrateCommand.migratedTool, projectFolder);
   const settings = parseLaunchSettings(migratedSetup.settings);
@@ -137,35 +138,29 @@ export async function runMigrateCommand(migrateCommand: MigrateCommandRequest): 
     await writeFile(reportPath, migrationReport, 'utf8');
   }
 
-  if (isAgentReportRequested) {
-    printAgentReport(out, 'migrate', {
-      source: migrateCommand.migratedTool,
-      written: writtenPaths,
-      skipped: keptPaths,
-      notes: migratedSetup.notes,
-      dryRun: migrationTarget.dryRun,
-    });
-
-    return;
-  }
-
   migrateCommand.ui.note(listNoteLines(migratedSetup.notes).join('\n'), 'Migration notes');
 
+  const agentFields = {
+    source: migrateCommand.migratedTool,
+    written: writtenPaths,
+    skipped: keptPaths,
+    notes: migratedSetup.notes,
+    dryRun: migrationTarget.dryRun,
+  };
+
   if (migrationTarget.dryRun) {
+    let plannedWrite = `would write ${settingsPath}`;
+
     if (isSettingsFileKept) {
-      migrateCommand.ui.note(
-        `${settingsPath} exists - re-run with --force to overwrite`,
-        'Dry run',
-      );
-    } else {
-      migrateCommand.ui.note(`would write ${settingsPath}`, 'Dry run');
+      plannedWrite = `${settingsPath} exists - re-run with --force to overwrite`;
     }
 
-    migrateCommand.ui.outro(
-      `Dry run - nothing written. ${MIGRATION_REPORT_FILE_NAME} would summarize this migration.`,
-    );
-
-    return;
+    return {
+      agentFields,
+      noteTitle: 'Dry run',
+      noteLines: [plannedWrite],
+      closingLine: `Dry run - nothing written. ${MIGRATION_REPORT_FILE_NAME} would summarize this migration.`,
+    };
   }
 
   const receiptLines = writtenPaths.map(function describeWrittenPath(writtenPath) {
@@ -176,19 +171,14 @@ export async function runMigrateCommand(migrateCommand: MigrateCommandRequest): 
     receiptLines.push(`[SKIP] kept ${keptPath} (exists - use --force to overwrite)`);
   }
 
-  migrateCommand.ui.note(receiptLines.join('\n'), 'Files');
+  let closingLine = 'Migrated. Review the files, then run launch doctor to check your setup.';
 
   if (isSettingsFileKept) {
-    migrateCommand.ui.outro(
-      'Migrated (some files kept). Review the files, then run launch doctor to check your setup.',
-    );
-
-    return;
+    closingLine =
+      'Migrated (some files kept). Review the files, then run launch doctor to check your setup.';
   }
 
-  migrateCommand.ui.outro(
-    'Migrated. Review the files, then run launch doctor to check your setup.',
-  );
+  return { agentFields, noteTitle: 'Files', noteLines: receiptLines, closingLine };
 }
 
 async function loadMigratedSetup(

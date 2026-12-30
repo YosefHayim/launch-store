@@ -37,6 +37,17 @@ export function parsePlatformFlag(platform: string | undefined): Platform | unde
   }
 }
 
+/** For a command that works on one store at a time. */
+export function requirePlatformFlag(platformFlag: string | undefined): Platform {
+  const platform = parsePlatformFlag(platformFlag);
+
+  if (platform == null) {
+    throw usageError('Choose a store: add --platform ios or --platform android.');
+  }
+
+  return platform;
+}
+
 export function parseVersionCodeFlag(versionCode: string | undefined): string | undefined {
   if (versionCode == null || isOnlyDigits(versionCode)) {
     return versionCode;

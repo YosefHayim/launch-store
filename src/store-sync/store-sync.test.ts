@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import type { ManualBlocker } from '#src/preflight/manual-blockers';
 import type { StoreChange, SurfacePlan } from '#src/store-sync/store-surface';
-import { approveLaunchPlan } from '#src/store-sync/store-sync';
+import { applyLaunchPlan, approveLaunchPlan } from '#src/store-sync/store-sync';
 
 const newVersion: StoreChange = { field: 'appStoreVersion', live: null, planned: '1.3.0' };
 
@@ -74,6 +74,36 @@ test('a sync whose every changed area is locked fails instead of looking done', 
     ),
     { message: 'Resolve the manual blockers first: storeListing.' },
   );
+});
+
+test('a failed area stops the sync, so the areas after it stay unchanged', async function stopAtFailure(): Promise<void> {
+  const changedAreas: string[] = [];
+  const failure = new Error('Apple is down.');
+
+  await assert.rejects(
+    applyLaunchPlan([
+      {
+        ...createSurfacePlan('storeListing', [newPrice]),
+        async applyChanges() {
+          changedAreas.push('storeListing');
+        },
+      },
+      {
+        ...createSurfacePlan('app price', [newPrice]),
+        async applyChanges() {
+          throw failure;
+        },
+      },
+      {
+        ...createSurfacePlan('testers', [newPrice]),
+        async applyChanges() {
+          changedAreas.push('testers');
+        },
+      },
+    ]),
+    failure,
+  );
+  assert.deepEqual(changedAreas, ['storeListing']);
 });
 
 test('a new version counts once, however many areas need it', async function countNewVersionOnce(): Promise<void> {

@@ -14,11 +14,8 @@ import {
   getUploadCertificateFingerprint,
 } from '#src/release/upload-keystore';
 import { loadLaunchSettings, requireAndroidApp } from '#src/settings/launch-settings';
-import type {
-  CredentialsCommandRequest,
-  CredentialsTask,
-  CredentialsReport,
-} from '#src/cli/credentials/task';
+import type { CommandReport } from '#src/cli/command-report';
+import type { CredentialsCommandRequest, CredentialsTask } from '#src/cli/credentials/task';
 
 /** The upload keystore as status shows it: where it is and its certificate, no passwords. */
 interface UploadKeystoreStatus {
@@ -30,7 +27,7 @@ interface UploadKeystoreStatus {
 export async function runKeystoreTask(
   credentialsCommand: CredentialsCommandRequest,
   keystoreTask: Extract<CredentialsTask, { kind: 'keystore' }>,
-): Promise<CredentialsReport> {
+): Promise<CommandReport> {
   const settings = await loadLaunchSettings(credentialsCommand.settingsPath);
   const packageName = requireAndroidApp(settings).packageName;
   const secrets = credentialsCommand.dependencies?.secrets ?? macosKeychainRunner;
@@ -108,7 +105,7 @@ export async function runKeystoreTask(
 function reportSavedUploadKeystore(
   uploadKeystore: UploadKeystoreStatus,
   closingLine: string,
-): CredentialsReport {
+): CommandReport {
   return {
     agentFields: { uploadKeystore },
     noteTitle: 'Upload keystore',

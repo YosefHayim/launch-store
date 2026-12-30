@@ -184,7 +184,7 @@ async function findScreenshotReadiness(
   if (localizationsByLocale.size == 0) {
     return {
       isReady: false,
-      detail: 'The version has no localizations. Set ios.storeListing and run launch sync.',
+      detail: 'The version has no localizations. Set ios.listing and run launch sync.',
     };
   }
 
