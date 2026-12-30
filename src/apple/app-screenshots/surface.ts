@@ -4,7 +4,7 @@
 // placed on the version localization.
 
 import { findApp } from '#src/apple/apps';
-import { findEditableVersion } from '#src/apple/app-versions';
+import { findEditableVersion } from '#src/apple/versions/app-versions';
 import { getAppInfoSnapshot } from '#src/apple/versions/app-info';
 import {
   getVersionIdToEdit,

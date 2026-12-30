@@ -3,14 +3,14 @@ import test, { mock } from 'node:test';
 
 import { findApp } from '#src/apple/apps';
 import { findBuild } from '#src/apple/builds';
-import { getStoreStatus } from '#src/apple/store-status';
-import { ensureVersion } from '#src/apple/app-versions';
-import { submitForReview } from '#src/apple/review-submission';
+import { getStoreStatus } from '#src/apple/versions/store-status';
+import { ensureVersion } from '#src/apple/versions/app-versions';
+import { submitForReview } from '#src/apple/versions/review-submission';
 import {
   createPhasedRelease,
   updatePhasedRelease,
   getPhasedRelease,
-} from '#src/apple/phased-release';
+} from '#src/apple/versions/phased-release';
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/connection/apple-api.fake';
 import { parseDocument, requireFields } from '#src/unknown-fields';
 import { AppleClient } from '#src/apple/connection/client';

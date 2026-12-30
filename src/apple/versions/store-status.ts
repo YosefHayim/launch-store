@@ -2,7 +2,7 @@
 
 import { type AppleRequestClient, listAllAppleResources } from '#src/apple/connection/client';
 import { pickAttribute, pickResources, pickSingleResource } from '#src/apple/connection/documents';
-import { getPhasedRelease } from '#src/apple/phased-release';
+import { getPhasedRelease } from '#src/apple/versions/phased-release';
 
 export interface AppleLiveStatus {
   appId: string | null;

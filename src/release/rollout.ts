@@ -1,14 +1,14 @@
 // Rollout control: hold, resume, complete, or schedule the current release on one store.
 
 import { findApp } from '#src/apple/apps';
-import { findEditableVersion } from '#src/apple/app-versions';
+import { findEditableVersion } from '#src/apple/versions/app-versions';
 import {
   getPhasedRelease,
   updatePhasedRelease,
   createPhasedRelease,
   type ApplePhasedRelease,
   type PhasedReleaseChange,
-} from '#src/apple/phased-release';
+} from '#src/apple/versions/phased-release';
 import type { AppleRequestClient } from '#src/apple/connection/client';
 import { pickAttribute } from '#src/apple/connection/documents';
 import type { AppleCredentials } from '#src/apple/connection/token';

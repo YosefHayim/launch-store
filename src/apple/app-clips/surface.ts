@@ -6,7 +6,7 @@
 // advanced experiences, and the App Clip review details stay in App Store Connect.
 
 import { findApp } from '#src/apple/apps';
-import { findEditableVersion } from '#src/apple/app-versions';
+import { findEditableVersion } from '#src/apple/versions/app-versions';
 import { listVersionEditBlockers } from '#src/apple/versions/editing';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess, StoreSurface, SurfacePlan } from '#src/store-sync/store-surface';

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { ensureVersion } from '#src/apple/app-versions';
+import { ensureVersion } from '#src/apple/versions/app-versions';
 import type { AppleRequestClient } from '#src/apple/connection/client';
 
 interface FakeVersionStore {

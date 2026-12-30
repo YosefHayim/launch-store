@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { createDemoAppStore } from '#src/apple/connection/apple-api.fake';
 import type { AppleDocument, AppleResource } from '#src/apple/connection/documents';
-import { getStoreStatus } from '#src/apple/store-status';
+import { getStoreStatus } from '#src/apple/versions/store-status';
 
 const newerVersion: AppleResource = {
   id: 'version-2',

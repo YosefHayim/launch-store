@@ -4,7 +4,7 @@ import test from 'node:test';
 import { appleAccessibilitySurface } from '#src/apple/accessibility-declarations';
 import { getLiveAppClipExperience } from '#src/apple/app-clips/live-state';
 import { listEventLocalizations } from '#src/apple/app-events/live-state';
-import { findEditableVersion } from '#src/apple/app-versions';
+import { findEditableVersion } from '#src/apple/versions/app-versions';
 import { appleTestersSurface } from '#src/apple/beta-testers';
 import { listBetaGroupIds } from '#src/apple/testflight/groups';
 import type { AppleRequestClient } from '#src/apple/connection/client';
@@ -26,7 +26,7 @@ import {
 } from '#src/apple/offer-codes/live-state';
 import { appleAppPriceSurface } from '#src/apple/prices';
 import { listVersionLocalizations } from '#src/apple/versions/editing';
-import { getStoreStatus } from '#src/apple/store-status';
+import { getStoreStatus } from '#src/apple/versions/store-status';
 import {
   getLiveGroup,
   getLiveSubscription,

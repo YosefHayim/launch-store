@@ -1,7 +1,7 @@
 // What every area of an App Store version needs before launch changes it: the version to edit,
 // the plan line when launch has to create it, and the reasons why it cannot change now.
 
-import { EDITABLE_APP_VERSION_STATES, ensureVersion } from '#src/apple/app-versions';
+import { EDITABLE_APP_VERSION_STATES, ensureVersion } from '#src/apple/versions/app-versions';
 import { type AppleRequestClient, listAllAppleResources } from '#src/apple/connection/client';
 import { type AppleResource, mapByAttribute, pickAttribute } from '#src/apple/connection/documents';
 import type { AppInfoSnapshot } from '#src/apple/versions/app-info';

@@ -2,7 +2,7 @@
 // the developer (releaseType 'manual'). Google Play has no API for this step.
 
 import { findApp } from '#src/apple/apps';
-import { findEditableVersion } from '#src/apple/app-versions';
+import { findEditableVersion } from '#src/apple/versions/app-versions';
 import type { AppleRequestClient } from '#src/apple/connection/client';
 import { pickAttribute } from '#src/apple/connection/documents';
 import type { AppleCredentials } from '#src/apple/connection/token';
