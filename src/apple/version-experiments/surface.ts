@@ -23,7 +23,7 @@ import {
   listTreatments,
 } from '#src/apple/version-experiments/live-state';
 import { type ExperimentWrite, saveExperiment } from '#src/apple/version-experiments/save';
-import { listTestChanges } from '#src/apple/version-experiments/changes';
+import { findExperimentChanges } from '#src/apple/version-experiments/changes';
 import type {
   AppleExperiments,
   AppleExperimentTreatments,
@@ -81,9 +81,13 @@ async function planAppleExperiments(
       };
     }
 
-    const testChanges = listTestChanges(experimentName, plannedExperiment, liveExperiment);
+    const experimentChanges = findExperimentChanges(
+      experimentName,
+      plannedExperiment,
+      liveExperiment,
+    );
     const liveStatus = pickAttribute(liveExperiment?.experiment, 'state');
-    const hasTestChanges = testChanges.length > 0;
+    const hasTestChanges = experimentChanges.changes.length > 0;
     const isLockedExperiment =
       hasLiveExperiment &&
       hasTestChanges &&
@@ -92,7 +96,7 @@ async function planAppleExperiments(
       });
 
     if (isLockedExperiment) {
-      const changedFields = joinChangedFields(testChanges);
+      const changedFields = joinChangedFields(experimentChanges.changes);
 
       manualBlockers.push({
         code: 'APPLE_EXPERIMENT_LOCKED',
@@ -130,11 +134,12 @@ async function planAppleExperiments(
       continue;
     }
 
-    changes.push(...testChanges);
+    changes.push(...experimentChanges.changes);
     experimentWrites.push({
       experimentName,
       plannedExperiment,
       liveExperiment,
+      experimentChanges,
       isStarting: canStart,
     });
   }

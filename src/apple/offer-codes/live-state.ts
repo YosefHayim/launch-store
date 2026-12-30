@@ -214,8 +214,7 @@ export async function listOfferPrices(
     client,
     subscriptionId,
     label: plannedOfferCode.label,
-    territory,
-    amount: offerAmount,
+    plannedPrice: { territory, amount: offerAmount },
   });
 
   return listEqualPricePoints(client, territory, pricePointId);

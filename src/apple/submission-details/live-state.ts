@@ -5,11 +5,10 @@ import { pickFields, isAllowedChoice, pickString } from '#src/unknown-fields';
 import {
   findIncludedResource,
   pickRelationshipId,
-  pickSingleResource,
   type AppleDocument,
   type AppleResource,
 } from '#src/apple/documents';
-import { isMissingResource, type AppleRequestClient } from '#src/apple/client';
+import { findAppleResource, type AppleRequestClient } from '#src/apple/client';
 import type { DemoAccount } from '#src/apple/submission-details/settings';
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appinfos-_id_ */
@@ -148,20 +147,7 @@ export async function findReviewDetail(
     return null;
   }
 
-  try {
-    const reviewDetailDocument = await client.request(
-      'GET',
-      `/appStoreVersions/${editableVersion.id}/appStoreReviewDetail`,
-    );
-
-    return pickSingleResource(reviewDetailDocument);
-  } catch (error) {
-    if (isMissingResource(error)) {
-      return null;
-    }
-
-    throw error;
-  }
+  return findAppleResource(client, `/appStoreVersions/${editableVersion.id}/appStoreReviewDetail`);
 }
 
 interface GetVersionIdToEditOptions {

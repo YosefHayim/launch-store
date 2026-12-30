@@ -1,7 +1,21 @@
-import { pickAttribute } from '#src/apple/documents';
+import { pickAttribute, type AppleResource } from '#src/apple/documents';
 import type { StoreChange } from '#src/store-sync/store-surface';
 import type { LiveCustomProductPage } from '#src/apple/custom-product-pages/live-state';
 import type { AppleCustomProductPage } from '#src/apple/custom-product-pages/settings';
+
+interface ChangedPromotionalText {
+  locale: string;
+  promotionalText: string;
+  liveLocalization: AppleResource | null;
+}
+
+/** The deep link and text changes, for the plan and in the shape the save sends. */
+export interface PageVersionChanges {
+  changes: StoreChange[];
+  /** The deep link to set, or null when it stays as it is. */
+  changedDeepLink: string | null;
+  changedPromotionalTexts: ChangedPromotionalText[];
+}
 
 /** Whether the page shows on the App Store, as the text a plan shows, or null when it is not known. */
 function pickLiveVisible(livePage: LiveCustomProductPage | null): string | null {
@@ -37,23 +51,26 @@ export function listVisibleChanges(
 }
 
 /** The deep link and text changes, which all belong to the page version. */
-export function listVersionChanges(
+export function findPageVersionChanges(
   pageName: string,
   plannedPage: AppleCustomProductPage,
   livePage: LiveCustomProductPage | null,
-): StoreChange[] {
+): PageVersionChanges {
   const changes: StoreChange[] = [];
-  const plannedDeepLink = plannedPage.deepLink ?? null;
+  const changedPromotionalTexts: ChangedPromotionalText[] = [];
+  const plannedDeepLink = plannedPage.deepLink;
   const liveDeepLink = pickAttribute(livePage?.version, 'deepLink');
-  const isDeepLinkChanged = plannedDeepLink != null && plannedDeepLink != liveDeepLink;
+  let changedDeepLink: string | null = null;
 
-  if (isDeepLinkChanged) {
+  if (plannedDeepLink != null && plannedDeepLink != liveDeepLink) {
     changes.push({ field: `${pageName}.deepLink`, live: liveDeepLink, planned: plannedDeepLink });
+    changedDeepLink = plannedDeepLink;
   }
 
   for (const [locale, plannedLocalization] of Object.entries(plannedPage.localizations)) {
     const planned = plannedLocalization.promotionalText;
-    const live = pickAttribute(livePage?.localizations.get(locale), 'promotionalText');
+    const liveLocalization = livePage?.localizations.get(locale) ?? null;
+    const live = pickAttribute(liveLocalization, 'promotionalText');
 
     if (planned != live) {
       changes.push({
@@ -61,8 +78,9 @@ export function listVersionChanges(
         live,
         planned,
       });
+      changedPromotionalTexts.push({ locale, promotionalText: planned, liveLocalization });
     }
   }
 
-  return changes;
+  return { changes, changedDeepLink, changedPromotionalTexts };
 }

@@ -2,12 +2,15 @@ import { APPLE_API_V2, type AppleRequestClient } from '#src/apple/client';
 import { pickCreatedResource } from '#src/apple/documents';
 import type { InAppPurchaseUpsert } from '#src/apple/in-app-purchases/changes';
 import { findChangedPricePointId } from '#src/apple/in-app-purchases/prices';
-import type { LiveLocalization } from '#src/apple/in-app-purchases/live-state';
-import type { InAppPurchaseLocalization } from '#src/apple/in-app-purchases/settings';
+import { saveAppleLocalization } from '#src/apple/localizations';
 
 /** The local id that links the new price to its schedule inside one request. */
 const NEW_PRICE_LOCAL_ID = '${basePrice}';
 
+/**
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-inapppurchaselocalizations
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-inapppurchaselocalizations-_id_
+ */
 export async function saveInAppPurchase(
   client: AppleRequestClient,
   appId: string,
@@ -39,12 +42,19 @@ export async function saveInAppPurchase(
       const liveLocalization = liveProduct?.localizationsByLocale.get(locale) ?? null;
 
       // biome-ignore lint/performance/noAwaitInLoops: one locale at a time, so a failure stops at a known locale.
-      await saveLocalization({
-        client,
-        inAppPurchaseId,
+      await saveAppleLocalization(client, {
+        type: 'inAppPurchaseLocalizations',
         locale,
         liveLocalization,
-        plannedLocalization,
+        attributes: {
+          name: plannedLocalization.name,
+          description: plannedLocalization.description,
+        },
+        parent: {
+          relationshipName: 'inAppPurchaseV2',
+          type: 'inAppPurchases',
+          id: inAppPurchaseId,
+        },
       });
     }
   }
@@ -84,52 +94,6 @@ async function getInAppPurchaseIdToEdit(
   });
 
   return pickCreatedResource(productDocument).id;
-}
-
-interface SaveLocalizationOptions {
-  client: AppleRequestClient;
-  inAppPurchaseId: string;
-  locale: string;
-  liveLocalization: LiveLocalization | null;
-  plannedLocalization: InAppPurchaseLocalization;
-}
-
-/**
- * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-inapppurchaselocalizations
- * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-inapppurchaselocalizations-_id_
- */
-async function saveLocalization({
-  client,
-  inAppPurchaseId,
-  locale,
-  liveLocalization,
-  plannedLocalization,
-}: SaveLocalizationOptions): Promise<void> {
-  if (liveLocalization == null) {
-    await client.request('POST', '/inAppPurchaseLocalizations', {
-      data: {
-        type: 'inAppPurchaseLocalizations',
-        attributes: {
-          locale,
-          name: plannedLocalization.name,
-          description: plannedLocalization.description,
-        },
-        relationships: {
-          inAppPurchaseV2: { data: { type: 'inAppPurchases', id: inAppPurchaseId } },
-        },
-      },
-    });
-
-    return;
-  }
-
-  await client.request('PATCH', `/inAppPurchaseLocalizations/${liveLocalization.id}`, {
-    data: {
-      type: 'inAppPurchaseLocalizations',
-      id: liveLocalization.id,
-      attributes: { name: plannedLocalization.name, description: plannedLocalization.description },
-    },
-  });
 }
 
 interface SetBasePriceOptions {

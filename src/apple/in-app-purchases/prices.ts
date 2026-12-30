@@ -1,5 +1,5 @@
 import { APPLE_API_V2, type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
-import { pickAttribute } from '#src/apple/documents';
+import { priceRules } from '#src/apple/price-rules';
 import type { ApplePrice } from '#src/apple/prices';
 import type { InAppPurchaseUpsert } from '#src/apple/in-app-purchases/changes';
 import { IN_APP_PURCHASES_LABEL } from '#src/apple/in-app-purchases/settings';
@@ -51,18 +51,11 @@ async function findPricePointId({
     client,
     `${APPLE_API_V2}/inAppPurchases/${inAppPurchaseId}/pricePoints?filter[territory]=${encodeURIComponent(plannedPrice.territory)}&fields[inAppPurchasePricePoints]=customerPrice&limit=${PRICE_POINTS_PAGE_SIZE}`,
   );
-  const plannedAmount = Number(plannedPrice.amount);
-  const pricePoint = pricePoints.find(function isPlannedTier(candidate) {
-    const customerPrice = pickAttribute(candidate, 'customerPrice');
+  const plannedTier = priceRules.findTier(
+    pricePoints,
+    plannedPrice,
+    `${IN_APP_PURCHASES_LABEL}.${productId}.price`,
+  );
 
-    return customerPrice != null && Number(customerPrice) == plannedAmount;
-  });
-
-  if (pricePoint == null) {
-    throw new Error(
-      `${IN_APP_PURCHASES_LABEL}.${productId}.price: Apple has no ${plannedPrice.amount} price in ${plannedPrice.territory}. Pick an Apple price tier.`,
-    );
-  }
-
-  return pricePoint.id;
+  return plannedTier.id;
 }

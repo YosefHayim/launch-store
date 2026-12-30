@@ -1,6 +1,6 @@
 // Apple's phased release: an update reaches more users each day for seven days.
 
-import { type AppleRequestClient, isMissingResource } from '#src/apple/client';
+import { type AppleRequestClient, findAppleResource } from '#src/apple/client';
 import {
   type AppleResource,
   pickAttribute,
@@ -20,25 +20,16 @@ export async function getPhasedRelease(
   client: AppleRequestClient,
   versionId: string,
 ): Promise<ApplePhasedRelease | null> {
-  try {
-    const phasedReleaseDocument = await client.request(
-      'GET',
-      `/appStoreVersions/${versionId}/appStoreVersionPhasedRelease?fields[appStoreVersionPhasedReleases]=phasedReleaseState`,
-    );
-    const phasedRelease = pickSingleResource(phasedReleaseDocument);
+  const phasedRelease = await findAppleResource(
+    client,
+    `/appStoreVersions/${versionId}/appStoreVersionPhasedRelease?fields[appStoreVersionPhasedReleases]=phasedReleaseState`,
+  );
 
-    if (phasedRelease == null) {
-      return null;
-    }
-
-    return parsePhasedRelease(phasedRelease);
-  } catch (error) {
-    if (isMissingResource(error)) {
-      return null;
-    }
-
-    throw error;
+  if (phasedRelease == null) {
+    return null;
   }
+
+  return parsePhasedRelease(phasedRelease);
 }
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appstoreversionphasedreleases */

@@ -1,10 +1,10 @@
 import {
   APPLE_API_V2,
   type AppleRequestClient,
-  isMissingResource,
+  findAppleResource,
   listAllAppleResources,
 } from '#src/apple/client';
-import { pickAttribute, pickSingleResource, type AppleResource } from '#src/apple/documents';
+import { mapByAttribute, type AppleResource } from '#src/apple/documents';
 import type { GAME_CENTER_FIELDS } from '#src/apple/game-center/settings';
 
 /** The App Store Connect resource types of one kind: the parent, its versions, and their text. */
@@ -41,17 +41,7 @@ export async function findGameCenterDetail(
   client: AppleRequestClient,
   appId: string,
 ): Promise<AppleResource | null> {
-  try {
-    const detailDocument = await client.request('GET', `/apps/${appId}/gameCenterDetail`);
-
-    return pickSingleResource(detailDocument);
-  } catch (error) {
-    if (isMissingResource(error)) {
-      return null;
-    }
-
-    throw error;
-  }
+  return findAppleResource(client, `/apps/${appId}/gameCenterDetail`);
 }
 
 /**
@@ -68,17 +58,8 @@ export async function listLiveResources(
     client,
     `/gameCenterDetails/${detailId}/${kind.detailRelationship}?limit=200`,
   );
-  const liveResources: LiveResourcesByKey = new Map();
 
-  for (const liveResource of listedResources) {
-    const vendorIdentifier = pickAttribute(liveResource, 'vendorIdentifier');
-
-    if (vendorIdentifier != null) {
-      liveResources.set(vendorIdentifier, liveResource);
-    }
-  }
-
-  return liveResources;
+  return mapByAttribute(listedResources, 'vendorIdentifier');
 }
 
 export async function getLiveGameCenterResource(
@@ -90,7 +71,7 @@ export async function getLiveGameCenterResource(
   let localizations: LiveResourcesByKey = new Map();
 
   if (version != null) {
-    localizations = await listVersionLocalizations(client, kind, version.id);
+    localizations = await listGameCenterLocalizations(client, kind, version.id);
   }
 
   return { resource, version, localizations };
@@ -140,7 +121,7 @@ export async function findLatestVersion(
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v2-gamecenterachievementversions-_id_-localizations
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v2-gamecenterleaderboardversions-_id_-localizations
  */
-export async function listVersionLocalizations(
+export async function listGameCenterLocalizations(
   client: AppleRequestClient,
   kind: GameCenterKind,
   versionId: string,
@@ -149,15 +130,6 @@ export async function listVersionLocalizations(
     client,
     `${APPLE_API_V2}/${kind.types.version}/${versionId}/localizations?limit=200`,
   );
-  const liveLocalizations: LiveResourcesByKey = new Map();
 
-  for (const liveLocalization of listedLocalizations) {
-    const locale = pickAttribute(liveLocalization, 'locale');
-
-    if (locale != null) {
-      liveLocalizations.set(locale, liveLocalization);
-    }
-  }
-
-  return liveLocalizations;
+  return mapByAttribute(listedLocalizations, 'locale');
 }

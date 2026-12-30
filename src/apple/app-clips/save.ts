@@ -1,33 +1,41 @@
-import { pickAttribute, pickCreatedResource, type AppleResource } from '#src/apple/documents';
+import { pickCreatedResource, type AppleResource } from '#src/apple/documents';
 import type { AppleRequestClient } from '#src/apple/client';
-import type { AppClipWrite } from '#src/apple/app-clips/changes';
+import type { AppClipChanges } from '#src/apple/app-clips/changes';
+import { saveAppleLocalization } from '#src/apple/localizations';
+
+/** Where the App Clip card is written: the App Clip and the version it is released with. */
+interface AppClipWrite {
+  appClipId: string;
+  versionId: string;
+  liveExperience: AppleResource | null;
+  appClipChanges: AppClipChanges;
+}
 
 /**
  * Creates the default experience when the version has none, or updates its action, then saves
- * each locale.
+ * each changed subtitle.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appclipdefaultexperiences
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appclipdefaultexperiences-_id_
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appclipdefaultexperiencelocalizations
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appclipdefaultexperiencelocalizations-_id_
  */
 export async function saveAppClipExperience(
   client: AppleRequestClient,
   appClipWrite: AppClipWrite,
 ): Promise<void> {
-  const { plannedAppClip, liveExperience } = appClipWrite;
-  const liveExperienceResource = liveExperience.experience;
-  const plannedAction = plannedAppClip.action;
+  const { liveExperience } = appClipWrite;
+  const { changedAction, changedSubtitles } = appClipWrite.appClipChanges;
   let experienceId: string;
 
-  if (liveExperienceResource != null) {
-    experienceId = liveExperienceResource.id;
-    const isActionChanged =
-      plannedAction != null && plannedAction != pickAttribute(liveExperienceResource, 'action');
+  if (liveExperience != null) {
+    experienceId = liveExperience.id;
 
-    if (isActionChanged) {
+    if (changedAction != null) {
       await client.request('PATCH', `/appClipDefaultExperiences/${experienceId}`, {
         data: {
           type: 'appClipDefaultExperiences',
           id: experienceId,
-          attributes: { action: plannedAction },
+          attributes: { action: changedAction },
         },
       });
     }
@@ -35,7 +43,7 @@ export async function saveAppClipExperience(
     const createdDocument = await client.request('POST', '/appClipDefaultExperiences', {
       data: {
         type: 'appClipDefaultExperiences',
-        attributes: { action: plannedAction ?? null },
+        attributes: { action: changedAction },
         relationships: {
           appClip: { data: { type: 'appClips', id: appClipWrite.appClipId } },
           releaseWithAppStoreVersion: {
@@ -47,67 +55,18 @@ export async function saveAppClipExperience(
     experienceId = pickCreatedResource(createdDocument).id;
   }
 
-  for (const [locale, plannedLocalization] of Object.entries(plannedAppClip.localizations)) {
+  for (const changedSubtitle of changedSubtitles) {
     // biome-ignore lint/performance/noAwaitInLoops: one locale at a time keeps a failure easy to trace.
-    await saveExperienceLocalization({
-      client,
-      experienceId,
-      locale,
-      localizationWrite: {
-        subtitle: plannedLocalization.subtitle,
-        liveLocalization: liveExperience.localizations.get(locale) ?? null,
+    await saveAppleLocalization(client, {
+      type: 'appClipDefaultExperienceLocalizations',
+      locale: changedSubtitle.locale,
+      liveLocalization: changedSubtitle.liveLocalization,
+      attributes: { subtitle: changedSubtitle.subtitle },
+      parent: {
+        relationshipName: 'appClipDefaultExperience',
+        type: 'appClipDefaultExperiences',
+        id: experienceId,
       },
     });
   }
-}
-
-interface SaveExperienceLocalizationOptions {
-  client: AppleRequestClient;
-  experienceId: string;
-  locale: string;
-  localizationWrite: { subtitle: string; liveLocalization: AppleResource | null };
-}
-
-/**
- * Creates a missing localization or updates a changed subtitle.
- * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appclipdefaultexperiencelocalizations
- * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appclipdefaultexperiencelocalizations-_id_
- */
-async function saveExperienceLocalization({
-  client,
-  experienceId,
-  locale,
-  localizationWrite,
-}: SaveExperienceLocalizationOptions): Promise<void> {
-  const { subtitle, liveLocalization } = localizationWrite;
-
-  if (liveLocalization != null) {
-    if (subtitle != pickAttribute(liveLocalization, 'subtitle')) {
-      await client.request(
-        'PATCH',
-        `/appClipDefaultExperienceLocalizations/${liveLocalization.id}`,
-        {
-          data: {
-            type: 'appClipDefaultExperienceLocalizations',
-            id: liveLocalization.id,
-            attributes: { subtitle },
-          },
-        },
-      );
-    }
-
-    return;
-  }
-
-  await client.request('POST', '/appClipDefaultExperienceLocalizations', {
-    data: {
-      type: 'appClipDefaultExperienceLocalizations',
-      attributes: { locale, subtitle },
-      relationships: {
-        appClipDefaultExperience: {
-          data: { type: 'appClipDefaultExperiences', id: experienceId },
-        },
-      },
-    },
-  });
 }

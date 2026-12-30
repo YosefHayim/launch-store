@@ -1,11 +1,12 @@
-import { pickAttribute, type AppleResource } from '#src/apple/documents';
+import { mapByAttribute, pickAttribute, type AppleResource } from '#src/apple/documents';
 import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
 
 /**
- * The page version states in which the deep link and text can still change.
+ * The page version states in which the deep link and text can still change. Apple has no
+ * DEVELOPER_REJECTED for a page, so the list is shorter than the one of an app version.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/appcustomproductpageversion/attributes-data.dictionary
  */
-export const EDITABLE_VERSION_STATES = ['PREPARE_FOR_SUBMISSION', 'REJECTED'];
+export const EDITABLE_PAGE_STATES = ['PREPARE_FOR_SUBMISSION', 'REJECTED'];
 
 /** The page version state Apple gives a version after a newer one replaces it. */
 const REPLACED_VERSION_STATUS = 'REPLACED_WITH_NEW_VERSION';
@@ -29,17 +30,8 @@ export async function listCustomProductPages(
     client,
     `/apps/${appId}/appCustomProductPages?fields[appCustomProductPages]=name,visible&limit=200`,
   );
-  const livePages = new Map<string, AppleResource>();
 
-  for (const livePage of listedProductPages) {
-    const pageName = pickAttribute(livePage, 'name');
-
-    if (pageName != null) {
-      livePages.set(pageName, livePage);
-    }
-  }
-
-  return livePages;
+  return mapByAttribute(listedProductPages, 'name');
 }
 
 /**
@@ -56,7 +48,7 @@ export async function getLiveCustomProductPage(
     `/appCustomProductPages/${page.id}/appCustomProductPageVersions?fields[appCustomProductPageVersions]=version,state,deepLink&limit=200`,
   );
   const editableVersion = liveVersions.find(function isEditableVersion(liveVersion) {
-    return EDITABLE_VERSION_STATES.some(function isLiveVersionState(editableStatus) {
+    return EDITABLE_PAGE_STATES.some(function isLiveVersionState(editableStatus) {
       return editableStatus == pickAttribute(liveVersion, 'state');
     });
   });
@@ -67,7 +59,7 @@ export async function getLiveCustomProductPage(
   let localizations = new Map<string, AppleResource>();
 
   if (version != null) {
-    localizations = await listVersionLocalizations(client, version.id);
+    localizations = await listPageLocalizations(client, version.id);
   }
 
   return { page, version, localizations };
@@ -77,7 +69,7 @@ export async function getLiveCustomProductPage(
  * The localizations of one page version, keyed by locale.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appcustomproductpageversions-_id_-appcustomproductpagelocalizations
  */
-async function listVersionLocalizations(
+async function listPageLocalizations(
   client: AppleRequestClient,
   versionId: string,
 ): Promise<Map<string, AppleResource>> {
@@ -85,15 +77,6 @@ async function listVersionLocalizations(
     client,
     `/appCustomProductPageVersions/${versionId}/appCustomProductPageLocalizations?fields[appCustomProductPageLocalizations]=locale,promotionalText&limit=200`,
   );
-  const liveLocalizations = new Map<string, AppleResource>();
 
-  for (const liveLocalization of listedLocalizations) {
-    const locale = pickAttribute(liveLocalization, 'locale');
-
-    if (locale != null) {
-      liveLocalizations.set(locale, liveLocalization);
-    }
-  }
-
-  return liveLocalizations;
+  return mapByAttribute(listedLocalizations, 'locale');
 }

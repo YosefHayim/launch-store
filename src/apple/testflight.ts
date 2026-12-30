@@ -2,7 +2,9 @@
 // the beta groups that get the build, beta review, and the feedback testers send back.
 
 import { listBetaGroupIds } from '#src/apple/beta-testers';
+import { saveAppleLocalization } from '#src/apple/localizations';
 import {
+  mapByAttribute,
   pickAttribute,
   pickCreatedResource,
   pickResources,
@@ -86,12 +88,10 @@ export async function getTestFlightStatus(
   ]);
   const whatToTest: Record<string, string> = {};
 
-  for (const liveLocalization of liveLocalizations) {
-    const locale = pickAttribute(liveLocalization, 'locale');
+  for (const [locale, liveLocalization] of liveLocalizations) {
     const notes = pickAttribute(liveLocalization, 'whatsNew');
-    const hasLocaleNotes = locale != null && notes != null;
 
-    if (hasLocaleNotes) {
+    if (notes != null) {
       whatToTest[locale] = notes;
     }
   }
@@ -186,7 +186,11 @@ async function findBetaGroupIds(
   });
 }
 
-/** Returns the locales whose note was created or changed. */
+/**
+ * Returns the locales whose note was created or changed.
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-betabuildlocalizations
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-betabuildlocalizations-_id_
+ */
 async function updateWhatToTest(
   client: AppleRequestClient,
   buildId: string,
@@ -196,23 +200,20 @@ async function updateWhatToTest(
   const updatedLocales: string[] = [];
 
   for (const [locale, plannedNotes] of Object.entries(whatToTest)) {
-    const liveLocalization = liveLocalizations.find(function isSameLocale(localization) {
-      return pickAttribute(localization, 'locale') == locale;
-    });
-
-    if (liveLocalization == null) {
-      // biome-ignore lint/performance/noAwaitInLoops: one locale at a time, so a failure stops at a known locale.
-      await createBetaBuildLocalization({ client, buildId, locale, notes: plannedNotes });
-      updatedLocales.push(locale);
-
-      continue;
-    }
+    const liveLocalization = liveLocalizations.get(locale) ?? null;
 
     if (pickAttribute(liveLocalization, 'whatsNew') == plannedNotes) {
       continue;
     }
 
-    await updateBetaBuildLocalization(client, liveLocalization.id, plannedNotes);
+    // biome-ignore lint/performance/noAwaitInLoops: one locale at a time, so a failure stops at a known locale.
+    await saveAppleLocalization(client, {
+      type: 'betaBuildLocalizations',
+      locale,
+      liveLocalization,
+      attributes: { whatsNew: plannedNotes },
+      parent: { relationshipName: 'build', type: 'builds', id: buildId },
+    });
     updatedLocales.push(locale);
   }
 
@@ -220,48 +221,16 @@ async function updateWhatToTest(
 }
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds-_id_-betabuildlocalizations */
-function listBetaBuildLocalizations(
+async function listBetaBuildLocalizations(
   client: AppleRequestClient,
   buildId: string,
-): Promise<AppleResource[]> {
-  return listAllAppleResources(
+): Promise<Map<string, AppleResource>> {
+  const listedLocalizations = await listAllAppleResources(
     client,
     `/builds/${buildId}/betaBuildLocalizations?fields[betaBuildLocalizations]=locale,whatsNew&limit=${WHAT_TO_TEST_PAGE_SIZE}`,
   );
-}
 
-interface CreateBetaBuildLocalizationOptions {
-  client: AppleRequestClient;
-  buildId: string;
-  locale: string;
-  notes: string;
-}
-
-/** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-betabuildlocalizations */
-async function createBetaBuildLocalization({
-  client,
-  buildId,
-  locale,
-  notes,
-}: CreateBetaBuildLocalizationOptions): Promise<void> {
-  await client.request('POST', '/betaBuildLocalizations', {
-    data: {
-      type: 'betaBuildLocalizations',
-      attributes: { locale, whatsNew: notes },
-      relationships: { build: { data: { type: 'builds', id: buildId } } },
-    },
-  });
-}
-
-/** @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-betabuildlocalizations-_id_ */
-async function updateBetaBuildLocalization(
-  client: AppleRequestClient,
-  localizationId: string,
-  notes: string,
-): Promise<void> {
-  await client.request('PATCH', `/betaBuildLocalizations/${localizationId}`, {
-    data: { type: 'betaBuildLocalizations', id: localizationId, attributes: { whatsNew: notes } },
-  });
+  return mapByAttribute(listedLocalizations, 'locale');
 }
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-betagroups-_id_-relationships-builds */
