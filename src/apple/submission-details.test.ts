@@ -4,6 +4,7 @@ import test from 'node:test';
 import { createDemoAppStore } from '#src/apple/apple-api.fake';
 import type { AppleDocument, AppleResource } from '#src/apple/documents';
 import { type AppleRequestClient, AppleRequestError } from '#src/apple/client';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { parseSubmissionDetails } from '#src/apple/submission-details/settings';
@@ -27,15 +28,10 @@ interface FakeAppleStore {
 }
 
 const settings: LaunchSettings = {
-  name: 'Demo',
-  projectPath: '.',
+  ...DEMO_PROJECT,
   ios: {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
+    ...DEMO_IOS_APP,
     version: '1.0.0',
-    buildNumber: 1,
-    scheme: 'Demo',
-    projectPath: '.',
     submissionDetails: {
       ageRating: { gambling: false, violenceCartoonOrFantasy: 'INFREQUENT_OR_MILD' },
       categories: { primary: 'GAMES', primarySubcategories: ['GAMES_PUZZLE'] },
@@ -334,7 +330,7 @@ test('submission details plan is null when the settings declare none', async fun
     appInfosDocument: editableAppInfosDocument,
     reviewDetailDocument: null,
   });
-  const settingsWithoutDetails: LaunchSettings = { name: 'Demo', projectPath: '.' };
+  const settingsWithoutDetails: LaunchSettings = DEMO_PROJECT;
   const surfacePlan = await submissionDetailsSurface.planChanges(
     settingsWithoutDetails,
     createFakeStoreAccess({ appleClient: appleStore.client }),
@@ -364,7 +360,7 @@ test('submission details fail when the required demo password is missing', async
   );
 });
 
-test('parseSubmissionDetails rejects an unknown age rating question', function rejectUnknownQuestion(): void {
+test('an unknown age rating question is refused', function rejectUnknownQuestion(): void {
   assert.throws(
     function parseUnknownQuestion() {
       parseSubmissionDetails({ ageRating: { dragons: true } });
@@ -373,7 +369,7 @@ test('parseSubmissionDetails rejects an unknown age rating question', function r
   );
 });
 
-test('parseSubmissionDetails rejects a demo password in the settings file', function rejectDemoPasswordInSettings(): void {
+test('a demo password in the settings file is refused', function rejectDemoPasswordInSettings(): void {
   assert.throws(
     function parsePasswordInSettings() {
       parseSubmissionDetails({ demoAccount: { required: true, name: 'a', password: 'b' } });
@@ -385,7 +381,7 @@ test('parseSubmissionDetails rejects a demo password in the settings file', func
   );
 });
 
-test('parseSubmissionDetails rejects a frequency outside the list', function rejectUnknownFrequency(): void {
+test('an age rating answer must be one of the listed frequencies', function rejectUnknownFrequency(): void {
   assert.throws(
     function parseUnknownFrequency() {
       parseSubmissionDetails({ ageRating: { violenceCartoonOrFantasy: 'SOMETIMES' } });

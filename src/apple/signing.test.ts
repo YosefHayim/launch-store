@@ -21,7 +21,7 @@ test('a certificate saved by launch 2.0.0, without its password, is still used',
   assert.ok(await hasStoredIdentity('ios:com.demo.app:identity', keychainRunner));
 });
 
-test('ensureSigning creates a certificate and profile through ASC', async function createSigning(): Promise<void> {
+test('a missing certificate and profile are created through App Store Connect', async function createSigning(): Promise<void> {
   const commands: string[] = [];
   const sentStdin: string[] = [];
   const runner: CommandRunner = {

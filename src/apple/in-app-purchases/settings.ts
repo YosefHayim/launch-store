@@ -39,9 +39,9 @@ export interface AppleInAppPurchase {
 /** In-app purchases per product ID. */
 export type AppleInAppPurchases = Record<string, AppleInAppPurchase>;
 
-export function parseAppleInAppPurchases(candidate: unknown): AppleInAppPurchases | null {
+export function parseAppleInAppPurchases(candidate: unknown): AppleInAppPurchases | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const productsById = requireFields(candidate, IN_APP_PURCHASES_LABEL);

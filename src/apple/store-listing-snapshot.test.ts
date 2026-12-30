@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, it, mock, type Mock } from 'node:test'
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
 import { appleStoreListingSurface } from '#src/apple/store-listing/surface';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import type { StoreAccess } from '#src/store-sync/store-surface';
@@ -13,16 +14,8 @@ const APPLE_API = 'https://api.appstoreconnect.apple.com/v1';
 const appleCredentials = createTestAppleCredentials();
 
 const iosSettings: LaunchSettings = {
-  name: 'Demo',
-  projectPath: '.',
-  ios: {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
-    version: '1.0.0',
-    buildNumber: 1,
-    scheme: 'Demo',
-    projectPath: '.',
-  },
+  ...DEMO_PROJECT,
+  ios: DEMO_IOS_APP,
 };
 
 const appDocument = {
@@ -196,10 +189,7 @@ describe('appleStoreListingSurface.captureLiveSettings', function describeListin
   it('fails when launch.config.ts has no ios app', async function captureWithoutIosApp() {
     await assert.rejects(
       async function captureMissingApp() {
-        await appleStoreListingSurface.captureLiveSettings?.(
-          { name: 'Demo', projectPath: '.' },
-          storeAccess,
-        );
+        await appleStoreListingSurface.captureLiveSettings?.(DEMO_PROJECT, storeAccess);
       },
       { message: 'launch.config.ts has no ios app, so there is no App Store listing to save.' },
     );

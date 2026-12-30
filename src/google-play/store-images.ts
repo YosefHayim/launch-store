@@ -78,7 +78,7 @@ export interface PlayStoreImagesClient {
   };
 }
 
-export function parsePlayStoreImages(candidate: unknown): PlayStoreImages | null {
+export function parsePlayStoreImages(candidate: unknown): PlayStoreImages | undefined {
   return parseImageFilesByLanguage(candidate, {
     label: 'android.images',
     imageLimitsByGroup: PLAY_IMAGE_LIMITS,
@@ -127,16 +127,11 @@ async function planPlayStoreImages(
 ): Promise<SurfacePlan | null> {
   const androidApp = settings.android;
 
-  if (androidApp == null) {
+  if (androidApp == null || androidApp.images == null) {
     return null;
   }
 
   const storeImages = androidApp.images;
-
-  if (storeImages == null) {
-    return null;
-  }
-
   const packageName = androidApp.packageName;
   const [client, plannedGroups] = await Promise.all([
     storeAccess.getPlayStoreImagesClient(packageName),

@@ -42,13 +42,12 @@ async function planAppleCustomProductPages(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
-  const plannedPages = iosApp?.customProductPages;
-  const hasNoPlannedPages = iosApp == null || plannedPages == null;
 
-  if (hasNoPlannedPages) {
+  if (iosApp == null || iosApp.customProductPages == null) {
     return null;
   }
 
+  const plannedPages = iosApp.customProductPages;
   const client = await storeAccess.getAppleClient();
   const app = await findApp(client, iosApp.bundleId);
   const livePageResources = await listCustomProductPages(client, app.id);

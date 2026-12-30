@@ -3,35 +3,20 @@ import { afterEach, beforeEach, describe, it, mock, type Mock } from 'node:test'
 
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
 import type { CommandRunner } from '#src/command-runner';
-import type { PlayEditClient } from '#src/google-play/client';
+import { createFakePlayClient } from '#src/google-play/play-edit.fake';
 import { runDoctor, type DoctorCheck } from '#src/preflight/doctor';
 import { listManualBlockers } from '#src/preflight/manual-blockers';
+import { DEMO_ANDROID_APP, DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 
 const iosSettings: LaunchSettings = {
-  name: 'Demo',
-  projectPath: '.',
-  ios: {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
-    version: '1.1.0',
-    buildNumber: 4,
-    scheme: 'Demo',
-    projectPath: '.',
-  },
+  ...DEMO_PROJECT,
+  ios: { ...DEMO_IOS_APP, version: '1.1.0', buildNumber: 4 },
 };
 
 const androidSettings: LaunchSettings = {
-  name: 'Demo',
-  projectPath: '.',
-  android: {
-    name: 'Demo',
-    packageName: 'com.demo.app',
-    version: '1.1.0',
-    versionCode: 4,
-    track: 'internal',
-    projectPath: '.',
-  },
+  ...DEMO_PROJECT,
+  android: { ...DEMO_ANDROID_APP, version: '1.1.0', versionCode: 4, track: 'internal' },
 };
 
 const READINESS_CODES = new Set([
@@ -406,37 +391,16 @@ describe('runDoctor App Store readiness', function appStoreReadiness() {
 
 describe('runDoctor Play readiness', function playReadiness() {
   let listedTracks: unknown[];
-  let commitEdit: Mock<PlayEditClient['edits']['commit']>;
-  let playClient: PlayEditClient;
+  let play: ReturnType<typeof createFakePlayClient>;
   let runner: CommandRunner;
 
   beforeEach(function setUpPlayStore() {
     listedTracks = [
       { track: 'internal', releases: [{ versionCodes: ['3'], status: 'completed' }] },
     ];
-    commitEdit = mock.fn<PlayEditClient['edits']['commit']>();
-    playClient = {
-      edits: {
-        insert: mock.fn<PlayEditClient['edits']['insert']>(async function openEdit() {
-          return { data: { id: 'edit-1' } };
-        }),
-        validate: mock.fn<PlayEditClient['edits']['validate']>(),
-        bundles: {
-          list: mock.fn<PlayEditClient['edits']['bundles']['list']>(),
-          upload: mock.fn<PlayEditClient['edits']['bundles']['upload']>(),
-        },
-        deobfuscationfiles: {
-          upload: mock.fn<PlayEditClient['edits']['deobfuscationfiles']['upload']>(),
-        },
-        tracks: {
-          get: mock.fn<PlayEditClient['edits']['tracks']['get']>(),
-          list: mock.fn<PlayEditClient['edits']['tracks']['list']>(async function listTracks() {
-            return { data: { tracks: listedTracks } };
-          }),
-          update: mock.fn<PlayEditClient['edits']['tracks']['update']>(),
-        },
-        commit: commitEdit,
-      },
+    play = createFakePlayClient([]);
+    play.client.edits.tracks.list = async function listTracks() {
+      return { data: { tracks: listedTracks } };
     };
     runner = {
       run: mock.fn<CommandRunner['run']>(async function printToolVersion() {
@@ -456,7 +420,7 @@ describe('runDoctor Play readiness', function playReadiness() {
         return serviceAccountKey;
       },
       createPlayEditClient() {
-        return playClient;
+        return play.client;
       },
     });
   }
@@ -475,7 +439,7 @@ describe('runDoctor Play readiness', function playReadiness() {
     );
     assert.equal(pickCheck(checks, 'google.firstUpload').status, 'ok');
     assert.deepEqual(blockerCodes, ['PLAY_PAYMENTS_PROFILE']);
-    assert.equal(commitEdit.mock.callCount(), 0);
+    assert.equal(play.calls.includes('commit'), false);
   });
 
   it('warns that the first upload is a manual step', async function noUpload() {

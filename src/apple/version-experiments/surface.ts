@@ -54,13 +54,12 @@ async function planAppleExperiments(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
-  const plannedExperiments = iosApp?.experiments;
-  const hasNoPlannedExperiments = iosApp == null || plannedExperiments == null;
 
-  if (hasNoPlannedExperiments) {
+  if (iosApp == null || iosApp.experiments == null) {
     return null;
   }
 
+  const plannedExperiments = iosApp.experiments;
   const client = await storeAccess.getAppleClient();
   const app = await findApp(client, iosApp.bundleId);
   const liveExperimentResources = await listIosExperiments(client, app.id);

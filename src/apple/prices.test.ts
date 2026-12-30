@@ -10,6 +10,7 @@ import {
   listEqualizedAppPrices,
   parseAppleAppPrice,
 } from '#src/apple/prices';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 
@@ -78,15 +79,9 @@ const equalizationsDocument: AppleDocument = {
 
 function createPriceSettings(amount: string): LaunchSettings {
   return {
-    name: 'Demo',
-    projectPath: '.',
+    ...DEMO_PROJECT,
     ios: {
-      name: 'Demo',
-      bundleId: 'com.demo.app',
-      version: '1.0.0',
-      buildNumber: 1,
-      scheme: 'Demo',
-      projectPath: '.',
+      ...DEMO_IOS_APP,
       price: { territory: 'USA', amount },
     },
   };
@@ -152,8 +147,8 @@ function createFakeAppleStore(hasPriceSchedule: boolean): FakeAppleStore {
   return { client, sentRequests };
 }
 
-test('parseAppleAppPrice rejects an amount that is not a number', function rejectBadAmount(): void {
-  assert.equal(parseAppleAppPrice(undefined), null);
+test('an app price with an amount that is not a number is refused', function rejectBadAmount(): void {
+  assert.equal(parseAppleAppPrice(undefined), undefined);
   assert.throws(
     function parseWordAmount() {
       parseAppleAppPrice({ territory: 'USA', amount: 'free' });
@@ -226,7 +221,7 @@ test('app price plan stops when Apple has no tier for the amount', async functio
   );
 });
 
-test('listEqualizedAppPrices lists the price in each other territory', async function listOtherTerritories(): Promise<void> {
+test('an app price is shown with its equal price in each other territory', async function listOtherTerritories(): Promise<void> {
   const appleStore = createFakeAppleStore(true);
   const equalizedPrices = await listEqualizedAppPrices(appleStore.client, 'point-199');
 

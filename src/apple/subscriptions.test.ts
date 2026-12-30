@@ -9,6 +9,7 @@ import {
   parseAppleSubscriptionGroups,
   type AppleSubscription,
 } from '#src/apple/subscriptions/settings';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { requireFields } from '#src/unknown-fields';
@@ -153,15 +154,9 @@ const pricePointDocuments = new Map<string, AppleDocument>([
 
 function createSubscriptionSettings(monthlySubscription: AppleSubscription): LaunchSettings {
   return {
-    name: 'Demo',
-    projectPath: '.',
+    ...DEMO_PROJECT,
     ios: {
-      name: 'Demo',
-      bundleId: 'com.demo.app',
-      version: '1.0.0',
-      buildNumber: 1,
-      scheme: 'Demo',
-      projectPath: '.',
+      ...DEMO_IOS_APP,
       subscriptionGroups: {
         Premium: {
           localizations: { 'en-US': { name: 'Premium' } },
@@ -513,7 +508,7 @@ test('subscriptions apply stops before any write when Apple has no such price ti
   assert.deepEqual(appleStore.sentRequests, []);
 });
 
-test('parseAppleSubscriptionGroups rejects an amount on a free trial', function rejectFreeTrialAmount(): void {
+test('a free trial can not have an amount', function rejectFreeTrialAmount(): void {
   assert.throws(
     function parseFreeTrialAmount() {
       return parseAppleSubscriptionGroups({
@@ -532,7 +527,7 @@ test('parseAppleSubscriptionGroups rejects an amount on a free trial', function 
   );
 });
 
-test('parseAppleSubscriptionGroups rejects a period count that is not a whole number', function rejectPeriodCount(): void {
+test('the period count of an introductory offer must be a whole number', function rejectPeriodCount(): void {
   assert.throws(
     function parseZeroPeriods() {
       return parseAppleSubscriptionGroups({

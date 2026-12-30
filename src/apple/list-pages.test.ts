@@ -32,19 +32,13 @@ import {
   listLiveGroupIds,
 } from '#src/apple/subscriptions/live-state';
 import { listTreatments } from '#src/apple/version-experiments/live-state';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { IosAppSettings } from '#src/settings/ios-app';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 
 const SECOND_PAGE_URL = 'https://api.appstoreconnect.apple.com/second-page';
 
-const demoIosApp: IosAppSettings = {
-  name: 'Demo',
-  bundleId: 'com.demo.app',
-  version: '2.0.0',
-  buildNumber: 1,
-  scheme: 'Demo',
-  projectPath: '.',
-};
+const demoIosApp: IosAppSettings = { ...DEMO_IOS_APP, version: '2.0.0' };
 
 /** The attributes that make a listed resource recognizable, whatever list it is in. */
 const lastResourceAttributes = {
@@ -306,8 +300,7 @@ test('a tester on the second page is not invited again', async function skipKnow
   };
   const surfacePlan = await appleTestersSurface.planChanges(
     {
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       ios: { ...demoIosApp, testers: { Friends: ['dana@demo.app'] } },
     },
     createFakeStoreAccess({ appleClient: client }),
@@ -327,8 +320,7 @@ test('a published accessibility answer on the second page is not published again
   });
   const surfacePlan = await appleAccessibilitySurface.planChanges(
     {
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       ios: { ...demoIosApp, accessibility: { IPHONE: ['supportsVoiceover'] } },
     },
     createFakeStoreAccess({ appleClient: client }),
@@ -358,8 +350,7 @@ test('an app price on the second page counts as the live price', async function 
   );
   const surfacePlan = await appleAppPriceSurface.planChanges(
     {
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       ios: { ...demoIosApp, price: { territory: 'USA', amount: '4.99' } },
     },
     createFakeStoreAccess({ appleClient: client }),

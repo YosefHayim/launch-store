@@ -22,16 +22,11 @@ async function planAppleInAppPurchases(
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
 
-  if (iosApp == null) {
+  if (iosApp == null || iosApp.inAppPurchases == null) {
     return null;
   }
 
   const plannedProducts = iosApp.inAppPurchases;
-
-  if (plannedProducts == null) {
-    return null;
-  }
-
   const client = await storeAccess.getAppleClient();
   const appleApp = await findApp(client, iosApp.bundleId);
   const productIds = Object.keys(plannedProducts);

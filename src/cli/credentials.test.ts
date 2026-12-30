@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import {
+  createAppleReply,
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
 import type { CommandRunner } from '#src/command-runner';
 import { getKeychainSecret, type KeychainRunner } from '#src/keychain';
@@ -15,6 +19,7 @@ import { parseDocument, requireFields } from '#src/unknown-fields';
 import { runCredentialsCommand } from '#src/cli/credentials/command';
 import type { CredentialsTask } from '#src/cli/credentials/task';
 import { createQuietUi } from '#src/cli/ui.fake';
+import { DEMO_ANDROID_APP, DEMO_IOS_APP } from '#src/settings/demo-app.fake';
 
 const STORE_PASSWORD = 'store-password-secret';
 const SAVED_SIGNING = {
@@ -55,55 +60,37 @@ describe('runCredentialsCommand', function describeCredentialsCommand() {
     const launchSettings = {
       name: 'Demo',
       projectPath,
-      ios: {
-        name: 'Demo',
-        bundleId: 'com.demo.app',
-        version: '1.0.0',
-        buildNumber: 1,
-        scheme: 'Demo',
-        projectPath,
-      },
-      android: {
-        name: 'Demo',
-        packageName: 'com.demo.app',
-        version: '1.0.0',
-        versionCode: 1,
-        track: 'internal',
-        projectPath,
-      },
+      ios: { ...DEMO_IOS_APP, projectPath },
+      android: { ...DEMO_ANDROID_APP, projectPath },
     };
 
     await writeFile(settingsPath, `export default ${JSON.stringify(launchSettings)};\n`);
 
-    const appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const method = init?.method ?? 'GET';
-        const route = `${method} ${url.pathname}`;
+    const appleFetch = createFakeAppleFetch(function answerRoute({ route }) {
+      const isRead = route.startsWith('GET ');
 
-        if (method != 'GET') {
-          sentStoreChanges.push(route);
-        }
+      if (!isRead) {
+        sentStoreChanges.push(route);
+      }
 
-        switch (route) {
-          case 'POST /v1/devices':
-            return createAppleReply(
-              {
-                data: {
-                  type: 'devices',
-                  id: 'device-1',
-                  attributes: { name: 'Test iPhone', udid: 'UDID-1', status: 'ENABLED' },
-                },
+      switch (route) {
+        case 'POST /v1/devices':
+          return createAppleReply(
+            {
+              data: {
+                type: 'devices',
+                id: 'device-1',
+                attributes: { name: 'Test iPhone', udid: 'UDID-1', status: 'ENABLED' },
               },
-              201,
-            );
-          case 'DELETE /v1/certificates/cert-1':
-            return new Response(null, { status: 204 });
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
-        }
-      },
-    );
+            },
+            201,
+          );
+        case 'DELETE /v1/certificates/cert-1':
+          return new Response(null, { status: 204 });
+        default:
+          return null;
+      }
+    });
 
     client = new AppleClient(createTestAppleCredentials(), {
       fetchImpl: appleFetch,

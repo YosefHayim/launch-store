@@ -5,6 +5,7 @@ import { createDemoAppStore } from '#src/apple/apple-api.fake';
 import { appleTestersSurface, parseAppleBetaTesters } from '#src/apple/beta-testers';
 import type { AppleDocument } from '#src/apple/documents';
 import type { AppleRequestClient } from '#src/apple/client';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 
@@ -19,20 +20,10 @@ interface FakeAppleStore {
   sentRequests: SentRequest[];
 }
 
-const iosApp = {
-  name: 'Demo',
-  bundleId: 'com.demo.app',
-  version: '1.0.0',
-  buildNumber: 1,
-  scheme: 'Demo',
-  projectPath: '.',
-};
-
 const testersSettings: LaunchSettings = {
-  name: 'Demo',
-  projectPath: '.',
+  ...DEMO_PROJECT,
   ios: {
-    ...iosApp,
+    ...DEMO_IOS_APP,
     testers: {
       Friends: ['A@demo.app', 'new@demo.app', 'new@demo.app'],
       Press: ['a@demo.app'],
@@ -98,7 +89,7 @@ function createFakeAppleStore(): FakeAppleStore {
 
 test('apple testers are skipped when the settings file has none', async function skipAppleTesters(): Promise<void> {
   const surfacePlan = await appleTestersSurface.planChanges(
-    { name: 'Demo', projectPath: '.', ios: iosApp },
+    { ...DEMO_PROJECT, ios: DEMO_IOS_APP },
     createFakeStoreAccess(),
   );
 
@@ -164,7 +155,7 @@ test('apple testers apply creates the missing group and adds known and new teste
   ]);
 });
 
-test('parseAppleBetaTesters rejects a group that is not a list of emails', function rejectAppleTesters(): void {
+test('TestFlight testers must be a list of emails for each group', function rejectAppleTesters(): void {
   assert.throws(
     function parseGroupWithoutList() {
       return parseAppleBetaTesters({ Friends: 'a@demo.app' });

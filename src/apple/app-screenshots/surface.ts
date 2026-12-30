@@ -41,16 +41,11 @@ async function planAppleScreenshots(
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
 
-  if (iosApp == null) {
+  if (iosApp == null || iosApp.screenshots == null) {
     return null;
   }
 
   const screenshots = iosApp.screenshots;
-
-  if (screenshots == null) {
-    return null;
-  }
-
   const client = await storeAccess.getAppleClient();
   const appleApp = await findApp(client, iosApp.bundleId);
   const [appInfo, editableVersion, plannedGroups] = await Promise.all([

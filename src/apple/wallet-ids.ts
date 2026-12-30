@@ -39,9 +39,9 @@ interface WalletIdWrite {
   liveId: string | null;
 }
 
-export function parseAppleWalletIds(candidate: unknown): AppleWalletIds | null {
+export function parseAppleWalletIds(candidate: unknown): AppleWalletIds | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const fields = requireKnownFields(candidate, WALLET_ID_KINDS, APPLE_WALLET_IDS_LABEL);
@@ -80,12 +80,13 @@ async function planAppleWalletIds(
   settings: LaunchSettings,
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
-  const plannedWalletIds = settings.ios?.walletIds;
+  const iosApp = settings.ios;
 
-  if (plannedWalletIds == null) {
+  if (iosApp == null || iosApp.walletIds == null) {
     return null;
   }
 
+  const plannedWalletIds = iosApp.walletIds;
   const client = await storeAccess.getAppleClient();
   const changes: StoreChange[] = [];
   const walletIdWrites: WalletIdWrite[] = [];

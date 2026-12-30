@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import {
+  createAppleReply,
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
 import {
   appleEuDistributionSurface,
@@ -9,6 +13,7 @@ import {
   type AppleEuDistribution,
 } from '#src/apple/eu-distribution';
 import type { IosAppSettings } from '#src/settings/ios-app';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
@@ -22,21 +27,14 @@ interface SentAppleChange {
 const DEMO_PUBLIC_KEY = 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdemo';
 
 function createEuDistributionSettings(euDistribution: AppleEuDistribution | null): LaunchSettings {
-  const iosApp: IosAppSettings = {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
-    version: '1.0.0',
-    buildNumber: 1,
-    scheme: 'Demo',
-    projectPath: '.',
-  };
+  const iosApp: IosAppSettings = { ...DEMO_IOS_APP };
   const hasEuDistribution = euDistribution != null;
 
   if (hasEuDistribution) {
     iosApp.euDistribution = euDistribution;
   }
 
-  return { name: 'Demo', projectPath: '.', ios: iosApp };
+  return { ...DEMO_PROJECT, ios: iosApp };
 }
 
 describe('Apple EU distribution', function describeAppleEuDistribution() {
@@ -50,67 +48,62 @@ describe('Apple EU distribution', function describeAppleEuDistribution() {
     liveDomainPages = [[]];
     liveKey = null;
     liveCatalog = null;
-    appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
+    appleFetch = createFakeAppleFetch(function answerRoute({ route, url }) {
+      switch (route) {
+        case 'GET /v1/alternativeDistributionDomains': {
+          const pageNumber = Number(url.searchParams.get('page') ?? '0');
+          const pageDomains = liveDomainPages[pageNumber] ?? [];
+          const hasNextPage = pageNumber + 1 < liveDomainPages.length;
+          let links = {};
 
-        switch (route) {
-          case 'GET /v1/alternativeDistributionDomains': {
-            const pageNumber = Number(url.searchParams.get('page') ?? '0');
-            const pageDomains = liveDomainPages[pageNumber] ?? [];
-            const hasNextPage = pageNumber + 1 < liveDomainPages.length;
-            let links = {};
-
-            if (hasNextPage) {
-              links = {
-                next: `https://api.appstoreconnect.apple.com/v1/alternativeDistributionDomains?page=${pageNumber + 1}`,
-              };
-            }
-
-            return createAppleReply({ data: pageDomains, links });
+          if (hasNextPage) {
+            links = {
+              next: `https://api.appstoreconnect.apple.com/v1/alternativeDistributionDomains?page=${pageNumber + 1}`,
+            };
           }
-          case 'GET /v1/apps':
-            return createAppleReply({
-              data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
-            });
-          case 'GET /v1/apps/app-1/alternativeDistributionKey': {
-            const hasNoLiveKey = liveKey == null;
 
-            if (hasNoLiveKey) {
-              return createAppleReply({ errors: [{ detail: 'No key' }] }, 404);
-            }
-
-            return createAppleReply({ data: liveKey });
-          }
-          case 'GET /v1/apps/app-1/marketplaceSearchDetail':
-            return createAppleReply({ data: liveCatalog });
-          case 'POST /v1/alternativeDistributionDomains':
-            return createAppleReply(
-              {
-                data: { type: 'alternativeDistributionDomains', id: 'domain-new', attributes: {} },
-              },
-              201,
-            );
-          case 'POST /v1/alternativeDistributionKeys':
-            return createAppleReply(
-              { data: { type: 'alternativeDistributionKeys', id: 'key-new', attributes: {} } },
-              201,
-            );
-          case 'POST /v1/marketplaceSearchDetails':
-            return createAppleReply(
-              { data: { type: 'marketplaceSearchDetails', id: 'catalog-new', attributes: {} } },
-              201,
-            );
-          case 'PATCH /v1/marketplaceSearchDetails/catalog-live':
-            return createAppleReply({
-              data: { type: 'marketplaceSearchDetails', id: 'catalog-live', attributes: {} },
-            });
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
+          return createAppleReply({ data: pageDomains, links });
         }
-      },
-    );
+        case 'GET /v1/apps':
+          return createAppleReply({
+            data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
+          });
+        case 'GET /v1/apps/app-1/alternativeDistributionKey': {
+          const hasNoLiveKey = liveKey == null;
+
+          if (hasNoLiveKey) {
+            return createAppleReply({ errors: [{ detail: 'No key' }] }, 404);
+          }
+
+          return createAppleReply({ data: liveKey });
+        }
+        case 'GET /v1/apps/app-1/marketplaceSearchDetail':
+          return createAppleReply({ data: liveCatalog });
+        case 'POST /v1/alternativeDistributionDomains':
+          return createAppleReply(
+            {
+              data: { type: 'alternativeDistributionDomains', id: 'domain-new', attributes: {} },
+            },
+            201,
+          );
+        case 'POST /v1/alternativeDistributionKeys':
+          return createAppleReply(
+            { data: { type: 'alternativeDistributionKeys', id: 'key-new', attributes: {} } },
+            201,
+          );
+        case 'POST /v1/marketplaceSearchDetails':
+          return createAppleReply(
+            { data: { type: 'marketplaceSearchDetails', id: 'catalog-new', attributes: {} } },
+            201,
+          );
+        case 'PATCH /v1/marketplaceSearchDetails/catalog-live':
+          return createAppleReply({
+            data: { type: 'marketplaceSearchDetails', id: 'catalog-live', attributes: {} },
+          });
+        default:
+          return null;
+      }
+    });
     storeAccess = createFakeStoreAccess({
       appleClient: new AppleClient(createTestAppleCredentials(), {
         fetchImpl: appleFetch,
@@ -343,7 +336,7 @@ describe('Apple EU distribution', function describeAppleEuDistribution() {
   });
 
   it('parses EU distribution settings and rejects unknown fields and empty values', function parseEuDistribution() {
-    assert.equal(parseAppleEuDistribution(undefined), null);
+    assert.equal(parseAppleEuDistribution(undefined), undefined);
     assert.deepEqual(parseAppleEuDistribution({ domains: { 'apps.demo.com': 'Demo site' } }), {
       domains: { 'apps.demo.com': 'Demo site' },
     });

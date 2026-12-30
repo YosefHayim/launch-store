@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import {
+  createAppleReply,
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/apple-api.fake';
 import { AppleClient, type AppleRequestClient } from '#src/apple/client';
 import {
   createCertificate,
@@ -35,106 +39,101 @@ describe('signing credentials', function describeSigningCredentials() {
     sentRequests = [];
     certificateFields = [];
 
-    const appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
-        const hasSentDocument = init?.body != null;
-        let sentDocument: unknown = null;
+    const appleFetch = createFakeAppleFetch(function answerRoute({ route, url, sentText }) {
+      let sentDocument: unknown = null;
 
-        if (hasSentDocument) {
-          sentDocument = parseDocument(String(init?.body), 'Apple request');
-        }
+      if (sentText != null) {
+        sentDocument = parseDocument(sentText, 'Apple request');
+      }
 
-        sentRequests.push({ route, sentDocument });
+      sentRequests.push({ route, sentDocument });
 
-        switch (route) {
-          case 'GET /v1/certificates': {
-            certificateFields.push(url.searchParams.get('fields[certificates]'));
+      switch (route) {
+        case 'GET /v1/certificates': {
+          certificateFields.push(url.searchParams.get('fields[certificates]'));
 
-            const isSecondPage = url.searchParams.get('cursor') == 'page-2';
+          const isSecondPage = url.searchParams.get('cursor') == 'page-2';
 
-            if (isSecondPage) {
-              return createAppleReply({
-                data: [{ type: 'certificates', id: 'cert-2', attributes: {} }],
-                links: { self: SECOND_CERTIFICATES_PAGE },
-              });
-            }
-
+          if (isSecondPage) {
             return createAppleReply({
-              data: [
-                {
-                  type: 'certificates',
-                  id: 'cert-1',
-                  attributes: {
-                    displayName: 'Demo Distribution',
-                    certificateType: 'DISTRIBUTION',
-                    serialNumber: 'SERIAL1',
-                    expirationDate: '2027-12-07T00:00:00.000+00:00',
-                  },
-                },
-              ],
-              links: { self: '/v1/certificates', next: SECOND_CERTIFICATES_PAGE },
+              data: [{ type: 'certificates', id: 'cert-2', attributes: {} }],
+              links: { self: SECOND_CERTIFICATES_PAGE },
             });
           }
-          case 'GET /v1/profiles':
-            return createAppleReply({
-              data: [
-                {
-                  type: 'profiles',
-                  id: 'profile-1',
-                  attributes: {
-                    name: 'Demo App Store',
-                    profileType: 'IOS_APP_STORE',
-                    profileState: 'ACTIVE',
-                    expirationDate: '2027-12-07T00:00:00.000+00:00',
-                  },
-                },
-              ],
-            });
-          case 'GET /v1/devices':
-            return createAppleReply({
-              data: [
-                {
-                  type: 'devices',
-                  id: 'device-1',
-                  attributes: {
-                    name: 'Test iPhone',
-                    udid: 'UDID-1',
-                    deviceClass: 'IPHONE',
-                    status: 'ENABLED',
-                  },
-                },
-              ],
-            });
-          case 'POST /v1/devices':
-            return createAppleReply(
+
+          return createAppleReply({
+            data: [
               {
-                data: {
-                  type: 'devices',
-                  id: 'device-2',
-                  attributes: {
-                    name: 'New iPad',
-                    udid: 'UDID-2',
-                    deviceClass: 'IPAD',
-                    status: 'ENABLED',
-                  },
+                type: 'certificates',
+                id: 'cert-1',
+                attributes: {
+                  displayName: 'Demo Distribution',
+                  certificateType: 'DISTRIBUTION',
+                  serialNumber: 'SERIAL1',
+                  expirationDate: '2027-12-07T00:00:00.000+00:00',
                 },
               },
-              201,
-            );
-          case 'PATCH /v1/devices/device-1':
-            return createAppleReply({
-              data: { type: 'devices', id: 'device-1', attributes: { status: 'DISABLED' } },
-            });
-          case 'DELETE /v1/certificates/cert-1':
-          case 'DELETE /v1/profiles/profile-1':
-            return new Response(null, { status: 204 });
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
+            ],
+            links: { self: '/v1/certificates', next: SECOND_CERTIFICATES_PAGE },
+          });
         }
-      },
-    );
+        case 'GET /v1/profiles':
+          return createAppleReply({
+            data: [
+              {
+                type: 'profiles',
+                id: 'profile-1',
+                attributes: {
+                  name: 'Demo App Store',
+                  profileType: 'IOS_APP_STORE',
+                  profileState: 'ACTIVE',
+                  expirationDate: '2027-12-07T00:00:00.000+00:00',
+                },
+              },
+            ],
+          });
+        case 'GET /v1/devices':
+          return createAppleReply({
+            data: [
+              {
+                type: 'devices',
+                id: 'device-1',
+                attributes: {
+                  name: 'Test iPhone',
+                  udid: 'UDID-1',
+                  deviceClass: 'IPHONE',
+                  status: 'ENABLED',
+                },
+              },
+            ],
+          });
+        case 'POST /v1/devices':
+          return createAppleReply(
+            {
+              data: {
+                type: 'devices',
+                id: 'device-2',
+                attributes: {
+                  name: 'New iPad',
+                  udid: 'UDID-2',
+                  deviceClass: 'IPAD',
+                  status: 'ENABLED',
+                },
+              },
+            },
+            201,
+          );
+        case 'PATCH /v1/devices/device-1':
+          return createAppleReply({
+            data: { type: 'devices', id: 'device-1', attributes: { status: 'DISABLED' } },
+          });
+        case 'DELETE /v1/certificates/cert-1':
+        case 'DELETE /v1/profiles/profile-1':
+          return new Response(null, { status: 204 });
+        default:
+          return null;
+      }
+    });
 
     client = new AppleClient(createTestAppleCredentials(), {
       fetchImpl: appleFetch,

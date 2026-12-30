@@ -25,13 +25,12 @@ async function planAppleAppClip(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
-  const plannedAppClip = iosApp?.appClip;
-  const hasNoPlannedAppClip = iosApp == null || plannedAppClip == null;
 
-  if (hasNoPlannedAppClip) {
+  if (iosApp == null || iosApp.appClip == null) {
     return null;
   }
 
+  const plannedAppClip = iosApp.appClip;
   const client = await storeAccess.getAppleClient();
   const app = await findApp(client, iosApp.bundleId);
   const [appClip, editableVersion] = await Promise.all([

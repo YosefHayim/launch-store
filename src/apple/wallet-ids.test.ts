@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import {
+  createAppleReply,
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
 import {
   appleWalletIdsSurface,
@@ -9,6 +13,7 @@ import {
   type AppleWalletIds,
 } from '#src/apple/wallet-ids';
 import type { IosAppSettings } from '#src/settings/ios-app';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
@@ -20,21 +25,14 @@ interface SentAppleChange {
 }
 
 function createWalletIdsSettings(walletIds: AppleWalletIds | null): LaunchSettings {
-  const iosApp: IosAppSettings = {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
-    version: '1.0.0',
-    buildNumber: 1,
-    scheme: 'Demo',
-    projectPath: '.',
-  };
+  const iosApp: IosAppSettings = { ...DEMO_IOS_APP };
   const hasWalletIds = walletIds != null;
 
   if (hasWalletIds) {
     iosApp.walletIds = walletIds;
   }
 
-  return { name: 'Demo', projectPath: '.', ios: iosApp };
+  return { ...DEMO_PROJECT, ios: iosApp };
 }
 
 describe('Apple Wallet IDs', function describeAppleWalletIds() {
@@ -46,30 +44,25 @@ describe('Apple Wallet IDs', function describeAppleWalletIds() {
   beforeEach(function createAppleStoreAccess() {
     liveMerchantIds = [];
     livePassTypeIds = [];
-    appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
-
-        switch (route) {
-          case 'GET /v1/merchantIds':
-            return createAppleReply({ data: liveMerchantIds });
-          case 'GET /v1/passTypeIds':
-            return createAppleReply({ data: livePassTypeIds });
-          case 'POST /v1/merchantIds':
-            return createAppleReply(
-              { data: { type: 'merchantIds', id: 'merchant-new', attributes: {} } },
-              201,
-            );
-          case 'PATCH /v1/passTypeIds/pass-live':
-            return createAppleReply({
-              data: { type: 'passTypeIds', id: 'pass-live', attributes: {} },
-            });
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
-        }
-      },
-    );
+    appleFetch = createFakeAppleFetch(function answerRoute({ route }) {
+      switch (route) {
+        case 'GET /v1/merchantIds':
+          return createAppleReply({ data: liveMerchantIds });
+        case 'GET /v1/passTypeIds':
+          return createAppleReply({ data: livePassTypeIds });
+        case 'POST /v1/merchantIds':
+          return createAppleReply(
+            { data: { type: 'merchantIds', id: 'merchant-new', attributes: {} } },
+            201,
+          );
+        case 'PATCH /v1/passTypeIds/pass-live':
+          return createAppleReply({
+            data: { type: 'passTypeIds', id: 'pass-live', attributes: {} },
+          });
+        default:
+          return null;
+      }
+    });
     storeAccess = createFakeStoreAccess({
       appleClient: new AppleClient(createTestAppleCredentials(), {
         fetchImpl: appleFetch,
@@ -200,7 +193,7 @@ describe('Apple Wallet IDs', function describeAppleWalletIds() {
   });
 
   it('parses Wallet IDs and rejects unknown kinds and empty descriptions', function parseWalletIds() {
-    assert.equal(parseAppleWalletIds(undefined), null);
+    assert.equal(parseAppleWalletIds(undefined), undefined);
     assert.deepEqual(
       parseAppleWalletIds({ merchantIds: { 'merchant.com.demo.app': 'Demo Pay' } }),
       {

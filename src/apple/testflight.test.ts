@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import {
+  createAppleReply,
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
 import { getBetaCrashLog, listBetaFeedback } from '#src/apple/testflight-feedback';
 import {
@@ -23,112 +27,107 @@ describe('TestFlight', function describeTestFlight() {
 
   beforeEach(function createAppleClient() {
     liveReviewSubmissions = [];
-    appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
-
-        switch (route) {
-          case 'GET /v1/apps/app-1/betaGroups':
-            return createAppleReply({
-              data: [{ type: 'betaGroups', id: 'group-1', attributes: { name: 'Friends' } }],
-            });
-          case 'GET /v1/builds/build-7/betaBuildLocalizations':
-            return createAppleReply({
-              data: [
-                {
-                  type: 'betaBuildLocalizations',
-                  id: 'localization-en',
-                  attributes: { locale: 'en-US', whatsNew: 'Try sign in.' },
-                },
-                {
-                  type: 'betaBuildLocalizations',
-                  id: 'localization-de',
-                  attributes: { locale: 'de-DE', whatsNew: 'Anmeldung testen.' },
-                },
-              ],
-            });
-          case 'POST /v1/betaBuildLocalizations':
-            return createAppleReply(
-              { data: { type: 'betaBuildLocalizations', id: 'localization-fr', attributes: {} } },
-              201,
-            );
-          case 'PATCH /v1/betaBuildLocalizations/localization-en':
-            return createAppleReply({
-              data: { type: 'betaBuildLocalizations', id: 'localization-en', attributes: {} },
-            });
-          case 'POST /v1/betaGroups/group-1/relationships/builds':
-            return new Response(null, { status: 204 });
-          case 'GET /v1/betaAppReviewSubmissions':
-            return createAppleReply({ data: liveReviewSubmissions });
-          case 'POST /v1/betaAppReviewSubmissions':
-            return createAppleReply(
+    appleFetch = createFakeAppleFetch(function answerRoute({ route }) {
+      switch (route) {
+        case 'GET /v1/apps/app-1/betaGroups':
+          return createAppleReply({
+            data: [{ type: 'betaGroups', id: 'group-1', attributes: { name: 'Friends' } }],
+          });
+        case 'GET /v1/builds/build-7/betaBuildLocalizations':
+          return createAppleReply({
+            data: [
               {
-                data: {
-                  type: 'betaAppReviewSubmissions',
-                  id: 'review-1',
-                  attributes: { betaReviewState: 'WAITING_FOR_REVIEW' },
-                },
+                type: 'betaBuildLocalizations',
+                id: 'localization-en',
+                attributes: { locale: 'en-US', whatsNew: 'Try sign in.' },
               },
-              201,
-            );
-          case 'GET /v1/apps/app-1/betaFeedbackScreenshotSubmissions':
-            return createAppleReply({
-              data: [
-                {
-                  type: 'betaFeedbackScreenshotSubmissions',
-                  id: 'screenshot-1',
-                  attributes: {
-                    createdDate: '2026-12-05T09:00:00Z',
-                    comment: 'The button is cut off.',
-                    email: 'tester@example.com',
-                    deviceModel: 'iPhone16,1',
-                    osVersion: '19.1',
-                    screenshots: [
-                      {
-                        url: 'https://example.com/screenshot-1.png',
-                        width: 1179,
-                        height: 2556,
-                        expirationDate: '2026-12-06T09:00:00Z',
-                      },
-                    ],
-                  },
-                },
-              ],
-            });
-          case 'GET /v1/apps/app-1/betaFeedbackCrashSubmissions':
-            return createAppleReply({
-              data: [
-                {
-                  type: 'betaFeedbackCrashSubmissions',
-                  id: 'crash-1',
-                  attributes: {
-                    createdDate: '2026-12-06T09:00:00Z',
-                    comment: 'It closed when I paid.',
-                    email: 'tester@example.com',
-                    deviceModel: 'iPhone16,1',
-                    osVersion: '19.1',
-                  },
-                },
-              ],
-            });
-          case 'GET /v1/betaFeedbackCrashSubmissions/crash-1/crashLog':
-            return createAppleReply({
+              {
+                type: 'betaBuildLocalizations',
+                id: 'localization-de',
+                attributes: { locale: 'de-DE', whatsNew: 'Anmeldung testen.' },
+              },
+            ],
+          });
+        case 'POST /v1/betaBuildLocalizations':
+          return createAppleReply(
+            { data: { type: 'betaBuildLocalizations', id: 'localization-fr', attributes: {} } },
+            201,
+          );
+        case 'PATCH /v1/betaBuildLocalizations/localization-en':
+          return createAppleReply({
+            data: { type: 'betaBuildLocalizations', id: 'localization-en', attributes: {} },
+          });
+        case 'POST /v1/betaGroups/group-1/relationships/builds':
+          return new Response(null, { status: 204 });
+        case 'GET /v1/betaAppReviewSubmissions':
+          return createAppleReply({ data: liveReviewSubmissions });
+        case 'POST /v1/betaAppReviewSubmissions':
+          return createAppleReply(
+            {
               data: {
-                type: 'betaCrashLogs',
-                id: 'log-1',
-                attributes: { logText: 'Thread 0 crashed' },
+                type: 'betaAppReviewSubmissions',
+                id: 'review-1',
+                attributes: { betaReviewState: 'WAITING_FOR_REVIEW' },
               },
-            });
-          case 'GET /v1/betaFeedbackCrashSubmissions/crash-2/crashLog':
-            return createAppleReply({
-              data: { type: 'betaCrashLogs', id: 'log-2', attributes: {} },
-            });
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
-        }
-      },
-    );
+            },
+            201,
+          );
+        case 'GET /v1/apps/app-1/betaFeedbackScreenshotSubmissions':
+          return createAppleReply({
+            data: [
+              {
+                type: 'betaFeedbackScreenshotSubmissions',
+                id: 'screenshot-1',
+                attributes: {
+                  createdDate: '2026-12-05T09:00:00Z',
+                  comment: 'The button is cut off.',
+                  email: 'tester@example.com',
+                  deviceModel: 'iPhone16,1',
+                  osVersion: '19.1',
+                  screenshots: [
+                    {
+                      url: 'https://example.com/screenshot-1.png',
+                      width: 1179,
+                      height: 2556,
+                      expirationDate: '2026-12-06T09:00:00Z',
+                    },
+                  ],
+                },
+              },
+            ],
+          });
+        case 'GET /v1/apps/app-1/betaFeedbackCrashSubmissions':
+          return createAppleReply({
+            data: [
+              {
+                type: 'betaFeedbackCrashSubmissions',
+                id: 'crash-1',
+                attributes: {
+                  createdDate: '2026-12-06T09:00:00Z',
+                  comment: 'It closed when I paid.',
+                  email: 'tester@example.com',
+                  deviceModel: 'iPhone16,1',
+                  osVersion: '19.1',
+                },
+              },
+            ],
+          });
+        case 'GET /v1/betaFeedbackCrashSubmissions/crash-1/crashLog':
+          return createAppleReply({
+            data: {
+              type: 'betaCrashLogs',
+              id: 'log-1',
+              attributes: { logText: 'Thread 0 crashed' },
+            },
+          });
+        case 'GET /v1/betaFeedbackCrashSubmissions/crash-2/crashLog':
+          return createAppleReply({
+            data: { type: 'betaCrashLogs', id: 'log-2', attributes: {} },
+          });
+        default:
+          return null;
+      }
+    });
     client = new AppleClient(createTestAppleCredentials(), {
       fetchImpl: appleFetch,
       maxRetries: 0,

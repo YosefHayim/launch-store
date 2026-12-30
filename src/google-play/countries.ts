@@ -46,9 +46,9 @@ export interface PlayCountriesClient {
 }
 
 /** Two-letter country codes such as US or GB, as Play Console names them. */
-export function parsePlayCountries(candidate: unknown): string[] | null {
+export function parsePlayCountries(candidate: unknown): string[] | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   return requireStringList(candidate, PLAY_COUNTRIES_LABEL);
@@ -84,16 +84,11 @@ async function planPlayCountries(
 ): Promise<SurfacePlan | null> {
   const androidApp = settings.android;
 
-  if (androidApp == null) {
+  if (androidApp == null || androidApp.countries == null) {
     return null;
   }
 
   const plannedCountries = androidApp.countries;
-
-  if (plannedCountries == null) {
-    return null;
-  }
-
   const packageName = androidApp.packageName;
   const client = await storeAccess.getPlayCountriesClient(packageName);
   const readOnlyEdit = await playEdits.open(client, packageName);

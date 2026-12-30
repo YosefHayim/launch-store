@@ -24,16 +24,11 @@ async function planAppleSubscriptions(
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
 
-  if (iosApp == null) {
+  if (iosApp == null || iosApp.subscriptionGroups == null) {
     return null;
   }
 
   const plannedGroups = iosApp.subscriptionGroups;
-
-  if (plannedGroups == null) {
-    return null;
-  }
-
   const client = await storeAccess.getAppleClient();
   const appleApp = await findApp(client, iosApp.bundleId);
   const liveGroupIdsByName = await listLiveGroupIds(client, appleApp.id);

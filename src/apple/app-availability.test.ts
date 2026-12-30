@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, it, mock, type Mock } from 'node:test'
 import { appleCountriesSurface, parseAppleCountries } from '#src/apple/app-availability';
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
@@ -73,15 +74,9 @@ interface StoreWrite {
 
 function createCountriesSettings(countries: string[]): LaunchSettings {
   return {
-    name: 'Demo',
-    projectPath: '.',
+    ...DEMO_PROJECT,
     ios: {
-      name: 'Demo',
-      bundleId: 'com.demo.app',
-      version: '1.0.0',
-      buildNumber: 1,
-      scheme: 'Demo',
-      projectPath: '.',
+      ...DEMO_IOS_APP,
       countries,
     },
   };
@@ -174,7 +169,7 @@ describe('parseAppleCountries', function describeParseAppleCountries() {
   });
 
   it('returns null when ios.countries is missing', function readMissingCountries() {
-    assert.equal(parseAppleCountries(undefined), null);
+    assert.equal(parseAppleCountries(undefined), undefined);
   });
 
   it('rejects an empty territory code', function rejectEmptyCode() {

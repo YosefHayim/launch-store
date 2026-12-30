@@ -10,6 +10,7 @@ import {
   playStoreImagesSurface,
   type PlayStoreImagesClient,
 } from '#src/google-play/store-images';
+import { DEMO_ANDROID_APP } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { getShortFileHash } from '#src/store-sync/store-images';
@@ -43,12 +44,7 @@ function createImageSettings(projectPath: string, screenshotFiles: string[]): La
     name: 'Demo',
     projectPath,
     android: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
-      version: '1.0.0',
-      versionCode: 1,
-      track: 'production',
-      projectPath: '.',
+      ...DEMO_ANDROID_APP,
       images: { 'en-US': { icon: ['icon.png'], phoneScreenshots: screenshotFiles } },
     },
   };
@@ -190,7 +186,7 @@ test('a file that is not PNG or JPEG is refused before the user approves the pla
 });
 
 test('play store image settings allow only known image types', function parsePlayImageSettings(): void {
-  assert.equal(parsePlayStoreImages(null), null);
+  assert.equal(parsePlayStoreImages(null), undefined);
   assert.throws(
     function parseUnknownImageType() {
       parsePlayStoreImages({ 'en-US': { banner: ['banner.png'] } });

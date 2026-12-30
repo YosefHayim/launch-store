@@ -108,9 +108,9 @@ export interface AppleGameCenter {
   leaderboards?: Record<string, GameCenterLeaderboard>;
 }
 
-export function parseAppleGameCenter(candidate: unknown): AppleGameCenter | null {
+export function parseAppleGameCenter(candidate: unknown): AppleGameCenter | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const fields = requireKnownFields(candidate, GAME_CENTER_FIELDS, APPLE_GAME_CENTER_LABEL);

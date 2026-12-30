@@ -46,9 +46,9 @@ export interface TestFlightSubmission {
   isAlreadySubmitted: boolean;
 }
 
-export function parseTestFlightSettings(candidate: unknown): TestFlightSettings | null {
+export function parseTestFlightSettings(candidate: unknown): TestFlightSettings | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const fields = requireKnownFields(candidate, ['whatToTest', 'groups'], TESTFLIGHT_LABEL);

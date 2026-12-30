@@ -32,9 +32,9 @@ export interface AppleAppClip {
   localizations: AppClipLocalizations;
 }
 
-export function parseAppleAppClip(candidate: unknown): AppleAppClip | null {
+export function parseAppleAppClip(candidate: unknown): AppleAppClip | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const fields = requireKnownFields(candidate, APP_CLIP_FIELDS, APPLE_APP_CLIP_LABEL);

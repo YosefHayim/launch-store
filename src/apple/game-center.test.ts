@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import {
+  createAppleReply,
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
 import { appleGameCenterSurface } from '#src/apple/game-center/surface';
 import {
@@ -10,6 +14,7 @@ import {
   type GameCenterAchievement,
 } from '#src/apple/game-center/settings';
 import type { IosAppSettings } from '#src/settings/ios-app';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
@@ -37,21 +42,14 @@ function createFirstWinAchievement(): GameCenterAchievement {
 }
 
 function createGameCenterSettings(gameCenter: AppleGameCenter | null): LaunchSettings {
-  const iosApp: IosAppSettings = {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
-    version: '1.0.0',
-    buildNumber: 1,
-    scheme: 'Demo',
-    projectPath: '.',
-  };
+  const iosApp: IosAppSettings = { ...DEMO_IOS_APP };
   const hasGameCenter = gameCenter != null;
 
   if (hasGameCenter) {
     iosApp.gameCenter = gameCenter;
   }
 
-  return { name: 'Demo', projectPath: '.', ios: iosApp };
+  return { ...DEMO_PROJECT, ios: iosApp };
 }
 
 function createLiveAchievementVersion(id: string, version: number, status: string): unknown {
@@ -86,114 +84,105 @@ describe('Apple Game Center', function describeAppleGameCenter() {
     liveAchievementVersions = [];
     liveAchievementLocalizations = [];
     copiedAchievementLocalizations = [];
-    appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
+    appleFetch = createFakeAppleFetch(function answerRoute({ route }) {
+      switch (route) {
+        case 'GET /v1/apps':
+          return createAppleReply({
+            data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
+          });
+        case 'GET /v1/apps/app-1/gameCenterDetail':
+          if (!hasLiveDetail) {
+            return createAppleReply({ errors: [{ detail: 'Game Center is off.' }] }, 404);
+          }
 
-        switch (route) {
-          case 'GET /v1/apps':
-            return createAppleReply({
-              data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
-            });
-          case 'GET /v1/apps/app-1/gameCenterDetail':
-            if (!hasLiveDetail) {
-              return createAppleReply({ errors: [{ detail: 'Game Center is off.' }] }, 404);
-            }
-
-            return createAppleReply({
-              data: { type: 'gameCenterDetails', id: 'detail-1', attributes: {} },
-            });
-          case 'POST /v1/gameCenterDetails':
-            return createAppleReply(
-              { data: { type: 'gameCenterDetails', id: 'detail-new', attributes: {} } },
-              201,
-            );
-          case 'GET /v1/gameCenterDetails/detail-1/gameCenterAchievementsV2':
-            return createAppleReply({ data: liveAchievements });
-          case 'GET /v2/gameCenterAchievements/achievement-1/versions':
-            return createAppleReply({ data: liveAchievementVersions });
-          case 'GET /v2/gameCenterAchievementVersions/achievement-version-2/localizations':
-            return createAppleReply({ data: liveAchievementLocalizations });
-          case 'GET /v2/gameCenterAchievementVersions/achievement-version-new/localizations':
-            return createAppleReply({ data: copiedAchievementLocalizations });
-          case 'POST /v2/gameCenterAchievements':
-            return createAppleReply(
-              { data: { type: 'gameCenterAchievements', id: 'achievement-new', attributes: {} } },
-              201,
-            );
-          case 'GET /v2/gameCenterAchievements/achievement-new/versions':
-            return createAppleReply({
-              data: [
-                createLiveAchievementVersion(
-                  'achievement-version-new',
-                  1,
-                  'PREPARE_FOR_SUBMISSION',
-                ),
-              ],
-            });
-          case 'POST /v2/gameCenterAchievementVersions':
-            return createAppleReply(
-              {
-                data: {
-                  type: 'gameCenterAchievementVersions',
-                  id: 'achievement-version-new',
-                  attributes: {},
-                },
+          return createAppleReply({
+            data: { type: 'gameCenterDetails', id: 'detail-1', attributes: {} },
+          });
+        case 'POST /v1/gameCenterDetails':
+          return createAppleReply(
+            { data: { type: 'gameCenterDetails', id: 'detail-new', attributes: {} } },
+            201,
+          );
+        case 'GET /v1/gameCenterDetails/detail-1/gameCenterAchievementsV2':
+          return createAppleReply({ data: liveAchievements });
+        case 'GET /v2/gameCenterAchievements/achievement-1/versions':
+          return createAppleReply({ data: liveAchievementVersions });
+        case 'GET /v2/gameCenterAchievementVersions/achievement-version-2/localizations':
+          return createAppleReply({ data: liveAchievementLocalizations });
+        case 'GET /v2/gameCenterAchievementVersions/achievement-version-new/localizations':
+          return createAppleReply({ data: copiedAchievementLocalizations });
+        case 'POST /v2/gameCenterAchievements':
+          return createAppleReply(
+            { data: { type: 'gameCenterAchievements', id: 'achievement-new', attributes: {} } },
+            201,
+          );
+        case 'GET /v2/gameCenterAchievements/achievement-new/versions':
+          return createAppleReply({
+            data: [
+              createLiveAchievementVersion('achievement-version-new', 1, 'PREPARE_FOR_SUBMISSION'),
+            ],
+          });
+        case 'POST /v2/gameCenterAchievementVersions':
+          return createAppleReply(
+            {
+              data: {
+                type: 'gameCenterAchievementVersions',
+                id: 'achievement-version-new',
+                attributes: {},
               },
-              201,
-            );
-          case 'PATCH /v2/gameCenterAchievements/achievement-1':
-            return createAppleReply({
-              data: { type: 'gameCenterAchievements', id: 'achievement-1', attributes: {} },
-            });
-          case 'POST /v2/gameCenterAchievementLocalizations':
-            return createAppleReply(
-              {
-                data: {
-                  type: 'gameCenterAchievementLocalizations',
-                  id: 'localization-new',
-                  attributes: {},
-                },
+            },
+            201,
+          );
+        case 'PATCH /v2/gameCenterAchievements/achievement-1':
+          return createAppleReply({
+            data: { type: 'gameCenterAchievements', id: 'achievement-1', attributes: {} },
+          });
+        case 'POST /v2/gameCenterAchievementLocalizations':
+          return createAppleReply(
+            {
+              data: {
+                type: 'gameCenterAchievementLocalizations',
+                id: 'localization-new',
+                attributes: {},
               },
-              201,
-            );
-          case 'PATCH /v2/gameCenterAchievementLocalizations/localization-english':
-          case 'PATCH /v2/gameCenterAchievementLocalizations/localization-copied':
-            return createAppleReply({
-              data: { type: 'gameCenterAchievementLocalizations', id: 'patched', attributes: {} },
-            });
-          case 'POST /v2/gameCenterLeaderboards':
-            return createAppleReply(
-              { data: { type: 'gameCenterLeaderboards', id: 'leaderboard-new', attributes: {} } },
-              201,
-            );
-          case 'GET /v2/gameCenterLeaderboards/leaderboard-new/versions':
-            return createAppleReply({
-              data: [
-                {
-                  type: 'gameCenterLeaderboardVersions',
-                  id: 'leaderboard-version-new',
-                  attributes: { version: 1, state: 'PREPARE_FOR_SUBMISSION' },
-                },
-              ],
-            });
-          case 'POST /v2/gameCenterLeaderboardLocalizations':
-            return createAppleReply(
+            },
+            201,
+          );
+        case 'PATCH /v2/gameCenterAchievementLocalizations/localization-english':
+        case 'PATCH /v2/gameCenterAchievementLocalizations/localization-copied':
+          return createAppleReply({
+            data: { type: 'gameCenterAchievementLocalizations', id: 'patched', attributes: {} },
+          });
+        case 'POST /v2/gameCenterLeaderboards':
+          return createAppleReply(
+            { data: { type: 'gameCenterLeaderboards', id: 'leaderboard-new', attributes: {} } },
+            201,
+          );
+        case 'GET /v2/gameCenterLeaderboards/leaderboard-new/versions':
+          return createAppleReply({
+            data: [
               {
-                data: {
-                  type: 'gameCenterLeaderboardLocalizations',
-                  id: 'leaderboard-localization-new',
-                  attributes: {},
-                },
+                type: 'gameCenterLeaderboardVersions',
+                id: 'leaderboard-version-new',
+                attributes: { version: 1, state: 'PREPARE_FOR_SUBMISSION' },
               },
-              201,
-            );
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
-        }
-      },
-    );
+            ],
+          });
+        case 'POST /v2/gameCenterLeaderboardLocalizations':
+          return createAppleReply(
+            {
+              data: {
+                type: 'gameCenterLeaderboardLocalizations',
+                id: 'leaderboard-localization-new',
+                attributes: {},
+              },
+            },
+            201,
+          );
+        default:
+          return null;
+      }
+    });
     storeAccess = createFakeStoreAccess({
       appleClient: new AppleClient(createTestAppleCredentials(), {
         fetchImpl: appleFetch,

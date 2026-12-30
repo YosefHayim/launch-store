@@ -20,7 +20,7 @@ const playImageRules = {
 };
 
 test('image settings keep the file order of each language and group', function parseImageSettings(): void {
-  assert.equal(parseImageFilesByLanguage(undefined, playImageRules), null);
+  assert.equal(parseImageFilesByLanguage(undefined, playImageRules), undefined);
   assert.deepEqual(
     parseImageFilesByLanguage(
       { 'en-US': { phoneScreenshots: ['two.png', 'one.png'], icon: ['icon.png'] } },

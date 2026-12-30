@@ -21,9 +21,9 @@ export interface PlayOneTimeProduct {
 /** One-time products per product ID. */
 export type PlayOneTimeProducts = Record<string, PlayOneTimeProduct>;
 
-export function parsePlayOneTimeProducts(candidate: unknown): PlayOneTimeProducts | null {
+export function parsePlayOneTimeProducts(candidate: unknown): PlayOneTimeProducts | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const productsById = requireFields(candidate, ONE_TIME_PRODUCTS_LABEL);

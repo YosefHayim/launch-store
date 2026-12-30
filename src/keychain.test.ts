@@ -11,7 +11,7 @@ import {
 import type { KeychainRunner } from '#src/keychain';
 import { createMemoryKeychain, type MemoryKeychain } from '#src/keychain.fake';
 
-test('loadAppleCredentials uses complete environment variables', async function loadFromEnvironmentVariables(): Promise<void> {
+test('complete Apple environment variables are used without opening the keychain', async function loadFromEnvironmentVariables(): Promise<void> {
   const credentials = await loadAppleCredentials(
     {
       async run() {
@@ -76,7 +76,7 @@ test('the saved Apple key is used when the environment has none', async function
   assert.deepEqual(credentials, savedAppleKey);
 });
 
-test('saveKeychainSecret sends the secret on stdin, never as an argument', async function saveOnStdin(): Promise<void> {
+test('a secret is saved through stdin, never as an argument', async function saveOnStdin(): Promise<void> {
   const memoryKeychain = createMemoryKeychain();
 
   await saveKeychainSecret(memoryKeychain.keychainRunner, 'account', 'secret');
@@ -135,7 +135,7 @@ test('a shorter save deletes the parts a longer save left behind', async functio
   assert.equal(await getKeychainSecret(memoryKeychain.keychainRunner, 'apple'), 'short');
 });
 
-test('getKeychainSecret fails loudly when a saved part is missing', async function missingPart(): Promise<void> {
+test('a secret with a missing part is an error, not a shorter secret', async function missingPart(): Promise<void> {
   const memoryKeychain = createMemoryKeychain();
 
   await saveKeychainSecret(memoryKeychain.keychainRunner, 'apple', 'k'.repeat(10_000));
@@ -180,7 +180,7 @@ test('a long save that stops partway keeps the earlier secret readable', async f
   assert.equal(await getKeychainSecret(memoryKeychain.keychainRunner, 'apple'), firstSecret);
 });
 
-test('saveKeychainSecret refuses a secret larger than the part limit and saves nothing', async function rejectHugeSecret(): Promise<void> {
+test('a secret larger than the part limit is refused and nothing is saved', async function rejectHugeSecret(): Promise<void> {
   const memoryKeychain = createMemoryKeychain();
 
   await assert.rejects(
@@ -192,7 +192,7 @@ test('saveKeychainSecret refuses a secret larger than the part limit and saves n
   assert.equal(memoryKeychain.storedSecrets.size, 0);
 });
 
-test('getKeychainSecret fails on a part list above the part limit without reading parts', async function rejectHugePartList(): Promise<void> {
+test('a part list above the part limit is refused before any part is read', async function rejectHugePartList(): Promise<void> {
   const memoryKeychain = createMemoryKeychain();
 
   memoryKeychain.storedSecrets.set('apple', 'parts:0f0f:100000');
@@ -204,7 +204,7 @@ test('getKeychainSecret fails on a part list above the part limit without readin
   assert.equal(memoryKeychain.sentArgumentLists.length, 1);
 });
 
-test('getKeychainSecret refuses a damaged part list', async function rejectDamagedPartList(): Promise<void> {
+test('a damaged part list is refused', async function rejectDamagedPartList(): Promise<void> {
   const damagedPartLists = [
     'parts:XYZ:2',
     'parts:0f0f',
@@ -225,7 +225,7 @@ test('getKeychainSecret refuses a damaged part list', async function rejectDamag
   }
 });
 
-test('loadDemoAccountPassword reads a password saved by hand as plain text', async function readHandSavedPassword(): Promise<void> {
+test('a demo password saved by hand as plain text can be read', async function readHandSavedPassword(): Promise<void> {
   const memoryKeychain = createMemoryKeychain();
 
   memoryKeychain.storedSecrets.set('apple:demo-account-password:com.demo.app', 'hunter2!');
@@ -236,7 +236,7 @@ test('loadDemoAccountPassword reads a password saved by hand as plain text', asy
   );
 });
 
-test('getKeychainSecret still reads a JSON secret saved without base64', async function readUnencodedSecret(): Promise<void> {
+test('a JSON secret saved without base64 can still be read', async function readUnencodedSecret(): Promise<void> {
   const memoryKeychain = createMemoryKeychain();
 
   memoryKeychain.storedSecrets.set('apple', '{"keyId":"KEY"}');
@@ -244,7 +244,7 @@ test('getKeychainSecret still reads a JSON secret saved without base64', async f
   assert.equal(await getKeychainSecret(memoryKeychain.keychainRunner, 'apple'), '{"keyId":"KEY"}');
 });
 
-test('saveKeychainSecret refuses an account that security -i would split', async function rejectUnsafeAccount(): Promise<void> {
+test('an account name that security -i would split is refused', async function rejectUnsafeAccount(): Promise<void> {
   const memoryKeychain = createMemoryKeychain();
 
   await assert.rejects(
@@ -275,7 +275,7 @@ function isSentAsArgument(memoryKeychain: MemoryKeychain, secretPart: string): b
   });
 }
 
-test('loadUploadKeystore reads the LAUNCH_ANDROID_UPLOAD variables first', async function loadKeystoreFromEnvironment(): Promise<void> {
+test('the LAUNCH_ANDROID_UPLOAD variables win over the keystore in the keychain', async function loadKeystoreFromEnvironment(): Promise<void> {
   const foundKeystore = await loadUploadKeystore(
     'com.demo.app',
     {
@@ -302,7 +302,7 @@ test('loadUploadKeystore reads the LAUNCH_ANDROID_UPLOAD variables first', async
   });
 });
 
-test('loadUploadKeystore returns null when the keychain has none', async function missingKeystore(): Promise<void> {
+test('an app without a saved upload keystore has none, which is not an error', async function missingKeystore(): Promise<void> {
   const foundKeystore = await loadUploadKeystore(
     'com.demo.app',
     {
@@ -316,7 +316,7 @@ test('loadUploadKeystore returns null when the keychain has none', async functio
   assert.equal(foundKeystore, null);
 });
 
-test('saveUploadKeystore and loadUploadKeystore share one keychain account', async function roundTripKeystore(): Promise<void> {
+test('a saved upload keystore is found again under the same keychain account', async function roundTripKeystore(): Promise<void> {
   const memoryKeychain = createMemoryKeychain();
   const uploadKeystore = {
     keystore: 'a2V5c3RvcmU=',
@@ -337,7 +337,7 @@ test('saveUploadKeystore and loadUploadKeystore share one keychain account', asy
   });
 });
 
-test('pairKeystoreWithEnvironmentPasswords falls back to the store password', function keyPasswordFallback(): void {
+test('without a key password, the store password is used for the key', function keyPasswordFallback(): void {
   const uploadKeystore = pairKeystoreWithEnvironmentPasswords('a2V5c3RvcmU=', {
     LAUNCH_ANDROID_UPLOAD_KEYSTORE_PASSWORD: 'store-password',
     LAUNCH_ANDROID_UPLOAD_KEY_ALIAS: 'upload',
@@ -346,7 +346,7 @@ test('pairKeystoreWithEnvironmentPasswords falls back to the store password', fu
   assert.equal(uploadKeystore.keyPassword, 'store-password');
 });
 
-test('pairKeystoreWithEnvironmentPasswords needs the alias', function missingAlias(): void {
+test('a keystore with passwords from the environment needs the key alias', function missingAlias(): void {
   assert.throws(
     function pairWithoutAlias() {
       return pairKeystoreWithEnvironmentPasswords('a2V5c3RvcmU=', {

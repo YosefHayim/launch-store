@@ -62,9 +62,9 @@ interface FamilyDeclarations {
   published: AppleResource | null;
 }
 
-export function parseAppleAccessibility(candidate: unknown): AppleAccessibility | null {
+export function parseAppleAccessibility(candidate: unknown): AppleAccessibility | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const featureLists = requireStringLists(candidate, APPLE_ACCESSIBILITY_LABEL);
@@ -102,16 +102,11 @@ async function planAppleAccessibility(
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
 
-  if (iosApp == null) {
+  if (iosApp == null || iosApp.accessibility == null) {
     return null;
   }
 
   const plannedAccessibility = iosApp.accessibility;
-
-  if (plannedAccessibility == null) {
-    return null;
-  }
-
   const client = await storeAccess.getAppleClient();
   const appleApp = await findApp(client, iosApp.bundleId);
   const liveDeclarations = await listFamilyDeclarations(client, appleApp.id);

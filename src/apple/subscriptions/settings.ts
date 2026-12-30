@@ -136,9 +136,11 @@ export interface AppleSubscriptionGroup {
 /** Subscription groups per reference name. */
 export type AppleSubscriptionGroups = Record<string, AppleSubscriptionGroup>;
 
-export function parseAppleSubscriptionGroups(candidate: unknown): AppleSubscriptionGroups | null {
+export function parseAppleSubscriptionGroups(
+  candidate: unknown,
+): AppleSubscriptionGroups | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const groupsByName = requireFields(candidate, SUBSCRIPTION_GROUPS_LABEL);

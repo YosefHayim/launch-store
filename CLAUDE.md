@@ -38,6 +38,7 @@ Look here before you write a new helper.
 | Know if an App Store version can still change | `EDITABLE_APP_VERSION_STATES` | `apple/app-versions.ts` |
 | Ask before a store changes, with `--yes` | `confirmChange` | `confirm-change.ts` |
 | Change a settings file the user already has | `rewriteSettingsFile` | `settings/settings-file.ts` |
+| Print a `--json` report | `printAgentReport` | `cli/ui.ts` |
 | End a command, as text or as `--json` | return a `CommandReport` through `runReportedCommand` | `cli/command-report.ts` |
 | Print a step the user does by hand, with its page | `printManualSteps` | `cli/ui.ts` |
 | Read a `--platform` flag that is required | `requirePlatformFlag` | `cli/command-arguments.ts` |
@@ -50,7 +51,9 @@ Look here before you write a new helper.
 | Give a new Google Play client its edit calls | `createPlayEditCalls` | `google-play/client.ts` |
 | Keep a signing certificate for the next upload | `rememberIosSigning` | `release/launch-history.ts` |
 | Test: stores that `plan`, `sync` and `adopt` read | `createFakeStoreAccess` | `store-sync/store-access.fake.ts` |
-| Test: replies from Apple | `createDemoAppStore`, `createAppleReply` | `apple/apple-api.fake.ts` |
+| Test: the demo app | `DEMO_PROJECT`, `DEMO_IOS_APP`, `DEMO_ANDROID_APP` | `settings/demo-app.fake.ts` |
+| Test: replies from Apple | `createDemoAppStore`, `createFakeAppleFetch`, `createAppleReply` | `apple/apple-api.fake.ts` |
+| Test: releases on Google Play | `createFakePlayClient` | `google-play/play-edit.fake.ts` |
 | Test: a terminal that answers | `createQuietUi` | `cli/ui.fake.ts` |
 | Test: a project folder with a settings file | `createProjectFolder`, `saveSettingsFile` | `cli/settings-folder.fake.ts` |
 | Test: a keychain | `createMemoryKeychain` | `keychain.fake.ts` |
