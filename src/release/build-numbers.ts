@@ -3,7 +3,7 @@
 // @see https://docs.expo.dev/build-reference/app-versions/
 
 import { findApp } from '#src/apple/apps';
-import { findBuild } from '#src/apple/builds';
+import { findBuild } from '#src/apple/builds/find-build';
 import type { AppleRequestClient } from '#src/apple/connection/client';
 import { pickAttribute, pickResources } from '#src/apple/connection/documents';
 import type { AppleCredentials } from '#src/apple/connection/token';

@@ -1,6 +1,6 @@
 import type { AppleRequestClient } from '#src/apple/connection/client';
 import type { AppleCredentials } from '#src/apple/connection/token';
-import type { IpaUploadDependencies } from '#src/apple/upload';
+import type { IpaUploadDependencies } from '#src/apple/builds/upload';
 import type { ChangeConfirmation } from '#src/confirm-change';
 import type { CommandRunner } from '#src/command-runner';
 import { runDoctor, type DoctorCheck } from '#src/preflight/doctor';

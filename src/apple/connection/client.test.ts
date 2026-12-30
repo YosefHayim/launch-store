@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 
 import { findApp } from '#src/apple/apps';
-import { findBuild } from '#src/apple/builds';
+import { findBuild } from '#src/apple/builds/find-build';
 import { getStoreStatus } from '#src/apple/versions/store-status';
 import { ensureVersion } from '#src/apple/versions/app-versions';
 import { submitForReview } from '#src/apple/versions/review-submission';

@@ -5,8 +5,8 @@ import { readFile, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 
-import { findBuildUploadFailure } from '#src/apple/build-upload-failure';
-import { findBuild } from '#src/apple/builds';
+import { findBuildUploadFailure } from '#src/apple/builds/refused-build';
+import { findBuild } from '#src/apple/builds/find-build';
 import type { AppleRequestClient } from '#src/apple/connection/client';
 import { pickUploadOperations, putUploadParts } from '#src/apple/connection/part-upload';
 import { pickCreatedResource } from '#src/apple/connection/documents';
