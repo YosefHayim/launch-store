@@ -1,16 +1,13 @@
-import { pickAttribute, pickCreatedResource } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
-import { saveAppleLocalization } from '#src/apple/localizations';
+import { pickAttribute, pickCreatedResource } from '#src/apple/connection/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import { saveAppleLocalization } from '#src/apple/connection/localizations';
+import type { EqualPricePoint } from '#src/apple/subscription-pricing';
 import {
   type GroupUpsert,
   type SubscriptionUpsert,
   hasFieldChange,
 } from '#src/apple/subscriptions/changes';
-import {
-  listChangedEqualPrices,
-  listNewOfferPrices,
-  type EqualPricePoint,
-} from '#src/apple/subscriptions/prices';
+import { listChangedEqualPrices, listNewOfferPrices } from '#src/apple/subscriptions/prices';
 import type { IntroductoryOffer } from '#src/apple/subscriptions/settings';
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-subscriptiongrouplocalizations */

@@ -6,9 +6,9 @@ import { stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import type { AppleCredentials } from '#src/apple/token';
-import { createAppleClient, listAllAppleResources } from '#src/apple/client';
-import { pickAttribute } from '#src/apple/documents';
+import type { AppleCredentials } from '#src/apple/connection/token';
+import { createAppleClient, listAllAppleResources } from '#src/apple/connection/client';
+import { pickAttribute } from '#src/apple/connection/documents';
 import { type KeychainRunner, macosKeychainRunner } from '#src/keychain';
 import type { AndroidAppSettings } from '#src/settings/android-app';
 import { createLaunchSettingsFileCode, rewriteSettingsFile } from '#src/settings/settings-file';

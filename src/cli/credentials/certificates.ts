@@ -2,10 +2,14 @@ import {
   listSigningCertificates,
   revokeSigningCertificate,
   type SigningCertificate,
-} from '#src/apple/signing-credentials';
-import { ensureSigning } from '#src/apple/signing';
+} from '#src/apple/signing/credentials';
+import { ensureSigning } from '#src/apple/signing/signing-assets';
 import { confirmChange } from '#src/confirm-change';
-import { loadLaunchHistory, saveLaunchHistory } from '#src/release/launch-history';
+import {
+  loadLaunchHistory,
+  rememberIosSigning,
+  saveLaunchHistory,
+} from '#src/release/launch-history';
 import {
   loadLaunchSettings,
   requireIosApp,
@@ -16,7 +20,6 @@ import type { CredentialsCommandRequest, CredentialsTask } from '#src/cli/creden
 import {
   getAppleClient,
   createSigningDependencies,
-  saveIosSigning,
   describeSigning,
   joinKnownParts,
 } from '#src/cli/credentials/signing';
@@ -53,7 +56,7 @@ export async function runCertificatesTask(
         dependencies: createSigningDependencies(credentialsCommand),
       });
 
-      await saveIosSigning(settings, signing);
+      await rememberIosSigning(settings.projectPath, signing);
 
       return {
         agentFields: { signing },

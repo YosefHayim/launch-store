@@ -1,6 +1,6 @@
-import { pickCreatedResource, type AppleResource } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
-import { saveAppleLocalization } from '#src/apple/localizations';
+import { pickCreatedResource, type AppleResource } from '#src/apple/connection/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import { saveAppleLocalization } from '#src/apple/connection/localizations';
 import type { AppleAppEvent } from '#src/apple/app-events/settings';
 import {
   type EventLocalizationChanges,

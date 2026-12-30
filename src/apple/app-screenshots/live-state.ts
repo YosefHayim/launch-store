@@ -7,8 +7,8 @@ import {
   pickResources,
   pickSingleResource,
   type AppleResource,
-} from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+} from '#src/apple/connection/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
 import { getFileHash } from '#src/store-sync/store-images';
 import type { AppleUploadAccess } from '#src/store-sync/store-surface';
 import { pickFields, pickString } from '#src/unknown-fields';

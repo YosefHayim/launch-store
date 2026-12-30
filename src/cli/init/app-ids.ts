@@ -1,4 +1,4 @@
-import type { AppleCredentials } from '#src/apple/token';
+import type { AppleCredentials } from '#src/apple/connection/token';
 import {
   DIGITS,
   hasOnlyCharacters,

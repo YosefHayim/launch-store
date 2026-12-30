@@ -3,19 +3,19 @@ import {
   listDocumentResources,
   pickAttribute,
   pickListedAttribute,
-} from '#src/apple/documents';
+} from '#src/apple/connection/documents';
 import {
   type AppleRequestClient,
   listAllApplePages,
   listAllAppleResources,
-} from '#src/apple/client';
+} from '#src/apple/connection/client';
 import type { ApplePrice } from '#src/apple/prices';
-import { createOfferTermsLabel } from '#src/apple/subscriptions/changes';
 import {
+  createOfferTermsLabel,
+  type EqualPricePoint,
   findPricePointId,
   listEqualPricePoints,
-  type EqualPricePoint,
-} from '#src/apple/subscriptions/prices';
+} from '#src/apple/subscription-pricing';
 import type { CustomOfferCode, SubscriptionOfferCode } from '#src/apple/subscriptions/settings';
 import { pickFields } from '#src/unknown-fields';
 

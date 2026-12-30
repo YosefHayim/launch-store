@@ -1,5 +1,5 @@
-import { APPLE_API_V2, type AppleRequestClient } from '#src/apple/client';
-import { pickCreatedResource } from '#src/apple/documents';
+import { APPLE_API_V2, type AppleRequestClient } from '#src/apple/connection/client';
+import { pickCreatedResource } from '#src/apple/connection/documents';
 import {
   type GameCenterResourceWrite,
   type GameCenterAttributes,
@@ -9,7 +9,7 @@ import {
   type GameCenterLocaleFields,
   listChangedLocaleFieldNames,
 } from '#src/apple/game-center/changes';
-import { saveAppleLocalization } from '#src/apple/localizations';
+import { saveAppleLocalization } from '#src/apple/connection/localizations';
 import {
   listGameCenterLocalizations,
   type GameCenterKind,

@@ -9,8 +9,8 @@ import {
   type AppleClient,
   type AppleRequestClient,
   type AppleReportsClient,
-} from '#src/apple/client';
-import type { AppleCredentials } from '#src/apple/token';
+} from '#src/apple/connection/client';
+import type { AppleCredentials } from '#src/apple/connection/token';
 import {
   createPlayDataSafetyClient,
   type PlayDataSafetyClient,
@@ -40,7 +40,7 @@ import { macosKeychainRunner, type KeychainRunner } from '#src/keychain';
 import type { AndroidAppSettings } from '#src/settings/android-app';
 import type { IosAppSettings } from '#src/settings/ios-app';
 import type { LaunchSettings } from '#src/settings/launch-settings';
-import type { ManualBlocker } from '#src/preflight/manual-blockers';
+import type { ManualBlocker } from '#src/manual-blocker';
 
 export type StoreName = ManualBlocker['store'];
 
@@ -113,7 +113,7 @@ export interface StoreSurface {
   ): Promise<CapturedStoreSettings>;
 }
 
-export interface StoreAccessDependencies {
+interface StoreAccessDependencies {
   appleCredentials?: AppleCredentials;
   appleFetch?: typeof fetch;
   secrets?: KeychainRunner;

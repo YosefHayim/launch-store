@@ -1,4 +1,4 @@
-import { pickAttribute } from '#src/apple/documents';
+import { pickAttribute } from '#src/apple/connection/documents';
 import { priceRules } from '#src/apple/price-rules';
 import type { StoreChange } from '#src/store-sync/store-surface';
 import type { LiveInAppPurchase } from '#src/apple/in-app-purchases/live-state';

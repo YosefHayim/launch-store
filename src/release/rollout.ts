@@ -1,17 +1,17 @@
 // Rollout control: hold, resume, complete, or schedule the current release on one store.
 
 import { findApp } from '#src/apple/apps';
-import { findEditableVersion } from '#src/apple/app-versions';
+import { findEditableVersion } from '#src/apple/versions/app-versions';
 import {
   getPhasedRelease,
   updatePhasedRelease,
   createPhasedRelease,
   type ApplePhasedRelease,
   type PhasedReleaseChange,
-} from '#src/apple/phased-release';
-import type { AppleRequestClient } from '#src/apple/client';
-import { pickAttribute } from '#src/apple/documents';
-import type { AppleCredentials } from '#src/apple/token';
+} from '#src/apple/versions/phased-release';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import { pickAttribute } from '#src/apple/connection/documents';
+import type { AppleCredentials } from '#src/apple/connection/token';
 import type { PlayEditClient, PlayRelease } from '#src/google-play/client';
 import {
   setPlayRollout,
@@ -19,7 +19,8 @@ import {
   type PlayRolloutStatus,
 } from '#src/google-play/releases';
 import { openAppleClient, openPlayClient } from '#src/release/sign-in';
-import { PLAY_ROLLOUT_SCHEDULE, type ManualBlocker } from '#src/preflight/manual-blockers';
+import type { ManualBlocker } from '#src/manual-blocker';
+import { PLAY_ROLLOUT_SCHEDULE } from '#src/preflight/manual-blockers';
 import { requireAndroidApp, requireIosApp } from '#src/settings/launch-settings';
 import type { AndroidAppSettings } from '#src/settings/android-app';
 import type { IosAppSettings } from '#src/settings/ios-app';
@@ -27,7 +28,7 @@ import type { LaunchSettings, Platform } from '#src/settings/launch-settings';
 
 export type RolloutChangeAction = 'hold' | 'resume' | 'complete' | 'schedule';
 
-export interface RolloutChange {
+interface RolloutChange {
   platform: Platform;
   action: RolloutChangeAction;
   changed: boolean;

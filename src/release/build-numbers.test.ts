@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
-import { AppleClient } from '#src/apple/client';
+import { createAppleReply, createTestAppleCredentials } from '#src/apple/connection/apple-api.fake';
+import { AppleClient } from '#src/apple/connection/client';
 import { createFakePlayClient } from '#src/google-play/play-edit.fake';
 import {
   findNextIosBuildNumber,

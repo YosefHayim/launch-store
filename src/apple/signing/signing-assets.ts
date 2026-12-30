@@ -1,0 +1,331 @@
+// Creates the distribution certificate and App Store profile through ASC.
+// The private key goes into the macOS keychain; no secret is written to the repo.
+
+import { randomBytes } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import {
+  findOrCreateBundleId,
+  createCertificate,
+  createProfile,
+} from '#src/apple/signing/credentials';
+import {
+  getKeychainSecret,
+  macosKeychainRunner,
+  saveKeychainSecret,
+  SECURITY_TOOL_PATH,
+  type KeychainRunner,
+} from '#src/keychain';
+import type { CommandRunner } from '#src/command-runner';
+
+export interface SigningAssets {
+  bundleIdId: string;
+  certificateId: string;
+  certificateName: string;
+  profileName: string;
+  teamId: string;
+  identityAccount: string;
+}
+
+export interface SigningTarget {
+  appName: string;
+  bundleId: string;
+}
+
+export interface SigningDependencies {
+  runner: CommandRunner;
+  secrets?: KeychainRunner;
+  homeDirectory?: string;
+}
+
+export interface DistributionCertificate {
+  certificateId: string;
+  certificateName: string;
+  /** The keychain account that holds the private key and certificate as a .p12 file, and its password. */
+  identityAccount: string;
+}
+
+export interface ProfileTarget {
+  appName: string;
+  bundleId: string;
+  bundleIdId: string;
+  certificateId: string;
+}
+
+export interface AppStoreProfile {
+  profileName: string;
+  teamId: string;
+}
+
+interface EnsureSigningOptions {
+  client: AppleRequestClient;
+  signingTarget: SigningTarget;
+  dependencies: SigningDependencies;
+  existing?: SigningAssets | undefined;
+}
+
+/**
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-certificates
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-profiles
+ */
+export async function ensureSigning({
+  client,
+  signingTarget,
+  dependencies,
+  existing,
+}: EnsureSigningOptions): Promise<SigningAssets> {
+  if (existing != null) {
+    return existing;
+  }
+
+  const bundleIdId = await findOrCreateBundleId(
+    client,
+    signingTarget.bundleId,
+    signingTarget.appName,
+  );
+  const certificate = await createDistributionCertificate(client, signingTarget, dependencies);
+  const profile = await createAppStoreProfile(
+    client,
+    {
+      appName: signingTarget.appName,
+      bundleId: signingTarget.bundleId,
+      bundleIdId,
+      certificateId: certificate.certificateId,
+    },
+    dependencies,
+  );
+
+  return {
+    bundleIdId,
+    certificateId: certificate.certificateId,
+    certificateName: certificate.certificateName,
+    profileName: profile.profileName,
+    teamId: profile.teamId,
+    identityAccount: certificate.identityAccount,
+  };
+}
+
+/**
+ * Creates a distribution certificate from a new private key, saves both in the keychain
+ * as a .p12 file, and imports them so codesign can use them.
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-certificates
+ */
+export async function createDistributionCertificate(
+  client: AppleRequestClient,
+  signingTarget: SigningTarget,
+  dependencies: SigningDependencies,
+): Promise<DistributionCertificate> {
+  const secrets = dependencies.secrets ?? macosKeychainRunner;
+  const identityAccount = `ios:${signingTarget.bundleId}:identity`;
+  const certificateName = `${signingTarget.appName} Launch Distribution`;
+  const workDir = await mkdtemp(join(tmpdir(), 'launch-sign-'));
+
+  try {
+    const keyPath = join(workDir, 'key.pem');
+    const csrPath = join(workDir, 'request.csr');
+
+    await dependencies.runner.run('openssl', [
+      'req',
+      '-new',
+      '-newkey',
+      'rsa:2048',
+      '-nodes',
+      '-keyout',
+      keyPath,
+      '-out',
+      csrPath,
+      '-subj',
+      `/CN=${certificateName}`,
+    ]);
+
+    const csr = await readFile(csrPath, 'utf8');
+    const certificate = await createCertificate(client, csr);
+    const certificateDerPath = join(workDir, 'certificate.cer');
+    const certificatePemPath = join(workDir, 'certificate.pem');
+
+    await writeFile(certificateDerPath, Buffer.from(certificate.content, 'base64'));
+
+    await dependencies.runner.run('openssl', [
+      'x509',
+      '-inform',
+      'DER',
+      '-in',
+      certificateDerPath,
+      '-out',
+      certificatePemPath,
+    ]);
+
+    const passphrase = randomBytes(16).toString('hex');
+    const identityPath = join(workDir, 'identity.p12');
+
+    await dependencies.runner.run(
+      'openssl',
+      [
+        'pkcs12',
+        '-export',
+        '-inkey',
+        keyPath,
+        '-in',
+        certificatePemPath,
+        '-out',
+        identityPath,
+        '-passout',
+        'stdin',
+      ],
+      { stdin: `${passphrase}\n` },
+    );
+
+    const certificateFile = (await readFile(identityPath)).toString('base64');
+    // Launch 2.0.0 saved only the file, which nobody can open without its password.
+    const savedIdentity = JSON.stringify({ certificateFile, password: passphrase });
+
+    await saveKeychainSecret(secrets, identityAccount, savedIdentity);
+
+    // Any of these would end the quoted `security -i` path early.
+    const breaksQuotedPath =
+      identityPath.includes('"') || identityPath.includes('\\') || identityPath.includes('\n');
+
+    if (breaksQuotedPath) {
+      throw new Error(
+        `The signing work folder ${identityPath} has a quote, backslash, or line break.`,
+      );
+    }
+
+    // The passphrase goes on stdin through `security -i`, so it never shows in the process list.
+    await dependencies.runner.run(SECURITY_TOOL_PATH, ['-i'], {
+      stdin: `import "${identityPath}" -P ${passphrase} -T /usr/bin/codesign -T /usr/bin/xcodebuild\n`,
+    });
+
+    return { certificateId: certificate.id, certificateName, identityAccount };
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Creates an App Store profile for the certificate and installs it where Xcode looks.
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-profiles
+ */
+export async function createAppStoreProfile(
+  client: AppleRequestClient,
+  profileTarget: ProfileTarget,
+  dependencies: SigningDependencies,
+): Promise<AppStoreProfile> {
+  const profileName = `${profileTarget.appName} Launch App Store`;
+  const workDir = await mkdtemp(join(tmpdir(), 'launch-profile-'));
+
+  try {
+    const profile = await createProfile(client, {
+      name: profileName,
+      bundleIdId: profileTarget.bundleIdId,
+      certificateId: profileTarget.certificateId,
+    });
+    const profilePath = join(workDir, `${profileTarget.bundleId}.mobileprovision`);
+
+    await writeFile(profilePath, Buffer.from(profile.content, 'base64'));
+
+    const profileDump = await dependencies.runner.run(SECURITY_TOOL_PATH, [
+      'cms',
+      '-D',
+      '-i',
+      profilePath,
+    ]);
+    const uuid = parseProfileUuid(profileDump.stdout);
+    const teamId = parseProfileTeamId(profileDump.stdout);
+    const libraryDirectory = join(dependencies.homeDirectory ?? homedir(), 'Library');
+    // Xcode 16 and newer read UserData; older Xcode reads MobileDevice. Both copies work with either.
+    const xcodeProfileDirectories = [
+      join(libraryDirectory, 'Developer', 'Xcode', 'UserData', 'Provisioning Profiles'),
+      join(libraryDirectory, 'MobileDevice', 'Provisioning Profiles'),
+    ];
+
+    await Promise.all(
+      xcodeProfileDirectories.map(function installInXcodeDirectory(profilesDirectory) {
+        return installProfile(profilePath, uuid, profilesDirectory);
+      }),
+    );
+
+    return { profileName, teamId };
+  } finally {
+    await rm(workDir, { recursive: true, force: true });
+  }
+}
+
+export async function hasStoredIdentity(
+  account: string,
+  secrets: KeychainRunner = macosKeychainRunner,
+): Promise<boolean> {
+  const storedIdentity = await getKeychainSecret(secrets, account);
+  const hasIdentity = storedIdentity != null && storedIdentity.length > 0;
+
+  return hasIdentity;
+}
+
+async function installProfile(
+  profilePath: string,
+  uuid: string,
+  profilesDirectory: string,
+): Promise<void> {
+  await mkdir(profilesDirectory, { recursive: true });
+  await writeFile(join(profilesDirectory, `${uuid}.mobileprovision`), await readFile(profilePath));
+}
+
+function parseProfileUuid(profileDump: string): string {
+  const uuid = findFirstStringAfterKey(profileDump, 'UUID');
+
+  if (uuid == null) {
+    throw new Error('Could not read the UUID from the provisioning profile.');
+  }
+
+  return uuid;
+}
+
+function parseProfileTeamId(profileDump: string): string {
+  // TeamIdentifier is an array; the team ID is its first string.
+  const teamId = findFirstStringAfterKey(profileDump, 'TeamIdentifier');
+
+  if (teamId == null) {
+    throw new Error('Could not read the team ID from the provisioning profile.');
+  }
+
+  return teamId;
+}
+
+/**
+ * `security cms -D` prints the profile as a plist, where each key is followed by its
+ * value, for example <key>UUID</key><string>abc</string>. Returns the text of the first
+ * <string> after the key, or null when the key or the string is missing.
+ */
+function findFirstStringAfterKey(profileDump: string, keyName: string): string | null {
+  const keyTag = `<key>${keyName}</key>`;
+  const keyStart = profileDump.indexOf(keyTag);
+
+  if (keyStart == -1) {
+    return null;
+  }
+
+  const stringOpenTag = '<string>';
+  const stringStart = profileDump.indexOf(stringOpenTag, keyStart + keyTag.length);
+
+  if (stringStart == -1) {
+    return null;
+  }
+
+  const keyStringStart = stringStart + stringOpenTag.length;
+  const keyStringEnd = profileDump.indexOf('</string>', keyStringStart);
+
+  if (keyStringEnd == -1) {
+    return null;
+  }
+
+  const keyString = profileDump.slice(keyStringStart, keyStringEnd).trim();
+
+  if (keyString.length == 0) {
+    return null;
+  }
+
+  return keyString;
+}

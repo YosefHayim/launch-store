@@ -10,8 +10,8 @@ import {
   type AppleRequestClient,
   findAppleResource,
   listAllAppleResources,
-} from '#src/apple/client';
-import { pickAttribute, type AppleResource } from '#src/apple/documents';
+} from '#src/apple/connection/client';
+import { pickAttribute, type AppleResource } from '#src/apple/connection/documents';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   CapturedStoreSettings,
@@ -27,7 +27,7 @@ const APPLE_EU_DISTRIBUTION_LABEL = 'ios.euDistribution';
 const EU_DISTRIBUTION_FIELDS = ['domains', 'publicKey', 'catalogUrl'] as const;
 
 /** Each web distribution domain, such as apps.example.com, with its reference name. */
-export type DistributionDomainNames = Record<string, string>;
+type DistributionDomainNames = Record<string, string>;
 
 /** The EU alternative distribution settings of the team and the app. */
 export interface AppleEuDistribution {

@@ -21,7 +21,7 @@ export interface PlayReleaseRequest {
   versionCode: number;
 }
 
-export interface PlayPromotionRequest {
+interface PlayPromotionRequest {
   app: AndroidAppSettings;
   versionCode: string;
   fromTrack: string;

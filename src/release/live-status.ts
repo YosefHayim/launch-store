@@ -1,8 +1,8 @@
 // Read-only store state for agents. No release side effects.
 
 import { findApp } from '#src/apple/apps';
-import { getStoreStatus, type AppleLiveStatus } from '#src/apple/store-status';
-import type { AppleCredentials } from '#src/apple/token';
+import { getStoreStatus, type AppleLiveStatus } from '#src/apple/versions/store-status';
+import type { AppleCredentials } from '#src/apple/connection/token';
 import type { PlayEditClient, PlayTrackStatus } from '#src/google-play/client';
 import { listPlayTracks } from '#src/google-play/tracks';
 import { openAppleClient, openPlayClient } from '#src/release/sign-in';
@@ -21,7 +21,7 @@ interface PlayLiveStatus {
   allTracks: PlayTrackStatus[];
 }
 
-export interface LiveStatusDependencies {
+interface LiveStatusDependencies {
   appleCredentials?: AppleCredentials;
   appleFetch?: typeof fetch;
   loadServiceAccountKey?: (packageName: string) => Promise<string>;

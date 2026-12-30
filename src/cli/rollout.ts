@@ -17,7 +17,7 @@ import {
   usageError,
 } from '#src/cli/command-arguments';
 import { type CommandReport, runReportedCommand } from '#src/cli/command-report';
-import { describePlayReleases } from '#src/cli/status';
+import { describePlayReleases } from '#src/google-play/tracks';
 import { type CliUi, printManualSteps } from '#src/cli/ui';
 
 export type RolloutAction = 'status' | RolloutChangeAction;

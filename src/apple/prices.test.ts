@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createDemoAppStore } from '#src/apple/apple-api.fake';
-import type { AppleDocument } from '#src/apple/documents';
-import { type AppleRequestClient, AppleRequestError } from '#src/apple/client';
+import { createDemoAppStore } from '#src/apple/connection/apple-api.fake';
+import type { AppleDocument } from '#src/apple/connection/documents';
+import { type AppleRequestClient, AppleRequestError } from '#src/apple/connection/client';
 import {
   appleAppPriceSurface,
   findAppPricePointId,

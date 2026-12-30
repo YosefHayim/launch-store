@@ -3,7 +3,7 @@
 // keywords, promotional text, links, and "What's New" of the version being prepared.
 
 import { findApp } from '#src/apple/apps';
-import { findEditableVersion } from '#src/apple/app-versions';
+import { findEditableVersion } from '#src/apple/versions/app-versions';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   CapturedStoreSettings,
@@ -11,17 +11,15 @@ import type {
   StoreSurface,
   SurfacePlan,
 } from '#src/store-sync/store-surface';
-import { pickAttribute, type AppleResource } from '#src/apple/documents';
-import { getAppInfoSnapshot, getVersionIdToEdit } from '#src/apple/submission-details/live-state';
+import { pickAttribute, type AppleResource } from '#src/apple/connection/documents';
+import { getAppInfoSnapshot, requireEditableAppInfo } from '#src/apple/versions/app-info';
 import {
+  getVersionIdToEdit,
   listNewVersionChanges,
   listVersionEditBlockers,
-} from '#src/apple/submission-details/changes';
-import { requireEditableAppInfo } from '#src/apple/submission-details/surface';
-import {
-  listAppInfoLocalizations,
   listVersionLocalizations,
-} from '#src/apple/store-listing/live-state';
+} from '#src/apple/versions/editing';
+import { listAppInfoLocalizations } from '#src/apple/store-listing/live-state';
 import { listListingChanges, type PlannedLocaleListing } from '#src/apple/store-listing/changes';
 import { saveLocalizations } from '#src/apple/store-listing/save';
 import {

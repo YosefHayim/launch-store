@@ -6,7 +6,7 @@ import { runDoctor, type DoctorCheck } from '#src/preflight/doctor';
 import { listManualBlockers } from '#src/preflight/manual-blockers';
 import { loadLaunchHistory, type LaunchHistory } from '#src/release/launch-history';
 import type { LaunchSettings } from '#src/settings/launch-settings';
-import type { PlayTrackStatus } from '#src/google-play/client';
+import { describePlayReleases } from '#src/google-play/tracks';
 import { usageError } from '#src/cli/command-arguments';
 import { type CommandReport, runReportedCommand } from '#src/cli/command-report';
 import { type CliUi, printManualSteps } from '#src/cli/ui';
@@ -179,16 +179,4 @@ function printLiveStatus(ui: CliUi, live: LiveStatus): void {
       ui.step(`Android ${playTrack.track}: ${describePlayReleases(playTrack)}`);
     });
   }
-}
-
-export function describePlayReleases(playTrack: PlayTrackStatus): string {
-  if (playTrack.releases.length == 0) {
-    return 'no active releases';
-  }
-
-  return playTrack.releases
-    .map(function describeRelease(release) {
-      return `${release.status} ${release.versionCodes.join(', ')}`;
-    })
-    .join(' · ');
 }

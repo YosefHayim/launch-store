@@ -3,8 +3,8 @@
 // features left out are published as not supported. Families left out stay as they are.
 
 import { findApp } from '#src/apple/apps';
-import { pickCreatedResource, type AppleResource } from '#src/apple/documents';
-import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
+import { pickCreatedResource, type AppleResource } from '#src/apple/connection/documents';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/connection/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   CapturedStoreSettings,
@@ -43,9 +43,9 @@ const ACCESSIBILITY_FEATURES = [
   'supportsVoiceover',
 ] as const;
 
-export type AppleDeviceFamily = (typeof APPLE_DEVICE_FAMILIES)[number];
+type AppleDeviceFamily = (typeof APPLE_DEVICE_FAMILIES)[number];
 
-export type AccessibilityFeature = (typeof ACCESSIBILITY_FEATURES)[number];
+type AccessibilityFeature = (typeof ACCESSIBILITY_FEATURES)[number];
 
 /** The accessibility features the app supports, per device family. */
 export type AppleAccessibility = { [family in AppleDeviceFamily]?: AccessibilityFeature[] };

@@ -1,4 +1,4 @@
-import { pickAttribute, type AppleResource } from '#src/apple/documents';
+import { pickAttribute, type AppleResource } from '#src/apple/connection/documents';
 import type { StoreChange } from '#src/store-sync/store-surface';
 import type { AppleAppClip } from '#src/apple/app-clips/settings';
 import type { LiveAppClipExperience } from '#src/apple/app-clips/live-state';

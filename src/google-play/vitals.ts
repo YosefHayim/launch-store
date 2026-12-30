@@ -11,7 +11,7 @@ import { pickFields, pickString, requireFields } from '#src/unknown-fields';
 const PLAY_REPORTING_URL = 'https://playdeveloperreporting.googleapis.com/v1beta1';
 
 /** How many days of vitals one report covers; Play Console shows 28 days too. */
-export const PLAY_VITALS_DAYS = 28;
+const PLAY_VITALS_DAYS = 28;
 
 const DAY_MILLISECONDS = 24 * 60 * 60 * 1000;
 
@@ -32,7 +32,7 @@ export interface PlayDailyRate {
   distinctUsers: number | null;
 }
 
-export interface PlayVitals {
+interface PlayVitals {
   crashes: PlayDailyRate[];
   anrs: PlayDailyRate[];
 }

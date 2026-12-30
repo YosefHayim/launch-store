@@ -1,8 +1,8 @@
 import { findApp } from '#src/apple/apps';
 import { openAppleClient } from '#src/release/sign-in';
-import { ensureSigning, hasStoredIdentity } from '#src/apple/signing';
-import type { SigningAssets } from '#src/apple/signing';
-import { uploadIpa, waitForBuild } from '#src/apple/upload';
+import { ensureSigning, hasStoredIdentity } from '#src/apple/signing/signing-assets';
+import type { SigningAssets } from '#src/apple/signing/signing-assets';
+import { uploadIpa, waitForBuild } from '#src/apple/builds/upload';
 import { compileIos } from '#src/release/compile-ios';
 import type { CommandRunner } from '#src/command-runner';
 import { macosKeychainRunner, type KeychainRunner } from '#src/keychain';

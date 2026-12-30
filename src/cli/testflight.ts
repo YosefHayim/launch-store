@@ -8,13 +8,13 @@ import {
   getBetaCrashLog,
   listBetaFeedback,
   type BetaFeedback,
-} from '#src/apple/testflight-feedback';
+} from '#src/apple/testflight/feedback';
 import {
   getTestFlightStatus,
   submitToTestFlight,
   type TestFlightStatus,
   type TestFlightSubmission,
-} from '#src/apple/testflight';
+} from '#src/apple/testflight/submit';
 import { confirmChange } from '#src/confirm-change';
 import { requireUploadedBuild } from '#src/release/build-numbers';
 import {

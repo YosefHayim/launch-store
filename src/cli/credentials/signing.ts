@@ -1,9 +1,7 @@
-import type { AppleRequestClient } from '#src/apple/client';
-import type { SigningAssets, SigningDependencies } from '#src/apple/signing';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import type { SigningAssets, SigningDependencies } from '#src/apple/signing/signing-assets';
 import { childProcessRunner } from '#src/command-runner';
 import { macosKeychainRunner } from '#src/keychain';
-import { rememberIosSigning } from '#src/release/launch-history';
-import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createStoreAccess } from '#src/store-sync/store-surface';
 import type { CredentialsCommandRequest } from '#src/cli/credentials/task';
 
@@ -30,14 +28,6 @@ export function createSigningDependencies(
   }
 
   return signingDependencies;
-}
-
-/** Saves the signing in .launch, where launch upload looks for it. */
-export async function saveIosSigning(
-  settings: LaunchSettings,
-  signing: SigningAssets,
-): Promise<void> {
-  await rememberIosSigning(settings.projectPath, signing);
 }
 
 export function describeSigning(signing: SigningAssets): string[] {

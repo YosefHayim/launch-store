@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { ManualBlocker } from '#src/preflight/manual-blockers';
+import type { ManualBlocker } from '#src/manual-blocker';
 import type { StoreChange, SurfacePlan } from '#src/store-sync/store-surface';
-import { applyLaunchPlan, approveLaunchPlan } from '#src/store-sync/store-sync';
+import { applyPlansUntilFailure, approveLaunchPlan } from '#src/store-sync/store-sync';
 
 const newVersion: StoreChange = { field: 'appStoreVersion', live: null, planned: '1.3.0' };
 
@@ -80,29 +80,28 @@ test('a failed area stops the sync, so the areas after it stay unchanged', async
   const changedAreas: string[] = [];
   const failure = new Error('Apple is down.');
 
-  await assert.rejects(
-    applyLaunchPlan([
-      {
-        ...createSurfacePlan('storeListing', [newPrice]),
-        async applyChanges() {
-          changedAreas.push('storeListing');
-        },
+  const progress = await applyPlansUntilFailure([
+    {
+      ...createSurfacePlan('storeListing', [newPrice]),
+      async applyChanges() {
+        changedAreas.push('storeListing');
       },
-      {
-        ...createSurfacePlan('app price', [newPrice]),
-        async applyChanges() {
-          throw failure;
-        },
+    },
+    {
+      ...createSurfacePlan('app price', [newPrice]),
+      async applyChanges() {
+        throw failure;
       },
-      {
-        ...createSurfacePlan('testers', [newPrice]),
-        async applyChanges() {
-          changedAreas.push('testers');
-        },
+    },
+    {
+      ...createSurfacePlan('testers', [newPrice]),
+      async applyChanges() {
+        changedAreas.push('testers');
       },
-    ]),
-    failure,
-  );
+    },
+  ]);
+
+  assert.equal(progress.failure?.error, failure);
   assert.deepEqual(changedAreas, ['storeListing']);
 });
 

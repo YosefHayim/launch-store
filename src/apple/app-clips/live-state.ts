@@ -2,8 +2,8 @@ import {
   type AppleRequestClient,
   findAppleResource,
   listAllAppleResources,
-} from '#src/apple/client';
-import { mapByAttribute, pickResources, type AppleResource } from '#src/apple/documents';
+} from '#src/apple/connection/client';
+import { mapByAttribute, pickResources, type AppleResource } from '#src/apple/connection/documents';
 
 /** What App Store Connect has now for the version's default App Clip experience. */
 export interface LiveAppClipExperience {

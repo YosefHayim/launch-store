@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { gzipSync } from 'node:zlib';
 
-import { createFakeAppleFetch, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import {
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/connection/apple-api.fake';
 import { findSalesReportFrequency } from '#src/apple/app-store-reports';
-import { AppleClient } from '#src/apple/client';
+import { AppleClient } from '#src/apple/connection/client';
 import type { PlayVitalsClient } from '#src/google-play/vitals';
 import { DEMO_ANDROID_APP, DEMO_IOS_APP } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';

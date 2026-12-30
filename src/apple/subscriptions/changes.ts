@@ -1,12 +1,12 @@
-import type { AppleRequestClient } from '#src/apple/client';
-import { pickAttribute } from '#src/apple/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import { pickAttribute } from '#src/apple/connection/documents';
 import { priceRules } from '#src/apple/price-rules';
 import type { StoreChange } from '#src/store-sync/store-surface';
+import { createOfferTermsLabel } from '#src/apple/subscription-pricing';
 import {
   type LiveSubscription,
   type LiveGroup,
   getLiveSubscription,
-  type OfferTerms,
 } from '#src/apple/subscriptions/live-state';
 import {
   type AppleSubscription,
@@ -182,23 +182,6 @@ function listSubscriptionChanges({
   }
 
   return { productId, label, liveSubscription, plannedSubscription, changes };
-}
-
-/** Offer terms as one line, such as "FREE_TRIAL ONE_WEEK x1" or "PAY_AS_YOU_GO ONE_MONTH x3 at 0.99". */
-export function createOfferTermsLabel(offerTerms: OfferTerms | null): string {
-  if (offerTerms == null) {
-    return 'none';
-  }
-
-  const termsLabel = `${offerTerms.mode} ${offerTerms.duration} x${offerTerms.periods}`;
-  const isFreeTrial = offerTerms.mode == 'FREE_TRIAL';
-  const hasNoAmount = offerTerms.amount == null;
-
-  if (isFreeTrial || hasNoAmount) {
-    return termsLabel;
-  }
-
-  return `${termsLabel} at ${Number(offerTerms.amount)}`;
 }
 
 export function hasFieldChange(subscriptionUpsert: SubscriptionUpsert, fieldName: string): boolean {

@@ -1,7 +1,7 @@
 // Signs in to a store and gives back a ready client. A test hands in its own client or key.
 
-import { createAppleClient, type AppleRequestClient } from '#src/apple/client';
-import type { AppleCredentials } from '#src/apple/token';
+import { createAppleClient, type AppleRequestClient } from '#src/apple/connection/client';
+import type { AppleCredentials } from '#src/apple/connection/token';
 import {
   createPlayAppSharingClient,
   type PlayAppSharingClient,

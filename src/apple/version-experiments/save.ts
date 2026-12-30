@@ -1,5 +1,5 @@
-import { APPLE_API_V2, type AppleRequestClient } from '#src/apple/client';
-import { pickCreatedResource } from '#src/apple/documents';
+import { APPLE_API_V2, type AppleRequestClient } from '#src/apple/connection/client';
+import { pickCreatedResource } from '#src/apple/connection/documents';
 import type { AppleExperiment } from '#src/apple/version-experiments/settings';
 import type { ChangedTreatment, ExperimentChanges } from '#src/apple/version-experiments/changes';
 import { type LiveExperiment, IOS_PLATFORM } from '#src/apple/version-experiments/live-state';

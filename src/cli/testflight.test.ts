@@ -5,8 +5,8 @@ import {
   createAppleReply,
   createFakeAppleFetch,
   createTestAppleCredentials,
-} from '#src/apple/apple-api.fake';
-import { AppleClient } from '#src/apple/client';
+} from '#src/apple/connection/apple-api.fake';
+import { AppleClient } from '#src/apple/connection/client';
 import { DEMO_IOS_APP } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';

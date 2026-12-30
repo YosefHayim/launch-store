@@ -18,7 +18,7 @@ import {
   text,
 } from '@clack/prompts';
 
-import type { ManualBlocker } from '#src/preflight/manual-blockers';
+import type { ManualBlocker } from '#src/manual-blocker';
 
 export interface PromptOption {
   value: string;

@@ -7,7 +7,7 @@
 // groups, sets, challenges, recurrence, and the review submission stay in App Store Connect.
 
 import { findApp } from '#src/apple/apps';
-import type { ManualBlocker } from '#src/preflight/manual-blockers';
+import type { ManualBlocker } from '#src/manual-blocker';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   StoreAccess,

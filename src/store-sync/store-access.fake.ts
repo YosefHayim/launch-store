@@ -1,6 +1,6 @@
 // A StoreAccess for tests: each store client a test does not hand in fails loudly.
 
-import type { AppleRequestClient, AppleReportsClient } from '#src/apple/client';
+import type { AppleRequestClient, AppleReportsClient } from '#src/apple/connection/client';
 import type { PlayDataSafetyClient } from '#src/google-play/data-safety';
 import type { PlayStoreImagesClient } from '#src/google-play/store-images';
 import type { PlayStoreListingClient } from '#src/google-play/store-listing';

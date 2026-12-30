@@ -1,8 +1,12 @@
 // The people on the App Store Connect team with their roles, and the sandbox Apple Accounts
 // that buy in-app purchases in test builds. Both lists are read only.
 
-import { APPLE_API_V2, listAllAppleResources, type AppleRequestClient } from '#src/apple/client';
-import { pickAttribute, type AppleResource } from '#src/apple/documents';
+import {
+  APPLE_API_V2,
+  listAllAppleResources,
+  type AppleRequestClient,
+} from '#src/apple/connection/client';
+import { pickAttribute, type AppleResource } from '#src/apple/connection/documents';
 
 /** The most users or sandbox testers Apple returns in one page. */
 const ACCOUNTS_PAGE_SIZE = 200;
@@ -15,7 +19,7 @@ export interface TeamMember {
   access: TeamMemberAccess;
 }
 
-export interface TeamMemberAccess {
+interface TeamMemberAccess {
   /** Roles such as ADMIN, APP_MANAGER, or DEVELOPER; null when Apple sends none. */
   roles: string[] | null;
   allAppsVisible: boolean | null;

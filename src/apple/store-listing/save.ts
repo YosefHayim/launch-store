@@ -1,6 +1,9 @@
-import type { AppleRequestClient } from '#src/apple/client';
-import type { AppleResource } from '#src/apple/documents';
-import { type LocalizationParent, saveAppleLocalization } from '#src/apple/localizations';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import type { AppleResource } from '#src/apple/connection/documents';
+import {
+  type LocalizationParent,
+  saveAppleLocalization,
+} from '#src/apple/connection/localizations';
 import { type PlannedLocaleListing, listChangedFields } from '#src/apple/store-listing/changes';
 
 interface SaveLocalizationsOptions {

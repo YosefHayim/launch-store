@@ -3,8 +3,8 @@
 // Certificates, Identifiers & Profiles. launch creates missing IDs and renames
 // changed ones; it never deletes an ID, since passes and payments may still use it.
 
-import { type AppleResource, mapByAttribute, pickAttribute } from '#src/apple/documents';
-import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
+import { type AppleResource, mapByAttribute, pickAttribute } from '#src/apple/connection/documents';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/connection/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   CapturedStoreSettings,
@@ -23,7 +23,7 @@ const WALLET_ID_KINDS = ['merchantIds', 'passTypeIds'] as const;
 type WalletIdKind = (typeof WALLET_ID_KINDS)[number];
 
 /** Each identifier, such as merchant.com.demo.app, with its description. */
-export type WalletIdNames = Record<string, string>;
+type WalletIdNames = Record<string, string>;
 
 /** Apple Pay merchant IDs and Wallet pass type IDs, each keyed by identifier. */
 export interface AppleWalletIds {

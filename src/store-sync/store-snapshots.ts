@@ -49,7 +49,7 @@ interface StoreSnapshot extends StoreSnapshotSummary {
 }
 
 /** The sync that puts a snapshot back, and the steps launch cannot do. */
-export interface SnapshotRestorePlan {
+interface SnapshotRestorePlan {
   snapshot: StoreSnapshotSummary;
   surfacePlans: SurfacePlan[];
   manualSteps: string[];

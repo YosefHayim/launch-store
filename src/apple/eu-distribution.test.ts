@@ -5,8 +5,8 @@ import {
   createAppleReply,
   createFakeAppleFetch,
   createTestAppleCredentials,
-} from '#src/apple/apple-api.fake';
-import { AppleClient } from '#src/apple/client';
+} from '#src/apple/connection/apple-api.fake';
+import { AppleClient } from '#src/apple/connection/client';
 import {
   appleEuDistributionSurface,
   parseAppleEuDistribution,

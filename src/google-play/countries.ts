@@ -10,7 +10,7 @@ import {
   playEdits,
   type PlayEditClient,
 } from '#src/google-play/client';
-import type { ManualBlocker } from '#src/preflight/manual-blockers';
+import type { ManualBlocker } from '#src/manual-blocker';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess, StoreSurface, SurfacePlan } from '#src/store-sync/store-surface';
 import { requireStringList } from '#src/unknown-fields';

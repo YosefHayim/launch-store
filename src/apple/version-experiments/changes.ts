@@ -1,4 +1,4 @@
-import { pickAttribute, type AppleResource } from '#src/apple/documents';
+import { pickAttribute, type AppleResource } from '#src/apple/connection/documents';
 import type { StoreChange } from '#src/store-sync/store-surface';
 import type { AppleExperiment } from '#src/apple/version-experiments/settings';
 import type { LiveExperiment } from '#src/apple/version-experiments/live-state';

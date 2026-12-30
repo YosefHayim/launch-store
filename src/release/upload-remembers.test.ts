@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { createDemoAppStore } from '#src/apple/apple-api.fake';
-import type { AppleRequestClient } from '#src/apple/client';
-import type { AppleDocument } from '#src/apple/documents';
+import { createDemoAppStore } from '#src/apple/connection/apple-api.fake';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import type { AppleDocument } from '#src/apple/connection/documents';
 import type { CommandRunner } from '#src/command-runner';
 import { SECURITY_TOOL_PATH } from '#src/keychain';
 import { createMemoryKeychain, type MemoryKeychain } from '#src/keychain.fake';

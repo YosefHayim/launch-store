@@ -1,5 +1,5 @@
-import { mapByAttribute, pickAttribute, type AppleResource } from '#src/apple/documents';
-import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
+import { mapByAttribute, pickAttribute, type AppleResource } from '#src/apple/connection/documents';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/connection/client';
 
 /**
  * The page version states in which the deep link and text can still change. Apple has no

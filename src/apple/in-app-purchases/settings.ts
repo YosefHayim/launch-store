@@ -20,7 +20,7 @@ const IN_APP_PURCHASE_TYPES = [
 ] as const;
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/inapppurchasetype */
-export type InAppPurchaseType = (typeof IN_APP_PURCHASE_TYPES)[number];
+type InAppPurchaseType = (typeof IN_APP_PURCHASE_TYPES)[number];
 
 /** The name and description buyers see in one locale. */
 export interface InAppPurchaseLocalization {

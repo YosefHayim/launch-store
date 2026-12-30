@@ -1,23 +1,12 @@
-import { EDITABLE_APP_VERSION_STATES } from '#src/apple/app-versions';
-import type { ManualBlocker } from '#src/preflight/manual-blockers';
 import type { StoreChange } from '#src/store-sync/store-surface';
-import { isAllowedChoice } from '#src/unknown-fields';
-import { pickAttribute, type AppleResource } from '#src/apple/documents';
 import type {
   AgeRatingAnswers,
   AppCategorySettings,
   SubmissionDetailsSettings,
 } from '#src/apple/submission-details/settings';
-import {
-  type CategoryIdsBySlot,
-  CATEGORY_SLOTS,
-  type AppInfoSnapshot,
-} from '#src/apple/submission-details/live-state';
+import { type CategoryIdsBySlot, CATEGORY_SLOTS } from '#src/apple/versions/app-info';
 
 const HIDDEN_SECRET = '(hidden)';
-
-/** The plan line for a version that launch creates. Every area of that version lists it. */
-export const NEW_VERSION_FIELD = 'appStoreVersion';
 
 /** One App Store Connect attribute the settings file declares. */
 export interface PlannedAttribute {
@@ -144,72 +133,4 @@ function hideSecret(secret: string | null): string | null {
   }
 
   return HIDDEN_SECRET;
-}
-
-/** The plan line for the version, when launch has to create it. */
-export function listNewVersionChanges(
-  editableVersion: AppleResource | null,
-  version: string,
-): StoreChange[] {
-  if (editableVersion == null) {
-    return [{ field: NEW_VERSION_FIELD, live: null, planned: version }];
-  }
-
-  return [];
-}
-
-interface ListVersionEditBlockersOptions {
-  editableVersion: AppleResource | null;
-  appInfo: Pick<AppInfoSnapshot, 'isEditable'>;
-  version: string;
-  hasChanges: boolean;
-}
-
-export function listVersionEditBlockers({
-  editableVersion,
-  appInfo,
-  version,
-  hasChanges,
-}: ListVersionEditBlockersOptions): ManualBlocker[] {
-  const hasNoVersion = editableVersion == null;
-
-  // ensureVersion creates the version and a new editable app info.
-  if (hasNoVersion || !hasChanges) {
-    return [];
-  }
-
-  const liveVersion = pickAttribute(editableVersion, 'versionString');
-
-  if (liveVersion != version) {
-    return [
-      {
-        code: 'APPLE_VERSION_MISMATCH',
-        store: 'apple',
-        label: 'Another version is open for editing',
-        detail: `App Store Connect has version ${String(liveVersion)} open, but launch.config.ts declares ${version}. Rename or remove the open version, then run launch sync again.`,
-        url: 'https://appstoreconnect.apple.com/apps',
-        source:
-          'https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appstoreversions-_id_',
-      },
-    ];
-  }
-
-  const versionStatus = pickAttribute(editableVersion, 'appStoreState');
-  const isVersionEditable = isAllowedChoice(versionStatus, EDITABLE_APP_VERSION_STATES);
-
-  if (!isVersionEditable || !appInfo.isEditable) {
-    return [
-      {
-        code: 'APPLE_VERSION_LOCKED',
-        store: 'apple',
-        label: 'The version is locked',
-        detail: `Version ${version} is ${String(versionStatus)}. Store details can change only while the version is being prepared or after a rejection.`,
-        url: 'https://appstoreconnect.apple.com/apps',
-        source: 'https://developer.apple.com/documentation/appstoreconnectapi/appstoreversionstate',
-        leavesOut: 'area',
-      },
-    ];
-  }
-
-  return [];
 }

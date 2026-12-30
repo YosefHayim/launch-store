@@ -4,14 +4,14 @@ import {
   findAppleResource,
   listAllApplePages,
   listAllAppleResources,
-} from '#src/apple/client';
+} from '#src/apple/connection/client';
 import {
   type AppleResource,
   findIncludedCustomerPrice,
   listDocumentResources,
   mapByAttribute,
   pickAttribute,
-} from '#src/apple/documents';
+} from '#src/apple/connection/documents';
 import { getTodayDate, priceRules } from '#src/apple/price-rules';
 import {
   type AppleInAppPurchase,

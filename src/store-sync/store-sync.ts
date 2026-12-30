@@ -2,7 +2,7 @@
 // then apply the differences after one confirmation.
 
 import { appleScreenshotsSurface } from '#src/apple/app-screenshots/surface';
-import { appleTestersSurface } from '#src/apple/beta-testers';
+import { appleTestersSurface } from '#src/apple/testflight/testers';
 import { appleInAppPurchasesSurface } from '#src/apple/in-app-purchases/surface';
 import { appleSubscriptionsSurface } from '#src/apple/subscriptions/surface';
 import { appleOfferCodesSurface } from '#src/apple/offer-codes/surface';
@@ -17,7 +17,7 @@ import { appleAppClipSurface } from '#src/apple/app-clips/surface';
 import { appleGameCenterSurface } from '#src/apple/game-center/surface';
 import { appleExperimentsSurface } from '#src/apple/version-experiments/surface';
 import { appleStoreListingSurface } from '#src/apple/store-listing/surface';
-import { NEW_VERSION_FIELD } from '#src/apple/submission-details/changes';
+import { NEW_VERSION_FIELD } from '#src/apple/versions/editing';
 import { submissionDetailsSurface } from '#src/apple/submission-details/surface';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
 import { playStoreImagesSurface } from '#src/google-play/store-images';
@@ -196,13 +196,4 @@ export async function applyPlansUntilFailure(
   }
 
   return { appliedPlans, failure: null };
-}
-
-/** Writes approved plans to the stores and throws the first failure. */
-export async function applyLaunchPlan(approvedPlans: readonly SurfacePlan[]): Promise<void> {
-  const { failure } = await applyPlansUntilFailure(approvedPlans);
-
-  if (failure != null) {
-    throw failure.error;
-  }
 }

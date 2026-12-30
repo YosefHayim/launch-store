@@ -3,10 +3,10 @@
 // @see https://docs.expo.dev/build-reference/app-versions/
 
 import { findApp } from '#src/apple/apps';
-import { findBuild } from '#src/apple/builds';
-import type { AppleRequestClient } from '#src/apple/client';
-import { pickAttribute, pickResources } from '#src/apple/documents';
-import type { AppleCredentials } from '#src/apple/token';
+import { findBuild } from '#src/apple/builds/find-build';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import { pickAttribute, pickResources } from '#src/apple/connection/documents';
+import type { AppleCredentials } from '#src/apple/connection/token';
 import type { PlayEditClient } from '#src/google-play/client';
 import { findHighestPlayVersionCode } from '#src/google-play/tracks';
 import { openAppleClient, openPlayClient } from '#src/release/sign-in';

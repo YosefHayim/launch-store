@@ -1,6 +1,6 @@
-import type { AppleRequestClient } from '#src/apple/client';
-import type { AppleCredentials } from '#src/apple/token';
-import type { IpaUploadDependencies } from '#src/apple/upload';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import type { AppleCredentials } from '#src/apple/connection/token';
+import type { IpaUploadDependencies } from '#src/apple/builds/upload';
 import type { ChangeConfirmation } from '#src/confirm-change';
 import type { CommandRunner } from '#src/command-runner';
 import { runDoctor, type DoctorCheck } from '#src/preflight/doctor';
@@ -14,7 +14,8 @@ import type { IosAppSettings } from '#src/settings/ios-app';
 import type { LaunchSettings, Platform } from '#src/settings/launch-settings';
 import { getLiveStatus, type LiveStatus } from '#src/release/live-status';
 import { listNextBuildNumbers, type NextBuildNumbers } from '#src/release/build-numbers';
-import { listManualBlockers, type ManualBlocker } from '#src/preflight/manual-blockers';
+import type { ManualBlocker } from '#src/manual-blocker';
+import { listManualBlockers } from '#src/preflight/manual-blockers';
 
 export interface UploadReport {
   platform: Platform;
@@ -43,13 +44,13 @@ export interface UploadRequest {
   dependencies?: UploadDependencies;
 }
 
-export interface UploadPlanStep {
+interface UploadPlanStep {
   platform: Platform;
   step: string;
   detail: string;
 }
 
-export interface UploadPlan {
+interface UploadPlan {
   platforms: Platform[];
   steps: UploadPlanStep[];
   checks: DoctorCheck[];

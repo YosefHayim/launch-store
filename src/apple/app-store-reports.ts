@@ -1,9 +1,9 @@
 // Sales and finance reports from App Store Connect, split into named columns per line.
 
-import type { AppleReportsClient } from '#src/apple/client';
+import type { AppleReportsClient } from '#src/apple/connection/client';
 import { fitsDigitShape } from '#src/character-checks';
 
-export type SalesReportFrequency = 'DAILY' | 'MONTHLY' | 'YEARLY';
+type SalesReportFrequency = 'DAILY' | 'MONTHLY' | 'YEARLY';
 
 export interface AppStoreReport {
   reportType: 'SALES' | 'FINANCIAL';

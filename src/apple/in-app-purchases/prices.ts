@@ -1,4 +1,8 @@
-import { APPLE_API_V2, type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
+import {
+  APPLE_API_V2,
+  type AppleRequestClient,
+  listAllAppleResources,
+} from '#src/apple/connection/client';
 import { priceRules } from '#src/apple/price-rules';
 import type { ApplePrice } from '#src/apple/prices';
 import type { InAppPurchaseUpsert } from '#src/apple/in-app-purchases/changes';

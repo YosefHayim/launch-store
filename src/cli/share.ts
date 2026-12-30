@@ -10,7 +10,8 @@ import { loadUploadKeystore } from '#src/saved-upload-keystore';
 import { compileAndroid } from '#src/release/compile-android';
 import { loadLaunchSettings, requireAndroidApp } from '#src/settings/launch-settings';
 import type { AndroidAppSettings } from '#src/settings/android-app';
-import { type CliUi, printAgentReport } from '#src/cli/ui';
+import { type CommandReport, runReportedCommand } from '#src/cli/command-report';
+import type { CliUi } from '#src/cli/ui';
 
 export interface ShareCommandRequest {
   ui: CliUi;
@@ -49,15 +50,15 @@ export function parseShareArguments(commandArguments: string[]) {
 }
 
 /** Builds the release AAB, or takes --aab, and uploads it to Play internal app sharing. */
-export async function runShareCommand(shareCommand: ShareCommandRequest): Promise<void> {
+export function runShareCommand(shareCommand: ShareCommandRequest): Promise<void> {
+  return runReportedCommand('share', shareCommand, shareBundle);
+}
+
+async function shareBundle(shareCommand: ShareCommandRequest): Promise<CommandReport> {
   const settings = await loadLaunchSettings(shareCommand.settingsPath);
   const androidApp = requireAndroidApp(settings);
-  const out = shareCommand.out ?? console.log;
-  const isAgentReportRequested = shareCommand.isAgentReportRequested == true;
 
-  if (!isAgentReportRequested) {
-    shareCommand.ui.intro('launch share');
-  }
+  shareCommand.ui.intro('launch share');
 
   const dependencies = { ...shareCommand.dependencies };
   const aabPath = await getAabToShare({
@@ -79,16 +80,12 @@ export async function runShareCommand(shareCommand: ShareCommandRequest): Promis
     aabPath,
   });
 
-  if (isAgentReportRequested) {
-    printAgentReport(out, 'share', { sharedBundle });
-
-    return;
-  }
-
-  shareCommand.ui.note(sharedBundle.downloadUrl, 'Install link');
-  shareCommand.ui.outro(
-    'Shared. Testers open the link on a device signed in to an allowed account.',
-  );
+  return {
+    agentFields: { sharedBundle },
+    noteTitle: 'Install link',
+    noteLines: [sharedBundle.downloadUrl],
+    closingLine: 'Shared. Testers open the link on a device signed in to an allowed account.',
+  };
 }
 
 interface AabToShareOptions {

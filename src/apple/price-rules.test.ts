@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 
-import { createDemoAppStore } from '#src/apple/apple-api.fake';
-import type { AppleRequestClient } from '#src/apple/client';
-import type { AppleDocument } from '#src/apple/documents';
+import { createDemoAppStore } from '#src/apple/connection/apple-api.fake';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import type { AppleDocument } from '#src/apple/connection/documents';
 import { appleInAppPurchasesSurface } from '#src/apple/in-app-purchases/surface';
 import { appleAppPriceSurface, type ApplePrice } from '#src/apple/prices';
 import { appleSubscriptionsSurface } from '#src/apple/subscriptions/surface';

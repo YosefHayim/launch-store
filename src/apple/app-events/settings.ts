@@ -51,14 +51,14 @@ const APP_EVENT_PURPOSES = [
 
 const APP_EVENT_PRIORITIES = ['HIGH', 'NORMAL'] as const;
 
-export type AppEventBadge = (typeof APP_EVENT_BADGES)[number];
+type AppEventBadge = (typeof APP_EVENT_BADGES)[number];
 
-export type AppEventPurpose = (typeof APP_EVENT_PURPOSES)[number];
+type AppEventPurpose = (typeof APP_EVENT_PURPOSES)[number];
 
-export type AppEventPriority = (typeof APP_EVENT_PRIORITIES)[number];
+type AppEventPriority = (typeof APP_EVENT_PRIORITIES)[number];
 
 /** When the event shows and runs in some territories, as dates with a time zone. */
-export interface AppEventSchedule {
+interface AppEventSchedule {
   territories: string[];
   publishStart: string;
   eventStart: string;

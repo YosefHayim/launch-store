@@ -9,13 +9,13 @@ import {
   listDocumentResources,
   pickListedAttribute,
   pickRelationshipId,
-} from '#src/apple/documents';
+} from '#src/apple/connection/documents';
 import {
   type AppleRequestClient,
   findAppleResource,
   listAllApplePages,
   listAllAppleResources,
-} from '#src/apple/client';
+} from '#src/apple/connection/client';
 import { getTodayDate, priceRules } from '#src/apple/price-rules';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
@@ -45,7 +45,7 @@ export interface ApplePrice {
 }
 
 /** The price Apple charges in one territory for a given base price. */
-export interface EqualizedApplePrice {
+interface EqualizedApplePrice {
   territory: string;
   currency: string | null;
   customerPrice: string;

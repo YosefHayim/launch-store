@@ -3,8 +3,8 @@ import {
   type SubmissionDetailsSettings,
 } from '#src/apple/submission-details/settings';
 import { parseAppleScreenshots, type AppleScreenshots } from '#src/apple/app-screenshots/settings';
-import { parseAppleBetaTesters, type AppleBetaTesters } from '#src/apple/beta-testers';
-import { parseTestFlightSettings, type TestFlightSettings } from '#src/apple/testflight';
+import { parseAppleBetaTesters, type AppleBetaTesters } from '#src/apple/testflight/testers';
+import { parseTestFlightSettings, type TestFlightSettings } from '#src/apple/testflight/submit';
 import {
   parseAppleInAppPurchases,
   type AppleInAppPurchases,

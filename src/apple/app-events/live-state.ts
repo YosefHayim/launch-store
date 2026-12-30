@@ -1,5 +1,5 @@
-import { mapByAttribute, type AppleResource } from '#src/apple/documents';
-import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
+import { mapByAttribute, type AppleResource } from '#src/apple/connection/documents';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/connection/client';
 
 /**
  * Every in-app event of the app, keyed by reference name.
