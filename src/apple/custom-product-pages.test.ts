@@ -388,12 +388,20 @@ describe('Apple custom product pages', function describeAppleCustomProductPages(
     assert.equal(blocker?.leavesOut, 'item');
     assert.ok(blocker?.detail.includes('its latest version is IN_REVIEW'));
 
+    const lockedPageChanges = surfacePlan.changes.filter(function isOfLockedPage(change) {
+      return change.field.startsWith('winter-sale');
+    });
+
+    assert.deepEqual(lockedPageChanges, []);
+
     await surfacePlan.applyChanges();
 
     const sentChanges = JSON.stringify(listSentChanges());
 
     assert.ok(sentChanges.includes('spring-sale'));
-    assert.equal(sentChanges.includes('page-live'), false);
+    assert.equal(sentChanges.includes('winter-sale'), false);
+    assert.equal(sentChanges.includes('version-live'), false);
+    assert.equal(sentChanges.includes('localization-english'), false);
   });
 
   it('rejects unknown fields, a visible flag that is not true or false, and a page with no locale', function rejectInvalidPages() {
