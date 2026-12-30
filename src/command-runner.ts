@@ -9,7 +9,13 @@ export interface CommandRunSettings {
   stdin?: string;
   /** Stops the command with SIGTERM once it runs longer than this. */
   timeLimitMs?: number;
+  /** True for a command that prints a secret, so its normal output never gets into an error. */
+  printsSecret?: boolean;
 }
+
+// The end of the output is where Xcode and Gradle say what went wrong.
+const SHOWN_LINE_LIMIT = 40;
+const SHOWN_CHARACTER_LIMIT = 4096;
 
 export interface CommandStreams {
   stdout: string;
@@ -24,10 +30,46 @@ export interface CommandRunner {
   ): Promise<CommandStreams>;
 }
 
-export function createCommandError(command: string, code: number | null, stderr: string): Error {
-  return Object.assign(new Error(`${command} exited ${String(code)}. ${stderr.trim()}`), {
+function createCommandError(command: string, code: number | null, failedOutput: string): Error {
+  return Object.assign(new Error(`${command} exited ${String(code)}. ${failedOutput}`), {
     exitCode: code,
   });
+}
+
+/**
+ * The last lines a failed command printed, then its error output. The passwords the command got
+ * are hidden, and normal output is left out when it could hold another secret.
+ */
+function describeFailedOutput(
+  commandStreams: CommandStreams,
+  runSettings: CommandRunSettings = {},
+): string {
+  const handedOverPasswords = Object.values(runSettings.environment ?? {});
+  const errorOutput = hidePasswords(commandStreams.stderr.trim(), handedOverPasswords);
+  const gotSecretOnStdin = runSettings.stdin != null && runSettings.stdin.length > 0;
+
+  if (gotSecretOnStdin || runSettings.printsSecret == true) {
+    return errorOutput;
+  }
+
+  const normalOutput = hidePasswords(commandStreams.stdout.trim(), handedOverPasswords);
+  const lastLines = normalOutput.split('\n').slice(-SHOWN_LINE_LIMIT).join('\n');
+  const shownOutput = lastLines.slice(-SHOWN_CHARACTER_LIMIT);
+
+  return `${shownOutput}\n${errorOutput}`.trim();
+}
+
+function hidePasswords(commandOutput: string, passwords: readonly string[]): string {
+  let safeOutput = commandOutput;
+
+  for (const password of passwords) {
+    // An empty password would match between every two characters.
+    if (password.length > 0) {
+      safeOutput = safeOutput.replaceAll(password, '[hidden]');
+    }
+  }
+
+  return safeOutput;
 }
 
 export function pickCommandExitCode(error: unknown): number | null {
@@ -90,9 +132,12 @@ export const childProcessRunner: CommandRunner = {
 
         child.stdout.destroy();
         child.stderr.destroy();
+
+        const failedOutput = describeFailedOutput({ stdout, stderr }, runSettings);
+
         reject(
           new Error(
-            `${command} ran longer than ${String(runSettings?.timeLimitMs)} ms and was stopped. ${stderr.trim()}`,
+            `${command} ran longer than ${String(runSettings?.timeLimitMs)} ms and was stopped. ${failedOutput}`,
           ),
         );
       });
@@ -104,7 +149,9 @@ export const childProcessRunner: CommandRunner = {
         }
 
         if (code != 0) {
-          reject(createCommandError(command, code, stderr));
+          const failedOutput = describeFailedOutput({ stdout, stderr }, runSettings);
+
+          reject(createCommandError(command, code, failedOutput));
 
           return;
         }

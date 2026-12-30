@@ -1,14 +1,14 @@
 // The two build paths. No provider layer: xcodebuild or Gradle, then the artifact path.
 // Each build first stamps the version and the build number into the native project.
 
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { AndroidAppSettings } from '#src/settings/android-app';
 import type { CommandRunner } from '#src/command-runner';
 import type { UploadKeystore } from '#src/saved-upload-keystore';
-import { isPresent } from '#src/release/file-presence';
+import { isPresent, requireBuiltFile } from '#src/release/file-presence';
 
 interface CompileAndroidOptions {
   app: AndroidAppSettings;
@@ -41,16 +41,8 @@ export async function compileAndroid({
   }
 
   const bundleFolder = join(androidDirectory, 'app', 'build', 'outputs', 'bundle', 'release');
-  const files = await readdir(bundleFolder);
-  const aab = files.find(function nameEndsWithAab(name) {
-    return name.endsWith('.aab');
-  });
 
-  if (aab == null) {
-    throw new Error(`Gradle finished but no .aab was found in ${bundleFolder}.`);
-  }
-
-  return join(bundleFolder, aab);
+  return requireBuiltFile(bundleFolder, '.aab');
 }
 
 /**

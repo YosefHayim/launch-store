@@ -198,14 +198,11 @@ async function findStoredSecret(runner: KeychainRunner, account: string): Promis
   assertKeychainAccount(account);
 
   try {
-    const securityCommand = await runner.run(SECURITY_TOOL_PATH, [
-      'find-generic-password',
-      '-s',
-      KEYCHAIN_SERVICE,
-      '-a',
-      account,
-      '-w',
-    ]);
+    const securityCommand = await runner.run(
+      SECURITY_TOOL_PATH,
+      ['find-generic-password', '-s', KEYCHAIN_SERVICE, '-a', account, '-w'],
+      { printsSecret: true },
+    );
     const hasTrailingNewline = securityCommand.stdout.endsWith('\n');
 
     if (hasTrailingNewline) {

@@ -44,7 +44,7 @@ export interface SigningDependencies {
 export interface DistributionCertificate {
   certificateId: string;
   certificateName: string;
-  /** The keychain account that holds the private key and certificate as a .p12 file. */
+  /** The keychain account that holds the private key and certificate as a .p12 file, and its password. */
   identityAccount: string;
 }
 
@@ -178,9 +178,11 @@ export async function createDistributionCertificate(
       { stdin: `${passphrase}\n` },
     );
 
-    const identityP12 = (await readFile(identityPath)).toString('base64');
+    const certificateFile = (await readFile(identityPath)).toString('base64');
+    // Launch 2.0.0 saved only the file, which nobody can open without its password.
+    const savedIdentity = JSON.stringify({ certificateFile, password: passphrase });
 
-    await saveKeychainSecret(secrets, identityAccount, identityP12);
+    await saveKeychainSecret(secrets, identityAccount, savedIdentity);
 
     // Any of these would end the quoted `security -i` path early.
     const breaksQuotedPath =

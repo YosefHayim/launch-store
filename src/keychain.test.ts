@@ -45,6 +45,24 @@ test('saveKeychainSecret sends the secret on stdin, never as an argument', async
   assert.ok(!isSentAsArgument(memoryKeychain, Buffer.from('secret').toString('base64')));
 });
 
+test('a failed keychain read never puts the secret in an error', async function readAsSecret(): Promise<void> {
+  let isMarkedAsSecret: boolean | undefined;
+
+  await getKeychainSecret(
+    {
+      async run(_command, _commandArguments, runSettings) {
+        isMarkedAsSecret = runSettings?.printsSecret;
+
+        return { stdout: 'made-up-secret\n', stderr: '' };
+      },
+    },
+    'account',
+  );
+
+  // The command runner leaves the output of a marked command out of its errors.
+  assert.equal(isMarkedAsSecret, true);
+});
+
 test('a secret too long for one security line is saved in parts and read back whole', async function saveInParts(): Promise<void> {
   const memoryKeychain = createMemoryKeychain();
   const longSecret = 'k'.repeat(10_000);
