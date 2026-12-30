@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import {
+  createAppleReply,
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
 import { appleCustomProductPagesSurface } from '#src/apple/custom-product-pages/surface';
 import {
@@ -60,60 +64,55 @@ describe('Apple custom product pages', function describeAppleCustomProductPages(
     livePages = [];
     liveVersions = [];
     liveLocalizations = [];
-    appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
-
-        switch (route) {
-          case 'GET /v1/apps':
-            return createAppleReply({
-              data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
-            });
-          case 'GET /v1/apps/app-1/appCustomProductPages':
-            return createAppleReply({ data: livePages, links: {} });
-          case 'GET /v1/appCustomProductPages/page-live/appCustomProductPageVersions':
-            return createAppleReply({ data: liveVersions });
-          case 'GET /v1/appCustomProductPageVersions/version-live/appCustomProductPageLocalizations':
-            return createAppleReply({ data: liveLocalizations });
-          case 'POST /v1/appCustomProductPages':
-            return createAppleReply(
-              { data: { type: 'appCustomProductPages', id: 'page-new', attributes: {} } },
-              201,
-            );
-          case 'PATCH /v1/appCustomProductPages/page-new':
-          case 'PATCH /v1/appCustomProductPages/page-live':
-            return createAppleReply({
-              data: { type: 'appCustomProductPages', id: 'page-live', attributes: {} },
-            });
-          case 'PATCH /v1/appCustomProductPageVersions/version-live':
-            return createAppleReply({
-              data: { type: 'appCustomProductPageVersions', id: 'version-live', attributes: {} },
-            });
-          case 'POST /v1/appCustomProductPageLocalizations':
-            return createAppleReply(
-              {
-                data: {
-                  type: 'appCustomProductPageLocalizations',
-                  id: 'localization-new',
-                  attributes: {},
-                },
-              },
-              201,
-            );
-          case 'PATCH /v1/appCustomProductPageLocalizations/localization-english':
-            return createAppleReply({
+    appleFetch = createFakeAppleFetch(function answerRoute({ route }) {
+      switch (route) {
+        case 'GET /v1/apps':
+          return createAppleReply({
+            data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
+          });
+        case 'GET /v1/apps/app-1/appCustomProductPages':
+          return createAppleReply({ data: livePages, links: {} });
+        case 'GET /v1/appCustomProductPages/page-live/appCustomProductPageVersions':
+          return createAppleReply({ data: liveVersions });
+        case 'GET /v1/appCustomProductPageVersions/version-live/appCustomProductPageLocalizations':
+          return createAppleReply({ data: liveLocalizations });
+        case 'POST /v1/appCustomProductPages':
+          return createAppleReply(
+            { data: { type: 'appCustomProductPages', id: 'page-new', attributes: {} } },
+            201,
+          );
+        case 'PATCH /v1/appCustomProductPages/page-new':
+        case 'PATCH /v1/appCustomProductPages/page-live':
+          return createAppleReply({
+            data: { type: 'appCustomProductPages', id: 'page-live', attributes: {} },
+          });
+        case 'PATCH /v1/appCustomProductPageVersions/version-live':
+          return createAppleReply({
+            data: { type: 'appCustomProductPageVersions', id: 'version-live', attributes: {} },
+          });
+        case 'POST /v1/appCustomProductPageLocalizations':
+          return createAppleReply(
+            {
               data: {
                 type: 'appCustomProductPageLocalizations',
-                id: 'localization-english',
+                id: 'localization-new',
                 attributes: {},
               },
-            });
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
-        }
-      },
-    );
+            },
+            201,
+          );
+        case 'PATCH /v1/appCustomProductPageLocalizations/localization-english':
+          return createAppleReply({
+            data: {
+              type: 'appCustomProductPageLocalizations',
+              id: 'localization-english',
+              attributes: {},
+            },
+          });
+        default:
+          return null;
+      }
+    });
     storeAccess = createFakeStoreAccess({
       appleClient: new AppleClient(createTestAppleCredentials(), {
         fetchImpl: appleFetch,

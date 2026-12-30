@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import {
+  createAppleReply,
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
 import { DEMO_IOS_APP } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
@@ -40,56 +44,51 @@ describe('runTestFlightCommand', function describeTestFlightCommand() {
       { type: 'builds', id: 'build-7', attributes: { version: '7', processingState: 'VALID' } },
     ];
     agentMessages = [];
-    appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
-
-        switch (route) {
-          case 'GET /v1/apps':
-            return createAppleReply({
-              data: [
-                {
-                  type: 'apps',
-                  id: 'app-1',
-                  attributes: { name: 'Demo', bundleId: 'com.demo.app' },
-                },
-              ],
-            });
-          case 'GET /v1/builds':
-            return createAppleReply({ data: liveBuilds });
-          case 'GET /v1/betaAppReviewSubmissions':
-            return createAppleReply({ data: liveReviewSubmissions });
-          case 'GET /v1/apps/app-1/betaGroups':
-            return createAppleReply({
-              data: [{ type: 'betaGroups', id: 'group-1', attributes: { name: 'Friends' } }],
-            });
-          case 'PATCH /v1/betaBuildLocalizations/localization-en':
-          case 'POST /v1/betaGroups/group-1/relationships/builds':
-            return createAppleReply({ data: [] });
-          case 'POST /v1/betaAppReviewSubmissions':
-            return createAppleReply({
-              data: {
-                type: 'betaAppReviewSubmissions',
-                id: 'review-2',
-                attributes: { betaReviewState: 'WAITING_FOR_REVIEW' },
+    appleFetch = createFakeAppleFetch(function answerRoute({ route }) {
+      switch (route) {
+        case 'GET /v1/apps':
+          return createAppleReply({
+            data: [
+              {
+                type: 'apps',
+                id: 'app-1',
+                attributes: { name: 'Demo', bundleId: 'com.demo.app' },
               },
-            });
-          case 'GET /v1/builds/build-7/betaBuildLocalizations':
-            return createAppleReply({
-              data: [
-                {
-                  type: 'betaBuildLocalizations',
-                  id: 'localization-en',
-                  attributes: { locale: 'en-US', whatsNew: 'Try paying with a card.' },
-                },
-              ],
-            });
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
-        }
-      },
-    );
+            ],
+          });
+        case 'GET /v1/builds':
+          return createAppleReply({ data: liveBuilds });
+        case 'GET /v1/betaAppReviewSubmissions':
+          return createAppleReply({ data: liveReviewSubmissions });
+        case 'GET /v1/apps/app-1/betaGroups':
+          return createAppleReply({
+            data: [{ type: 'betaGroups', id: 'group-1', attributes: { name: 'Friends' } }],
+          });
+        case 'PATCH /v1/betaBuildLocalizations/localization-en':
+        case 'POST /v1/betaGroups/group-1/relationships/builds':
+          return createAppleReply({ data: [] });
+        case 'POST /v1/betaAppReviewSubmissions':
+          return createAppleReply({
+            data: {
+              type: 'betaAppReviewSubmissions',
+              id: 'review-2',
+              attributes: { betaReviewState: 'WAITING_FOR_REVIEW' },
+            },
+          });
+        case 'GET /v1/builds/build-7/betaBuildLocalizations':
+          return createAppleReply({
+            data: [
+              {
+                type: 'betaBuildLocalizations',
+                id: 'localization-en',
+                attributes: { locale: 'en-US', whatsNew: 'Try paying with a card.' },
+              },
+            ],
+          });
+        default:
+          return null;
+      }
+    });
     client = new AppleClient(createTestAppleCredentials(), {
       fetchImpl: appleFetch,
       maxRetries: 0,

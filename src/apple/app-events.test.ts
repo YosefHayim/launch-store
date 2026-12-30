@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import {
+  createAppleReply,
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/apple-api.fake';
 import { appleAppEventsSurface } from '#src/apple/app-events/surface';
 import {
   parseAppleAppEvents,
@@ -89,45 +93,40 @@ describe('Apple in-app events', function describeAppleAppEvents() {
   beforeEach(function createAppleStoreAccess() {
     liveEvents = [];
     liveLocalizationsByEvent = {};
-    appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
-
-        switch (route) {
-          case 'GET /v1/apps':
-            return createAppleReply({
-              data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
-            });
-          case 'GET /v1/apps/app-1/appEvents':
-            return createAppleReply({ data: liveEvents, links: {} });
-          case 'GET /v1/appEvents/event-live/localizations':
-            return createAppleReply({ data: liveLocalizationsByEvent['event-live'] ?? [] });
-          case 'GET /v1/appEvents/event-new/localizations':
-            return createAppleReply({ data: liveLocalizationsByEvent['event-new'] ?? [] });
-          case 'POST /v1/appEvents':
-            return createAppleReply(
-              { data: { type: 'appEvents', id: 'event-new', attributes: {} } },
-              201,
-            );
-          case 'PATCH /v1/appEvents/event-live':
-            return createAppleReply({
-              data: { type: 'appEvents', id: 'event-live', attributes: {} },
-            });
-          case 'POST /v1/appEventLocalizations':
-            return createAppleReply(
-              { data: { type: 'appEventLocalizations', id: 'localization-new', attributes: {} } },
-              201,
-            );
-          case 'PATCH /v1/appEventLocalizations/localization-english':
-            return createAppleReply({
-              data: { type: 'appEventLocalizations', id: 'localization-english', attributes: {} },
-            });
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
-        }
-      },
-    );
+    appleFetch = createFakeAppleFetch(function answerRoute({ route }) {
+      switch (route) {
+        case 'GET /v1/apps':
+          return createAppleReply({
+            data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
+          });
+        case 'GET /v1/apps/app-1/appEvents':
+          return createAppleReply({ data: liveEvents, links: {} });
+        case 'GET /v1/appEvents/event-live/localizations':
+          return createAppleReply({ data: liveLocalizationsByEvent['event-live'] ?? [] });
+        case 'GET /v1/appEvents/event-new/localizations':
+          return createAppleReply({ data: liveLocalizationsByEvent['event-new'] ?? [] });
+        case 'POST /v1/appEvents':
+          return createAppleReply(
+            { data: { type: 'appEvents', id: 'event-new', attributes: {} } },
+            201,
+          );
+        case 'PATCH /v1/appEvents/event-live':
+          return createAppleReply({
+            data: { type: 'appEvents', id: 'event-live', attributes: {} },
+          });
+        case 'POST /v1/appEventLocalizations':
+          return createAppleReply(
+            { data: { type: 'appEventLocalizations', id: 'localization-new', attributes: {} } },
+            201,
+          );
+        case 'PATCH /v1/appEventLocalizations/localization-english':
+          return createAppleReply({
+            data: { type: 'appEventLocalizations', id: 'localization-english', attributes: {} },
+          });
+        default:
+          return null;
+      }
+    });
     storeAccess = createFakeStoreAccess({
       appleClient: new AppleClient(createTestAppleCredentials(), {
         fetchImpl: appleFetch,

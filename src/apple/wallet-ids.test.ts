@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import {
+  createAppleReply,
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
 import {
   appleWalletIdsSurface,
@@ -40,30 +44,25 @@ describe('Apple Wallet IDs', function describeAppleWalletIds() {
   beforeEach(function createAppleStoreAccess() {
     liveMerchantIds = [];
     livePassTypeIds = [];
-    appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
-
-        switch (route) {
-          case 'GET /v1/merchantIds':
-            return createAppleReply({ data: liveMerchantIds });
-          case 'GET /v1/passTypeIds':
-            return createAppleReply({ data: livePassTypeIds });
-          case 'POST /v1/merchantIds':
-            return createAppleReply(
-              { data: { type: 'merchantIds', id: 'merchant-new', attributes: {} } },
-              201,
-            );
-          case 'PATCH /v1/passTypeIds/pass-live':
-            return createAppleReply({
-              data: { type: 'passTypeIds', id: 'pass-live', attributes: {} },
-            });
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
-        }
-      },
-    );
+    appleFetch = createFakeAppleFetch(function answerRoute({ route }) {
+      switch (route) {
+        case 'GET /v1/merchantIds':
+          return createAppleReply({ data: liveMerchantIds });
+        case 'GET /v1/passTypeIds':
+          return createAppleReply({ data: livePassTypeIds });
+        case 'POST /v1/merchantIds':
+          return createAppleReply(
+            { data: { type: 'merchantIds', id: 'merchant-new', attributes: {} } },
+            201,
+          );
+        case 'PATCH /v1/passTypeIds/pass-live':
+          return createAppleReply({
+            data: { type: 'passTypeIds', id: 'pass-live', attributes: {} },
+          });
+        default:
+          return null;
+      }
+    });
     storeAccess = createFakeStoreAccess({
       appleClient: new AppleClient(createTestAppleCredentials(), {
         fetchImpl: appleFetch,

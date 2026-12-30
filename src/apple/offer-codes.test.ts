@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import {
+  createAppleReply,
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
 import { appleOfferCodesSurface } from '#src/apple/offer-codes/surface';
 import {
@@ -95,84 +99,79 @@ describe('Apple subscription offer codes', function describeAppleOfferCodes() {
     liveOfferCodes = [];
     liveOfferPrices = [];
     liveCustomCodes = [];
-    appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
-
-        switch (route) {
-          case 'GET /v1/apps':
-            return createAppleReply({
-              data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
-            });
-          case 'GET /v1/apps/app-1/subscriptionGroups':
-            return createAppleReply({
-              data: [{ type: 'subscriptionGroups', id: 'group-1', attributes: {} }],
-            });
-          case 'GET /v1/subscriptionGroups/group-1/subscriptions':
-            return createAppleReply({ data: liveSubscriptions });
-          case 'GET /v1/subscriptions/sub-1/offerCodes':
-            return createAppleReply({ data: liveOfferCodes });
-          case 'GET /v1/subscriptionOfferCodes/code-live/prices':
-            return createAppleReply({
-              data: liveOfferPrices,
-              included: [
-                {
-                  type: 'subscriptionPricePoints',
-                  id: 'pp-usa-099',
-                  attributes: { customerPrice: '0.99' },
-                },
-              ],
-            });
-          case 'GET /v1/subscriptionOfferCodes/code-live/customCodes':
-            return createAppleReply({ data: liveCustomCodes });
-          case 'GET /v1/subscriptions/sub-1/pricePoints':
-            return createAppleReply({
-              data: [
-                {
-                  type: 'subscriptionPricePoints',
-                  id: 'pp-usa-099',
-                  attributes: { customerPrice: '0.99' },
-                },
-                {
-                  type: 'subscriptionPricePoints',
-                  id: 'pp-usa-999',
-                  attributes: { customerPrice: '9.99' },
-                },
-              ],
-            });
-          case 'GET /v1/subscriptionPricePoints/pp-usa-099/equalizations':
-          case 'GET /v1/subscriptionPricePoints/pp-usa-999/equalizations':
-            return createAppleReply({
-              data: [
-                {
-                  type: 'subscriptionPricePoints',
-                  id: 'pp-gbr',
-                  relationships: { territory: { data: { type: 'territories', id: 'GBR' } } },
-                },
-              ],
-            });
-          case 'POST /v1/subscriptionOfferCodes':
-            return createAppleReply(
-              { data: { type: 'subscriptionOfferCodes', id: 'code-new', attributes: {} } },
-              201,
-            );
-          case 'POST /v1/subscriptionOfferCodeCustomCodes':
-            return createAppleReply(
+    appleFetch = createFakeAppleFetch(function answerRoute({ route }) {
+      switch (route) {
+        case 'GET /v1/apps':
+          return createAppleReply({
+            data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
+          });
+        case 'GET /v1/apps/app-1/subscriptionGroups':
+          return createAppleReply({
+            data: [{ type: 'subscriptionGroups', id: 'group-1', attributes: {} }],
+          });
+        case 'GET /v1/subscriptionGroups/group-1/subscriptions':
+          return createAppleReply({ data: liveSubscriptions });
+        case 'GET /v1/subscriptions/sub-1/offerCodes':
+          return createAppleReply({ data: liveOfferCodes });
+        case 'GET /v1/subscriptionOfferCodes/code-live/prices':
+          return createAppleReply({
+            data: liveOfferPrices,
+            included: [
               {
-                data: {
-                  type: 'subscriptionOfferCodeCustomCodes',
-                  id: 'custom-new',
-                  attributes: {},
-                },
+                type: 'subscriptionPricePoints',
+                id: 'pp-usa-099',
+                attributes: { customerPrice: '0.99' },
               },
-              201,
-            );
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
-        }
-      },
-    );
+            ],
+          });
+        case 'GET /v1/subscriptionOfferCodes/code-live/customCodes':
+          return createAppleReply({ data: liveCustomCodes });
+        case 'GET /v1/subscriptions/sub-1/pricePoints':
+          return createAppleReply({
+            data: [
+              {
+                type: 'subscriptionPricePoints',
+                id: 'pp-usa-099',
+                attributes: { customerPrice: '0.99' },
+              },
+              {
+                type: 'subscriptionPricePoints',
+                id: 'pp-usa-999',
+                attributes: { customerPrice: '9.99' },
+              },
+            ],
+          });
+        case 'GET /v1/subscriptionPricePoints/pp-usa-099/equalizations':
+        case 'GET /v1/subscriptionPricePoints/pp-usa-999/equalizations':
+          return createAppleReply({
+            data: [
+              {
+                type: 'subscriptionPricePoints',
+                id: 'pp-gbr',
+                relationships: { territory: { data: { type: 'territories', id: 'GBR' } } },
+              },
+            ],
+          });
+        case 'POST /v1/subscriptionOfferCodes':
+          return createAppleReply(
+            { data: { type: 'subscriptionOfferCodes', id: 'code-new', attributes: {} } },
+            201,
+          );
+        case 'POST /v1/subscriptionOfferCodeCustomCodes':
+          return createAppleReply(
+            {
+              data: {
+                type: 'subscriptionOfferCodeCustomCodes',
+                id: 'custom-new',
+                attributes: {},
+              },
+            },
+            201,
+          );
+        default:
+          return null;
+      }
+    });
     storeAccess = createFakeStoreAccess({
       appleClient: new AppleClient(createTestAppleCredentials(), {
         fetchImpl: appleFetch,

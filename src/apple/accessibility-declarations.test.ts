@@ -6,7 +6,11 @@ import {
   parseAppleAccessibility,
   type AppleAccessibility,
 } from '#src/apple/accessibility-declarations';
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import {
+  createAppleReply,
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
 import type { IosAppSettings } from '#src/settings/ios-app';
 import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
@@ -50,39 +54,34 @@ describe('Apple accessibility labels', function describeAppleAccessibility() {
 
   beforeEach(function createAppleStoreAccess() {
     liveDeclarations = [];
-    appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
-
-        switch (route) {
-          case 'GET /v1/apps':
-            return createAppleReply({
-              data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
-            });
-          case 'GET /v1/apps/app-1/accessibilityDeclarations':
-            return createAppleReply({ data: liveDeclarations });
-          case 'POST /v1/accessibilityDeclarations':
-            return createAppleReply(
-              {
-                data: { type: 'accessibilityDeclarations', id: 'declaration-new', attributes: {} },
-              },
-              201,
-            );
-          case 'PATCH /v1/accessibilityDeclarations/declaration-new':
-          case 'PATCH /v1/accessibilityDeclarations/declaration-draft':
-            return createAppleReply({
-              data: {
-                type: 'accessibilityDeclarations',
-                id: url.pathname.split('/').at(-1),
-                attributes: {},
-              },
-            });
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
-        }
-      },
-    );
+    appleFetch = createFakeAppleFetch(function answerRoute({ route, url }) {
+      switch (route) {
+        case 'GET /v1/apps':
+          return createAppleReply({
+            data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
+          });
+        case 'GET /v1/apps/app-1/accessibilityDeclarations':
+          return createAppleReply({ data: liveDeclarations });
+        case 'POST /v1/accessibilityDeclarations':
+          return createAppleReply(
+            {
+              data: { type: 'accessibilityDeclarations', id: 'declaration-new', attributes: {} },
+            },
+            201,
+          );
+        case 'PATCH /v1/accessibilityDeclarations/declaration-new':
+        case 'PATCH /v1/accessibilityDeclarations/declaration-draft':
+          return createAppleReply({
+            data: {
+              type: 'accessibilityDeclarations',
+              id: url.pathname.split('/').at(-1),
+              attributes: {},
+            },
+          });
+        default:
+          return null;
+      }
+    });
     storeAccess = createFakeStoreAccess({
       appleClient: new AppleClient(createTestAppleCredentials(), {
         fetchImpl: appleFetch,

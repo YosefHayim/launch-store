@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import {
+  createAppleReply,
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/apple-api.fake';
 import { appleAppClipSurface } from '#src/apple/app-clips/surface';
 import { parseAppleAppClip, type AppleAppClip } from '#src/apple/app-clips/settings';
 import { AppleClient } from '#src/apple/client';
@@ -51,65 +55,60 @@ describe('Apple App Clip card', function describeAppleAppClip() {
     liveVersionStatus = 'PREPARE_FOR_SUBMISSION';
     liveExperience = null;
     liveLocalizations = [];
-    appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
-
-        switch (route) {
-          case 'GET /v1/apps':
-            return createAppleReply({
-              data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
-            });
-          case 'GET /v1/apps/app-1/appClips':
-            return createAppleReply({ data: liveAppClips });
-          case 'GET /v1/apps/app-1/appStoreVersions':
-            return createAppleReply({
-              data: [
-                {
-                  type: 'appStoreVersions',
-                  id: 'version-1',
-                  attributes: { versionString: '1.0.0', appStoreState: liveVersionStatus },
-                },
-              ],
-            });
-          case 'GET /v1/appStoreVersions/version-1/appClipDefaultExperience':
-            return createAppleReply({ data: liveExperience });
-          case 'GET /v1/appClipDefaultExperiences/experience-live/appClipDefaultExperienceLocalizations':
-            return createAppleReply({ data: liveLocalizations });
-          case 'POST /v1/appClipDefaultExperiences':
-            return createAppleReply(
-              { data: { type: 'appClipDefaultExperiences', id: 'experience-new', attributes: {} } },
-              201,
-            );
-          case 'PATCH /v1/appClipDefaultExperiences/experience-live':
-            return createAppleReply({
-              data: { type: 'appClipDefaultExperiences', id: 'experience-live', attributes: {} },
-            });
-          case 'POST /v1/appClipDefaultExperienceLocalizations':
-            return createAppleReply(
+    appleFetch = createFakeAppleFetch(function answerRoute({ route }) {
+      switch (route) {
+        case 'GET /v1/apps':
+          return createAppleReply({
+            data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
+          });
+        case 'GET /v1/apps/app-1/appClips':
+          return createAppleReply({ data: liveAppClips });
+        case 'GET /v1/apps/app-1/appStoreVersions':
+          return createAppleReply({
+            data: [
               {
-                data: {
-                  type: 'appClipDefaultExperienceLocalizations',
-                  id: 'localization-new',
-                  attributes: {},
-                },
+                type: 'appStoreVersions',
+                id: 'version-1',
+                attributes: { versionString: '1.0.0', appStoreState: liveVersionStatus },
               },
-              201,
-            );
-          case 'PATCH /v1/appClipDefaultExperienceLocalizations/localization-english':
-            return createAppleReply({
+            ],
+          });
+        case 'GET /v1/appStoreVersions/version-1/appClipDefaultExperience':
+          return createAppleReply({ data: liveExperience });
+        case 'GET /v1/appClipDefaultExperiences/experience-live/appClipDefaultExperienceLocalizations':
+          return createAppleReply({ data: liveLocalizations });
+        case 'POST /v1/appClipDefaultExperiences':
+          return createAppleReply(
+            { data: { type: 'appClipDefaultExperiences', id: 'experience-new', attributes: {} } },
+            201,
+          );
+        case 'PATCH /v1/appClipDefaultExperiences/experience-live':
+          return createAppleReply({
+            data: { type: 'appClipDefaultExperiences', id: 'experience-live', attributes: {} },
+          });
+        case 'POST /v1/appClipDefaultExperienceLocalizations':
+          return createAppleReply(
+            {
               data: {
                 type: 'appClipDefaultExperienceLocalizations',
-                id: 'localization-english',
+                id: 'localization-new',
                 attributes: {},
               },
-            });
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
-        }
-      },
-    );
+            },
+            201,
+          );
+        case 'PATCH /v1/appClipDefaultExperienceLocalizations/localization-english':
+          return createAppleReply({
+            data: {
+              type: 'appClipDefaultExperienceLocalizations',
+              id: 'localization-english',
+              attributes: {},
+            },
+          });
+        default:
+          return null;
+      }
+    });
     storeAccess = createFakeStoreAccess({
       appleClient: new AppleClient(createTestAppleCredentials(), {
         fetchImpl: appleFetch,

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import {
+  createAppleReply,
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
 import {
   appleEuDistributionSurface,
@@ -44,67 +48,62 @@ describe('Apple EU distribution', function describeAppleEuDistribution() {
     liveDomainPages = [[]];
     liveKey = null;
     liveCatalog = null;
-    appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
+    appleFetch = createFakeAppleFetch(function answerRoute({ route, url }) {
+      switch (route) {
+        case 'GET /v1/alternativeDistributionDomains': {
+          const pageNumber = Number(url.searchParams.get('page') ?? '0');
+          const pageDomains = liveDomainPages[pageNumber] ?? [];
+          const hasNextPage = pageNumber + 1 < liveDomainPages.length;
+          let links = {};
 
-        switch (route) {
-          case 'GET /v1/alternativeDistributionDomains': {
-            const pageNumber = Number(url.searchParams.get('page') ?? '0');
-            const pageDomains = liveDomainPages[pageNumber] ?? [];
-            const hasNextPage = pageNumber + 1 < liveDomainPages.length;
-            let links = {};
-
-            if (hasNextPage) {
-              links = {
-                next: `https://api.appstoreconnect.apple.com/v1/alternativeDistributionDomains?page=${pageNumber + 1}`,
-              };
-            }
-
-            return createAppleReply({ data: pageDomains, links });
+          if (hasNextPage) {
+            links = {
+              next: `https://api.appstoreconnect.apple.com/v1/alternativeDistributionDomains?page=${pageNumber + 1}`,
+            };
           }
-          case 'GET /v1/apps':
-            return createAppleReply({
-              data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
-            });
-          case 'GET /v1/apps/app-1/alternativeDistributionKey': {
-            const hasNoLiveKey = liveKey == null;
 
-            if (hasNoLiveKey) {
-              return createAppleReply({ errors: [{ detail: 'No key' }] }, 404);
-            }
-
-            return createAppleReply({ data: liveKey });
-          }
-          case 'GET /v1/apps/app-1/marketplaceSearchDetail':
-            return createAppleReply({ data: liveCatalog });
-          case 'POST /v1/alternativeDistributionDomains':
-            return createAppleReply(
-              {
-                data: { type: 'alternativeDistributionDomains', id: 'domain-new', attributes: {} },
-              },
-              201,
-            );
-          case 'POST /v1/alternativeDistributionKeys':
-            return createAppleReply(
-              { data: { type: 'alternativeDistributionKeys', id: 'key-new', attributes: {} } },
-              201,
-            );
-          case 'POST /v1/marketplaceSearchDetails':
-            return createAppleReply(
-              { data: { type: 'marketplaceSearchDetails', id: 'catalog-new', attributes: {} } },
-              201,
-            );
-          case 'PATCH /v1/marketplaceSearchDetails/catalog-live':
-            return createAppleReply({
-              data: { type: 'marketplaceSearchDetails', id: 'catalog-live', attributes: {} },
-            });
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
+          return createAppleReply({ data: pageDomains, links });
         }
-      },
-    );
+        case 'GET /v1/apps':
+          return createAppleReply({
+            data: [{ type: 'apps', id: 'app-1', attributes: { bundleId: 'com.demo.app' } }],
+          });
+        case 'GET /v1/apps/app-1/alternativeDistributionKey': {
+          const hasNoLiveKey = liveKey == null;
+
+          if (hasNoLiveKey) {
+            return createAppleReply({ errors: [{ detail: 'No key' }] }, 404);
+          }
+
+          return createAppleReply({ data: liveKey });
+        }
+        case 'GET /v1/apps/app-1/marketplaceSearchDetail':
+          return createAppleReply({ data: liveCatalog });
+        case 'POST /v1/alternativeDistributionDomains':
+          return createAppleReply(
+            {
+              data: { type: 'alternativeDistributionDomains', id: 'domain-new', attributes: {} },
+            },
+            201,
+          );
+        case 'POST /v1/alternativeDistributionKeys':
+          return createAppleReply(
+            { data: { type: 'alternativeDistributionKeys', id: 'key-new', attributes: {} } },
+            201,
+          );
+        case 'POST /v1/marketplaceSearchDetails':
+          return createAppleReply(
+            { data: { type: 'marketplaceSearchDetails', id: 'catalog-new', attributes: {} } },
+            201,
+          );
+        case 'PATCH /v1/marketplaceSearchDetails/catalog-live':
+          return createAppleReply({
+            data: { type: 'marketplaceSearchDetails', id: 'catalog-live', attributes: {} },
+          });
+        default:
+          return null;
+      }
+    });
     storeAccess = createFakeStoreAccess({
       appleClient: new AppleClient(createTestAppleCredentials(), {
         fetchImpl: appleFetch,

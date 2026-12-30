@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import {
+  createAppleReply,
+  createFakeAppleFetch,
+  createTestAppleCredentials,
+} from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
 import type { CommandRunner } from '#src/command-runner';
 import { getKeychainSecret, type KeychainRunner } from '#src/keychain';
@@ -60,30 +64,25 @@ describe('runCredentialsCommand', function describeCredentialsCommand() {
 
     await writeFile(settingsPath, `export default ${JSON.stringify(launchSettings)};\n`);
 
-    const appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
-
-        switch (route) {
-          case 'POST /v1/devices':
-            return createAppleReply(
-              {
-                data: {
-                  type: 'devices',
-                  id: 'device-1',
-                  attributes: { name: 'Test iPhone', udid: 'UDID-1', status: 'ENABLED' },
-                },
+    const appleFetch = createFakeAppleFetch(function answerRoute({ route }) {
+      switch (route) {
+        case 'POST /v1/devices':
+          return createAppleReply(
+            {
+              data: {
+                type: 'devices',
+                id: 'device-1',
+                attributes: { name: 'Test iPhone', udid: 'UDID-1', status: 'ENABLED' },
               },
-              201,
-            );
-          case 'DELETE /v1/certificates/cert-1':
-            return new Response(null, { status: 204 });
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
-        }
-      },
-    );
+            },
+            201,
+          );
+        case 'DELETE /v1/certificates/cert-1':
+          return new Response(null, { status: 204 });
+        default:
+          return null;
+      }
+    });
 
     client = new AppleClient(createTestAppleCredentials(), {
       fetchImpl: appleFetch,

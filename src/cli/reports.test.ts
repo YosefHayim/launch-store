@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { gzipSync } from 'node:zlib';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import { createFakeAppleFetch, createTestAppleCredentials } from '#src/apple/apple-api.fake';
 import { findSalesReportFrequency } from '#src/apple/app-store-reports';
 import { AppleClient } from '#src/apple/client';
 import type { PlayVitalsClient } from '#src/google-play/vitals';
@@ -26,23 +26,18 @@ describe('runReportsCommand', function describeReportsCommand() {
 
   beforeEach(function createAppleClient() {
     agentMessages = [];
-    appleFetch = mock.fn<typeof fetch>(
-      async function replyLikeAppStoreConnect(requestTarget, init) {
-        const url = new URL(String(requestTarget));
-        const route = `${init?.method ?? 'GET'} ${url.pathname}`;
-
-        switch (route) {
-          case 'GET /v1/salesReports':
-            return new Response(gzipSync('SKU\tUnits\tTitle\r\ndemo.pro\t3\tDemo Pro\r\n'), {
-              status: 200,
-            });
-          case 'GET /v1/financeReports':
-            return new Response(gzipSync('Country\tEarned\nUS\t2.97\nTotal\n'), { status: 200 });
-          default:
-            return createAppleReply({ errors: [{ detail: `Unexpected ${route}` }] }, 404);
-        }
-      },
-    );
+    appleFetch = createFakeAppleFetch(function answerRoute({ route }) {
+      switch (route) {
+        case 'GET /v1/salesReports':
+          return new Response(gzipSync('SKU\tUnits\tTitle\r\ndemo.pro\t3\tDemo Pro\r\n'), {
+            status: 200,
+          });
+        case 'GET /v1/financeReports':
+          return new Response(gzipSync('Country\tEarned\nUS\t2.97\nTotal\n'), { status: 200 });
+        default:
+          return null;
+      }
+    });
     client = new AppleClient(createTestAppleCredentials(), {
       fetchImpl: appleFetch,
       maxRetries: 0,
