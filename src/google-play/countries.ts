@@ -84,16 +84,11 @@ async function planPlayCountries(
 ): Promise<SurfacePlan | null> {
   const androidApp = settings.android;
 
-  if (androidApp == null) {
+  if (androidApp == null || androidApp.countries == null) {
     return null;
   }
 
   const plannedCountries = androidApp.countries;
-
-  if (plannedCountries == null) {
-    return null;
-  }
-
   const packageName = androidApp.packageName;
   const client = await storeAccess.getPlayCountriesClient(packageName);
   const readOnlyEdit = await playEdits.open(client, packageName);

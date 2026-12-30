@@ -49,16 +49,11 @@ async function planAppleBetaTesters(
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
 
-  if (iosApp == null) {
+  if (iosApp == null || iosApp.testers == null) {
     return null;
   }
 
   const betaTesters = iosApp.testers;
-
-  if (betaTesters == null) {
-    return null;
-  }
-
   const client = await storeAccess.getAppleClient();
   const appleApp = await findApp(client, iosApp.bundleId);
   const groupIdsByName = await listBetaGroupIds(client, appleApp.id);

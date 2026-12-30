@@ -39,16 +39,11 @@ async function planSubmissionDetails(
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
 
-  if (iosApp == null) {
+  if (iosApp == null || iosApp.submissionDetails == null) {
     return null;
   }
 
   const submissionDetails = iosApp.submissionDetails;
-
-  if (submissionDetails == null) {
-    return null;
-  }
-
   const client = await storeAccess.getAppleClient();
   const appleApp = await findApp(client, iosApp.bundleId);
   const [appInfo, editableVersion, demoAccountPassword] = await Promise.all([

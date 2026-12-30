@@ -88,16 +88,11 @@ async function planPlayTesters(
 ): Promise<SurfacePlan | null> {
   const androidApp = settings.android;
 
-  if (androidApp == null) {
+  if (androidApp == null || androidApp.testers == null) {
     return null;
   }
 
   const playTesters = androidApp.testers;
-
-  if (playTesters == null) {
-    return null;
-  }
-
   const packageName = androidApp.packageName;
   const client = await storeAccess.getPlayTestersClient(packageName);
   const readOnlyEdit = await playEdits.open(client, packageName);

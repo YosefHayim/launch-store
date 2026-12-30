@@ -109,16 +109,11 @@ async function planPlayStoreListing(
 ): Promise<SurfacePlan | null> {
   const androidApp = settings.android;
 
-  if (androidApp == null) {
+  if (androidApp == null || androidApp.listing == null) {
     return null;
   }
 
   const storeListing = androidApp.listing;
-
-  if (storeListing == null) {
-    return null;
-  }
-
   const packageName = androidApp.packageName;
   const client = await storeAccess.getPlayStoreListingClient(packageName);
   const readOnlyEdit = await playEdits.open(client, packageName);

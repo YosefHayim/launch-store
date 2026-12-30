@@ -60,16 +60,11 @@ async function planAppleCountries(
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
 
-  if (iosApp == null) {
+  if (iosApp == null || iosApp.countries == null) {
     return null;
   }
 
   const plannedCountries = iosApp.countries;
-
-  if (plannedCountries == null) {
-    return null;
-  }
-
   const client = await storeAccess.getAppleClient();
   const appleApp = await findApp(client, iosApp.bundleId);
   const plannedTerritories = new Set(plannedCountries);

@@ -28,16 +28,11 @@ async function planPlaySubscriptions(
 ): Promise<SurfacePlan | null> {
   const androidApp = settings.android;
 
-  if (androidApp == null) {
+  if (androidApp == null || androidApp.subscriptions == null) {
     return null;
   }
 
   const plannedSubscriptions = androidApp.subscriptions;
-
-  if (plannedSubscriptions == null) {
-    return null;
-  }
-
   const packageName = androidApp.packageName;
   const client = await storeAccess.getPlaySubscriptionsClient(packageName);
   const liveSubscriptionsById = await listLiveSubscriptions(client, packageName);

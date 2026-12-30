@@ -41,16 +41,11 @@ async function planAppleStoreListing(
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
 
-  if (iosApp == null) {
+  if (iosApp == null || iosApp.listing == null) {
     return null;
   }
 
   const storeListing = iosApp.listing;
-
-  if (storeListing == null) {
-    return null;
-  }
-
   const plannedAppInfoListings = listPlannedAppInfoListings(storeListing);
   const plannedVersionListings = listPlannedVersionListings(storeListing);
   const client = await storeAccess.getAppleClient();

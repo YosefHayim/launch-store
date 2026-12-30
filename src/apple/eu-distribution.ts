@@ -98,13 +98,12 @@ async function planAppleEuDistribution(
   storeAccess: StoreAccess,
 ): Promise<SurfacePlan | null> {
   const iosApp = settings.ios;
-  const plannedDistribution = iosApp?.euDistribution;
-  const hasNoPlannedDistribution = iosApp == null || plannedDistribution == null;
 
-  if (hasNoPlannedDistribution) {
+  if (iosApp == null || iosApp.euDistribution == null) {
     return null;
   }
 
+  const plannedDistribution = iosApp.euDistribution;
   const client = await storeAccess.getAppleClient();
   const changes: StoreChange[] = [];
   const missingDomains: DistributionDomainNames = {};
