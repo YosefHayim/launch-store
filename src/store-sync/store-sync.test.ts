@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { ManualBlocker } from '#src/preflight/manual-blockers';
+import type { ManualBlocker } from '#src/manual-blocker';
 import type { StoreChange, SurfacePlan } from '#src/store-sync/store-surface';
 import { applyPlansUntilFailure, approveLaunchPlan } from '#src/store-sync/store-sync';
 

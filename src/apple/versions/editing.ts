@@ -2,16 +2,19 @@
 // the plan line when launch has to create it, and the reasons why it cannot change now.
 
 import { EDITABLE_APP_VERSION_STATES, ensureVersion } from '#src/apple/app-versions';
-import type { AppleRequestClient } from '#src/apple/client';
-import { type AppleResource, pickAttribute } from '#src/apple/documents';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
+import { type AppleResource, mapByAttribute, pickAttribute } from '#src/apple/documents';
 import type { AppInfoSnapshot } from '#src/apple/versions/app-info';
-import type { ManualBlocker } from '#src/preflight/manual-blockers';
+import type { ManualBlocker } from '#src/manual-blocker';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreChange } from '#src/store-sync/store-surface';
 import { isAllowedChoice } from '#src/unknown-fields';
 
 /** The plan line for a version that launch creates. Every area of that version lists it. */
 export const NEW_VERSION_FIELD = 'appStoreVersion';
+
+/** The list endpoint allows at most 200 localizations per page. */
+const LOCALIZATION_PAGE_SIZE = 200;
 
 /** The plan line for the version, when launch has to create it. */
 export function listNewVersionChanges(
@@ -79,6 +82,27 @@ export function listVersionEditBlockers({
   }
 
   return [];
+}
+
+/**
+ * The texts of the version by locale.
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversions-_id_-appstoreversionlocalizations
+ */
+export async function listVersionLocalizations(
+  client: AppleRequestClient,
+  versionId: string | null,
+): Promise<Map<string, AppleResource>> {
+  // ensureVersion creates the version during apply; until then it has no localizations.
+  if (versionId == null) {
+    return new Map();
+  }
+
+  const localizations = await listAllAppleResources(
+    client,
+    `/appStoreVersions/${versionId}/appStoreVersionLocalizations?limit=${LOCALIZATION_PAGE_SIZE}`,
+  );
+
+  return mapByAttribute(localizations, 'locale');
 }
 
 interface GetVersionIdToEditOptions {

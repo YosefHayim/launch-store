@@ -58,6 +58,19 @@ export async function listTracksInEdit(
   });
 }
 
+/** The releases of a track on one line, such as "completed 11 · inProgress 12". */
+export function describePlayReleases(playTrack: PlayTrackStatus): string {
+  if (playTrack.releases.length == 0) {
+    return 'no active releases';
+  }
+
+  return playTrack.releases
+    .map(function describeRelease(release) {
+      return `${release.status} ${release.versionCodes.join(', ')}`;
+    })
+    .join(' · ');
+}
+
 /**
  * The highest version code Play has for the app: every uploaded bundle, and every
  * version code on any track (which also covers older APK releases).

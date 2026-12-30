@@ -8,7 +8,8 @@ import {
   type UploadPlanDependencies,
 } from '#src/release/upload-plan';
 import { uploadApp } from '#src/release/upload';
-import type { LaunchSettings, Platform } from '#src/settings/launch-settings';
+import type { Platform } from '#src/settings/launch-settings';
+import { pickPlatforms } from '#src/settings/platforms';
 import { parsePlatformFlag } from '#src/cli/command-arguments';
 import { printDoctorChecks } from '#src/cli/doctor';
 import { type CliUi, printManualSteps } from '#src/cli/ui';
@@ -94,25 +95,4 @@ export async function runUploadCommand(uploadCommand: UploadCommandRequest): Pro
   });
 
   uploadCommand.ui.outro('Uploaded for testing. Run launch submit when you are ready for review.');
-}
-
-export function pickPlatforms(
-  settings: LaunchSettings,
-  requested: Platform | undefined,
-): Platform[] {
-  if (requested != null) {
-    return [requested];
-  }
-
-  const platforms: Platform[] = [];
-
-  if (settings.ios != null) {
-    platforms.push('ios');
-  }
-
-  if (settings.android != null) {
-    platforms.push('android');
-  }
-
-  return platforms;
 }

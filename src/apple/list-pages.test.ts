@@ -25,7 +25,7 @@ import {
   listLiveSubscriptionIds,
 } from '#src/apple/offer-codes/live-state';
 import { appleAppPriceSurface } from '#src/apple/prices';
-import { listVersionLocalizations } from '#src/apple/store-listing/live-state';
+import { listVersionLocalizations } from '#src/apple/versions/editing';
 import { getStoreStatus } from '#src/apple/store-status';
 import {
   getLiveGroup,

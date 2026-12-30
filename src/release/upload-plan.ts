@@ -14,7 +14,8 @@ import type { IosAppSettings } from '#src/settings/ios-app';
 import type { LaunchSettings, Platform } from '#src/settings/launch-settings';
 import { getLiveStatus, type LiveStatus } from '#src/release/live-status';
 import { listNextBuildNumbers, type NextBuildNumbers } from '#src/release/build-numbers';
-import { listManualBlockers, type ManualBlocker } from '#src/preflight/manual-blockers';
+import type { ManualBlocker } from '#src/manual-blocker';
+import { listManualBlockers } from '#src/preflight/manual-blockers';
 
 export interface UploadReport {
   platform: Platform;

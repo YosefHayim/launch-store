@@ -1,23 +1,8 @@
 // Manual store steps that the public APIs cannot perform.
 
+import type { ManualBlocker } from '#src/manual-blocker';
 import type { DoctorCheck } from '#src/preflight/doctor';
 import type { LaunchSettings } from '#src/settings/launch-settings';
-
-export interface ManualBlocker {
-  code: string;
-  store: 'apple' | 'google';
-  label: string;
-  detail: string;
-  url: string;
-  /** Official documentation behind this blocker; `url` is where the user goes to resolve it. */
-  source: string;
-  /**
-   * What launch sync leaves out while it sends the rest of the plan. item: only what this
-   * blocker describes, which is not among the changes of the plan. area: every change of the
-   * surface. When absent, launch sync sends nothing until the blocker is resolved.
-   */
-  leavesOut?: 'item' | 'area';
-}
 
 const RESOLVED_BY_CHECK: Record<string, string> = {
   ASC_API_KEY: 'apple.key',

@@ -19,7 +19,8 @@ import {
   type PlayRolloutStatus,
 } from '#src/google-play/releases';
 import { openAppleClient, openPlayClient } from '#src/release/sign-in';
-import { PLAY_ROLLOUT_SCHEDULE, type ManualBlocker } from '#src/preflight/manual-blockers';
+import type { ManualBlocker } from '#src/manual-blocker';
+import { PLAY_ROLLOUT_SCHEDULE } from '#src/preflight/manual-blockers';
 import { requireAndroidApp, requireIosApp } from '#src/settings/launch-settings';
 import type { AndroidAppSettings } from '#src/settings/android-app';
 import type { IosAppSettings } from '#src/settings/ios-app';

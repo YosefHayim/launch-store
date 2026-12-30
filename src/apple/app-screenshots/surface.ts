@@ -5,12 +5,12 @@
 
 import { findApp } from '#src/apple/apps';
 import { findEditableVersion } from '#src/apple/app-versions';
-import { listVersionLocalizations } from '#src/apple/store-listing/live-state';
 import { getAppInfoSnapshot } from '#src/apple/versions/app-info';
 import {
   getVersionIdToEdit,
   listNewVersionChanges,
   listVersionEditBlockers,
+  listVersionLocalizations,
 } from '#src/apple/versions/editing';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess, StoreSurface, SurfacePlan } from '#src/store-sync/store-surface';

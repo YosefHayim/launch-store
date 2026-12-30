@@ -7,7 +7,7 @@
 
 import { findApp } from '#src/apple/apps';
 import { pickAttribute, type AppleResource } from '#src/apple/documents';
-import type { ManualBlocker } from '#src/preflight/manual-blockers';
+import type { ManualBlocker } from '#src/manual-blocker';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import {
   type CapturedStoreSettings,

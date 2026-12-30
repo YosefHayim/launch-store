@@ -4,7 +4,7 @@ import { loadLaunchSettings } from '#src/settings/launch-settings';
 import type { Platform } from '#src/settings/launch-settings';
 import { releaseApp, type AppRelease, type ReleaseDependencies } from '#src/release/release';
 import { parsePlatformFlag } from '#src/cli/command-arguments';
-import { pickPlatforms } from '#src/cli/upload';
+import { pickPlatforms } from '#src/settings/platforms';
 import { type CommandReport, runReportedCommand } from '#src/cli/command-report';
 import type { CliUi } from '#src/cli/ui';
 

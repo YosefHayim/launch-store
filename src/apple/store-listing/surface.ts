@@ -17,11 +17,9 @@ import {
   getVersionIdToEdit,
   listNewVersionChanges,
   listVersionEditBlockers,
-} from '#src/apple/versions/editing';
-import {
-  listAppInfoLocalizations,
   listVersionLocalizations,
-} from '#src/apple/store-listing/live-state';
+} from '#src/apple/versions/editing';
+import { listAppInfoLocalizations } from '#src/apple/store-listing/live-state';
 import { listListingChanges, type PlannedLocaleListing } from '#src/apple/store-listing/changes';
 import { saveLocalizations } from '#src/apple/store-listing/save';
 import {

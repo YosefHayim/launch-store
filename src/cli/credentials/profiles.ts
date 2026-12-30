@@ -5,14 +5,13 @@ import {
 } from '#src/apple/signing-credentials';
 import { createAppStoreProfile, type SigningAssets } from '#src/apple/signing';
 import { confirmChange } from '#src/confirm-change';
-import { loadLaunchHistory } from '#src/release/launch-history';
+import { loadLaunchHistory, rememberIosSigning } from '#src/release/launch-history';
 import { loadLaunchSettings, requireIosApp } from '#src/settings/launch-settings';
 import type { CommandReport } from '#src/cli/command-report';
 import type { CredentialsCommandRequest, CredentialsTask } from '#src/cli/credentials/task';
 import {
   getAppleClient,
   createSigningDependencies,
-  saveIosSigning,
   describeSigning,
   joinKnownParts,
 } from '#src/cli/credentials/signing';
@@ -67,7 +66,7 @@ export async function runProfilesTask(
         teamId: appStoreProfile.teamId,
       };
 
-      await saveIosSigning(settings, signing);
+      await rememberIosSigning(settings.projectPath, signing);
 
       return {
         agentFields: { signing },

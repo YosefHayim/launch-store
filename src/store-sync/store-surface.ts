@@ -40,7 +40,7 @@ import { macosKeychainRunner, type KeychainRunner } from '#src/keychain';
 import type { AndroidAppSettings } from '#src/settings/android-app';
 import type { IosAppSettings } from '#src/settings/ios-app';
 import type { LaunchSettings } from '#src/settings/launch-settings';
-import type { ManualBlocker } from '#src/preflight/manual-blockers';
+import type { ManualBlocker } from '#src/manual-blocker';
 
 export type StoreName = ManualBlocker['store'];
 
