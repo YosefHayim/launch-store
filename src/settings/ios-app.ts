@@ -33,7 +33,7 @@ import {
   type AppleSubscriptionGroups,
 } from '#src/apple/subscriptions/settings';
 import { parseAppleStoreListing, type AppleStoreListing } from '#src/apple/store-listing/settings';
-import { requireFields, requireString } from '#src/unknown-fields';
+import { requireKnownFields, requireString } from '#src/unknown-fields';
 import { requireWholeNumber } from '#src/unknown-fields';
 
 export type AppReleaseType = 'manual' | 'afterApproval';
@@ -80,12 +80,41 @@ export interface IosAppSettings {
   experiments?: AppleExperiments;
 }
 
+/** Every setting ios may have, in the order launch writes them to the settings file. */
+export const IOS_SETTING_NAMES = [
+  'name',
+  'bundleId',
+  'version',
+  'buildNumber',
+  'scheme',
+  'projectPath',
+  'releaseType',
+  'submissionDetails',
+  'listing',
+  'screenshots',
+  'testers',
+  'inAppPurchases',
+  'subscriptionGroups',
+  'price',
+  'countries',
+  'accessibility',
+  'walletIds',
+  'euDistribution',
+  'appEvents',
+  'customProductPages',
+  'appClip',
+  'gameCenter',
+  'experiments',
+  'testflight',
+  'vendorNumber',
+] as const satisfies readonly (keyof IosAppSettings)[];
+
 export function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
   if (candidate == null) {
     return null;
   }
 
-  const fields = requireFields(candidate, 'ios');
+  const fields = requireKnownFields(candidate, IOS_SETTING_NAMES, 'ios');
   const releaseType = parseReleaseType(fields['releaseType']);
   const iosApp: IosAppSettings = {
     name: requireString(fields, 'name', 'ios.name'),

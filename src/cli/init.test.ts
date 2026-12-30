@@ -258,6 +258,26 @@ function createFirstRunAnswers(initProject: InitProject): ScriptedAnswers {
   };
 }
 
+async function saveCommentedSettingsFile(initProject: InitProject): Promise<string> {
+  const settingsPath = join(initProject.projectFolder, 'launch.config.ts');
+  const settingsFileCode = createLaunchSettingsFileCode({
+    name: 'Demo',
+    projectPath: '.',
+    ios: {
+      name: 'Demo',
+      bundleId: 'com.acme.demo',
+      version: '1.0.0',
+      buildNumber: 1,
+      scheme: 'Demo',
+      projectPath: '.',
+    },
+  });
+
+  await writeFile(settingsPath, `// Ask Dana before you change the version.\n${settingsFileCode}`);
+
+  return settingsPath;
+}
+
 describe('runInitCommand', function describeInitCommand() {
   it('writes the config and saves both keys on the first run', async function runFirstInit() {
     const initProject = await createInitProject();
@@ -340,6 +360,7 @@ describe('runInitCommand', function describeInitCommand() {
       'Play track': 'internal',
       'Release notes for en-US': '',
       'Staged rollout fraction': '0.2',
+      'Rewrite launch.config.ts': true,
     });
 
     const settings = await runInitCommand({
@@ -355,7 +376,59 @@ describe('runInitCommand', function describeInitCommand() {
     assert.equal(settings.android?.track, 'internal');
     assert.equal(settings.android?.releaseNotes, undefined);
     assert.equal(settings.android?.rolloutFraction, 0.2);
-    assert.equal(reRunUi.askedQuestions.length, 6);
+    assert.equal(reRunUi.askedQuestions.length, 7);
+  });
+
+  it('warns that comments are lost and asks once before it changes an existing file', async function confirmRewrite() {
+    const initProject = await createInitProject();
+    const settingsPath = await saveCommentedSettingsFile(initProject);
+    const scriptedUi = createScriptedUi({
+      'launch.config.ts exists': ['project'],
+      'Project root': SUGGESTED_ANSWER,
+      'Project name': 'Renamed Demo',
+      'Rewrite launch.config.ts with your answers?': true,
+    });
+
+    await runInitCommand({
+      ui: scriptedUi.ui,
+      cwd: initProject.projectFolder,
+      keychainRunner: createMemoryKeychain().keychainRunner,
+      listAppleApps: listDemoApps,
+    });
+
+    const rewrittenFileCode = await readFile(settingsPath, 'utf8');
+
+    assert.ok(rewrittenFileCode.includes('name: "Renamed Demo"'));
+    assert.deepEqual(scriptedUi.printedWarnings, [
+      'Rewriting launch.config.ts drops its comments and formatting.',
+    ]);
+    assert.deepEqual(scriptedUi.askedQuestions.slice(-1), [
+      'Rewrite launch.config.ts with your answers?',
+    ]);
+  });
+
+  it('leaves the file and its comments as they were when the rewrite is declined', async function declineRewrite() {
+    const initProject = await createInitProject();
+    const settingsPath = await saveCommentedSettingsFile(initProject);
+    const savedFileCode = await readFile(settingsPath, 'utf8');
+    const scriptedUi = createScriptedUi({
+      'launch.config.ts exists': ['project'],
+      'Project root': SUGGESTED_ANSWER,
+      'Project name': 'Renamed Demo',
+      'Rewrite launch.config.ts with your answers?': false,
+    });
+
+    await assert.rejects(
+      runInitCommand({
+        ui: scriptedUi.ui,
+        cwd: initProject.projectFolder,
+        keychainRunner: createMemoryKeychain().keychainRunner,
+        listAppleApps: listDemoApps,
+      }),
+      { message: 'Cancelled.' },
+    );
+
+    assert.equal(await readFile(settingsPath, 'utf8'), savedFileCode);
   });
 
   it('leaves the config alone when the re-run picks nothing', async function changeNothing() {
@@ -397,6 +470,7 @@ describe('runInitCommand', function describeInitCommand() {
       'other.config.ts exists': ['project'],
       'Project root': SUGGESTED_ANSWER,
       'Project name': 'Renamed Demo',
+      'Rewrite other.config.ts': true,
     });
 
     await writeFile(settingsPath, savedFileCode);

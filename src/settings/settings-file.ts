@@ -1,52 +1,36 @@
-import type { IosAppSettings } from '#src/settings/ios-app';
-import type { AndroidAppSettings } from '#src/settings/android-app';
+import { writeFile } from 'node:fs/promises';
+import { basename } from 'node:path';
+
+import { type ChangeConfirmation, confirmChange } from '#src/confirm-change';
+import { ANDROID_SETTING_NAMES } from '#src/settings/android-app';
+import { IOS_SETTING_NAMES } from '#src/settings/ios-app';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 
-const IOS_SETTINGS_IN_FILE_ORDER = [
-  'name',
-  'bundleId',
-  'version',
-  'buildNumber',
-  'scheme',
-  'projectPath',
-  'releaseType',
-  'submissionDetails',
-  'listing',
-  'screenshots',
-  'testers',
-  'inAppPurchases',
-  'subscriptionGroups',
-  'price',
-  'countries',
-  'accessibility',
-  'walletIds',
-  'euDistribution',
-  'appEvents',
-  'customProductPages',
-  'appClip',
-  'gameCenter',
-  'experiments',
-  'testflight',
-  'vendorNumber',
-] as const satisfies readonly (keyof IosAppSettings)[];
+interface SettingsFileRewrite {
+  settingsPath: string;
+  settings: LaunchSettings;
+  question: string;
+  ui: ChangeConfirmation & { warn(message: string): void };
+  /** Skips the question, not the warning. */
+  yes: boolean;
+  /** False when the command prints JSON, where a warning would break the report. */
+  shouldWarn: boolean;
+}
 
-const ANDROID_SETTINGS_IN_FILE_ORDER = [
-  'name',
-  'packageName',
-  'version',
-  'versionCode',
-  'track',
-  'projectPath',
-  'releaseNotes',
-  'rolloutFraction',
-  'listing',
-  'images',
-  'dataSafety',
-  'testers',
-  'oneTimeProducts',
-  'subscriptions',
-  'countries',
-] as const satisfies readonly (keyof AndroidAppSettings)[];
+/** Replaces a settings file the user already has, after a warning and one question. */
+export async function rewriteSettingsFile(rewrite: SettingsFileRewrite): Promise<void> {
+  const { settingsPath, settings, question, ui, yes, shouldWarn } = rewrite;
+
+  if (shouldWarn) {
+    ui.warn(`Rewriting ${basename(settingsPath)} drops its comments and formatting.`);
+  }
+
+  await confirmChange({ yes, confirmation: ui }, question);
+
+  const settingsFileCode = createLaunchSettingsFileCode(settings);
+
+  await writeFile(settingsPath, settingsFileCode, 'utf8');
+}
 
 export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
   const lines: string[] = [
@@ -65,7 +49,7 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
   if (iosApp != null) {
     lines.push('  ios: {');
 
-    for (const settingName of IOS_SETTINGS_IN_FILE_ORDER) {
+    for (const settingName of IOS_SETTING_NAMES) {
       const setting = iosApp[settingName];
 
       if (setting != null) {
@@ -79,7 +63,7 @@ export function createLaunchSettingsFileCode(settings: LaunchSettings): string {
   if (androidApp != null) {
     lines.push('  android: {');
 
-    for (const settingName of ANDROID_SETTINGS_IN_FILE_ORDER) {
+    for (const settingName of ANDROID_SETTING_NAMES) {
       const setting = androidApp[settingName];
 
       if (setting != null) {

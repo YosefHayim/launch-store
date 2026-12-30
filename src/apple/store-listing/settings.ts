@@ -1,4 +1,4 @@
-import { requireFields, requireStringFields } from '#src/unknown-fields';
+import { requireFields, requireKnownFields, requireStringFields } from '#src/unknown-fields';
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/appinfolocalizationupdaterequest/data-data.dictionary/attributes-data.dictionary */
 export const APP_INFO_LISTING_FIELDS = [
@@ -46,7 +46,11 @@ export function parseAppleStoreListing(candidate: unknown): AppleStoreListing | 
 
   for (const [locale, localeCandidate] of Object.entries(listingByLocale)) {
     const localeLabel = `${STORE_LISTING_LABEL}.${locale}`;
-    const localeFields = requireFields(localeCandidate, localeLabel);
+    const localeFields = requireKnownFields(
+      localeCandidate,
+      ['appInfo', 'appStoreVersion'],
+      localeLabel,
+    );
     const localeListing: AppleLocaleListing = {};
 
     if (localeFields['appInfo'] != null) {
