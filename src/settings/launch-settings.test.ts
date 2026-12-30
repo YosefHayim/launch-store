@@ -179,7 +179,7 @@ test('a written settings file loads back with its TestFlight details and vendor 
   assert.deepEqual(loadedSettings, settings);
 });
 
-test('a written settings file keepsthe store listing of both apps', function createListingSettingsFileCode(): void {
+test('a written settings file keeps thestore listing of both apps', function createListingSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       ...DEMO_PROJECT,
@@ -200,7 +200,7 @@ test('a written settings file keepsthe store listing of both apps', function cre
   assert.ok(settingsFileCode.includes('listing: {"en-US":{"title":"Demo Puzzle"}},'));
 });
 
-test('a written settings file keepsthe store images of both apps', function createImageSettingsFileCode(): void {
+test('a written settings file keeps thestore images of both apps', function createImageSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       ...DEMO_PROJECT,
@@ -221,7 +221,7 @@ test('a written settings file keepsthe store images of both apps', function crea
   assert.ok(settingsFileCode.includes('images: {"en-US":{"icon":["icon.png"]}},'));
 });
 
-test('a written settings file keepsthe Play data safety CSV path', function createDataSafetySettingsFileCode(): void {
+test('a written settings file keeps thePlay data safety CSV path', function createDataSafetySettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       ...DEMO_PROJECT,
@@ -235,7 +235,7 @@ test('a written settings file keepsthe Play data safety CSV path', function crea
   assert.ok(settingsFileCode.includes('dataSafety: "store/data-safety.csv",'));
 });
 
-test('a written settings file keepsthe testers of both apps', function createTestersSettingsFileCode(): void {
+test('a written settings file keeps thetesters of both apps', function createTestersSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       ...DEMO_PROJECT,
@@ -254,7 +254,7 @@ test('a written settings file keepsthe testers of both apps', function createTes
   assert.ok(settingsFileCode.includes('testers: {"internal":["team@googlegroups.com"]},'));
 });
 
-test('a written settings file keepsthe Play subscriptions', function createSubscriptionsSettingsFileCode(): void {
+test('a written settings file keeps thePlay subscriptions', function createSubscriptionsSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       ...DEMO_PROJECT,
@@ -283,7 +283,7 @@ test('a written settings file keepsthe Play subscriptions', function createSubsc
   );
 });
 
-test('a written settings file keepsthe Play one-time products', function createOneTimeProductsSettingsFileCode(): void {
+test('a written settings file keeps thePlay one-time products', function createOneTimeProductsSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       ...DEMO_PROJECT,
@@ -306,7 +306,7 @@ test('a written settings file keepsthe Play one-time products', function createO
   );
 });
 
-test('a written settings file keepsthe App Store in-app purchases', function createInAppPurchasesSettingsFileCode(): void {
+test('a written settings file keeps theApp Store in-app purchases', function createInAppPurchasesSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       ...DEMO_PROJECT,
@@ -331,7 +331,7 @@ test('a written settings file keepsthe App Store in-app purchases', function cre
   );
 });
 
-test('a written settings file keepsthe App Store subscription groups', function createSubscriptionGroupsSettingsFileCode(): void {
+test('a written settings file keeps theApp Store subscription groups', function createSubscriptionGroupsSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       ...DEMO_PROJECT,
@@ -367,7 +367,7 @@ test('a written settings file keepsthe App Store subscription groups', function 
   );
 });
 
-test('a written settings file keepsthe App Store app price', function createAppPriceSettingsFileCode(): void {
+test('a written settings file keeps theApp Store app price', function createAppPriceSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       ...DEMO_PROJECT,
@@ -381,7 +381,7 @@ test('a written settings file keepsthe App Store app price', function createAppP
   assert.ok(settingsFileCode.includes('price: {"territory":"USA","amount":"1.99"},'));
 });
 
-test('a written settings file keepsthe store countries', function createCountriesSettingsFileCode(): void {
+test('a written settings file keeps thestore countries', function createCountriesSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       ...DEMO_PROJECT,
@@ -400,7 +400,7 @@ test('a written settings file keepsthe store countries', function createCountrie
   assert.ok(settingsFileCode.includes('countries: ["US"],'));
 });
 
-test('a written settings file keepsthe accessibility labels', function createAccessibilitySettingsFileCode(): void {
+test('a written settings file keeps theaccessibility labels', function createAccessibilitySettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       ...DEMO_PROJECT,
@@ -416,7 +416,7 @@ test('a written settings file keepsthe accessibility labels', function createAcc
   );
 });
 
-test('a written settings file keepsthe Wallet IDs', function createWalletIdsSettingsFileCode(): void {
+test('a written settings file keeps theWallet IDs', function createWalletIdsSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       ...DEMO_PROJECT,
@@ -432,7 +432,7 @@ test('a written settings file keepsthe Wallet IDs', function createWalletIdsSett
   );
 });
 
-test('a written settings file keepsthe EU distribution settings', function createEuDistributionSettingsFileCode(): void {
+test('a written settings file keeps theEU distribution settings', function createEuDistributionSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
       ...DEMO_PROJECT,
@@ -450,7 +450,7 @@ test('a written settings file keepsthe EU distribution settings', function creat
   );
 });
 
-test('a written settings file keepsthe in-app events', function createAppEventsSettingsFileCode(): void {
+test('a written settings file keeps thein-app events', function createAppEventsSettingsFileCode(): void {
   const summerSchedule = {
     territories: ['USA'],
     publishStart: '2027-06-01T09:00:00Z',
@@ -490,7 +490,7 @@ test('a written settings file keepsthe in-app events', function createAppEventsS
   assert.ok(settingsFileCode.includes(`appEvents: ${JSON.stringify(plannedAppEvents)},`));
 });
 
-test('a written settings file keepsthe custom product pages', function createCustomProductPagesSettingsFileCode(): void {
+test('a written settings file keeps thecustom product pages', function createCustomProductPagesSettingsFileCode(): void {
   const plannedCustomProductPages = {
     'winter-sale': {
       localizations: { 'en-US': { promotionalText: 'Save on every winter plan.' } },
@@ -513,7 +513,7 @@ test('a written settings file keepsthe custom product pages', function createCus
   );
 });
 
-test('a written settings file keepsthe App Clip card', function createAppClipSettingsFileCode(): void {
+test('a written settings file keeps theApp Clip card', function createAppClipSettingsFileCode(): void {
   const plannedAppClip: AppleAppClip = {
     localizations: { 'en-US': { subtitle: 'Order a coffee in seconds.' } },
     action: 'OPEN',
@@ -531,7 +531,7 @@ test('a written settings file keepsthe App Clip card', function createAppClipSet
   assert.ok(settingsFileCode.includes(`appClip: ${JSON.stringify(plannedAppClip)},`));
 });
 
-test('a written settings file keepsthe Game Center achievements and leaderboards', function createGameCenterSettingsFileCode(): void {
+test('a written settings file keeps theGame Center achievements and leaderboards', function createGameCenterSettingsFileCode(): void {
   const plannedGameCenter: AppleGameCenter = {
     achievements: {
       'first-win': {
@@ -562,7 +562,7 @@ test('a written settings file keepsthe Game Center achievements and leaderboards
   assert.ok(settingsFileCode.includes(`gameCenter: ${JSON.stringify(plannedGameCenter)},`));
 });
 
-test('a written settings file keepsthe product page tests', function createExperimentsSettingsFileCode(): void {
+test('a written settings file keeps theproduct page tests', function createExperimentsSettingsFileCode(): void {
   const plannedExperiments: AppleExperiments = {
     'icon-test': {
       trafficProportion: 30,
