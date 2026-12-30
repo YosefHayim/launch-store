@@ -118,7 +118,7 @@ test('play store listing apply updates each changed language in one committed ed
 });
 
 test('play store listing settings reject unknown fields', function parsePlayListingSettings(): void {
-  assert.equal(parsePlayStoreListing(null), null);
+  assert.equal(parsePlayStoreListing(null), undefined);
   assert.throws(
     function parseUnknownField() {
       parsePlayStoreListing({ 'en-US': { subtitle: 'Demo' } });

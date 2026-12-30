@@ -67,8 +67,8 @@ export function parseLaunchSettings(candidate: unknown): LaunchSettings {
     name,
     projectPath,
     appVersionSource: parseAppVersionSource(fields['appVersionSource']),
-    ios: iosApp ?? undefined,
-    android: androidApp ?? undefined,
+    ios: iosApp,
+    android: androidApp,
   };
 
   deleteUnsetSettings(settings);

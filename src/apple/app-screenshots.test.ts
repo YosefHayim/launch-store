@@ -341,7 +341,7 @@ test('apple screenshots apply reuses library images, uploads new ones and orders
 });
 
 test('apple screenshot settings allow at most ten images per group', function parseAppleScreenshotSettings(): void {
-  assert.equal(parseAppleScreenshots(undefined), null);
+  assert.equal(parseAppleScreenshots(undefined), undefined);
   assert.throws(
     function parseLongList() {
       parseAppleScreenshots({

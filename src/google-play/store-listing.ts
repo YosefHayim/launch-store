@@ -52,9 +52,9 @@ export interface PlayStoreListingClient {
   };
 }
 
-export function parsePlayStoreListing(candidate: unknown): PlayStoreListing | null {
+export function parsePlayStoreListing(candidate: unknown): PlayStoreListing | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const listingByLanguage = requireFields(candidate, PLAY_LISTING_LABEL);

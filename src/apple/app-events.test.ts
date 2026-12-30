@@ -390,7 +390,7 @@ describe('Apple in-app events', function describeAppleAppEvents() {
   });
 
   it('rejects unknown fields, unknown badges, and dates with no time zone', function rejectInvalidAppEvents() {
-    assert.equal(parseAppleAppEvents(undefined), null);
+    assert.equal(parseAppleAppEvents(undefined), undefined);
     assert.throws(
       function parseUnknownField() {
         return parseAppleAppEvents({ 'summer-cup': { ...createSummerCup(), media: 'card.png' } });

@@ -191,7 +191,7 @@ test('apple store listing needs a name to add an app info locale', async functio
 });
 
 test('apple store listing settings reject unknown and empty fields', function parseAppleListingSettings(): void {
-  assert.equal(parseAppleStoreListing(undefined), null);
+  assert.equal(parseAppleStoreListing(undefined), undefined);
   assert.deepEqual(parseAppleStoreListing({ 'en-US': { appInfo: { name: 'Demo' } } }), {
     'en-US': { appInfo: { name: 'Demo' } },
   });

@@ -43,9 +43,9 @@ interface LiveAppDistribution {
   catalog: AppleResource | null;
 }
 
-export function parseAppleEuDistribution(candidate: unknown): AppleEuDistribution | null {
+export function parseAppleEuDistribution(candidate: unknown): AppleEuDistribution | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const fields = requireKnownFields(candidate, EU_DISTRIBUTION_FIELDS, APPLE_EU_DISTRIBUTION_LABEL);

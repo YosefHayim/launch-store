@@ -29,9 +29,9 @@ interface BetaGroupInvites {
   newEmails: string[];
 }
 
-export function parseAppleBetaTesters(candidate: unknown): AppleBetaTesters | null {
+export function parseAppleBetaTesters(candidate: unknown): AppleBetaTesters | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   return requireStringLists(candidate, BETA_TESTERS_LABEL);

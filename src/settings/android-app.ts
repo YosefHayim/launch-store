@@ -55,9 +55,9 @@ export const ANDROID_SETTING_NAMES = [
   'countries',
 ] as const satisfies readonly (keyof AndroidAppSettings)[];
 
-export function parseAndroidAppSettings(candidate: unknown): AndroidAppSettings | null {
+export function parseAndroidAppSettings(candidate: unknown): AndroidAppSettings | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const fields = requireKnownFields(candidate, ANDROID_SETTING_NAMES, 'android');
@@ -71,13 +71,13 @@ export function parseAndroidAppSettings(candidate: unknown): AndroidAppSettings 
     projectPath: requireString(fields, 'projectPath', 'android.projectPath'),
     releaseNotes: parseReleaseNotes(fields['releaseNotes']),
     rolloutFraction: parseRolloutFraction(fields['rolloutFraction']),
-    listing: parsePlayStoreListing(fields['listing']) ?? undefined,
-    images: parsePlayStoreImages(fields['images']) ?? undefined,
+    listing: parsePlayStoreListing(fields['listing']),
+    images: parsePlayStoreImages(fields['images']),
     dataSafety: parseDataSafetyPath(fields),
-    testers: parsePlayTesters(fields['testers']) ?? undefined,
-    oneTimeProducts: parsePlayOneTimeProducts(fields['oneTimeProducts']) ?? undefined,
-    subscriptions: parsePlaySubscriptions(fields['subscriptions']) ?? undefined,
-    countries: parsePlayCountries(fields['countries']) ?? undefined,
+    testers: parsePlayTesters(fields['testers']),
+    oneTimeProducts: parsePlayOneTimeProducts(fields['oneTimeProducts']),
+    subscriptions: parsePlaySubscriptions(fields['subscriptions']),
+    countries: parsePlayCountries(fields['countries']),
   };
 }
 

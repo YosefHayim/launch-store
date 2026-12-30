@@ -51,7 +51,7 @@ function createFakePlayStore(): { client: PlayCountriesClient; calls: string[] }
 
 test('parsePlayCountries reads a list of country codes', function parseCountries(): void {
   assert.deepEqual(parsePlayCountries(['US']), ['US']);
-  assert.equal(parsePlayCountries(undefined), null);
+  assert.equal(parsePlayCountries(undefined), undefined);
   assert.throws(
     function parseBadCountries() {
       return parsePlayCountries('US');

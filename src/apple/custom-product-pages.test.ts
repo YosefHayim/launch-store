@@ -404,7 +404,7 @@ describe('Apple custom product pages', function describeAppleCustomProductPages(
   });
 
   it('rejects unknown fields, a visible flag that is not true or false, and a page with no locale', function rejectInvalidPages() {
-    assert.equal(parseAppleCustomProductPages(undefined), null);
+    assert.equal(parseAppleCustomProductPages(undefined), undefined);
     assert.throws(
       function parseUnknownField() {
         return parseAppleCustomProductPages({

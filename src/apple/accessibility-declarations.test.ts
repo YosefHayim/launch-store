@@ -296,7 +296,7 @@ describe('Apple accessibility labels', function describeAppleAccessibility() {
   });
 
   it('parses accessibility labels and rejects unknown families and features', function parseAccessibility() {
-    assert.equal(parseAppleAccessibility(undefined), null);
+    assert.equal(parseAppleAccessibility(undefined), undefined);
     assert.deepEqual(parseAppleAccessibility({ IPAD: ['supportsCaptions'] }), {
       IPAD: ['supportsCaptions'],
     });

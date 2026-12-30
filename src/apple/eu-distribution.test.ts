@@ -343,7 +343,7 @@ describe('Apple EU distribution', function describeAppleEuDistribution() {
   });
 
   it('parses EU distribution settings and rejects unknown fields and empty values', function parseEuDistribution() {
-    assert.equal(parseAppleEuDistribution(undefined), null);
+    assert.equal(parseAppleEuDistribution(undefined), undefined);
     assert.deepEqual(parseAppleEuDistribution({ domains: { 'apps.demo.com': 'Demo site' } }), {
       domains: { 'apps.demo.com': 'Demo site' },
     });

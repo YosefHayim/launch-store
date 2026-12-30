@@ -190,7 +190,7 @@ test('a file that is not PNG or JPEG is refused before the user approves the pla
 });
 
 test('play store image settings allow only known image types', function parsePlayImageSettings(): void {
-  assert.equal(parsePlayStoreImages(null), null);
+  assert.equal(parsePlayStoreImages(null), undefined);
   assert.throws(
     function parseUnknownImageType() {
       parsePlayStoreImages({ 'en-US': { banner: ['banner.png'] } });

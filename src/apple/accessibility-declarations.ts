@@ -62,9 +62,9 @@ interface FamilyDeclarations {
   published: AppleResource | null;
 }
 
-export function parseAppleAccessibility(candidate: unknown): AppleAccessibility | null {
+export function parseAppleAccessibility(candidate: unknown): AppleAccessibility | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const featureLists = requireStringLists(candidate, APPLE_ACCESSIBILITY_LABEL);

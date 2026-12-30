@@ -30,9 +30,9 @@ export interface PlaySubscription {
 /** Subscriptions per product ID. */
 export type PlaySubscriptions = Record<string, PlaySubscription>;
 
-export function parsePlaySubscriptions(candidate: unknown): PlaySubscriptions | null {
+export function parsePlaySubscriptions(candidate: unknown): PlaySubscriptions | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const subscriptionsById = requireFields(candidate, SUBSCRIPTIONS_LABEL);

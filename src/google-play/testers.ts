@@ -47,9 +47,9 @@ export interface PlayTestersClient {
   };
 }
 
-export function parsePlayTesters(candidate: unknown): PlayTesters | null {
+export function parsePlayTesters(candidate: unknown): PlayTesters | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   return requireStringLists(candidate, PLAY_TESTERS_LABEL);

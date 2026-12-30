@@ -78,7 +78,7 @@ export interface PlayStoreImagesClient {
   };
 }
 
-export function parsePlayStoreImages(candidate: unknown): PlayStoreImages | null {
+export function parsePlayStoreImages(candidate: unknown): PlayStoreImages | undefined {
   return parseImageFilesByLanguage(candidate, {
     label: 'android.images',
     imageLimitsByGroup: PLAY_IMAGE_LIMITS,

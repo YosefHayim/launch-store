@@ -128,9 +128,9 @@ export interface SubmissionDetailsSettings {
   reviewNotes?: string;
 }
 
-export function parseSubmissionDetails(candidate: unknown): SubmissionDetailsSettings | null {
+export function parseSubmissionDetails(candidate: unknown): SubmissionDetailsSettings | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const fields = requireKnownFields(

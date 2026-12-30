@@ -66,9 +66,9 @@ export function parseApplePrice(candidate: unknown, label: string): ApplePrice {
   return price;
 }
 
-export function parseAppleAppPrice(candidate: unknown): ApplePrice | null {
+export function parseAppleAppPrice(candidate: unknown): ApplePrice | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   return parseApplePrice(candidate, APP_PRICE_LABEL);

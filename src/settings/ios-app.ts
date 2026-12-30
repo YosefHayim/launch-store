@@ -109,9 +109,9 @@ export const IOS_SETTING_NAMES = [
   'vendorNumber',
 ] as const satisfies readonly (keyof IosAppSettings)[];
 
-export function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
+export function parseIosAppSettings(candidate: unknown): IosAppSettings | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const fields = requireKnownFields(candidate, IOS_SETTING_NAMES, 'ios');
@@ -124,24 +124,24 @@ export function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
     scheme: requireString(fields, 'scheme', 'ios.scheme'),
     projectPath: requireString(fields, 'projectPath', 'ios.projectPath'),
     releaseType: parseReleaseType(fields['releaseType']),
-    submissionDetails: parseSubmissionDetails(fields['submissionDetails']) ?? undefined,
-    listing: parseAppleStoreListing(fields['listing']) ?? undefined,
-    screenshots: parseAppleScreenshots(fields['screenshots']) ?? undefined,
-    testers: parseAppleBetaTesters(fields['testers']) ?? undefined,
-    testflight: parseTestFlightSettings(fields['testflight']) ?? undefined,
-    inAppPurchases: parseAppleInAppPurchases(fields['inAppPurchases']) ?? undefined,
-    subscriptionGroups: parseAppleSubscriptionGroups(fields['subscriptionGroups']) ?? undefined,
-    price: parseAppleAppPrice(fields['price']) ?? undefined,
-    countries: parseAppleCountries(fields['countries']) ?? undefined,
+    submissionDetails: parseSubmissionDetails(fields['submissionDetails']),
+    listing: parseAppleStoreListing(fields['listing']),
+    screenshots: parseAppleScreenshots(fields['screenshots']),
+    testers: parseAppleBetaTesters(fields['testers']),
+    testflight: parseTestFlightSettings(fields['testflight']),
+    inAppPurchases: parseAppleInAppPurchases(fields['inAppPurchases']),
+    subscriptionGroups: parseAppleSubscriptionGroups(fields['subscriptionGroups']),
+    price: parseAppleAppPrice(fields['price']),
+    countries: parseAppleCountries(fields['countries']),
     vendorNumber: parseVendorNumber(fields),
-    accessibility: parseAppleAccessibility(fields['accessibility']) ?? undefined,
-    walletIds: parseAppleWalletIds(fields['walletIds']) ?? undefined,
-    euDistribution: parseAppleEuDistribution(fields['euDistribution']) ?? undefined,
-    appEvents: parseAppleAppEvents(fields['appEvents']) ?? undefined,
-    customProductPages: parseAppleCustomProductPages(fields['customProductPages']) ?? undefined,
-    appClip: parseAppleAppClip(fields['appClip']) ?? undefined,
-    gameCenter: parseAppleGameCenter(fields['gameCenter']) ?? undefined,
-    experiments: parseAppleExperiments(fields['experiments']) ?? undefined,
+    accessibility: parseAppleAccessibility(fields['accessibility']),
+    walletIds: parseAppleWalletIds(fields['walletIds']),
+    euDistribution: parseAppleEuDistribution(fields['euDistribution']),
+    appEvents: parseAppleAppEvents(fields['appEvents']),
+    customProductPages: parseAppleCustomProductPages(fields['customProductPages']),
+    appClip: parseAppleAppClip(fields['appClip']),
+    gameCenter: parseAppleGameCenter(fields['gameCenter']),
+    experiments: parseAppleExperiments(fields['experiments']),
   };
 }
 

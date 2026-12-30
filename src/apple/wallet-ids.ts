@@ -39,9 +39,9 @@ interface WalletIdWrite {
   liveId: string | null;
 }
 
-export function parseAppleWalletIds(candidate: unknown): AppleWalletIds | null {
+export function parseAppleWalletIds(candidate: unknown): AppleWalletIds | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const fields = requireKnownFields(candidate, WALLET_ID_KINDS, APPLE_WALLET_IDS_LABEL);

@@ -40,9 +40,9 @@ interface TerritoryAvailability {
 }
 
 /** Territory codes such as USA or GBR, as App Store Connect names them. */
-export function parseAppleCountries(candidate: unknown): string[] | null {
+export function parseAppleCountries(candidate: unknown): string[] | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   return requireStringList(candidate, APPLE_COUNTRIES_LABEL);

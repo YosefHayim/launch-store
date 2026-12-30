@@ -153,7 +153,7 @@ function createFakeAppleStore(hasPriceSchedule: boolean): FakeAppleStore {
 }
 
 test('parseAppleAppPrice rejects an amount that is not a number', function rejectBadAmount(): void {
-  assert.equal(parseAppleAppPrice(undefined), null);
+  assert.equal(parseAppleAppPrice(undefined), undefined);
   assert.throws(
     function parseWordAmount() {
       parseAppleAppPrice({ territory: 'USA', amount: 'free' });

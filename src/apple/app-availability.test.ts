@@ -174,7 +174,7 @@ describe('parseAppleCountries', function describeParseAppleCountries() {
   });
 
   it('returns null when ios.countries is missing', function readMissingCountries() {
-    assert.equal(parseAppleCountries(undefined), null);
+    assert.equal(parseAppleCountries(undefined), undefined);
   });
 
   it('rejects an empty territory code', function rejectEmptyCode() {

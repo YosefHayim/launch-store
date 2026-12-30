@@ -23,9 +23,11 @@ export interface AppleCustomProductPage {
 /** Each custom product page keyed by its name. */
 export type AppleCustomProductPages = Record<string, AppleCustomProductPage>;
 
-export function parseAppleCustomProductPages(candidate: unknown): AppleCustomProductPages | null {
+export function parseAppleCustomProductPages(
+  candidate: unknown,
+): AppleCustomProductPages | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const fields = requireFields(candidate, APPLE_CUSTOM_PRODUCT_PAGES_LABEL);

@@ -46,9 +46,9 @@ export interface PlayCountriesClient {
 }
 
 /** Two-letter country codes such as US or GB, as Play Console names them. */
-export function parsePlayCountries(candidate: unknown): string[] | null {
+export function parsePlayCountries(candidate: unknown): string[] | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   return requireStringList(candidate, PLAY_COUNTRIES_LABEL);

@@ -396,7 +396,7 @@ describe('Apple product page tests', function describeAppleExperiments() {
   });
 
   it('rejects unknown fields, a traffic share outside 1 to 100, and a test with no treatment', function rejectInvalidExperiments() {
-    assert.equal(parseAppleExperiments(undefined), null);
+    assert.equal(parseAppleExperiments(undefined), undefined);
     assert.throws(
       function parseUnknownField() {
         return parseAppleExperiments({

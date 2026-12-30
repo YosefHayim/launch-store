@@ -200,7 +200,7 @@ describe('Apple Wallet IDs', function describeAppleWalletIds() {
   });
 
   it('parses Wallet IDs and rejects unknown kinds and empty descriptions', function parseWalletIds() {
-    assert.equal(parseAppleWalletIds(undefined), null);
+    assert.equal(parseAppleWalletIds(undefined), undefined);
     assert.deepEqual(
       parseAppleWalletIds({ merchantIds: { 'merchant.com.demo.app': 'Demo Pay' } }),
       {

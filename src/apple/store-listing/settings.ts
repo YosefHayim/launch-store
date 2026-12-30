@@ -36,9 +36,9 @@ export interface AppleLocaleListing {
 /** Keyed by App Store locale, such as en-US. */
 export type AppleStoreListing = Record<string, AppleLocaleListing>;
 
-export function parseAppleStoreListing(candidate: unknown): AppleStoreListing | null {
+export function parseAppleStoreListing(candidate: unknown): AppleStoreListing | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const listingByLocale = requireFields(candidate, STORE_LISTING_LABEL);

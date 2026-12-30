@@ -87,9 +87,9 @@ export interface AppleAppEvent {
 /** Each in-app event keyed by its reference name. */
 export type AppleAppEvents = Record<string, AppleAppEvent>;
 
-export function parseAppleAppEvents(candidate: unknown): AppleAppEvents | null {
+export function parseAppleAppEvents(candidate: unknown): AppleAppEvents | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const fields = requireFields(candidate, APPLE_APP_EVENTS_LABEL);
