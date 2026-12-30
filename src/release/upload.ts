@@ -1,7 +1,6 @@
 // launch upload: build, sign, and upload. iOS stops once the build is processed and in
 // TestFlight; Android stops on the Play internal track. launch submit sends it on.
 
-import type { SigningAssets } from '#src/apple/signing';
 import { childProcessRunner } from '#src/command-runner';
 import { confirmChange } from '#src/confirm-change';
 import { runDoctor } from '#src/preflight/doctor';
@@ -22,7 +21,6 @@ export async function uploadApp(uploadRequest: UploadRequest): Promise<UploadRep
   const dependencies = uploadRequest.dependencies ?? {};
   const runner = dependencies.runner ?? childProcessRunner;
   const uploadReports: UploadReport[] = [];
-  let signing: SigningAssets | undefined;
 
   await requirePassingChecks(
     selectPlatformSettings(uploadRequest.settings, uploadRequest.platforms),
@@ -44,18 +42,14 @@ export async function uploadApp(uploadRequest: UploadRequest): Promise<UploadRep
       case 'ios': {
         const iosApp = requireIosApp(uploadRequest.settings);
         // biome-ignore lint/performance/noAwaitInLoops: releases are intentionally sequential.
-        const uploadedIos = await uploadIos({
+        const iosReport = await uploadIos({
           app: iosApp,
+          settings: uploadRequest.settings,
           dependencies,
           runner,
-          signingHistory: {
-            settings: uploadRequest.settings,
-            existingSigning: signing,
-          },
         });
 
-        uploadReports.push(uploadedIos.uploadReport);
-        signing = uploadedIos.signing;
+        uploadReports.push(iosReport);
         break;
       }
       case 'android': {
@@ -73,9 +67,10 @@ export async function uploadApp(uploadRequest: UploadRequest): Promise<UploadRep
       default:
         throw new Error('Unknown platform.');
     }
-  }
 
-  await saveLastUpload(uploadRequest.settings.projectPath, uploadReports, signing);
+    // Saved after each platform, so a later failure does not lose the finished uploads.
+    await saveLastUpload(uploadRequest.settings.projectPath, uploadReports);
+  }
 
   return uploadReports;
 }
