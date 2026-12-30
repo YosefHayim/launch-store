@@ -20,20 +20,20 @@ export interface AndroidAppSettings {
   versionCode: number;
   track: string;
   projectPath: string;
-  releaseNotes?: Record<string, string>;
-  rolloutFraction?: number;
-  listing?: PlayStoreListing;
-  images?: PlayStoreImages;
+  releaseNotes?: Record<string, string> | undefined;
+  rolloutFraction?: number | undefined;
+  listing?: PlayStoreListing | undefined;
+  images?: PlayStoreImages | undefined;
   /** Path to the Data safety CSV exported from Play Console, from the top-level projectPath. */
-  dataSafety?: string;
+  dataSafety?: string | undefined;
   /** Google Group emails per testing track; the full set for each track listed. */
-  testers?: PlayTesters;
+  testers?: PlayTesters | undefined;
   /** One-time products per product ID, with listings per language and one price. */
-  oneTimeProducts?: PlayOneTimeProducts;
+  oneTimeProducts?: PlayOneTimeProducts | undefined;
   /** Subscriptions per product ID, with listings per language and auto-renewing base plans. */
-  subscriptions?: PlaySubscriptions;
+  subscriptions?: PlaySubscriptions | undefined;
   /** Country codes such as US where the production track is available; checked, not set. */
-  countries?: string[];
+  countries?: string[] | undefined;
 }
 
 /** Every setting android may have, in the order launch writes them to the settings file. */
@@ -61,71 +61,37 @@ export function parseAndroidAppSettings(candidate: unknown): AndroidAppSettings 
   }
 
   const fields = requireKnownFields(candidate, ANDROID_SETTING_NAMES, 'android');
-  const releaseNotes = parseReleaseNotes(fields['releaseNotes']);
-  const rolloutFraction = parseRolloutFraction(fields['rolloutFraction']);
-  const androidApp: AndroidAppSettings = {
+
+  return {
     name: requireString(fields, 'name', 'android.name'),
     packageName: requireString(fields, 'packageName', 'android.packageName'),
     version: requireString(fields, 'version', 'android.version'),
     versionCode: requireWholeNumber(fields['versionCode'], 'android.versionCode'),
     track: requireString(fields, 'track', 'android.track'),
     projectPath: requireString(fields, 'projectPath', 'android.projectPath'),
+    releaseNotes: parseReleaseNotes(fields['releaseNotes']),
+    rolloutFraction: parseRolloutFraction(fields['rolloutFraction']),
+    listing: parsePlayStoreListing(fields['listing']) ?? undefined,
+    images: parsePlayStoreImages(fields['images']) ?? undefined,
+    dataSafety: parseDataSafetyPath(fields),
+    testers: parsePlayTesters(fields['testers']) ?? undefined,
+    oneTimeProducts: parsePlayOneTimeProducts(fields['oneTimeProducts']) ?? undefined,
+    subscriptions: parsePlaySubscriptions(fields['subscriptions']) ?? undefined,
+    countries: parsePlayCountries(fields['countries']) ?? undefined,
   };
-
-  if (releaseNotes != null) {
-    androidApp.releaseNotes = releaseNotes;
-  }
-
-  if (rolloutFraction != null) {
-    androidApp.rolloutFraction = rolloutFraction;
-  }
-
-  const storeListing = parsePlayStoreListing(fields['listing']);
-
-  if (storeListing != null) {
-    androidApp.listing = storeListing;
-  }
-
-  const storeImages = parsePlayStoreImages(fields['images']);
-
-  if (storeImages != null) {
-    androidApp.images = storeImages;
-  }
-
-  if (fields['dataSafety'] != null) {
-    androidApp.dataSafety = requireString(fields, 'dataSafety', 'android.dataSafety');
-  }
-
-  const playTesters = parsePlayTesters(fields['testers']);
-
-  if (playTesters != null) {
-    androidApp.testers = playTesters;
-  }
-
-  const oneTimeProducts = parsePlayOneTimeProducts(fields['oneTimeProducts']);
-
-  if (oneTimeProducts != null) {
-    androidApp.oneTimeProducts = oneTimeProducts;
-  }
-
-  const subscriptions = parsePlaySubscriptions(fields['subscriptions']);
-
-  if (subscriptions != null) {
-    androidApp.subscriptions = subscriptions;
-  }
-
-  const playCountries = parsePlayCountries(fields['countries']);
-
-  if (playCountries != null) {
-    androidApp.countries = playCountries;
-  }
-
-  return androidApp;
 }
 
-function parseReleaseNotes(candidate: unknown): Record<string, string> | null {
+function parseDataSafetyPath(fields: Record<string, unknown>): string | undefined {
+  if (fields['dataSafety'] == null) {
+    return undefined;
+  }
+
+  return requireString(fields, 'dataSafety', 'android.dataSafety');
+}
+
+function parseReleaseNotes(candidate: unknown): Record<string, string> | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const fields = requireFields(candidate, 'android.releaseNotes');
@@ -144,9 +110,9 @@ function parseReleaseNotes(candidate: unknown): Record<string, string> | null {
   return cleaned;
 }
 
-function parseRolloutFraction(candidate: unknown): number | null {
+function parseRolloutFraction(candidate: unknown): number | undefined {
   if (candidate == null) {
-    return null;
+    return undefined;
   }
 
   const isFractionBetweenZeroAndOne =

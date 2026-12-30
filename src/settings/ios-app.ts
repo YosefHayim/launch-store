@@ -45,39 +45,39 @@ export interface IosAppSettings {
   buildNumber: number;
   scheme: string;
   projectPath: string;
-  releaseType?: AppReleaseType;
-  submissionDetails?: SubmissionDetailsSettings;
-  listing?: AppleStoreListing;
-  screenshots?: AppleScreenshots;
+  releaseType?: AppReleaseType | undefined;
+  submissionDetails?: SubmissionDetailsSettings | undefined;
+  listing?: AppleStoreListing | undefined;
+  screenshots?: AppleScreenshots | undefined;
   /** Tester emails per external TestFlight group name. */
-  testers?: AppleBetaTesters;
+  testers?: AppleBetaTesters | undefined;
   /** What to test and the groups that get the build on launch testflight submit. */
-  testflight?: TestFlightSettings;
+  testflight?: TestFlightSettings | undefined;
   /** In-app purchases per product ID, with localizations per locale and one base price. */
-  inAppPurchases?: AppleInAppPurchases;
-  subscriptionGroups?: AppleSubscriptionGroups;
+  inAppPurchases?: AppleInAppPurchases | undefined;
+  subscriptionGroups?: AppleSubscriptionGroups | undefined;
   /** The app's base price; Apple sets equal prices in the other territories. */
-  price?: ApplePrice;
+  price?: ApplePrice | undefined;
   /** Territory codes such as USA where the app is on sale; off sale everywhere else. */
-  countries?: string[];
+  countries?: string[] | undefined;
   /** Vendor number for sales and finance reports, from App Store Connect Payments and Financial Reports. */
-  vendorNumber?: string;
+  vendorNumber?: string | undefined;
   /** Accessibility features the app supports per device family, such as IPHONE. */
-  accessibility?: AppleAccessibility;
+  accessibility?: AppleAccessibility | undefined;
   /** Apple Pay merchant IDs and Wallet pass type IDs, each identifier with its description. */
-  walletIds?: AppleWalletIds;
+  walletIds?: AppleWalletIds | undefined;
   /** EU alternative distribution: web distribution domains, the public key, and the marketplace catalog URL. */
-  euDistribution?: AppleEuDistribution;
+  euDistribution?: AppleEuDistribution | undefined;
   /** In-app events by reference name, each with its badge, schedules, and event card text per locale. */
-  appEvents?: AppleAppEvents;
+  appEvents?: AppleAppEvents | undefined;
   /** Custom product pages by name, each with its deep link, visibility, and promotional text per locale. */
-  customProductPages?: AppleCustomProductPages;
+  customProductPages?: AppleCustomProductPages | undefined;
   /** The default App Clip card: its action and subtitle per locale. */
-  appClip?: AppleAppClip;
+  appClip?: AppleAppClip | undefined;
   /** Game Center achievements and leaderboards by vendor identifier, each with its text per locale. */
-  gameCenter?: AppleGameCenter;
+  gameCenter?: AppleGameCenter | undefined;
   /** Product page A/B tests by name, each with its traffic share and treatments. */
-  experiments?: AppleExperiments;
+  experiments?: AppleExperiments | undefined;
 }
 
 /** Every setting ios may have, in the order launch writes them to the settings file. */
@@ -115,134 +115,49 @@ export function parseIosAppSettings(candidate: unknown): IosAppSettings | null {
   }
 
   const fields = requireKnownFields(candidate, IOS_SETTING_NAMES, 'ios');
-  const releaseType = parseReleaseType(fields['releaseType']);
-  const iosApp: IosAppSettings = {
+
+  return {
     name: requireString(fields, 'name', 'ios.name'),
     bundleId: requireString(fields, 'bundleId', 'ios.bundleId'),
     version: requireString(fields, 'version', 'ios.version'),
     buildNumber: requireWholeNumber(fields['buildNumber'], 'ios.buildNumber'),
     scheme: requireString(fields, 'scheme', 'ios.scheme'),
     projectPath: requireString(fields, 'projectPath', 'ios.projectPath'),
+    releaseType: parseReleaseType(fields['releaseType']),
+    submissionDetails: parseSubmissionDetails(fields['submissionDetails']) ?? undefined,
+    listing: parseAppleStoreListing(fields['listing']) ?? undefined,
+    screenshots: parseAppleScreenshots(fields['screenshots']) ?? undefined,
+    testers: parseAppleBetaTesters(fields['testers']) ?? undefined,
+    testflight: parseTestFlightSettings(fields['testflight']) ?? undefined,
+    inAppPurchases: parseAppleInAppPurchases(fields['inAppPurchases']) ?? undefined,
+    subscriptionGroups: parseAppleSubscriptionGroups(fields['subscriptionGroups']) ?? undefined,
+    price: parseAppleAppPrice(fields['price']) ?? undefined,
+    countries: parseAppleCountries(fields['countries']) ?? undefined,
+    vendorNumber: parseVendorNumber(fields),
+    accessibility: parseAppleAccessibility(fields['accessibility']) ?? undefined,
+    walletIds: parseAppleWalletIds(fields['walletIds']) ?? undefined,
+    euDistribution: parseAppleEuDistribution(fields['euDistribution']) ?? undefined,
+    appEvents: parseAppleAppEvents(fields['appEvents']) ?? undefined,
+    customProductPages: parseAppleCustomProductPages(fields['customProductPages']) ?? undefined,
+    appClip: parseAppleAppClip(fields['appClip']) ?? undefined,
+    gameCenter: parseAppleGameCenter(fields['gameCenter']) ?? undefined,
+    experiments: parseAppleExperiments(fields['experiments']) ?? undefined,
   };
-
-  if (releaseType != null) {
-    iosApp.releaseType = releaseType;
-  }
-
-  const submissionDetails = parseSubmissionDetails(fields['submissionDetails']);
-
-  if (submissionDetails != null) {
-    iosApp.submissionDetails = submissionDetails;
-  }
-
-  const storeListing = parseAppleStoreListing(fields['listing']);
-
-  if (storeListing != null) {
-    iosApp.listing = storeListing;
-  }
-
-  const screenshots = parseAppleScreenshots(fields['screenshots']);
-
-  if (screenshots != null) {
-    iosApp.screenshots = screenshots;
-  }
-
-  const betaTesters = parseAppleBetaTesters(fields['testers']);
-
-  if (betaTesters != null) {
-    iosApp.testers = betaTesters;
-  }
-
-  const testflightSettings = parseTestFlightSettings(fields['testflight']);
-
-  if (testflightSettings != null) {
-    iosApp.testflight = testflightSettings;
-  }
-
-  const inAppPurchases = parseAppleInAppPurchases(fields['inAppPurchases']);
-
-  if (inAppPurchases != null) {
-    iosApp.inAppPurchases = inAppPurchases;
-  }
-
-  const subscriptionGroups = parseAppleSubscriptionGroups(fields['subscriptionGroups']);
-
-  if (subscriptionGroups != null) {
-    iosApp.subscriptionGroups = subscriptionGroups;
-  }
-
-  const appPrice = parseAppleAppPrice(fields['price']);
-
-  if (appPrice != null) {
-    iosApp.price = appPrice;
-  }
-
-  const appleCountries = parseAppleCountries(fields['countries']);
-
-  if (appleCountries != null) {
-    iosApp.countries = appleCountries;
-  }
-
-  if (fields['vendorNumber'] != null) {
-    iosApp.vendorNumber = requireString(fields, 'vendorNumber', 'ios.vendorNumber');
-  }
-
-  const appleAccessibility = parseAppleAccessibility(fields['accessibility']);
-
-  if (appleAccessibility != null) {
-    iosApp.accessibility = appleAccessibility;
-  }
-
-  const appleWalletIds = parseAppleWalletIds(fields['walletIds']);
-
-  if (appleWalletIds != null) {
-    iosApp.walletIds = appleWalletIds;
-  }
-
-  const appleEuDistribution = parseAppleEuDistribution(fields['euDistribution']);
-
-  if (appleEuDistribution != null) {
-    iosApp.euDistribution = appleEuDistribution;
-  }
-
-  const appleAppEvents = parseAppleAppEvents(fields['appEvents']);
-
-  if (appleAppEvents != null) {
-    iosApp.appEvents = appleAppEvents;
-  }
-
-  const appleCustomProductPages = parseAppleCustomProductPages(fields['customProductPages']);
-
-  if (appleCustomProductPages != null) {
-    iosApp.customProductPages = appleCustomProductPages;
-  }
-
-  const appleAppClip = parseAppleAppClip(fields['appClip']);
-
-  if (appleAppClip != null) {
-    iosApp.appClip = appleAppClip;
-  }
-
-  const appleGameCenter = parseAppleGameCenter(fields['gameCenter']);
-
-  if (appleGameCenter != null) {
-    iosApp.gameCenter = appleGameCenter;
-  }
-
-  const appleExperiments = parseAppleExperiments(fields['experiments']);
-
-  if (appleExperiments != null) {
-    iosApp.experiments = appleExperiments;
-  }
-
-  return iosApp;
 }
 
-function parseReleaseType(candidate: unknown): AppReleaseType | null {
+function parseVendorNumber(fields: Record<string, unknown>): string | undefined {
+  if (fields['vendorNumber'] == null) {
+    return undefined;
+  }
+
+  return requireString(fields, 'vendorNumber', 'ios.vendorNumber');
+}
+
+function parseReleaseType(candidate: unknown): AppReleaseType | undefined {
   switch (candidate) {
     case undefined:
     case null:
-      return null;
+      return undefined;
     case 'manual':
     case 'afterApproval':
       return candidate;
