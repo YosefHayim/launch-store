@@ -6,12 +6,12 @@ import type { AppleDocument } from '#src/apple/documents';
 import { createProjectFolder, saveSettingsFile } from '#src/cli/settings-folder.fake';
 import { runSubmitCommand } from '#src/cli/submit';
 import { createQuietUi, createRecordingUi } from '#src/cli/ui.fake';
-import type { PlayEditClient } from '#src/google-play/client';
+import { createFakePlayClient } from '#src/google-play/play-edit.fake';
 import type { SubmitDependencies } from '#src/release/submit';
 import { DEMO_ANDROID_APP, DEMO_IOS_APP } from '#src/settings/demo-app.fake';
 import { parseDocument, requireFields } from '#src/unknown-fields';
 
-/** An Android app whose beta track has version codes 7 and 9, and the promotions Play received. */
+/** An Android app with version codes 7 and 9 on Play, and what Play was asked for. */
 async function createAndroidAppInBeta(testContext: TestContext, rolloutFraction = 0.5) {
   const projectFolder = await createProjectFolder(testContext);
   const settingsPath = await saveSettingsFile(projectFolder, {
@@ -24,73 +24,25 @@ async function createAndroidAppInBeta(testContext: TestContext, rolloutFraction 
       projectPath: projectFolder,
     },
   });
-  const promotions: unknown[] = [];
-  const playClient: PlayEditClient = {
-    edits: {
-      async insert() {
-        return { data: { id: 'edit-1' } };
-      },
-      async validate() {},
-      bundles: {
-        async list() {
-          return { data: {} };
-        },
-        async upload() {
-          return { data: {} };
-        },
-      },
-      deobfuscationfiles: {
-        async upload() {
-          return { data: {} };
-        },
-      },
-      tracks: {
-        async list() {
-          return { data: { tracks: [] } };
-        },
-        async get(trackLookup) {
-          if (trackLookup.track == 'beta') {
-            return {
-              data: {
-                track: 'beta',
-                releases: [
-                  { versionCodes: ['9'], status: 'completed' },
-                  { versionCodes: ['7'], status: 'completed' },
-                ],
-              },
-            };
-          }
-
-          return { data: { track: trackLookup.track, releases: [] } };
-        },
-        async update(trackUpdate) {
-          const versionCodes = trackUpdate.requestBody.releases.map(
-            function pickVersionCodes(release) {
-              return release.versionCodes;
-            },
-          );
-
-          promotions.push({ track: trackUpdate.track, versionCodes });
-        },
-      },
-      async commit() {},
-    },
-  };
+  const play = createFakePlayClient([
+    { versionCodes: ['9'], status: 'completed' },
+    { versionCodes: ['7'], status: 'completed' },
+  ]);
 
   const dependencies: SubmitDependencies = {
     async loadServiceAccountKey() {
       return 'made-up-service-account';
     },
     createPlayEditClient() {
-      return playClient;
+      return play.client;
     },
   };
 
-  return { settingsPath, promotions, dependencies };
+  return { settingsPath, play, dependencies };
 }
 
 test('--version-code and --from-track pick the Play release that launch submit promotes', async function promoteChosenRelease(testContext: TestContext) {
-  const { settingsPath, promotions, dependencies } = await createAndroidAppInBeta(testContext);
+  const { settingsPath, play, dependencies } = await createAndroidAppInBeta(testContext);
 
   await runSubmitCommand({
     ui: createQuietUi(true),
@@ -101,7 +53,13 @@ test('--version-code and --from-track pick the Play release that launch submit p
     dependencies,
   });
 
-  assert.deepEqual(promotions, [{ track: 'production', versionCodes: [['7']] }]);
+  assert.ok(play.calls.includes('get beta'));
+  assert.deepEqual(play.trackUpdates, [
+    {
+      track: 'production',
+      releases: [{ versionCodes: ['7'], status: 'inProgress', userFraction: 0.5 }],
+    },
+  ]);
 });
 
 test('launch submit says that nothing was submitted when there was nothing to submit', async function submitNothing(testContext: TestContext) {
@@ -248,7 +206,7 @@ test('--version-code and --from-track are refused when only iOS is submitted', a
 });
 
 test('launch submit without --yes promotes nothing on Google Play after a "no"', async function declinedPromotion(testContext: TestContext) {
-  const { settingsPath, promotions, dependencies } = await createAndroidAppInBeta(testContext);
+  const { settingsPath, play, dependencies } = await createAndroidAppInBeta(testContext);
 
   await assert.rejects(
     function promoteAndSayNo() {
@@ -262,7 +220,7 @@ test('launch submit without --yes promotes nothing on Google Play after a "no"',
     },
     { message: 'Cancelled.' },
   );
-  assert.deepEqual(promotions, []);
+  assert.deepEqual(play.trackUpdates, []);
 });
 
 test('launch submit without --yes changes nothing in App Store Connect after a "no"', async function declinedSubmit(testContext: TestContext) {

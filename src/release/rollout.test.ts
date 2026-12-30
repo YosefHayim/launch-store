@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createDemoAppStore } from '#src/apple/apple-api.fake';
 import type { AppleDocument } from '#src/apple/documents';
 import type { AppleRequestClient } from '#src/apple/client';
-import type { PlayEditClient, PlayRelease } from '#src/google-play/client';
+import { createFakePlayClient } from '#src/google-play/play-edit.fake';
 import { changeRollout } from '#src/release/rollout';
 import { DEMO_ANDROID_APP, DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
@@ -106,45 +106,9 @@ test('completing a rollout completes the Apple phased release', async function c
 });
 
 test('completing a rollout releases the staged Play build to everyone', async function completeAndroid(): Promise<void> {
-  const updatedReleases: PlayRelease[] = [];
-  const client: PlayEditClient = {
-    edits: {
-      async insert() {
-        return { data: { id: 'edit-1' } };
-      },
-      async validate() {},
-      bundles: {
-        async list() {
-          return { data: {} };
-        },
-        async upload() {
-          return { data: {} };
-        },
-      },
-      deobfuscationfiles: {
-        async upload() {
-          return { data: {} };
-        },
-      },
-      tracks: {
-        async list() {
-          return { data: { tracks: [] } };
-        },
-        async get() {
-          return {
-            data: {
-              track: 'production',
-              releases: [{ versionCodes: ['12'], status: 'inProgress', userFraction: 0.05 }],
-            },
-          };
-        },
-        async update(trackUpdate) {
-          updatedReleases.push(...trackUpdate.requestBody.releases);
-        },
-      },
-      async commit() {},
-    },
-  };
+  const play = createFakePlayClient([
+    { versionCodes: ['12'], status: 'inProgress', userFraction: 0.05 },
+  ]);
   const change = await changeRollout({
     settings,
     action: 'complete',
@@ -154,12 +118,14 @@ test('completing a rollout releases the staged Play build to everyone', async fu
         return '{}';
       },
       createPlayEditClient() {
-        return client;
+        return play.client;
       },
     },
   });
 
-  assert.deepEqual(updatedReleases, [{ versionCodes: ['12'], status: 'completed' }]);
+  assert.deepEqual(play.trackUpdates, [
+    { track: 'production', releases: [{ versionCodes: ['12'], status: 'completed' }] },
+  ]);
   assert.equal(change.changed, true);
 });
 
@@ -182,45 +148,9 @@ test('scheduling a Play rollout is a step to do by hand', async function schedul
 });
 
 test('holding a rollout halts the active Play release', async function holdAndroid(): Promise<void> {
-  let updatedStatus = '';
-  const client: PlayEditClient = {
-    edits: {
-      async insert() {
-        return { data: { id: 'edit-1' } };
-      },
-      async validate() {},
-      bundles: {
-        async list() {
-          return { data: {} };
-        },
-        async upload() {
-          return { data: {} };
-        },
-      },
-      deobfuscationfiles: {
-        async upload() {
-          return { data: {} };
-        },
-      },
-      tracks: {
-        async list() {
-          return { data: { tracks: [] } };
-        },
-        async get() {
-          return {
-            data: {
-              track: 'production',
-              releases: [{ versionCodes: ['12'], status: 'inProgress', userFraction: 0.05 }],
-            },
-          };
-        },
-        async update(trackUpdate) {
-          updatedStatus = trackUpdate.requestBody.releases[0]?.status ?? '';
-        },
-      },
-      async commit() {},
-    },
-  };
+  const play = createFakePlayClient([
+    { versionCodes: ['12'], status: 'inProgress', userFraction: 0.05 },
+  ]);
   const change = await changeRollout({
     settings,
     action: 'hold',
@@ -230,12 +160,12 @@ test('holding a rollout halts the active Play release', async function holdAndro
         return '{}';
       },
       createPlayEditClient() {
-        return client;
+        return play.client;
       },
     },
   });
 
-  assert.equal(updatedStatus, 'halted');
+  assert.equal(play.trackUpdates[0]?.releases[0]?.status, 'halted');
   assert.equal(change.changed, true);
   assert.ok(change.detail.includes('production: halted 12'));
 });

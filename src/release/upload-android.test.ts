@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import type { CommandRunner } from '#src/command-runner';
-import type { PlayEditClient } from '#src/google-play/client';
+import { createFakePlayClient } from '#src/google-play/play-edit.fake';
 import type { KeychainRunner } from '#src/keychain';
 import { uploadApp } from '#src/release/upload';
 import { DEMO_ANDROID_APP } from '#src/settings/demo-app.fake';
@@ -15,52 +15,6 @@ const SAVED_KEYSTORE = {
   storePassword: 'made-up-store-password',
   keyAlias: 'upload',
   keyPassword: 'made-up-key-password',
-};
-
-const PLAY_CLIENT: PlayEditClient = {
-  edits: {
-    async insert() {
-      return { data: { id: 'edit-1' } };
-    },
-    async validate() {
-      return {};
-    },
-    bundles: {
-      async list() {
-        return { data: { bundles: [{ versionCode: 41 }] } };
-      },
-      async upload(bundleUpload) {
-        bundleUpload.media.body.destroy();
-
-        return { data: { versionCode: 58 } };
-      },
-    },
-    deobfuscationfiles: {
-      async upload() {
-        return {};
-      },
-    },
-    tracks: {
-      async list() {
-        return {
-          data: {
-            tracks: [
-              { track: 'production', releases: [{ versionCodes: ['57'], status: 'completed' }] },
-            ],
-          },
-        };
-      },
-      async get() {
-        return { data: { track: 'internal', releases: [] } };
-      },
-      async update() {
-        return {};
-      },
-    },
-    async commit() {
-      return {};
-    },
-  },
 };
 
 test('an Android upload builds the version code after the highest on Google Play and signs with the saved upload keystore', async function uploadSignedAndroid(testContext): Promise<void> {
@@ -115,6 +69,22 @@ test('an Android upload builds the version code after the highest on Google Play
     },
   };
 
+  const play = createFakePlayClient([]);
+
+  play.client.edits.bundles.list = async function listUploadedBundles() {
+    return { data: { bundles: [{ versionCode: 41 }] } };
+  };
+  play.client.edits.tracks.list = async function listProductionTrack() {
+    const releases = [{ versionCodes: ['57'], status: 'completed' }];
+
+    return { data: { tracks: [{ track: 'production', releases }] } };
+  };
+  play.client.edits.bundles.upload = async function uploadBundle(bundleUpload) {
+    bundleUpload.media.body.destroy();
+
+    return { data: { versionCode: 58 } };
+  };
+
   await uploadApp({
     settings: {
       name: 'Demo',
@@ -130,7 +100,7 @@ test('an Android upload builds the version code after the highest on Google Play
         return 'made-up-service-account';
       },
       createPlayEditClient() {
-        return PLAY_CLIENT;
+        return play.client;
       },
       async doctor() {
         return [];

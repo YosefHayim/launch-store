@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createDemoAppStore } from '#src/apple/apple-api.fake';
 import type { AppleRequestClient } from '#src/apple/client';
 import type { AppleDocument, AppleResource } from '#src/apple/documents';
-import type { PlayEditClient, PlayRelease } from '#src/google-play/client';
+import { createFakePlayClient } from '#src/google-play/play-edit.fake';
 import { submitApp } from '#src/release/submit';
 import { DEMO_ANDROID_APP, DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
@@ -259,44 +259,7 @@ test('submit android on the internal track changes nothing', async function inte
 });
 
 test('submit android promotes the chosen version code to the configured track', async function promote(): Promise<void> {
-  const updatedTracks: string[] = [];
-  const updatedReleases: PlayRelease[] = [];
-  const playClient: PlayEditClient = {
-    edits: {
-      async insert() {
-        return { data: { id: 'edit-1' } };
-      },
-      async validate() {},
-      bundles: {
-        async list() {
-          return { data: {} };
-        },
-        async upload() {
-          return { data: {} };
-        },
-      },
-      deobfuscationfiles: {
-        async upload() {
-          return { data: {} };
-        },
-      },
-      tracks: {
-        async list() {
-          return { data: { tracks: [] } };
-        },
-        async get() {
-          return {
-            data: { track: 'internal', releases: [{ versionCodes: ['9'], status: 'completed' }] },
-          };
-        },
-        async update(trackUpdate) {
-          updatedTracks.push(trackUpdate.track);
-          updatedReleases.push(...trackUpdate.requestBody.releases);
-        },
-      },
-      async commit() {},
-    },
-  };
+  const play = createFakePlayClient([{ versionCodes: ['9'], status: 'completed' }]);
   const appSubmission = await submitApp({
     settings: createAndroidSettings('production'),
     platform: 'android',
@@ -307,14 +270,16 @@ test('submit android promotes the chosen version code to the configured track', 
         return 'service-account-key';
       },
       createPlayEditClient() {
-        return playClient;
+        return play.client;
       },
     },
   });
 
-  assert.deepEqual(updatedTracks, ['production']);
-  assert.deepEqual(updatedReleases, [
-    { versionCodes: ['9'], status: 'inProgress', userFraction: 0.2 },
+  assert.deepEqual(play.trackUpdates, [
+    {
+      track: 'production',
+      releases: [{ versionCodes: ['9'], status: 'inProgress', userFraction: 0.2 }],
+    },
   ]);
   assert.deepEqual(appSubmission, {
     platform: 'android',
@@ -324,42 +289,7 @@ test('submit android promotes the chosen version code to the configured track', 
 });
 
 test('submit android promotes from the track given with --from-track', async function promoteFromBeta(): Promise<void> {
-  const readTracks: string[] = [];
-  const playClient: PlayEditClient = {
-    edits: {
-      async insert() {
-        return { data: { id: 'edit-1' } };
-      },
-      async validate() {},
-      bundles: {
-        async list() {
-          return { data: {} };
-        },
-        async upload() {
-          return { data: {} };
-        },
-      },
-      deobfuscationfiles: {
-        async upload() {
-          return { data: {} };
-        },
-      },
-      tracks: {
-        async list() {
-          return { data: { tracks: [] } };
-        },
-        async get(trackLookup) {
-          readTracks.push(trackLookup.track);
-
-          return {
-            data: { track: 'beta', releases: [{ versionCodes: ['7'], status: 'completed' }] },
-          };
-        },
-        async update() {},
-      },
-      async commit() {},
-    },
-  };
+  const play = createFakePlayClient([{ versionCodes: ['7'], status: 'completed' }]);
   const appSubmission = await submitApp({
     settings: createAndroidSettings('production'),
     platform: 'android',
@@ -370,12 +300,16 @@ test('submit android promotes from the track given with --from-track', async fun
         return 'service-account-key';
       },
       createPlayEditClient() {
-        return playClient;
+        return play.client;
       },
     },
   });
 
+  const trackReads = play.calls.filter(function isTrackRead(call) {
+    return call.startsWith('get ');
+  });
+
   // The first read finds the newest version code, the second promotes it.
-  assert.deepEqual(readTracks, ['beta', 'beta']);
+  assert.deepEqual(trackReads, ['get beta', 'get beta']);
   assert.deepEqual(appSubmission.details, ['Version code 7', 'Track production at 20%']);
 });

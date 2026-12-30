@@ -3,52 +3,14 @@ import test from 'node:test';
 
 import { runRolloutCommand } from '#src/cli/rollout';
 import { createQuietUi } from '#src/cli/ui.fake';
-import type { PlayEditClient, PlayRelease } from '#src/google-play/client';
+import { createFakePlayClient } from '#src/google-play/play-edit.fake';
 import { DEMO_ANDROID_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 
 test('--version-code picks the Play release that is changed', async function holdChosenRelease() {
-  const sentReleases: PlayRelease[] = [];
-  const playClient: PlayEditClient = {
-    edits: {
-      async insert() {
-        return { data: { id: 'edit-1' } };
-      },
-      async validate() {},
-      bundles: {
-        async list() {
-          return { data: {} };
-        },
-        async upload() {
-          return { data: {} };
-        },
-      },
-      deobfuscationfiles: {
-        async upload() {
-          return { data: {} };
-        },
-      },
-      tracks: {
-        async list() {
-          return { data: { tracks: [] } };
-        },
-        async get() {
-          return {
-            data: {
-              track: 'production',
-              releases: [
-                { versionCodes: ['11'], status: 'inProgress', userFraction: 0.5 },
-                { versionCodes: ['12'], status: 'inProgress', userFraction: 0.05 },
-              ],
-            },
-          };
-        },
-        async update(trackUpdate) {
-          sentReleases.push(...trackUpdate.requestBody.releases);
-        },
-      },
-      async commit() {},
-    },
-  };
+  const play = createFakePlayClient([
+    { versionCodes: ['11'], status: 'inProgress', userFraction: 0.5 },
+    { versionCodes: ['12'], status: 'inProgress', userFraction: 0.05 },
+  ]);
 
   await runRolloutCommand({
     ui: createQuietUi(true),
@@ -65,12 +27,12 @@ test('--version-code picks the Play release that is changed', async function hol
         return '{}';
       },
       createPlayEditClient() {
-        return playClient;
+        return play.client;
       },
     },
   });
 
-  assert.deepEqual(sentReleases, [
+  assert.deepEqual(play.trackUpdates[0]?.releases, [
     { versionCodes: ['11'], status: 'inProgress', userFraction: 0.5 },
     { versionCodes: ['12'], status: 'halted', userFraction: 0.05 },
   ]);

@@ -5,7 +5,7 @@ import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-a
 import { DEMO_ANDROID_APP, DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { getLiveStatus } from '#src/release/live-status';
-import type { PlayEditClient } from '#src/google-play/client';
+import { createFakePlayClient } from '#src/google-play/play-edit.fake';
 
 const settings: LaunchSettings = {
   ...DEMO_PROJECT,
@@ -14,58 +14,16 @@ const settings: LaunchSettings = {
 };
 
 test('the live status reads both stores and publishes nothing', async function live(): Promise<void> {
-  const playCalls: string[] = [];
-  const playClient: PlayEditClient = {
-    edits: {
-      async insert() {
-        playCalls.push('insert');
+  const play = createFakePlayClient([]);
 
-        return { data: { id: 'read-edit' } };
-      },
-      async validate() {
-        playCalls.push('validate');
-      },
-      bundles: {
-        async list() {
-          return { data: {} };
-        },
-        async upload() {
-          playCalls.push('upload');
+  play.client.edits.tracks.list = async function listInternalTrack() {
+    play.calls.push('list tracks');
 
-          return { data: { versionCode: 1 } };
-        },
-      },
-      deobfuscationfiles: {
-        async upload() {
-          return { data: {} };
-        },
-      },
-      tracks: {
-        async list() {
-          playCalls.push('list');
+    const releases = [{ versionCodes: ['12'], status: 'completed' }];
 
-          return {
-            data: {
-              tracks: [
-                { track: 'internal', releases: [{ versionCodes: ['12'], status: 'completed' }] },
-              ],
-            },
-          };
-        },
-        async get() {
-          playCalls.push('get');
-
-          return { data: { track: 'production', releases: [] } };
-        },
-        async update() {
-          playCalls.push('update');
-        },
-      },
-      async commit() {
-        playCalls.push('commit');
-      },
-    },
+    return { data: { tracks: [{ track: 'internal', releases }] } };
   };
+
   const status = await getLiveStatus(settings, {
     appleCredentials: createTestAppleCredentials(),
     appleFetch: async function appleFetch(requestTarget): Promise<Response> {
@@ -105,7 +63,7 @@ test('the live status reads both stores and publishes nothing', async function l
       return '{}';
     },
     createPlayEditClient() {
-      return playClient;
+      return play.client;
     },
   });
 
@@ -115,5 +73,5 @@ test('the live status reads both stores and publishes nothing', async function l
   assert.deepEqual(status.androidTracks, [
     { track: 'internal', releases: [{ versionCodes: ['12'], status: 'completed' }] },
   ]);
-  assert.deepEqual(playCalls, ['insert', 'list']);
+  assert.deepEqual(play.calls, ['insert', 'list tracks']);
 });
