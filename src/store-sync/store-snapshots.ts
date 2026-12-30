@@ -14,6 +14,7 @@ import type {
   SurfacePlan,
 } from '#src/store-sync/store-surface';
 import { planLaunch } from '#src/store-sync/store-sync';
+import { readSurfaces } from '#src/store-sync/surface-reads';
 import {
   parseDocument,
   pickErrorMessage,
@@ -80,11 +81,9 @@ export async function saveStoreSnapshot({
       return surfacePlan.store == surface.store && surfacePlan.surface == surface.name;
     });
   });
-  const capturedParts = await Promise.all(
-    changingSurfaces.map(function captureSurface(surface) {
-      return surface.captureLiveSettings?.(settings, snapshotStores.storeAccess) ?? null;
-    }),
-  );
+  const surfaceReads = await readSurfaces(changingSurfaces, async function captureSurface(surface) {
+    return surface.captureLiveSettings?.(settings, snapshotStores.storeAccess);
+  });
   const snapshot: StoreSnapshot = {
     id: createdAt.toISOString().replaceAll(':', '-').replaceAll('.', '-'),
     createdAt: createdAt.toISOString(),
@@ -93,8 +92,7 @@ export async function saveStoreSnapshot({
     capturedSettings: {},
   };
 
-  for (const [surfaceIndex, surface] of changingSurfaces.entries()) {
-    const capturedPart = capturedParts[surfaceIndex];
+  for (const { surface, liveState: capturedPart } of surfaceReads) {
     const surfaceIdentity = { store: surface.store, surface: surface.name };
 
     if (capturedPart == null) {
@@ -180,20 +178,17 @@ export async function planSnapshotRestore(
       return capturedSurface.store == surface.store && capturedSurface.surface == surface.name;
     });
   });
-  const [surfacePlans, liveParts] = await Promise.all([
-    planLaunch(restoredSettings, {
-      storeAccess: snapshotStores.storeAccess,
-      surfaces: restoredSurfaces,
-    }),
-    Promise.all(
-      restoredSurfaces.map(function captureSurface(surface) {
-        return surface.captureLiveSettings?.(restoredSettings, snapshotStores.storeAccess) ?? null;
-      }),
-    ),
-  ]);
+  // Not at the same time: both can open a Google Play edit, and Play allows one per user.
+  const surfacePlans = await planLaunch(restoredSettings, {
+    storeAccess: snapshotStores.storeAccess,
+    surfaces: restoredSurfaces,
+  });
+  const surfaceReads = await readSurfaces(restoredSurfaces, async function captureSurface(surface) {
+    return surface.captureLiveSettings?.(restoredSettings, snapshotStores.storeAccess);
+  });
   let liveSettings: CapturedStoreSettings = {};
 
-  for (const livePart of liveParts) {
+  for (const { liveState: livePart } of surfaceReads) {
     if (livePart != null) {
       liveSettings = mergeCapturedSettings(liveSettings, livePart);
     }

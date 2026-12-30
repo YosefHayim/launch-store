@@ -34,6 +34,7 @@ import {
   type StoreSurface,
   type SurfacePlan,
 } from '#src/store-sync/store-surface';
+import { readSurfaces } from '#src/store-sync/surface-reads';
 
 export const storeSurfaces: StoreSurface[] = [
   submissionDetailsSurface,
@@ -74,16 +75,16 @@ export async function planLaunch(
 ): Promise<SurfacePlan[]> {
   const storeAccess = dependencies.storeAccess ?? createStoreAccess();
   const surfaces = dependencies.surfaces ?? storeSurfaces;
-  const surfacePlans = await Promise.all(
-    surfaces.map(function planSurface(surface) {
-      return surface.planChanges(settings, storeAccess);
-    }),
-  );
-  const declaredPlans = surfacePlans.filter(
-    function isDeclaredPlan(surfacePlan): surfacePlan is SurfacePlan {
-      return surfacePlan != null;
-    },
-  );
+  const surfaceReads = await readSurfaces(surfaces, function planSurface(surface) {
+    return surface.planChanges(settings, storeAccess);
+  });
+  const declaredPlans: SurfacePlan[] = [];
+
+  for (const { liveState: surfacePlan } of surfaceReads) {
+    if (surfacePlan != null) {
+      declaredPlans.push(surfacePlan);
+    }
+  }
 
   return declaredPlans;
 }

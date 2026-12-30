@@ -11,6 +11,7 @@ import {
   type SnapshotStores,
 } from '#src/store-sync/store-snapshots';
 import type { CapturedStoreSettings, StoreSurface } from '#src/store-sync/store-surface';
+import { readSurfaces } from '#src/store-sync/surface-reads';
 
 /** Surfaces that read back only the IDs launch.config.ts declares, with the field that declares them. */
 const DECLARED_ID_FIELDS = new Map<StoreSurface, keyof IosAppSettings>([
@@ -35,14 +36,15 @@ export async function planStoreAdoption(
   const capturableSurfaces = snapshotStores.surfaces.filter(function isCapturableSurface(surface) {
     return canCaptureLiveSettings(settings, surface);
   });
-  const capturedParts = await Promise.all(
-    capturableSurfaces.map(function captureSurface(surface) {
-      return surface.captureLiveSettings?.(settings, snapshotStores.storeAccess) ?? null;
-    }),
+  const surfaceReads = await readSurfaces(
+    capturableSurfaces,
+    async function captureSurface(surface) {
+      return surface.captureLiveSettings?.(settings, snapshotStores.storeAccess);
+    },
   );
   let capturedSettings: CapturedStoreSettings = {};
 
-  for (const capturedPart of capturedParts) {
+  for (const { liveState: capturedPart } of surfaceReads) {
     if (capturedPart != null) {
       capturedSettings = mergeCapturedSettings(capturedSettings, capturedPart);
     }
