@@ -5,6 +5,7 @@
 import { findApp } from '#src/apple/apps';
 import { pickAttribute, pickCreatedResource, pickResources } from '#src/apple/documents';
 import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
+import { listBetaGroupIds } from '#src/apple/testflight/groups';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   StoreAccess,
@@ -16,8 +17,8 @@ import { requireStringLists } from '#src/unknown-fields';
 
 const BETA_TESTERS_LABEL = 'ios.testers';
 
-/** The beta group and beta tester list endpoints allow at most 200 per page. */
-const BETA_PAGE_SIZE = 200;
+/** The beta tester list allows at most 200 per page. */
+const TESTERS_PAGE_SIZE = 200;
 
 /** Tester emails per TestFlight group name. */
 export type AppleBetaTesters = Record<string, string[]>;
@@ -94,28 +95,6 @@ async function planAppleBetaTesters(
   };
 }
 
-/** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-betagroups */
-export async function listBetaGroupIds(
-  client: AppleRequestClient,
-  appId: string,
-): Promise<Map<string, string>> {
-  const betaGroups = await listAllAppleResources(
-    client,
-    `/apps/${appId}/betaGroups?limit=${BETA_PAGE_SIZE}&fields[betaGroups]=name`,
-  );
-  const groupIdsByName = new Map<string, string>();
-
-  for (const betaGroup of betaGroups) {
-    const groupName = pickAttribute(betaGroup, 'name');
-
-    if (groupName != null) {
-      groupIdsByName.set(groupName, betaGroup.id);
-    }
-  }
-
-  return groupIdsByName;
-}
-
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-betagroups-_id_-betatesters */
 async function listGroupEmails(
   client: AppleRequestClient,
@@ -129,7 +108,7 @@ async function listGroupEmails(
 
   const betaTesters = await listAllAppleResources(
     client,
-    `/betaGroups/${groupId}/betaTesters?limit=${BETA_PAGE_SIZE}&fields[betaTesters]=email`,
+    `/betaGroups/${groupId}/betaTesters?limit=${TESTERS_PAGE_SIZE}&fields[betaTesters]=email`,
   );
 
   for (const betaTester of betaTesters) {

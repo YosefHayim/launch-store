@@ -1,7 +1,7 @@
 // TestFlight for the build launch.config.ts names: what testers should try per locale,
 // the beta groups that get the build, beta review, and the feedback testers send back.
 
-import { listBetaGroupIds } from '#src/apple/beta-testers';
+import { listBetaGroupIds } from '#src/apple/testflight/groups';
 import { saveAppleLocalization } from '#src/apple/localizations';
 import {
   mapByAttribute,
