@@ -197,29 +197,96 @@ describe('loadFastlaneSetup', function describeFastlaneSetup() {
     ]);
   });
 
-  it('names the .env keys, also with export and spaces, and skips comments', async function readKeyNames() {
+  async function readEnvironmentNote(environmentLines: string[]): Promise<string | undefined> {
     await saveFastlaneFile('Appfile', APPFILE);
-    await saveFastlaneFile(
-      '.env',
-      [
-        '# OLD_KEY=1',
-        '  export  FIRST_KEY = one=two',
-        'SECOND_KEY=',
-        '',
-        '2BAD=no',
-        'not a key=no',
-        'export=1',
-      ].join('\n'),
-    );
+    await saveFastlaneFile('.env', environmentLines.join('\n'));
 
     const fastlaneSetup = await loadFastlaneSetup(projectFolder);
     const environmentNote = fastlaneSetup.notes.find(function isEnvironmentNote(note) {
       return note.message.startsWith('fastlane/.env');
     });
 
+    return environmentNote?.message;
+  }
+
+  it('names the .env keys, also with export and spaces, and skips comments', async function readKeyNames() {
+    const environmentNote = await readEnvironmentNote([
+      '# OLD_KEY=1',
+      '  export  FIRST_KEY = one=two',
+      '',
+      'export=1 # the "last" one',
+    ]);
+
     assert.equal(
-      environmentNote?.message,
-      'fastlane/.env sets FIRST_KEY, SECOND_KEY, export. Values were not copied; set them in your shell or CI.',
+      environmentNote,
+      'fastlane/.env sets FIRST_KEY, export. Values were not copied; set them in your shell or CI.',
+    );
+  });
+
+  it('never names a line inside a quoted secret, and names the key after it', async function skipQuotedSecret() {
+    const environmentNote = await readEnvironmentNote([
+      'SIGNING_KEY="-----BEGIN KEY-----',
+      'INSIDE_DOUBLE=made-up',
+      'escaped \\" quote',
+      'STILL_INSIDE=made-up',
+      'bWFkZXVw=',
+      '-----END KEY-----" # the signing key',
+      "PLAY_KEY='first line",
+      'INSIDE_SINGLE=made-up',
+      "'",
+      'LAST_KEY=1',
+    ]);
+
+    assert.equal(
+      environmentNote,
+      'fastlane/.env sets SIGNING_KEY, PLAY_KEY, LAST_KEY. Values were not copied; set them in your shell or CI.',
+    );
+  });
+
+  it('never names the last line of a secret without quotes', async function skipBareSecretEnd() {
+    const environmentNote = await readEnvironmentNote([
+      'SIGNING_KEY=bWFkZXVwbWFkZXVw',
+      'bWFkZXVw=',
+      'QQ==',
+      'LAST_KEY=1',
+    ]);
+
+    assert.equal(
+      environmentNote,
+      'fastlane/.env sets SIGNING_KEY, LAST_KEY. Values were not copied; set them in your shell or CI.',
+    );
+  });
+
+  const unclearSecrets = [
+    { form: 'a secret without quotes over three lines', secretLines: ['bWFk', 'bWFk'] },
+    { form: 'a quote that never closes', secretLines: ['"first line'] },
+    { form: 'a quote in the middle', secretLines: ['first"line'] },
+    { form: 'text after the closing quote', secretLines: ['"first"second"'] },
+    { form: 'an escaped single quote', secretLines: ["'first\\'"] },
+    { form: 'a line that goes on after a backslash', secretLines: ['first\\'] },
+  ];
+
+  for (const { form, secretLines } of unclearSecrets) {
+    it(`leaves out every later line when the end of a secret is unclear: ${form}`, async function stopAtUnclearSecret() {
+      const environmentNote = await readEnvironmentNote([
+        'FIRST_KEY=1',
+        `SIGNING_KEY=${secretLines.join('\n')}`,
+        'MAYBE_INSIDE=made-up',
+      ]);
+
+      assert.equal(
+        environmentNote,
+        'fastlane/.env sets FIRST_KEY, SIGNING_KEY. Some names may be missing, because the end of a value was not clear. Values were not copied; set them in your shell or CI.',
+      );
+    });
+  }
+
+  it('says so when it can name no key of an environment file', async function readNoKeyNames() {
+    const environmentNote = await readEnvironmentNote(['not a key', 'MAYBE_INSIDE=made-up']);
+
+    assert.equal(
+      environmentNote,
+      'fastlane/.env has no name that launch can read safely. Values were not copied; set them in your shell or CI.',
     );
   });
 
