@@ -15,7 +15,7 @@ export interface TeamMember {
   access: TeamMemberAccess;
 }
 
-export interface TeamMemberAccess {
+interface TeamMemberAccess {
   /** Roles such as ADMIN, APP_MANAGER, or DEVELOPER; null when Apple sends none. */
   roles: string[] | null;
   allAppsVisible: boolean | null;

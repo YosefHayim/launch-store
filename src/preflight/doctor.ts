@@ -23,7 +23,7 @@ export interface DoctorCheck {
   url?: string;
 }
 
-export interface DoctorDependencies {
+interface DoctorDependencies {
   runner?: CommandRunner;
   appleCredentials?: AppleCredentials;
   appleFetch?: typeof fetch;

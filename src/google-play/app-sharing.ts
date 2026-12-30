@@ -20,13 +20,13 @@ export interface PlayAppSharingClient {
 }
 
 /** The install link Play made for one uploaded bundle. */
-export interface SharedBundle {
+interface SharedBundle {
   downloadUrl: string;
   sha256: string | null;
   certificateFingerprint: string | null;
 }
 
-export interface SharedBundleUpload {
+interface SharedBundleUpload {
   packageName: string;
   aabPath: string;
 }

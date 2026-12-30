@@ -45,7 +45,7 @@ export interface ApplePrice {
 }
 
 /** The price Apple charges in one territory for a given base price. */
-export interface EqualizedApplePrice {
+interface EqualizedApplePrice {
   territory: string;
   currency: string | null;
   customerPrice: string;

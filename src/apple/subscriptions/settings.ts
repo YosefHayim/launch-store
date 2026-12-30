@@ -71,23 +71,23 @@ const OFFER_DURATIONS = [
   'ONE_YEAR',
 ] as const;
 
-export type SubscriptionPeriod = (typeof SUBSCRIPTION_PERIODS)[number];
+type SubscriptionPeriod = (typeof SUBSCRIPTION_PERIODS)[number];
 
-export type IntroductoryOfferMode = (typeof OFFER_MODES)[number];
+type IntroductoryOfferMode = (typeof OFFER_MODES)[number];
 
-export type IntroductoryOfferDuration = (typeof OFFER_DURATIONS)[number];
+type IntroductoryOfferDuration = (typeof OFFER_DURATIONS)[number];
 
-export type OfferCodeCustomerEligibility = (typeof CUSTOMER_ELIGIBILITIES)[number];
+type OfferCodeCustomerEligibility = (typeof CUSTOMER_ELIGIBILITIES)[number];
 
-export type OfferCodeEligibility = (typeof OFFER_CODE_ELIGIBILITIES)[number];
+type OfferCodeEligibility = (typeof OFFER_CODE_ELIGIBILITIES)[number];
 
 /** The group name buyers see in one locale. */
-export interface SubscriptionGroupLocalization {
+interface SubscriptionGroupLocalization {
   name: string;
 }
 
 /** The name and description buyers see in one locale. */
-export interface SubscriptionLocalization {
+interface SubscriptionLocalization {
   name: string;
   description: string;
 }

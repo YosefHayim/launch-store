@@ -107,7 +107,7 @@ export interface AppCategorySettings {
   secondarySubcategories?: string[];
 }
 
-export interface ReviewContact {
+interface ReviewContact {
   firstName: string;
   lastName: string;
   phone: string;

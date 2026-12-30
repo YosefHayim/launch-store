@@ -43,9 +43,9 @@ const ACCESSIBILITY_FEATURES = [
   'supportsVoiceover',
 ] as const;
 
-export type AppleDeviceFamily = (typeof APPLE_DEVICE_FAMILIES)[number];
+type AppleDeviceFamily = (typeof APPLE_DEVICE_FAMILIES)[number];
 
-export type AccessibilityFeature = (typeof ACCESSIBILITY_FEATURES)[number];
+type AccessibilityFeature = (typeof ACCESSIBILITY_FEATURES)[number];
 
 /** The accessibility features the app supports, per device family. */
 export type AppleAccessibility = { [family in AppleDeviceFamily]?: AccessibilityFeature[] };

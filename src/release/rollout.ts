@@ -27,7 +27,7 @@ import type { LaunchSettings, Platform } from '#src/settings/launch-settings';
 
 export type RolloutChangeAction = 'hold' | 'resume' | 'complete' | 'schedule';
 
-export interface RolloutChange {
+interface RolloutChange {
   platform: Platform;
   action: RolloutChangeAction;
   changed: boolean;

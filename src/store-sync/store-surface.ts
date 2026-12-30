@@ -113,7 +113,7 @@ export interface StoreSurface {
   ): Promise<CapturedStoreSettings>;
 }
 
-export interface StoreAccessDependencies {
+interface StoreAccessDependencies {
   appleCredentials?: AppleCredentials;
   appleFetch?: typeof fetch;
   secrets?: KeychainRunner;

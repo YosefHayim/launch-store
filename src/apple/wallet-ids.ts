@@ -23,7 +23,7 @@ const WALLET_ID_KINDS = ['merchantIds', 'passTypeIds'] as const;
 type WalletIdKind = (typeof WALLET_ID_KINDS)[number];
 
 /** Each identifier, such as merchant.com.demo.app, with its description. */
-export type WalletIdNames = Record<string, string>;
+type WalletIdNames = Record<string, string>;
 
 /** Apple Pay merchant IDs and Wallet pass type IDs, each keyed by identifier. */
 export interface AppleWalletIds {

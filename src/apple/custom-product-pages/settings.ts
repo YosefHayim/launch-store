@@ -7,12 +7,12 @@ const CUSTOM_PRODUCT_PAGE_FIELDS = ['visible', 'deepLink', 'localizations'] as c
 const CUSTOM_PRODUCT_PAGE_LOCALIZATION_FIELDS = ['promotionalText'] as const;
 
 /** The page text in one locale. */
-export interface CustomProductPageLocalization {
+interface CustomProductPageLocalization {
   promotionalText: string;
 }
 
 /** Each locale, such as en-US, with its page text. */
-export type CustomProductPageLocalizations = Record<string, CustomProductPageLocalization>;
+type CustomProductPageLocalizations = Record<string, CustomProductPageLocalization>;
 
 export interface AppleCustomProductPage {
   visible?: boolean;

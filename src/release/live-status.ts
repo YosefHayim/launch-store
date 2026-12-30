@@ -26,7 +26,7 @@ interface PlayLiveStatus {
   allTracks: PlayTrackStatus[];
 }
 
-export interface LiveStatusDependencies {
+interface LiveStatusDependencies {
   appleCredentials?: AppleCredentials;
   appleFetch?: typeof fetch;
   loadServiceAccountKey?: (packageName: string) => Promise<string>;

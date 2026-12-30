@@ -27,7 +27,7 @@ const APPLE_EU_DISTRIBUTION_LABEL = 'ios.euDistribution';
 const EU_DISTRIBUTION_FIELDS = ['domains', 'publicKey', 'catalogUrl'] as const;
 
 /** Each web distribution domain, such as apps.example.com, with its reference name. */
-export type DistributionDomainNames = Record<string, string>;
+type DistributionDomainNames = Record<string, string>;
 
 /** The EU alternative distribution settings of the team and the app. */
 export interface AppleEuDistribution {

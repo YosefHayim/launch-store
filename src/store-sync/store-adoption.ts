@@ -19,7 +19,7 @@ const DECLARED_ID_FIELDS = new Map<StoreSurface, keyof IosAppSettings>([
 ]);
 
 /** The settings file after adoption, and the top-level fields the stores changed, such as ios.listing. */
-export interface StoreAdoption {
+interface StoreAdoption {
   adoptedSettings: LaunchSettings;
   changedFields: string[];
 }

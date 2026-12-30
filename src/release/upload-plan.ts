@@ -43,13 +43,13 @@ export interface UploadRequest {
   dependencies?: UploadDependencies;
 }
 
-export interface UploadPlanStep {
+interface UploadPlanStep {
   platform: Platform;
   step: string;
   detail: string;
 }
 
-export interface UploadPlan {
+interface UploadPlan {
   platforms: Platform[];
   steps: UploadPlanStep[];
   checks: DoctorCheck[];

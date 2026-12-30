@@ -17,15 +17,15 @@ const APP_CLIP_LOCALIZATION_FIELDS = ['subtitle'] as const;
  */
 const APP_CLIP_ACTIONS = ['OPEN', 'VIEW', 'PLAY'] as const;
 
-export type AppClipAction = (typeof APP_CLIP_ACTIONS)[number];
+type AppClipAction = (typeof APP_CLIP_ACTIONS)[number];
 
 /** The App Clip card text in one locale. */
-export interface AppClipLocalization {
+interface AppClipLocalization {
   subtitle: string;
 }
 
 /** Each locale, such as en-US, with its App Clip card text. */
-export type AppClipLocalizations = Record<string, AppClipLocalization>;
+type AppClipLocalizations = Record<string, AppClipLocalization>;
 
 export interface AppleAppClip {
   action?: AppClipAction;

@@ -197,12 +197,3 @@ export async function applyPlansUntilFailure(
 
   return { appliedPlans, failure: null };
 }
-
-/** Writes approved plans to the stores and throws the first failure. */
-export async function applyLaunchPlan(approvedPlans: readonly SurfacePlan[]): Promise<void> {
-  const { failure } = await applyPlansUntilFailure(approvedPlans);
-
-  if (failure != null) {
-    throw failure.error;
-  }
-}

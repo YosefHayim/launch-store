@@ -65,14 +65,14 @@ const SUBMISSION_TYPES = ['BEST_SCORE', 'MOST_RECENT_SCORE'] as const;
 
 const SCORE_SORT_TYPES = ['ASC', 'DESC'] as const;
 
-export type GameCenterLeaderboardFormatter = (typeof LEADERBOARD_FORMATTERS)[number];
+type GameCenterLeaderboardFormatter = (typeof LEADERBOARD_FORMATTERS)[number];
 
-export type GameCenterSubmissionType = (typeof SUBMISSION_TYPES)[number];
+type GameCenterSubmissionType = (typeof SUBMISSION_TYPES)[number];
 
-export type GameCenterScoreSortType = (typeof SCORE_SORT_TYPES)[number];
+type GameCenterScoreSortType = (typeof SCORE_SORT_TYPES)[number];
 
 /** The achievement text in one locale. */
-export interface GameCenterAchievementLocalization {
+interface GameCenterAchievementLocalization {
   name: string;
   beforeEarnedDescription: string;
   afterEarnedDescription: string;
@@ -87,14 +87,14 @@ export interface GameCenterAchievement {
 }
 
 /** The leaderboard text in one locale. */
-export interface GameCenterLeaderboardLocalization {
+interface GameCenterLeaderboardLocalization {
   name: string;
   description?: string;
   formatterSuffix?: string;
   formatterSuffixSingular?: string;
 }
 
-export interface GameCenterLeaderboard {
+interface GameCenterLeaderboard {
   referenceName: string;
   defaultFormatter: GameCenterLeaderboardFormatter;
   submissionType: GameCenterSubmissionType;
