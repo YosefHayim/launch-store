@@ -202,8 +202,11 @@ test('a halted staged release resumes at the fraction it had', async function re
     status: 'resume',
   });
 
-  assert.deepEqual(play.trackUpdates[0]?.releases, [
-    { versionCodes: ['12'], status: 'inProgress', userFraction: 0.1 },
+  assert.deepEqual(play.trackUpdates, [
+    {
+      track: 'production',
+      releases: [{ versionCodes: ['12'], status: 'inProgress', userFraction: 0.1 }],
+    },
   ]);
 });
 
@@ -245,9 +248,11 @@ for (const { rolloutStatus, startStatus, savedRollout } of [
       status: rolloutStatus,
     });
 
-    assert.deepEqual(play.trackUpdates[0]?.releases, [
-      savedRollout,
-      { ...draftWithoutBundle, versionCodes: [] },
+    assert.deepEqual(play.trackUpdates, [
+      {
+        track: 'production',
+        releases: [savedRollout, { ...draftWithoutBundle, versionCodes: [] }],
+      },
     ]);
   });
 }
@@ -263,8 +268,8 @@ test('a completed rollout loses only its fraction and keeps every other detail',
 
   const { userFraction: _stagedFraction, ...rolloutWithoutFraction } = detailedRollout;
 
-  assert.deepEqual(play.trackUpdates[0]?.releases, [
-    { ...rolloutWithoutFraction, status: 'completed' },
+  assert.deepEqual(play.trackUpdates, [
+    { track: 'production', releases: [{ ...rolloutWithoutFraction, status: 'completed' }] },
   ]);
 });
 

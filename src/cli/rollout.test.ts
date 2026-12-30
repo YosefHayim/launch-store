@@ -40,9 +40,14 @@ test('--version-code picks the Play release that is changed', async function hol
 
   await runRolloutCommand(holdCommand);
 
-  assert.deepEqual(play.trackUpdates[0]?.releases, [
-    { versionCodes: ['11'], status: 'inProgress', userFraction: 0.5 },
-    { versionCodes: ['12'], status: 'halted', userFraction: 0.05 },
+  assert.deepEqual(play.trackUpdates, [
+    {
+      track: 'production',
+      releases: [
+        { versionCodes: ['11'], status: 'inProgress', userFraction: 0.5 },
+        { versionCodes: ['12'], status: 'halted', userFraction: 0.05 },
+      ],
+    },
   ]);
 });
 

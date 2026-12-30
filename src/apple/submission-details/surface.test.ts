@@ -31,6 +31,7 @@ const settings: LaunchSettings = {
   ...DEMO_PROJECT,
   ios: {
     ...DEMO_IOS_APP,
+    version: '1.0.0',
     submissionDetails: {
       ageRating: { gambling: false, violenceCartoonOrFantasy: 'INFREQUENT_OR_MILD' },
       categories: { primary: 'GAMES', primarySubcategories: ['GAMES_PUZZLE'] },

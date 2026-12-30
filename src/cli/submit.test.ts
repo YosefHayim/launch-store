@@ -11,7 +11,7 @@ import type { SubmitDependencies } from '#src/release/submit';
 import { DEMO_ANDROID_APP, DEMO_IOS_APP } from '#src/settings/demo-app.fake';
 import { parseDocument, requireFields } from '#src/unknown-fields';
 
-/** An Android app with version codes 7 and 9 on Play, and what Play was asked for. */
+/** An Android app whose beta track has version codes 7 and 9, and what Play was asked for. */
 async function createAndroidAppInBeta(testContext: TestContext, rolloutFraction = 0.5) {
   const projectFolder = await createProjectFolder(testContext);
   const settingsPath = await saveSettingsFile(projectFolder, {
@@ -20,14 +20,25 @@ async function createAndroidAppInBeta(testContext: TestContext, rolloutFraction 
     android: {
       ...DEMO_ANDROID_APP,
       versionCode: 9,
+      track: 'production',
       rolloutFraction,
       projectPath: projectFolder,
     },
   });
-  const play = createFakePlayClient([
-    { versionCodes: ['9'], status: 'completed' },
-    { versionCodes: ['7'], status: 'completed' },
-  ]);
+  const play = createFakePlayClient([]);
+
+  play.client.edits.tracks.get = async function getTrack({ track }) {
+    if (track != 'beta') {
+      return { data: { track, releases: [] } };
+    }
+
+    const betaReleases = [
+      { versionCodes: ['9'], status: 'completed' },
+      { versionCodes: ['7'], status: 'completed' },
+    ];
+
+    return { data: { track, releases: betaReleases } };
+  };
 
   const dependencies: SubmitDependencies = {
     async loadServiceAccountKey() {
@@ -53,7 +64,6 @@ test('--version-code and --from-track pick the Play release that launch submit p
     dependencies,
   });
 
-  assert.ok(play.calls.includes('get beta'));
   assert.deepEqual(play.trackUpdates, [
     {
       track: 'production',
@@ -92,13 +102,13 @@ test('a rollout share of 0.07 shows as 7%', async function showRoundedShare(test
   assert.ok(shownLines.includes('step:   - Track production at 7%'));
 });
 
-/** An iOS app with build 4 in App Store Connect, and an Android app that Play refuses. */
+/** An iOS app with version 1.0.0, build 4 in App Store Connect, and an Android app that Play refuses. */
 async function createSubmitThatStopsAtAndroid(testContext: TestContext) {
   const projectFolder = await createProjectFolder(testContext);
   const settingsPath = await saveSettingsFile(projectFolder, {
     name: 'Demo',
     projectPath: projectFolder,
-    ios: { ...DEMO_IOS_APP, buildNumber: 4, projectPath: projectFolder },
+    ios: { ...DEMO_IOS_APP, version: '1.0.0', buildNumber: 4, projectPath: projectFolder },
     android: { ...DEMO_ANDROID_APP, versionCode: 9, projectPath: projectFolder },
   });
   const appleClient = createDemoAppStore({
