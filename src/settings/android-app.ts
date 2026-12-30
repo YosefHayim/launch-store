@@ -10,7 +10,7 @@ import {
   parsePlaySubscriptions,
   type PlaySubscriptions,
 } from '#src/google-play/subscriptions/settings';
-import { requireFields, requireString } from '#src/unknown-fields';
+import { requireFields, requireKnownFields, requireString } from '#src/unknown-fields';
 import { requireWholeNumber } from '#src/unknown-fields';
 
 export interface AndroidAppSettings {
@@ -36,12 +36,31 @@ export interface AndroidAppSettings {
   countries?: string[];
 }
 
+/** Every setting android may have, in the order launch writes them to the settings file. */
+export const ANDROID_SETTING_NAMES = [
+  'name',
+  'packageName',
+  'version',
+  'versionCode',
+  'track',
+  'projectPath',
+  'releaseNotes',
+  'rolloutFraction',
+  'listing',
+  'images',
+  'dataSafety',
+  'testers',
+  'oneTimeProducts',
+  'subscriptions',
+  'countries',
+] as const satisfies readonly (keyof AndroidAppSettings)[];
+
 export function parseAndroidAppSettings(candidate: unknown): AndroidAppSettings | null {
   if (candidate == null) {
     return null;
   }
 
-  const fields = requireFields(candidate, 'android');
+  const fields = requireKnownFields(candidate, ANDROID_SETTING_NAMES, 'android');
   const releaseNotes = parseReleaseNotes(fields['releaseNotes']);
   const rolloutFraction = parseRolloutFraction(fields['rolloutFraction']);
   const androidApp: AndroidAppSettings = {

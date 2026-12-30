@@ -3,6 +3,7 @@ import {
   pickString,
   requireChoice,
   requireFields,
+  requireKnownFields,
   requireString,
 } from '#src/unknown-fields';
 
@@ -132,7 +133,11 @@ export function parseSubmissionDetails(candidate: unknown): SubmissionDetailsSet
     return null;
   }
 
-  const fields = requireFields(candidate, SUBMISSION_DETAILS_LABEL);
+  const fields = requireKnownFields(
+    candidate,
+    ['ageRating', 'categories', 'reviewContact', 'demoAccount', 'reviewNotes'],
+    SUBMISSION_DETAILS_LABEL,
+  );
   const submissionDetails: SubmissionDetailsSettings = {};
 
   if (fields['ageRating'] != null) {
@@ -223,7 +228,11 @@ function addAgeRatingAnswer(
 
 function parseAppCategories(candidate: unknown): AppCategorySettings {
   const label = `${SUBMISSION_DETAILS_LABEL}.categories`;
-  const fields = requireFields(candidate, label);
+  const fields = requireKnownFields(
+    candidate,
+    ['primary', 'primarySubcategories', 'secondary', 'secondarySubcategories'],
+    label,
+  );
   const appCategories: AppCategorySettings = {
     primary: requireString(fields, 'primary', `${label}.primary`),
   };
@@ -238,6 +247,11 @@ function parseAppCategories(candidate: unknown): AppCategorySettings {
 
   const secondary = pickString(fields, 'secondary');
   const hasSecondary = secondary != null;
+  const isSecondaryWritten = fields['secondary'] != null;
+
+  if (isSecondaryWritten && !hasSecondary) {
+    throw new Error(`${label}.secondary must be a category id, such as LIFESTYLE.`);
+  }
 
   if (hasSecondary) {
     appCategories.secondary = secondary;
@@ -281,7 +295,7 @@ function parseSubcategories(candidate: unknown, label: string): string[] | null 
 
 function parseReviewContact(candidate: unknown): ReviewContact {
   const label = `${SUBMISSION_DETAILS_LABEL}.reviewContact`;
-  const fields = requireFields(candidate, label);
+  const fields = requireKnownFields(candidate, ['firstName', 'lastName', 'phone', 'email'], label);
 
   return {
     firstName: requireString(fields, 'firstName', `${label}.firstName`),
@@ -293,19 +307,25 @@ function parseReviewContact(candidate: unknown): ReviewContact {
 
 function parseDemoAccount(candidate: unknown): DemoAccount {
   const label = `${SUBMISSION_DETAILS_LABEL}.demoAccount`;
-  const fields = requireFields(candidate, label);
-  const demoAccount: DemoAccount = {
-    required: requireBoolean(fields['required'], `${label}.required`),
-  };
+  const writtenFields = requireFields(candidate, label);
 
-  if (fields['password'] != null) {
+  if (writtenFields['password'] != null) {
     throw new Error(
       `${label}.password must not be in launch.config.ts. Set LAUNCH_APPLE_DEMO_ACCOUNT_PASSWORD or save it in the keychain.`,
     );
   }
 
+  const fields = requireKnownFields(candidate, ['required', 'name'], label);
+  const demoAccount: DemoAccount = {
+    required: requireBoolean(fields['required'], `${label}.required`),
+  };
   const name = pickString(fields, 'name');
   const hasName = name != null;
+  const isNameWritten = fields['name'] != null;
+
+  if (isNameWritten && !hasName) {
+    throw new Error(`${label}.name must be text.`);
+  }
 
   if (demoAccount.required && !hasName) {
     throw new Error(`${label}.name is required when the demo account is required.`);

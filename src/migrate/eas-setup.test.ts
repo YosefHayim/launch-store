@@ -117,6 +117,26 @@ describe('loadEasSetup', function describeEasSetup() {
     assert.ok(!migratedWords.includes('should-stay-behind'));
   });
 
+  it('leaves the key alias out of the note when credentials.json has none', async function skipMissingKeyAlias() {
+    await saveProjectFile('app.json', {
+      expo: { name: 'Demo', android: { package: 'com.acme.demo' } },
+    });
+    await saveProjectFile('eas.json', {});
+    await saveProjectFile('credentials.json', {
+      android: { keystore: { keystorePath: 'android/upload.jks' } },
+    });
+
+    const easSetup = await loadEasSetup(projectFolder);
+    const keystoreNote = easSetup.notes.find(function isKeystoreNote(note) {
+      return note.message.includes('upload keystore');
+    });
+
+    assert.equal(
+      keystoreNote?.message,
+      'credentials.json points to the upload keystore android/upload.jks. Save it in the keychain with launch credentials keystore import android/upload.jks; its passwords were not copied.',
+    );
+  });
+
   it('asks for eas.json when the folder has none', async function rejectMissingEasFile() {
     await assert.rejects(
       function loadWithoutEasFile() {

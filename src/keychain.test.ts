@@ -32,6 +32,50 @@ test('loadAppleCredentials uses complete environment variables', async function 
   });
 });
 
+test('a half-set Apple key stops and names what is missing, never using another key', async function rejectHalfSetAppleKey(): Promise<void> {
+  const memoryKeychain = createMemoryKeychain();
+
+  await saveKeychainSecret(
+    memoryKeychain.keychainRunner,
+    'apple',
+    JSON.stringify({ keyId: 'OTHER', issuerId: 'OTHER', privateKey: 'other-key' }),
+  );
+
+  await assert.rejects(
+    loadAppleCredentials(memoryKeychain.keychainRunner, {
+      LAUNCH_APPLE_KEY_ID: 'KEY',
+      LAUNCH_APPLE_ISSUER_ID: '',
+    }),
+    {
+      message:
+        'The Apple key in the environment is incomplete. Missing: LAUNCH_APPLE_ISSUER_ID, LAUNCH_APPLE_PRIVATE_KEY. Set all three LAUNCH_APPLE_* variables, or none to use the key saved by launch init.',
+    },
+  );
+  await assert.rejects(
+    loadAppleCredentials(memoryKeychain.keychainRunner, {
+      LAUNCH_APPLE_ISSUER_ID: 'ISSUER',
+      LAUNCH_APPLE_PRIVATE_KEY: 'private-key',
+    }),
+    {
+      message:
+        'The Apple key in the environment is incomplete. Missing: LAUNCH_APPLE_KEY_ID. Set all three LAUNCH_APPLE_* variables, or none to use the key saved by launch init.',
+    },
+  );
+});
+
+test('the saved Apple key is used when the environment has none', async function useSavedAppleKey(): Promise<void> {
+  const memoryKeychain = createMemoryKeychain();
+  const savedAppleKey = { keyId: 'KEY', issuerId: 'ISSUER', privateKey: 'private-key' };
+
+  await saveKeychainSecret(memoryKeychain.keychainRunner, 'apple', JSON.stringify(savedAppleKey));
+
+  const credentials = await loadAppleCredentials(memoryKeychain.keychainRunner, {
+    LAUNCH_APPLE_KEY_ID: '',
+  });
+
+  assert.deepEqual(credentials, savedAppleKey);
+});
+
 test('saveKeychainSecret sends the secret on stdin, never as an argument', async function saveOnStdin(): Promise<void> {
   const memoryKeychain = createMemoryKeychain();
 
