@@ -6,7 +6,8 @@ import type { androidpublisher_v3 } from '@googleapis/androidpublisher';
 
 import {
   createAndroidPublisher,
-  requireEditId,
+  createPlayEditCalls,
+  playEdits,
   type PlayEditClient,
 } from '#src/google-play/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
@@ -60,15 +61,7 @@ export function createPlayTestersClient(serviceAccountKey: string): PlayTestersC
   // Adapt overloaded SDK methods to the one call shape this CLI uses.
   return {
     edits: {
-      async insert(appPackage) {
-        return client.edits.insert(appPackage);
-      },
-      async validate(editToValidate) {
-        await client.edits.validate(editToValidate);
-      },
-      async commit(editCommit) {
-        await client.edits.commit(editCommit);
-      },
+      ...createPlayEditCalls(client),
       testers: {
         async get(testersLookup) {
           const testersReply = await client.edits.testers.get(testersLookup);
@@ -107,17 +100,11 @@ async function planPlayTesters(
 
   const packageName = androidApp.packageName;
   const client = await storeAccess.getPlayTestersClient(packageName);
-  // A read-only edit: it is never committed and Play discards it.
-  const readEdit = await client.edits.insert({ packageName });
-  const readEditId = requireEditId(readEdit);
+  const readOnlyEdit = await playEdits.open(client, packageName);
   const plannedTracks = Object.entries(playTesters);
   const trackChanges = await Promise.all(
     plannedTracks.map(async function findTrackChange([track, plannedGroups]) {
-      const liveTesters = await client.edits.testers.get({
-        packageName,
-        editId: readEditId,
-        track,
-      });
+      const liveTesters = await client.edits.testers.get({ ...readOnlyEdit, track });
 
       return createTrackChange(track, liveTesters.data.googleGroups ?? [], plannedGroups);
     }),
@@ -129,8 +116,7 @@ async function planPlayTesters(
   });
 
   async function applyChanges(): Promise<void> {
-    const edit = await client.edits.insert({ packageName });
-    const editId = requireEditId(edit);
+    const openEdit = await playEdits.open(client, packageName);
 
     const changedTracks = new Set(
       changes.map(function pickTrack(trackChange) {
@@ -145,19 +131,13 @@ async function planPlayTesters(
 
       // biome-ignore lint/performance/noAwaitInLoops: Play edits take one change at a time.
       await client.edits.testers.update({
-        packageName,
-        editId,
+        ...openEdit,
         track,
         requestBody: { googleGroups },
       });
     }
 
-    await client.edits.validate({ packageName, editId });
-    await client.edits.commit({
-      packageName,
-      editId,
-      changesInReviewBehavior: 'ERROR_IF_IN_REVIEW',
-    });
+    await playEdits.publish(client, openEdit);
   }
 
   return {

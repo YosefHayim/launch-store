@@ -2,7 +2,7 @@ import type { AppleRequestClient } from '#src/apple/client';
 import type { SigningAssets, SigningDependencies } from '#src/apple/signing';
 import { childProcessRunner } from '#src/command-runner';
 import { macosKeychainRunner } from '#src/keychain';
-import { loadLaunchHistory, saveLaunchHistory } from '#src/release/launch-history';
+import { rememberIosSigning } from '#src/release/launch-history';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createStoreAccess } from '#src/store-sync/store-surface';
 import type { CredentialsCommandRequest } from '#src/cli/credentials/task';
@@ -37,12 +37,7 @@ export async function saveIosSigning(
   settings: LaunchSettings,
   signing: SigningAssets,
 ): Promise<void> {
-  const launchHistory = await loadLaunchHistory(settings.projectPath);
-
-  await saveLaunchHistory(settings.projectPath, {
-    ...launchHistory,
-    signing: { ...launchHistory.signing, ios: signing },
-  });
+  await rememberIosSigning(settings.projectPath, signing);
 }
 
 export function describeSigning(signing: SigningAssets): string[] {

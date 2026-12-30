@@ -3,13 +3,9 @@ import { parseArgs } from 'node:util';
 
 import { childProcessRunner, type CommandRunner } from '#src/command-runner';
 import { confirmChange } from '#src/confirm-change';
-import {
-  createPlayAppSharingClient,
-  uploadSharedBundle,
-  type PlayAppSharingClient,
-} from '#src/google-play/app-sharing';
+import { uploadSharedBundle, type PlayAppSharingClient } from '#src/google-play/app-sharing';
 import type { KeychainRunner } from '#src/keychain';
-import { loadGoogleCredentials } from '#src/store-credentials';
+import { openPlayAppSharingClient } from '#src/release/sign-in';
 import { loadUploadKeystore } from '#src/saved-upload-keystore';
 import { compileAndroid } from '#src/release/compile-android';
 import { loadLaunchSettings, requireAndroidApp } from '#src/settings/launch-settings';
@@ -77,10 +73,7 @@ export async function runShareCommand(shareCommand: ShareCommandRequest): Promis
     `Upload ${aabPath} to Play internal app sharing for ${androidApp.packageName}?`,
   );
 
-  const loadServiceAccountKey = dependencies.loadServiceAccountKey ?? loadGoogleCredentials;
-  const serviceAccountKey = await loadServiceAccountKey(androidApp.packageName);
-  const createAppSharingClient = dependencies.createAppSharingClient ?? createPlayAppSharingClient;
-  const appSharingClient = createAppSharingClient(serviceAccountKey);
+  const appSharingClient = await openPlayAppSharingClient(androidApp.packageName, dependencies);
   const sharedBundle = await uploadSharedBundle(appSharingClient, {
     packageName: androidApp.packageName,
     aabPath,

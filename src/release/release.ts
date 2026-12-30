@@ -3,10 +3,11 @@
 
 import { findApp } from '#src/apple/apps';
 import { findEditableVersion } from '#src/apple/app-versions';
-import { createAppleClient, type AppleRequestClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/client';
 import { pickAttribute } from '#src/apple/documents';
 import type { AppleCredentials } from '#src/apple/token';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
+import { openAppleClient } from '#src/release/sign-in';
 import { requireIosApp } from '#src/settings/launch-settings';
 import type { IosAppSettings } from '#src/settings/ios-app';
 import type { LaunchSettings, Platform } from '#src/settings/launch-settings';
@@ -51,8 +52,7 @@ async function releaseIos(
   approval: ChangeApproval,
   dependencies: ReleaseDependencies,
 ): Promise<AppRelease> {
-  const client =
-    dependencies.appleClient ?? (await createAppleClient(dependencies.appleCredentials));
+  const client = await openAppleClient(dependencies);
   const appleApp = await findApp(client, app.bundleId);
   const editableVersion = await findEditableVersion(client, appleApp.id, app.version);
 
@@ -63,11 +63,15 @@ async function releaseIos(
   }
 
   const appStoreState = pickAttribute(editableVersion, 'appStoreState');
-  const isWaitingForDeveloperRelease =
-    pickAttribute(editableVersion, 'versionString') == app.version &&
-    appStoreState == 'PENDING_DEVELOPER_RELEASE';
+  const openVersionString = pickAttribute(editableVersion, 'versionString');
 
-  if (!isWaitingForDeveloperRelease) {
+  if (openVersionString != app.version) {
+    throw new Error(
+      `App Store Connect has version ${String(openVersionString)} open (${String(appStoreState)}), but launch.config.ts declares ${app.version}. launch release only publishes the declared version.`,
+    );
+  }
+
+  if (appStoreState != 'PENDING_DEVELOPER_RELEASE') {
     throw new Error(
       `Version ${app.version} is ${String(appStoreState)}, not waiting for release. launch release only publishes a version that App Review approved with releaseType manual.`,
     );

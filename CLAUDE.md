@@ -35,7 +35,11 @@ Look here before you write a new helper.
 | Ask before a store changes, with `--yes` | `confirmChange` | `confirm-change.ts` |
 | Change a settings file the user already has | `rewriteSettingsFile` | `settings/settings-file.ts` |
 | Print a `--json` report | `printAgentReport` | `cli/ui.ts` |
-| Sign in to a store | `loadAppleCredentials`, `loadGoogleCredentials` | `store-credentials.ts` |
+| Read a store key from the environment or the keychain | `loadAppleCredentials`, `loadGoogleCredentials` | `store-credentials.ts` |
+| Sign in to a store in a release command | `openAppleClient`, `openPlayClient` | `release/sign-in.ts` |
+| Read or change something on Google Play in an edit | `playEdits.open`, `playEdits.publish` | `google-play/client.ts` |
+| Give a new Google Play client its edit calls | `createPlayEditCalls` | `google-play/client.ts` |
+| Keep a signing certificate for the next upload | `rememberIosSigning` | `release/launch-history.ts` |
 | Test: stores that `plan`, `sync` and `adopt` read | `createFakeStoreAccess` | `store-sync/store-access.fake.ts` |
 | Test: replies from Apple | `createDemoAppStore`, `createAppleReply` | `apple/apple-api.fake.ts` |
 | Test: a terminal that answers | `createQuietUi` | `cli/ui.fake.ts` |

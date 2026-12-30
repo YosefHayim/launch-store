@@ -40,7 +40,7 @@ export interface PlayEditClient {
     insert(appPackage: { packageName: string }): Promise<{ data: { id?: string | null } }>;
 
     /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits/validate */
-    validate(editToValidate: { packageName: string; editId: string }): Promise<unknown>;
+    validate(editToValidate: OpenPlayEdit): Promise<unknown>;
 
     bundles: {
       /** @see https://developers.google.com/android-publisher/api-ref/rest/v3/edits.bundles/list */
@@ -97,6 +97,46 @@ export interface PlayEditClient {
   };
 }
 
+/**
+ * A private copy of the live app. Play shows nothing of it until it is published, and an edit
+ * that is only read is never published.
+ */
+export interface OpenPlayEdit {
+  packageName: string;
+  editId: string;
+}
+
+/**
+ * Every change on Google Play: open an edit, change it, publish it.
+ * Play keeps one open edit per user, so a new one closes the last one.
+ *
+ * @see https://developers.google.com/android-publisher/edits
+ */
+export const playEdits = {
+  async open(
+    client: { edits: Pick<PlayEditClient['edits'], 'insert'> },
+    packageName: string,
+  ): Promise<OpenPlayEdit> {
+    const createdEdit = await client.edits.insert({ packageName });
+    const editId = createdEdit.data.id;
+
+    if (editId == null) {
+      throw new Error('Google Play opened an edit without an id.');
+    }
+
+    return { packageName, editId };
+  },
+
+  /** Makes the change live. Refuses when Google still reviews an earlier change. */
+  async publish(
+    client: { edits: Pick<PlayEditClient['edits'], 'validate' | 'commit'> },
+    openEdit: OpenPlayEdit,
+  ): Promise<void> {
+    await client.edits.validate(openEdit);
+    await client.edits.commit({ ...openEdit, changesInReviewBehavior: 'ERROR_IF_IN_REVIEW' });
+  },
+};
+
 /** The official Android Publisher SDK, signed in with the Play service account. */
 export function createAndroidPublisher(
   serviceAccountKey: string,
@@ -110,18 +150,30 @@ export function createAndroidPublisher(
   return androidpublisher({ version: 'v3', auth: googleAuth });
 }
 
+/** The SDK calls behind playEdits, for each client that changes something on Play. */
+export function createPlayEditCalls(
+  client: androidpublisher_v3.Androidpublisher,
+): Pick<PlayEditClient['edits'], 'insert' | 'validate' | 'commit'> {
+  return {
+    async insert(appPackage) {
+      return client.edits.insert(appPackage);
+    },
+    async validate(editToValidate) {
+      await client.edits.validate(editToValidate);
+    },
+    async commit(editCommit) {
+      await client.edits.commit(editCommit);
+    },
+  };
+}
+
 export function createPlayClient(serviceAccountKey: string): PlayEditClient {
   const client = createAndroidPublisher(serviceAccountKey);
 
   // Adapt overloaded SDK methods to the one call shape this CLI uses.
   return {
     edits: {
-      async insert(appPackage) {
-        return client.edits.insert(appPackage);
-      },
-      async validate(editToValidate) {
-        await client.edits.validate(editToValidate);
-      },
+      ...createPlayEditCalls(client),
       bundles: {
         async list(editLookup) {
           return client.edits.bundles.list(editLookup);
@@ -146,21 +198,8 @@ export function createPlayClient(serviceAccountKey: string): PlayEditClient {
           await client.edits.tracks.update(trackUpdate);
         },
       },
-      async commit(editCommit) {
-        await client.edits.commit(editCommit);
-      },
     },
   };
-}
-
-export function requireEditId(edit: { data: { id?: string | null } }): string {
-  const editId = edit.data.id;
-
-  if (editId == null) {
-    throw new Error('Google Play opened an edit without an id.');
-  }
-
-  return editId;
 }
 
 export function parseServiceAccountKey(serviceAccountKey: string): {
