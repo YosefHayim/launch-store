@@ -18,7 +18,8 @@ import {
   listUndoLines,
   warnAboutManualSteps,
 } from '#src/cli/store-update';
-import { type CliUi, printAgentReport } from '#src/cli/ui';
+import { type CommandReport, runReportedCommand } from '#src/cli/command-report';
+import { type CliUi, printManualSteps } from '#src/cli/ui';
 
 export type SyncCommand = 'plan' | 'sync';
 
@@ -75,57 +76,44 @@ export function parseSyncArguments(commandArguments: string[]) {
   };
 }
 
-export async function runSyncCommand(syncCommand: SyncCommandRequest): Promise<void> {
+export function runSyncCommand(syncCommand: SyncCommandRequest): Promise<void> {
+  return runReportedCommand(syncCommand.command, syncCommand, planOrSync);
+}
+
+async function planOrSync(syncCommand: SyncCommandRequest): Promise<CommandReport> {
   const settings = syncCommand.settings ?? (await loadLaunchSettings(syncCommand.settingsPath));
-  const out = syncCommand.out ?? console.log;
-  const isAgentReportRequested = syncCommand.isAgentReportRequested == true;
   const snapshotStores = {
     storeAccess: syncCommand.dependencies?.storeAccess ?? createStoreAccess(),
     surfaces: syncCommand.dependencies?.surfaces ?? storeSurfaces,
   };
   const surfacePlans = await planLaunch(settings, snapshotStores);
-  const isPlanOnly = syncCommand.command == 'plan';
+  const reportedPlans = listReportedPlans(surfacePlans);
 
-  if (!isAgentReportRequested) {
-    printSurfacePlans(syncCommand.ui, syncCommand.command, surfacePlans);
-  }
+  printSurfacePlans(syncCommand.ui, syncCommand.command, surfacePlans);
 
-  const isPlanReportRequested = isPlanOnly && isAgentReportRequested;
-
-  if (isPlanReportRequested) {
-    printAgentReport(out, 'plan', { surfacePlans: listReportedPlans(surfacePlans) });
-
-    return;
-  }
-
-  if (isPlanOnly) {
-    syncCommand.ui.outro('Dry run: no store changes were made.');
-
-    return;
+  if (syncCommand.command == 'plan') {
+    return {
+      agentFields: { surfacePlans: reportedPlans },
+      noteTitle: null,
+      noteLines: [],
+      closingLine: 'Dry run: no store changes were made.',
+    };
   }
 
   const approvedPlans = await approveLaunchPlan(surfacePlans, {
     yes: syncCommand.yes,
     confirmation: syncCommand.ui,
   });
-  const hasNoApprovedPlans = approvedPlans.length == 0;
-  const isEmptySyncReportRequested = hasNoApprovedPlans && isAgentReportRequested;
 
-  if (isEmptySyncReportRequested) {
-    printAgentReport(out, 'sync', {
-      surfacePlans: listReportedPlans(surfacePlans),
-      applied: [],
-      snapshot: null,
-    });
-
-    return;
-  }
-
-  if (hasNoApprovedPlans) {
+  if (approvedPlans.length == 0) {
     warnAboutManualSteps(syncCommand.ui, surfacePlans);
-    syncCommand.ui.outro('No store changes to send.');
 
-    return;
+    return {
+      agentFields: { surfacePlans: reportedPlans, applied: [], snapshot: null },
+      noteTitle: null,
+      noteLines: [],
+      closingLine: 'No store changes to send.',
+    };
   }
 
   // The snapshot is saved after approval, so a cancelled sync leaves none behind.
@@ -133,33 +121,34 @@ export async function runSyncCommand(syncCommand: SyncCommandRequest): Promise<v
   const { appliedPlans, failure } = await applyPlansUntilFailure(approvedPlans);
 
   if (failure != null) {
-    if (isAgentReportRequested) {
-      printAgentReport(out, 'sync', {
-        surfacePlans: listReportedPlans(surfacePlans),
+    return {
+      agentFields: {
+        surfacePlans: reportedPlans,
         applied: listReportedPlans(appliedPlans),
         snapshot,
         failed: createFailedArea(failure),
-      });
-    }
-
-    throw createStoppedUpdateError({ failure, appliedPlans, snapshot });
-  }
-
-  if (isAgentReportRequested) {
-    printAgentReport(out, 'sync', {
-      surfacePlans: listReportedPlans(surfacePlans),
-      applied: listReportedPlans(approvedPlans),
-      snapshot,
-    });
-
-    return;
+      },
+      noteTitle: null,
+      noteLines: [],
+      closingLine: null,
+      stoppedBy: createStoppedUpdateError({ failure, appliedPlans, snapshot }),
+    };
   }
 
   warnAboutManualSteps(syncCommand.ui, surfacePlans);
 
   const undoLines = listUndoLines(snapshot);
 
-  syncCommand.ui.outro(['Store updated.', ...undoLines].join('\n'));
+  return {
+    agentFields: {
+      surfacePlans: reportedPlans,
+      applied: listReportedPlans(approvedPlans),
+      snapshot,
+    },
+    noteTitle: null,
+    noteLines: [],
+    closingLine: ['Store updated.', ...undoLines].join('\n'),
+  };
 }
 
 /** Drops applyChanges, which is not part of the report. */
@@ -195,8 +184,6 @@ export function printSurfacePlans(
       );
     }
 
-    for (const blocker of surfacePlan.manualBlockers) {
-      ui.warn(`${blocker.code}: ${blocker.label} — ${blocker.detail} (${blocker.source})`);
-    }
+    printManualSteps(ui, surfacePlan.manualBlockers);
   }
 }

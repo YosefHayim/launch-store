@@ -301,7 +301,7 @@ test('rollout needs a platform to change a rollout but not to read it', function
     function holdWithoutPlatform() {
       parseRolloutArguments(['hold']);
     },
-    { message: '--platform is required to change a rollout.' },
+    { message: 'Choose a store: add --platform ios or --platform android.' },
   );
 });
 

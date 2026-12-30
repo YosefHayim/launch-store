@@ -41,16 +41,16 @@ Commands:
   rollout hold    Pause an Apple phased release or halt a Play rollout
   rollout resume  Resume a paused or halted rollout
   rollout complete Release to all users now
-  rollout schedule Start Apple's seven-day phased release (Play: manual blocker)
+  rollout schedule Start Apple's seven-day phased release (Play: you do this in Play Console)
   migrate eas|fastlane  Write launch.config.ts from an EAS or fastlane setup (no secrets copied)
 
 Flags:
   --config <path>       Use another launch.config.ts
   --platform ios|android Upload, price, submit, release, review, or roll out one platform
-  -y, --yes             Skip confirmation prompts (upload, share, submit, release, reviews, rollout, sync, snapshot, adopt, testflight, credentials)
+  -y, --yes             Approve changes without a question, for CI (upload, share, submit, release, reviews, rollout, sync, snapshot, adopt, testflight, credentials)
   --json                Machine-readable output (doctor, share, prices, submit, release, reviews, status, rollout, plan, sync, snapshot, adopt, testflight, team, reports, credentials, migrate)
   --live                Read live store state (status only)
-  --readiness           List remaining manual blockers (status only)
+  --readiness           List the steps you still do by hand, with links (status only)
   --dry-run             Preview without writing (upload, sync, migrate)
   --version-code <n>    Target one Play release (submit, rollout)
   --from-track <name>   Promote from this Play track, not internal (submit)

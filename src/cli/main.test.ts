@@ -234,7 +234,7 @@ test('runCli rejects prices without a platform', async function missingPricesPla
     function parseMissingPricesPlatform() {
       return runCli(['prices', '0.99', 'USA']);
     },
-    { message: 'prices needs --platform ios or android.' },
+    { message: 'Choose a store: add --platform ios or --platform android.' },
   );
 });
 
@@ -261,7 +261,7 @@ test('runCli rejects reviews without a platform', async function missingReviewsP
     function parseMissingReviewsPlatform() {
       return runCli(['reviews', 'list']);
     },
-    { message: 'reviews needs --platform ios or android.' },
+    { message: 'Choose a store: add --platform ios or --platform android.' },
   );
 });
 

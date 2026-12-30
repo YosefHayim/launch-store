@@ -13,10 +13,12 @@ import {
   parsePlatformFlag,
   parseVersionCodeFlag,
   rejectExtraWords,
+  requirePlatformFlag,
   usageError,
 } from '#src/cli/command-arguments';
+import { type CommandReport, runReportedCommand } from '#src/cli/command-report';
 import { describePlayReleases } from '#src/cli/status';
-import { type CliUi, printAgentReport } from '#src/cli/ui';
+import { type CliUi, printManualSteps } from '#src/cli/ui';
 
 export type RolloutAction = 'status' | RolloutChangeAction;
 
@@ -47,12 +49,12 @@ export function parseRolloutArguments(commandArguments: string[]) {
     },
   });
   const action = parseRolloutAction(words[0]);
-  const platform = parsePlatformFlag(flags.platform);
+  let platform = parsePlatformFlag(flags.platform);
 
   rejectExtraWords(words, 1);
 
-  if (action != 'status' && platform == null) {
-    throw usageError('--platform is required to change a rollout.');
+  if (action != 'status') {
+    platform = requirePlatformFlag(flags.platform);
   }
 
   const versionCode = parseVersionCodeFlag(flags['version-code']);
@@ -84,37 +86,30 @@ function parseRolloutAction(action: string | undefined): RolloutAction {
   }
 }
 
-export async function runRolloutCommand(rolloutCommand: RolloutCommandRequest): Promise<void> {
+export function runRolloutCommand(rolloutCommand: RolloutCommandRequest): Promise<void> {
+  return runReportedCommand('rollout', rolloutCommand, showOrChangeRollout);
+}
+
+async function showOrChangeRollout(rolloutCommand: RolloutCommandRequest): Promise<CommandReport> {
   const settings =
     rolloutCommand.settings ?? (await loadLaunchSettings(rolloutCommand.settingsPath));
-  const out = rolloutCommand.out ?? console.log;
   const rolloutAction = rolloutCommand.action;
-  const isAgentReportRequested = rolloutCommand.isAgentReportRequested == true;
 
   if (rolloutAction == 'status') {
     const statusReader = rolloutCommand.statusReader ?? getLiveStatus;
     const status = await statusReader(settings);
 
-    if (isAgentReportRequested) {
-      printAgentReport(out, 'rollout', {
-        action: 'status',
-        ios: status.ios,
-        android: status.android,
-      });
-
-      return;
-    }
-
     printRolloutStatus(rolloutCommand.ui, status);
 
-    return;
+    return {
+      agentFields: { action: 'status', ios: status.ios, android: status.android },
+      noteTitle: null,
+      noteLines: [],
+      closingLine: 'Done.',
+    };
   }
 
-  const platform = rolloutCommand.platform;
-
-  if (platform == null) {
-    throw new Error('--platform is required for rollout changes.');
-  }
+  const platform = requirePlatformFlag(rolloutCommand.platform);
 
   await confirmChange(
     { yes: rolloutCommand.yes, confirmation: rolloutCommand.ui },
@@ -135,27 +130,22 @@ export async function runRolloutCommand(rolloutCommand: RolloutCommandRequest): 
     dependencies: rolloutDependencies,
   });
 
-  if (isAgentReportRequested) {
-    printAgentReport(out, 'rollout', { action: rolloutAction, result: change });
-
-    return;
-  }
-
   rolloutCommand.ui.intro(`launch rollout ${rolloutAction}`);
   rolloutCommand.ui.step(`${change.platform}: ${change.detail}`);
-  change.manualBlockers.forEach(function printBlocker(blocker) {
-    rolloutCommand.ui.warn(
-      `${blocker.code}: ${blocker.label} — ${blocker.detail} (${blocker.source})`,
-    );
-  });
+  printManualSteps(rolloutCommand.ui, change.manualBlockers);
+
+  let closingLine = 'No store changes were needed.';
 
   if (change.changed) {
-    rolloutCommand.ui.outro('Rollout updated.');
-
-    return;
+    closingLine = 'Rollout updated.';
   }
 
-  rolloutCommand.ui.outro('No store changes were needed.');
+  return {
+    agentFields: { action: rolloutAction, result: change },
+    noteTitle: null,
+    noteLines: [],
+    closingLine,
+  };
 }
 
 function printRolloutStatus(ui: CliUi, status: LiveStatus): void {
@@ -174,6 +164,4 @@ function printRolloutStatus(ui: CliUi, status: LiveStatus): void {
   if (playTrack != null) {
     ui.step(`android ${playTrack.track}: ${describePlayReleases(playTrack)}`);
   }
-
-  ui.outro('Done.');
 }

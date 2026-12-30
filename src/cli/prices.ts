@@ -17,8 +17,9 @@ import {
 } from '#src/settings/launch-settings';
 import { createStoreAccess, type StoreAccess } from '#src/store-sync/store-surface';
 import { isPriceAmount } from '#src/unknown-fields';
-import { parsePlatformFlag, rejectExtraWords, usageError } from '#src/cli/command-arguments';
-import { type CliUi, printAgentReport } from '#src/cli/ui';
+import { rejectExtraWords, requirePlatformFlag, usageError } from '#src/cli/command-arguments';
+import { type CommandReport, runReportedCommand } from '#src/cli/command-report';
+import type { CliUi } from '#src/cli/ui';
 
 /** A price such as 0.99 with the territory (USA) on iOS or the currency (USD) on Android. */
 export interface BasePrice {
@@ -60,29 +61,23 @@ export function parsePricesArguments(commandArguments: string[]) {
 
   rejectExtraWords(words, 2);
 
-  const platform = parsePlatformFlag(flags.platform);
-
-  if (platform == null) {
-    throw usageError('prices needs --platform ios or android.');
-  }
-
   return {
     basePrice: { amount, priceCode },
-    platform,
+    platform: requirePlatformFlag(flags.platform),
     settingsPath: flags.config,
     isAgentReportRequested: flags.json,
   };
 }
 
 /** Lists what the base price becomes in every other region. It changes nothing in the stores. */
-export async function runPricesCommand(pricesCommand: PricesCommandRequest): Promise<void> {
-  const settings = await loadLaunchSettings(pricesCommand.settingsPath);
-  const out = pricesCommand.out ?? console.log;
-  const isAgentReportRequested = pricesCommand.isAgentReportRequested == true;
+export function runPricesCommand(pricesCommand: PricesCommandRequest): Promise<void> {
+  return runReportedCommand('prices', pricesCommand, listRegionPrices);
+}
 
-  if (!isAgentReportRequested) {
-    pricesCommand.ui.intro('launch prices');
-  }
+async function listRegionPrices(pricesCommand: PricesCommandRequest): Promise<CommandReport> {
+  const settings = await loadLaunchSettings(pricesCommand.settingsPath);
+
+  pricesCommand.ui.intro('launch prices');
 
   const storeAccess = pricesCommand.storeAccess ?? createStoreAccess();
   let regionPrices: RegionPrice[] = [];
@@ -96,21 +91,16 @@ export async function runPricesCommand(pricesCommand: PricesCommandRequest): Pro
       break;
   }
 
-  if (isAgentReportRequested) {
-    printAgentReport(out, 'prices', { platform: pricesCommand.platform, regionPrices });
-
-    return;
-  }
-
   const regionPriceLines = regionPrices.map(function describeRegionPrice(regionPrice) {
     return `${regionPrice.region}  ${regionPrice.price}`;
   });
 
-  pricesCommand.ui.note(
-    regionPriceLines.join('\n'),
-    `${pricesCommand.basePrice.amount} ${pricesCommand.basePrice.priceCode}`,
-  );
-  pricesCommand.ui.outro('Read only. Set the price in launch.config.ts and run launch sync.');
+  return {
+    agentFields: { platform: pricesCommand.platform, regionPrices },
+    noteTitle: `${pricesCommand.basePrice.amount} ${pricesCommand.basePrice.priceCode}`,
+    noteLines: regionPriceLines,
+    closingLine: 'Read only. Set the price in launch.config.ts and run launch sync.',
+  };
 }
 
 /**

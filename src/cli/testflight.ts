@@ -25,7 +25,8 @@ import {
 import type { IosAppSettings } from '#src/settings/ios-app';
 import { createStoreAccess, type StoreAccess } from '#src/store-sync/store-surface';
 import { rejectExtraWords, usageError } from '#src/cli/command-arguments';
-import { type CliUi, printAgentReport } from '#src/cli/ui';
+import { type CommandReport, runReportedCommand } from '#src/cli/command-report';
+import type { CliUi } from '#src/cli/ui';
 
 /** What launch testflight does: show status, submit the build, list feedback, or show a crash log. */
 export type TestFlightTask =
@@ -101,20 +102,20 @@ function parseTestFlightTask(words: readonly string[]): TestFlightTask {
   }
 }
 
-export async function runTestFlightCommand(
+export function runTestFlightCommand(testFlightCommand: TestFlightCommandRequest): Promise<void> {
+  return runReportedCommand('testflight', testFlightCommand, runTestFlightTask);
+}
+
+async function runTestFlightTask(
   testFlightCommand: TestFlightCommandRequest,
-): Promise<void> {
+): Promise<CommandReport> {
   const settings =
     testFlightCommand.settings ?? (await loadLaunchSettings(testFlightCommand.settingsPath));
   const iosApp = requireIosApp(settings);
-  const out = testFlightCommand.out ?? console.log;
-  const isAgentReportRequested = testFlightCommand.isAgentReportRequested == true;
   const storeAccess = testFlightCommand.storeAccess ?? createStoreAccess();
   const testflightTask = testFlightCommand.testflightTask;
 
-  if (!isAgentReportRequested) {
-    testFlightCommand.ui.intro('launch testflight');
-  }
+  testFlightCommand.ui.intro('launch testflight');
 
   const client = await storeAccess.getAppleClient();
 
@@ -124,16 +125,12 @@ export async function runTestFlightCommand(
       const build = await requireUploadedBuild({ client, appId: appleApp.id, iosApp, settings });
       const testflightStatus = await getTestFlightStatus(client, build.id);
 
-      if (isAgentReportRequested) {
-        printAgentReport(out, 'testflight', { testflightStatus });
-
-        return;
-      }
-
-      testFlightCommand.ui.note(describeTestFlightStatus(testflightStatus), build.label);
-      testFlightCommand.ui.outro('Read only.');
-
-      return;
+      return {
+        agentFields: { testflightStatus },
+        noteTitle: build.label,
+        noteLines: listTestFlightStatusLines(testflightStatus),
+        closingLine: 'Read only.',
+      };
     }
     case 'submit': {
       const appleApp = await findApp(client, iosApp.bundleId);
@@ -151,56 +148,45 @@ export async function runTestFlightCommand(
         testflightSettings: iosApp.testflight,
       });
 
-      if (isAgentReportRequested) {
-        printAgentReport(out, 'testflight', { testflightSubmission });
-
-        return;
-      }
-
-      testFlightCommand.ui.note(describeTestFlightSubmission(testflightSubmission), build.label);
-      testFlightCommand.ui.outro('Check beta review with launch testflight status.');
-
-      return;
+      return {
+        agentFields: { testflightSubmission },
+        noteTitle: build.label,
+        noteLines: listTestFlightSubmissionLines(testflightSubmission),
+        closingLine: 'Check beta review with launch testflight status.',
+      };
     }
     case 'feedback': {
       const appleApp = await findApp(client, iosApp.bundleId);
       const betaFeedback = await listBetaFeedback(client, appleApp.id);
 
-      if (isAgentReportRequested) {
-        printAgentReport(out, 'testflight', { betaFeedback });
-
-        return;
-      }
-
       if (betaFeedback.length == 0) {
-        testFlightCommand.ui.outro('No tester feedback yet.');
-
-        return;
+        return {
+          agentFields: { betaFeedback },
+          noteTitle: null,
+          noteLines: [],
+          closingLine: 'No tester feedback yet.',
+        };
       }
 
-      testFlightCommand.ui.note(
-        betaFeedback.map(describeBetaFeedback).join('\n\n'),
-        `${betaFeedback.length} newest feedback`,
-      );
-      testFlightCommand.ui.outro(
-        'Show a crash log with launch testflight crash-log <feedback id>.',
-      );
+      const feedbackSummaries = betaFeedback.map(describeBetaFeedback);
 
-      return;
+      return {
+        agentFields: { betaFeedback },
+        noteTitle: `${betaFeedback.length} newest feedback`,
+        noteLines: [feedbackSummaries.join('\n\n')],
+        closingLine: 'Show a crash log with launch testflight crash-log <feedback id>.',
+      };
     }
     case 'crash-log': {
       const crashLog = await getBetaCrashLog(client, testflightTask.feedbackId);
 
-      if (isAgentReportRequested) {
-        printAgentReport(out, 'testflight', { feedbackId: testflightTask.feedbackId, crashLog });
-
-        return;
-      }
-
-      out(crashLog);
-      testFlightCommand.ui.outro('Read only.');
-
-      return;
+      return {
+        agentFields: { feedbackId: testflightTask.feedbackId, crashLog },
+        plainLines: [crashLog],
+        noteTitle: null,
+        noteLines: [],
+        closingLine: 'Read only.',
+      };
     }
   }
 }
@@ -223,7 +209,7 @@ function describeSubmitQuestion(iosApp: IosAppSettings, buildLabel: string): str
   return questionLines.join('\n');
 }
 
-function describeTestFlightStatus(testflightStatus: TestFlightStatus): string {
+function listTestFlightStatusLines(testflightStatus: TestFlightStatus): string[] {
   // Local consts let TypeScript narrow each field through the named checks below.
   const { betaReviewState: betaReviewStatus, submittedAt, whatToTest } = testflightStatus;
   const statusLines: string[] = [];
@@ -242,10 +228,10 @@ function describeTestFlightStatus(testflightStatus: TestFlightStatus): string {
     statusLines.push(`What to test (${locale}): ${notes}`);
   }
 
-  return statusLines.join('\n');
+  return statusLines;
 }
 
-function describeTestFlightSubmission(testflightSubmission: TestFlightSubmission): string {
+function listTestFlightSubmissionLines(testflightSubmission: TestFlightSubmission): string[] {
   const {
     updatedWhatToTestLocales,
     addedGroupNames,
@@ -268,7 +254,7 @@ function describeTestFlightSubmission(testflightSubmission: TestFlightSubmission
     submissionLines.push(`Sent to beta review: ${betaReviewStatus}`);
   }
 
-  return submissionLines.join('\n');
+  return submissionLines;
 }
 
 function describeBetaFeedback(feedback: BetaFeedback): string {

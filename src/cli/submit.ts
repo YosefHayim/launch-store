@@ -5,7 +5,8 @@ import type { Platform } from '#src/settings/launch-settings';
 import { submitApp, type AppSubmission, type SubmitDependencies } from '#src/release/submit';
 import { parsePlatformFlag, parseVersionCodeFlag, usageError } from '#src/cli/command-arguments';
 import { pickPlatforms } from '#src/cli/upload';
-import { type CliUi, printAgentReport } from '#src/cli/ui';
+import { type CommandReport, runReportedCommand } from '#src/cli/command-report';
+import type { CliUi } from '#src/cli/ui';
 import { pickErrorMessage } from '#src/unknown-fields';
 
 export interface SubmitCommandRequest {
@@ -43,11 +44,13 @@ export function parseSubmitArguments(commandArguments: string[]) {
   };
 }
 
-export async function runSubmitCommand(submitCommand: SubmitCommandRequest): Promise<void> {
+export function runSubmitCommand(submitCommand: SubmitCommandRequest): Promise<void> {
+  return runReportedCommand('submit', submitCommand, submitApps);
+}
+
+async function submitApps(submitCommand: SubmitCommandRequest): Promise<CommandReport> {
   const settings = await loadLaunchSettings(submitCommand.settingsPath);
-  const out = submitCommand.out ?? console.log;
   const platforms = pickPlatforms(settings, submitCommand.platform);
-  const isAgentReportRequested = submitCommand.isAgentReportRequested == true;
   const submitDependencies: SubmitDependencies = { ...submitCommand.dependencies };
   const versionCode = submitCommand.versionCode;
   const fromTrack = submitCommand.fromTrack;
@@ -65,9 +68,7 @@ export async function runSubmitCommand(submitCommand: SubmitCommandRequest): Pro
     submitDependencies.playFromTrack = fromTrack;
   }
 
-  if (!isAgentReportRequested) {
-    submitCommand.ui.intro('launch submit');
-  }
+  submitCommand.ui.intro('launch submit');
 
   const appSubmissions: AppSubmission[] = [];
 
@@ -90,28 +91,19 @@ export async function runSubmitCommand(submitCommand: SubmitCommandRequest): Pro
         throw error;
       }
 
-      if (isAgentReportRequested) {
-        printAgentReport(out, 'submit', {
+      printAppSubmissions(submitCommand.ui, appSubmissions);
+
+      return {
+        agentFields: {
           submissions: appSubmissions,
           failed: { platform, message: pickErrorMessage(error) },
-        });
-
-        throw error;
-      }
-
-      printAppSubmissions(submitCommand.ui, appSubmissions);
-      submitCommand.ui.outro(
-        `Stopped at ${platform}. What launch did before that is listed above.`,
-      );
-
-      throw error;
+        },
+        noteTitle: null,
+        noteLines: [],
+        closingLine: `Stopped at ${platform}. What launch did before that is listed above.`,
+        stoppedBy: error,
+      };
     }
-  }
-
-  if (isAgentReportRequested) {
-    printAgentReport(out, 'submit', { submissions: appSubmissions });
-
-    return;
   }
 
   printAppSubmissions(submitCommand.ui, appSubmissions);
@@ -120,15 +112,19 @@ export async function runSubmitCommand(submitCommand: SubmitCommandRequest): Pro
     return appSubmission.submitted;
   });
 
-  if (!hasSubmittedApp) {
-    submitCommand.ui.outro('Nothing was submitted.');
+  let closingLine = 'Nothing was submitted.';
 
-    return;
+  if (hasSubmittedApp) {
+    closingLine =
+      'Submitted. Run launch status --live to follow review, and launch release when an approved manual-release version waits.';
   }
 
-  submitCommand.ui.outro(
-    'Submitted. Run launch status --live to follow review, and launch release when an approved manual-release version waits.',
-  );
+  return {
+    agentFields: { submissions: appSubmissions },
+    noteTitle: null,
+    noteLines: [],
+    closingLine,
+  };
 }
 
 function printAppSubmissions(ui: CliUi, appSubmissions: readonly AppSubmission[]): void {

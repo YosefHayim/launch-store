@@ -132,6 +132,23 @@ test('rollout hold --json names the change and nothing else is printed', async f
   ]);
 });
 
+test('a step launch cannot do shows what to do and the page where you do it', async function showManualStep() {
+  const { holdCommand } = createRunningRollouts();
+  const shownLines: string[] = [];
+
+  await runRolloutCommand({
+    ...holdCommand,
+    action: 'schedule',
+    ui: createRecordingUi(true, shownLines),
+  });
+
+  assert.deepEqual(shownLines.slice(1), [
+    'warn: Schedule the Play rollout in Play Console — The Play API changes live track state; it has no endpoint to schedule a future rollout.',
+    'step: Do it here: https://play.google.com/console',
+    'outro: No store changes were needed.',
+  ]);
+});
+
 test('rollout status --json shows both stores', async function reportStatus() {
   const { holdCommand } = createRunningRollouts();
   const printedLines: string[] = [];
