@@ -17,6 +17,9 @@ export interface CommandRunSettings {
 const SHOWN_LINE_LIMIT = 40;
 const SHOWN_CHARACTER_LIMIT = 4096;
 
+const SECRET_NAME_PARTS = ['TOKEN', 'SECRET', 'PASSWORD', 'PASSPHRASE', 'KEY'];
+const SHORTEST_SHELL_SECRET = 8;
+
 export interface CommandStreams {
   stdout: string;
   stderr: string;
@@ -45,18 +48,37 @@ function describeFailedOutput(
   runSettings: CommandRunSettings = {},
 ): string {
   const handedOverPasswords = Object.values(runSettings.environment ?? {});
-  const errorOutput = hidePasswords(commandStreams.stderr.trim(), handedOverPasswords);
+  const knownPasswords = [...handedOverPasswords, ...listShellSecrets()];
+  const errorOutput = hidePasswords(commandStreams.stderr.trim(), knownPasswords);
   const gotSecretOnStdin = runSettings.stdin != null && runSettings.stdin.length > 0;
 
   if (gotSecretOnStdin || runSettings.printsSecret == true) {
     return errorOutput;
   }
 
-  const normalOutput = hidePasswords(commandStreams.stdout.trim(), handedOverPasswords);
+  const normalOutput = hidePasswords(commandStreams.stdout.trim(), knownPasswords);
   const lastLines = normalOutput.split('\n').slice(-SHOWN_LINE_LIMIT).join('\n');
   const shownOutput = lastLines.slice(-SHOWN_CHARACTER_LIMIT);
 
   return `${shownOutput}\n${errorOutput}`.trim();
+}
+
+/** The shell variables a build tool may print, such as a CI token, that are secret by their name. */
+function listShellSecrets(): string[] {
+  const shellSecrets: string[] = [];
+
+  for (const [variableName, variableSetting] of Object.entries(listInheritedEnvironment())) {
+    const hasSecretName = SECRET_NAME_PARTS.some(function isInVariableName(namePart) {
+      return variableName.toUpperCase().includes(namePart);
+    });
+
+    // A short setting such as "1" is no secret, and hiding it would hide half of the output.
+    if (hasSecretName && variableSetting.length >= SHORTEST_SHELL_SECRET) {
+      shellSecrets.push(variableSetting);
+    }
+  }
+
+  return shellSecrets;
 }
 
 function hidePasswords(commandOutput: string, passwords: readonly string[]): string {

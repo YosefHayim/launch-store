@@ -144,6 +144,20 @@ describe('childProcessRunner', function commandRunner() {
     assert.ok(failureMessage.includes('normal [hidden]\nerror [hidden]'));
   });
 
+  it('hides a token of the shell that a build tool prints when it fails', async function hideShellToken() {
+    process.env['DEMO_UPLOAD_TOKEN'] = 'made-up-shell-token';
+
+    try {
+      const failureMessage = await readFailureMessage(
+        'console.log("export DEMO_UPLOAD_TOKEN=" + process.env.DEMO_UPLOAD_TOKEN); process.exitCode = 1;',
+      );
+
+      assert.ok(failureMessage.includes('export DEMO_UPLOAD_TOKEN=[hidden]'));
+    } finally {
+      delete process.env['DEMO_UPLOAD_TOKEN'];
+    }
+  });
+
   it('shows no normal output of a command that got a secret on stdin', async function hideOutputAfterStdin() {
     const failureMessage = await readFailureMessage(
       'process.stdin.pipe(process.stdout); process.exitCode = 1;',
