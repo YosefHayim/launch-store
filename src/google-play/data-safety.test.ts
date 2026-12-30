@@ -7,6 +7,7 @@ import test from 'node:test';
 
 import { playDataSafetySurface, type PlayDataSafetyClient } from '#src/google-play/data-safety';
 import type { AndroidAppSettings } from '#src/settings/android-app';
+import { DEMO_ANDROID_APP } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { getShortFileHash } from '#src/store-sync/store-images';
@@ -15,12 +16,7 @@ const SAFETY_LABELS_CSV = 'Question ID,Response ID,Response value\nPSL_DATA_COLL
 
 function createDataSafetySettings(projectPath: string, dataSafety?: string): LaunchSettings {
   const androidApp: AndroidAppSettings = {
-    name: 'Demo',
-    packageName: 'com.demo.app',
-    version: '1.0.0',
-    versionCode: 7,
-    track: 'internal',
-    projectPath: '.',
+    ...DEMO_ANDROID_APP,
   };
   const hasDataSafety = dataSafety != null;
 

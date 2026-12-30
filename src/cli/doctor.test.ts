@@ -2,22 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { DoctorCheck } from '#src/preflight/doctor';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { parseDocument, requireFields } from '#src/unknown-fields';
 import { runDoctorCommand } from '#src/cli/doctor';
 import type { CliUi } from '#src/cli/ui';
 
 const settings: LaunchSettings = {
-  name: 'Demo',
-  projectPath: '.',
-  ios: {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
-    version: '1.0.0',
-    buildNumber: 1,
-    scheme: 'Demo',
-    projectPath: '.',
-  },
+  ...DEMO_PROJECT,
+  ios: DEMO_IOS_APP,
 };
 
 test('doctor --json emits a stable envelope and manual blockers', async function emitDoctorEnvelope(): Promise<void> {

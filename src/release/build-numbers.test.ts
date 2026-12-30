@@ -9,30 +9,25 @@ import {
   findNextPlayVersionCode,
   requireUploadedBuild,
 } from '#src/release/build-numbers';
+import { DEMO_ANDROID_APP, DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { AndroidAppSettings } from '#src/settings/android-app';
 import type { AppVersionSource, LaunchSettings } from '#src/settings/launch-settings';
 import type { IosAppSettings } from '#src/settings/ios-app';
 
 const iosApp: IosAppSettings = {
-  name: 'Demo',
-  bundleId: 'com.demo.app',
+  ...DEMO_IOS_APP,
   version: '1.2.0',
   buildNumber: 5,
-  scheme: 'Demo',
-  projectPath: '.',
 };
 
 const androidApp: AndroidAppSettings = {
-  name: 'Demo',
-  packageName: 'com.demo.app',
+  ...DEMO_ANDROID_APP,
   version: '1.2.0',
   versionCode: 5,
-  track: 'production',
-  projectPath: '.',
 };
 
 function createSettings(appVersionSource: AppVersionSource): LaunchSettings {
-  return { name: 'Demo', projectPath: '.', ios: iosApp, android: androidApp, appVersionSource };
+  return { ...DEMO_PROJECT, ios: iosApp, android: androidApp, appVersionSource };
 }
 
 /** A real AppleClient whose App Store Connect answers every GET with these builds. */

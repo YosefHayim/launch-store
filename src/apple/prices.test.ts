@@ -10,6 +10,7 @@ import {
   listEqualizedAppPrices,
   parseAppleAppPrice,
 } from '#src/apple/prices';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 
@@ -78,15 +79,9 @@ const equalizationsDocument: AppleDocument = {
 
 function createPriceSettings(amount: string): LaunchSettings {
   return {
-    name: 'Demo',
-    projectPath: '.',
+    ...DEMO_PROJECT,
     ios: {
-      name: 'Demo',
-      bundleId: 'com.demo.app',
-      version: '1.0.0',
-      buildNumber: 1,
-      scheme: 'Demo',
-      projectPath: '.',
+      ...DEMO_IOS_APP,
       price: { territory: 'USA', amount },
     },
   };

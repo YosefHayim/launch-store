@@ -7,6 +7,7 @@ import test from 'node:test';
 import { compileAndroid, findAndroidMappingFile } from '#src/release/compile-android';
 import { compileIos } from '#src/release/compile-ios';
 import type { CommandRunner } from '#src/command-runner';
+import { DEMO_ANDROID_APP, DEMO_IOS_APP } from '#src/settings/demo-app.fake';
 import type { AndroidAppSettings } from '#src/settings/android-app';
 import type { IosAppSettings } from '#src/settings/ios-app';
 
@@ -61,14 +62,7 @@ async function createIosProject(prefix: string): Promise<string> {
 }
 
 function createIosApp(projectPath: string): IosAppSettings {
-  return {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
-    version: '1.2.0',
-    buildNumber: 1,
-    scheme: 'Demo',
-    projectPath,
-  };
+  return { ...DEMO_IOS_APP, version: '1.2.0', projectPath };
 }
 
 test('an iOS build archives with the build number and exports the IPA', async function buildIos(): Promise<void> {
@@ -209,14 +203,7 @@ async function createAndroidProject(
 }
 
 function createAndroidApp(projectPath: string): AndroidAppSettings {
-  return {
-    name: 'Demo',
-    packageName: 'com.demo.app',
-    version: '1.2.0',
-    versionCode: 1,
-    track: 'internal',
-    projectPath,
-  };
+  return { ...DEMO_ANDROID_APP, version: '1.2.0', projectPath };
 }
 
 const gradleRunner: CommandRunner = {
@@ -341,28 +328,14 @@ test('the R8 mapping file is found when the build made one', async function find
   );
   await mkdir(mappingFolder, { recursive: true });
   await writeFile(join(mappingFolder, 'mapping.txt'), 'com.demo.Main -> a:');
-  const app = {
-    name: 'Demo',
-    packageName: 'com.demo.app',
-    version: '1.0.0',
-    versionCode: 1,
-    track: 'internal',
-    projectPath,
-  };
+  const app = { ...DEMO_ANDROID_APP, projectPath };
 
   assert.equal(await findAndroidMappingFile(app), join(mappingFolder, 'mapping.txt'));
 });
 
 test('there is no R8 mapping file when minifying is off', async function missingMapping(): Promise<void> {
   const projectPath = await mkdtemp(join(tmpdir(), 'launch-no-mapping-'));
-  const app = {
-    name: 'Demo',
-    packageName: 'com.demo.app',
-    version: '1.0.0',
-    versionCode: 1,
-    track: 'internal',
-    projectPath,
-  };
+  const app = { ...DEMO_ANDROID_APP, projectPath };
 
   assert.equal(await findAndroidMappingFile(app), null);
 });

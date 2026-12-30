@@ -6,20 +6,14 @@ import type { AppleDocument } from '#src/apple/documents';
 import { runReleaseCommand } from '#src/cli/release';
 import { createProjectFolder, saveSettingsFile } from '#src/cli/settings-folder.fake';
 import { createQuietUi } from '#src/cli/ui.fake';
+import { DEMO_IOS_APP } from '#src/settings/demo-app.fake';
 
 test('launch release without --yes changes nothing in the store after a "no"', async function declinedRelease(testContext: TestContext) {
   const projectFolder = await createProjectFolder(testContext);
   const settingsPath = await saveSettingsFile(projectFolder, {
     name: 'Demo',
     projectPath: projectFolder,
-    ios: {
-      name: 'Demo',
-      bundleId: 'com.demo.app',
-      version: '1.0.0',
-      buildNumber: 4,
-      scheme: 'Demo',
-      projectPath: projectFolder,
-    },
+    ios: { ...DEMO_IOS_APP, version: '1.0.0', buildNumber: 4, projectPath: projectFolder },
   });
   const storeChanges: string[] = [];
   const appleClient = createDemoAppStore({

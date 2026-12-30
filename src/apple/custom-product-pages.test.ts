@@ -10,6 +10,7 @@ import {
   type AppleCustomProductPages,
 } from '#src/apple/custom-product-pages/settings';
 import type { IosAppSettings } from '#src/settings/ios-app';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
@@ -30,21 +31,14 @@ function createWinterSalePage(): AppleCustomProductPage {
 function createCustomProductPageSettings(
   customProductPages: AppleCustomProductPages | null,
 ): LaunchSettings {
-  const iosApp: IosAppSettings = {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
-    version: '1.0.0',
-    buildNumber: 1,
-    scheme: 'Demo',
-    projectPath: '.',
-  };
+  const iosApp: IosAppSettings = { ...DEMO_IOS_APP };
   const hasCustomProductPages = customProductPages != null;
 
   if (hasCustomProductPages) {
     iosApp.customProductPages = customProductPages;
   }
 
-  return { name: 'Demo', projectPath: '.', ios: iosApp };
+  return { ...DEMO_PROJECT, ios: iosApp };
 }
 
 function createLiveVersion(versionStatus: string): unknown {

@@ -6,27 +6,13 @@ import type { AppleDocument } from '#src/apple/documents';
 import type { AppleRequestClient } from '#src/apple/client';
 import type { PlayEditClient, PlayRelease } from '#src/google-play/client';
 import { changeRollout } from '#src/release/rollout';
+import { DEMO_ANDROID_APP, DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 
 const settings: LaunchSettings = {
-  name: 'Demo',
-  projectPath: '.',
-  ios: {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
-    version: '1.2.0',
-    buildNumber: 7,
-    scheme: 'Demo',
-    projectPath: '.',
-  },
-  android: {
-    name: 'Demo',
-    packageName: 'com.demo.app',
-    version: '1.2.0',
-    versionCode: 7,
-    track: 'production',
-    projectPath: '.',
-  },
+  ...DEMO_PROJECT,
+  ios: { ...DEMO_IOS_APP, version: '1.2.0' },
+  android: { ...DEMO_ANDROID_APP, version: '1.2.0' },
 };
 
 interface SentChange {

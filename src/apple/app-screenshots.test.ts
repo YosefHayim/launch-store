@@ -10,6 +10,7 @@ import { appleScreenshotsSurface } from '#src/apple/app-screenshots/surface';
 import { parseAppleScreenshots } from '#src/apple/app-screenshots/settings';
 import type { AppleDocument } from '#src/apple/documents';
 import type { AppleRequestClient } from '#src/apple/client';
+import { DEMO_IOS_APP } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { getShortFileHash } from '#src/store-sync/store-images';
@@ -56,12 +57,7 @@ function createScreenshotSettings(projectPath: string): LaunchSettings {
     name: 'Demo',
     projectPath,
     ios: {
-      name: 'Demo',
-      bundleId: 'com.demo.app',
-      version: '1.0.0',
-      buildNumber: 1,
-      scheme: 'Demo',
-      projectPath: '.',
+      ...DEMO_IOS_APP,
       screenshots: { 'en-US': { APP_IPHONE_67: ['first.png', 'second.png'] } },
     },
   };

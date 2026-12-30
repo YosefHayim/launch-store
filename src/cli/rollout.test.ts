@@ -4,6 +4,7 @@ import test from 'node:test';
 import { runRolloutCommand } from '#src/cli/rollout';
 import { createQuietUi } from '#src/cli/ui.fake';
 import type { PlayEditClient, PlayRelease } from '#src/google-play/client';
+import { DEMO_ANDROID_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 
 test('--version-code picks the Play release that is changed', async function holdChosenRelease() {
   const sentReleases: PlayRelease[] = [];
@@ -56,16 +57,8 @@ test('--version-code picks the Play release that is changed', async function hol
     versionCode: '12',
     yes: true,
     settings: {
-      name: 'Demo',
-      projectPath: '.',
-      android: {
-        name: 'Demo',
-        packageName: 'com.demo.app',
-        version: '1.2.0',
-        versionCode: 12,
-        track: 'production',
-        projectPath: '.',
-      },
+      ...DEMO_PROJECT,
+      android: { ...DEMO_ANDROID_APP, versionCode: 12 },
     },
     dependencies: {
       async loadServiceAccountKey() {

@@ -3,30 +3,16 @@ import test from 'node:test';
 
 import type { LiveStatus } from '#src/release/live-status';
 import type { LaunchHistory } from '#src/release/launch-history';
+import { DEMO_ANDROID_APP, DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { parseDocument, requireFields } from '#src/unknown-fields';
 import { runStatusCommand } from '#src/cli/status';
 import type { CliUi } from '#src/cli/ui';
 
 const settings: LaunchSettings = {
-  name: 'Demo',
-  projectPath: '.',
-  ios: {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
-    version: '1.0.0',
-    buildNumber: 1,
-    scheme: 'Demo',
-    projectPath: '.',
-  },
-  android: {
-    name: 'Demo',
-    packageName: 'com.demo.app',
-    version: '1.0.0',
-    versionCode: 1,
-    track: 'production',
-    projectPath: '.',
-  },
+  ...DEMO_PROJECT,
+  ios: DEMO_IOS_APP,
+  android: DEMO_ANDROID_APP,
 };
 
 test('status --live --json includes local state, live state, and blockers', async function emitLiveStatusEnvelope(): Promise<void> {

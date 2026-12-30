@@ -9,6 +9,7 @@ import {
   type AppleWalletIds,
 } from '#src/apple/wallet-ids';
 import type { IosAppSettings } from '#src/settings/ios-app';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
@@ -20,21 +21,14 @@ interface SentAppleChange {
 }
 
 function createWalletIdsSettings(walletIds: AppleWalletIds | null): LaunchSettings {
-  const iosApp: IosAppSettings = {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
-    version: '1.0.0',
-    buildNumber: 1,
-    scheme: 'Demo',
-    projectPath: '.',
-  };
+  const iosApp: IosAppSettings = { ...DEMO_IOS_APP };
   const hasWalletIds = walletIds != null;
 
   if (hasWalletIds) {
     iosApp.walletIds = walletIds;
   }
 
-  return { name: 'Demo', projectPath: '.', ios: iosApp };
+  return { ...DEMO_PROJECT, ios: iosApp };
 }
 
 describe('Apple Wallet IDs', function describeAppleWalletIds() {

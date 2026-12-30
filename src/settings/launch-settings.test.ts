@@ -9,6 +9,7 @@ import type { AppleGameCenter } from '#src/apple/game-center/settings';
 import type { AppleExperiments } from '#src/apple/version-experiments/settings';
 import { defineConfig, loadLaunchSettings } from '#src/settings/launch-settings';
 import { createLaunchSettingsFileCode } from '#src/settings/settings-file';
+import { DEMO_ANDROID_APP, DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { AndroidAppSettings } from '#src/settings/android-app';
 import type { IosAppSettings } from '#src/settings/ios-app';
 
@@ -59,8 +60,7 @@ test('a written settings file keeps every iOS and Android setting', function kee
     countries: ['US'],
   };
   const settingsFileCode = createLaunchSettingsFileCode({
-    name: 'Demo',
-    projectPath: '.',
+    ...DEMO_PROJECT,
     appVersionSource: 'local',
     ios: iosApp,
     android: androidApp,
@@ -83,24 +83,9 @@ test('a written settings file keeps every iOS and Android setting', function kee
 
 test('a settings file can have an iOS app and an Android app', function validateBothPlatforms(): void {
   const settings = defineConfig({
-    name: 'Demo',
-    projectPath: '.',
-    ios: {
-      name: 'Demo',
-      bundleId: 'com.demo.app',
-      version: '1.0.0',
-      buildNumber: 1,
-      scheme: 'Demo',
-      projectPath: '.',
-    },
-    android: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
-      version: '1.0.0',
-      versionCode: 1,
-      track: 'production',
-      projectPath: '.',
-    },
+    ...DEMO_PROJECT,
+    ios: { ...DEMO_IOS_APP, bundleId: 'com.demo.app' },
+    android: { ...DEMO_ANDROID_APP, versionCode: 1 },
   });
 
   assert.equal(settings.ios?.bundleId, 'com.demo.app');
@@ -109,24 +94,13 @@ test('a settings file can have an iOS app and an Android app', function validate
 
 test('the release type, release notes and rollout fraction are kept, and a wrong fraction is refused', function validateReleaseMetadata(): void {
   const settings = defineConfig({
-    name: 'Demo',
-    projectPath: '.',
+    ...DEMO_PROJECT,
     ios: {
-      name: 'Demo',
-      bundleId: 'com.demo.app',
-      version: '1.0.0',
-      buildNumber: 1,
-      scheme: 'Demo',
-      projectPath: '.',
+      ...DEMO_IOS_APP,
       releaseType: 'manual',
     },
     android: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
-      version: '1.0.0',
-      versionCode: 1,
-      track: 'production',
-      projectPath: '.',
+      ...DEMO_ANDROID_APP,
       releaseNotes: { 'en-US': 'Faster startup.' },
       rolloutFraction: 0.1,
     },
@@ -138,15 +112,9 @@ test('the release type, release notes and rollout fraction are kept, and a wrong
   assert.throws(
     function rejectBadFraction() {
       defineConfig({
-        name: 'Demo',
-        projectPath: '.',
+        ...DEMO_PROJECT,
         android: {
-          name: 'Demo',
-          packageName: 'com.demo.app',
-          version: '1.0.0',
-          versionCode: 1,
-          track: 'production',
-          projectPath: '.',
+          ...DEMO_ANDROID_APP,
           rolloutFraction: 1,
         },
       });
@@ -158,7 +126,7 @@ test('the release type, release notes and rollout fraction are kept, and a wrong
 test('a settings file needs an iOS app or an Android app', function rejectSettingsWithoutPlatforms(): void {
   assert.throws(
     function defineEmpty() {
-      defineConfig({ name: 'Demo', projectPath: '.' });
+      defineConfig(DEMO_PROJECT);
     },
     { message: 'launch.config.ts needs an ios or android block.' },
   );
@@ -180,15 +148,10 @@ test('a plain TypeScript settings file can be loaded', async function loadPlainS
 test('a written settings file has the Android version code', function createAndroidSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       android: {
-        name: 'Demo',
-        packageName: 'com.demo.app',
-        version: '1.0.0',
+        ...DEMO_ANDROID_APP,
         versionCode: 7,
-        track: 'internal',
-        projectPath: '.',
       },
     }),
   );
@@ -202,15 +165,9 @@ test('a written settings file loads back with its TestFlight details and vendor 
   const directory = await mkdtemp(join(tmpdir(), 'launch-config-'));
   const settingsPath = join(directory, 'launch.config.ts');
   const settings = defineConfig({
-    name: 'Demo',
-    projectPath: '.',
+    ...DEMO_PROJECT,
     ios: {
-      name: 'Demo',
-      bundleId: 'com.demo.app',
-      version: '1.0.0',
-      buildNumber: 3,
-      scheme: 'Demo',
-      projectPath: '.',
+      ...DEMO_IOS_APP,
       testflight: { whatToTest: { 'en-US': 'Try the new menu.' }, groups: ['Friends'] },
       vendorNumber: '12345678',
     },
@@ -225,24 +182,13 @@ test('a written settings file loads back with its TestFlight details and vendor 
 test('a written settings file keepsthe store listing of both apps', function createListingSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       ios: {
-        name: 'Demo',
-        bundleId: 'com.demo.app',
-        version: '1.0.0',
-        buildNumber: 1,
-        scheme: 'Demo',
-        projectPath: '.',
+        ...DEMO_IOS_APP,
         listing: { 'en-US': { appInfo: { subtitle: 'Calm puzzles' } } },
       },
       android: {
-        name: 'Demo',
-        packageName: 'com.demo.app',
-        version: '1.0.0',
-        versionCode: 7,
-        track: 'internal',
-        projectPath: '.',
+        ...DEMO_ANDROID_APP,
         listing: { 'en-US': { title: 'Demo Puzzle' } },
       },
     }),
@@ -257,24 +203,13 @@ test('a written settings file keepsthe store listing of both apps', function cre
 test('a written settings file keepsthe store images of both apps', function createImageSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       ios: {
-        name: 'Demo',
-        bundleId: 'com.demo.app',
-        version: '1.0.0',
-        buildNumber: 1,
-        scheme: 'Demo',
-        projectPath: '.',
+        ...DEMO_IOS_APP,
         screenshots: { 'en-US': { APP_IPHONE_67: ['shots/home.png'] } },
       },
       android: {
-        name: 'Demo',
-        packageName: 'com.demo.app',
-        version: '1.0.0',
-        versionCode: 7,
-        track: 'internal',
-        projectPath: '.',
+        ...DEMO_ANDROID_APP,
         images: { 'en-US': { icon: ['icon.png'] } },
       },
     }),
@@ -289,15 +224,9 @@ test('a written settings file keepsthe store images of both apps', function crea
 test('a written settings file keepsthe Play data safety CSV path', function createDataSafetySettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       android: {
-        name: 'Demo',
-        packageName: 'com.demo.app',
-        version: '1.0.0',
-        versionCode: 7,
-        track: 'internal',
-        projectPath: '.',
+        ...DEMO_ANDROID_APP,
         dataSafety: 'store/data-safety.csv',
       },
     }),
@@ -309,24 +238,13 @@ test('a written settings file keepsthe Play data safety CSV path', function crea
 test('a written settings file keepsthe testers of both apps', function createTestersSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       ios: {
-        name: 'Demo',
-        bundleId: 'com.demo.app',
-        version: '1.0.0',
-        buildNumber: 1,
-        scheme: 'Demo',
-        projectPath: '.',
+        ...DEMO_IOS_APP,
         testers: { Friends: ['a@demo.app'] },
       },
       android: {
-        name: 'Demo',
-        packageName: 'com.demo.app',
-        version: '1.0.0',
-        versionCode: 7,
-        track: 'internal',
-        projectPath: '.',
+        ...DEMO_ANDROID_APP,
         testers: { internal: ['team@googlegroups.com'] },
       },
     }),
@@ -339,15 +257,9 @@ test('a written settings file keepsthe testers of both apps', function createTes
 test('a written settings file keepsthe Play subscriptions', function createSubscriptionsSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       android: {
-        name: 'Demo',
-        packageName: 'com.demo.app',
-        version: '1.0.0',
-        versionCode: 7,
-        track: 'internal',
-        projectPath: '.',
+        ...DEMO_ANDROID_APP,
         subscriptions: {
           premium: {
             listings: { 'en-US': { title: 'Premium', description: 'Every feature.' } },
@@ -374,15 +286,9 @@ test('a written settings file keepsthe Play subscriptions', function createSubsc
 test('a written settings file keepsthe Play one-time products', function createOneTimeProductsSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       android: {
-        name: 'Demo',
-        packageName: 'com.demo.app',
-        version: '1.0.0',
-        versionCode: 7,
-        track: 'internal',
-        projectPath: '.',
+        ...DEMO_ANDROID_APP,
         oneTimeProducts: {
           coins_100: {
             listings: { 'en-US': { title: '100 coins', description: 'A bag of coins.' } },
@@ -403,15 +309,9 @@ test('a written settings file keepsthe Play one-time products', function createO
 test('a written settings file keepsthe App Store in-app purchases', function createInAppPurchasesSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       ios: {
-        name: 'Demo',
-        bundleId: 'com.demo.app',
-        version: '1.0.0',
-        buildNumber: 1,
-        scheme: 'Demo',
-        projectPath: '.',
+        ...DEMO_IOS_APP,
         inAppPurchases: {
           coins_100: {
             type: 'CONSUMABLE',
@@ -434,15 +334,9 @@ test('a written settings file keepsthe App Store in-app purchases', function cre
 test('a written settings file keepsthe App Store subscription groups', function createSubscriptionGroupsSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       ios: {
-        name: 'Demo',
-        bundleId: 'com.demo.app',
-        version: '1.0.0',
-        buildNumber: 1,
-        scheme: 'Demo',
-        projectPath: '.',
+        ...DEMO_IOS_APP,
         subscriptionGroups: {
           Premium: {
             localizations: { 'en-US': { name: 'Premium' } },
@@ -476,15 +370,9 @@ test('a written settings file keepsthe App Store subscription groups', function 
 test('a written settings file keepsthe App Store app price', function createAppPriceSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       ios: {
-        name: 'Demo',
-        bundleId: 'com.demo.app',
-        version: '1.0.0',
-        buildNumber: 1,
-        scheme: 'Demo',
-        projectPath: '.',
+        ...DEMO_IOS_APP,
         price: { territory: 'USA', amount: '1.99' },
       },
     }),
@@ -496,24 +384,13 @@ test('a written settings file keepsthe App Store app price', function createAppP
 test('a written settings file keepsthe store countries', function createCountriesSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       ios: {
-        name: 'Demo',
-        bundleId: 'com.demo.app',
-        version: '1.0.0',
-        buildNumber: 1,
-        scheme: 'Demo',
-        projectPath: '.',
+        ...DEMO_IOS_APP,
         countries: ['USA', 'GBR'],
       },
       android: {
-        name: 'Demo',
-        packageName: 'com.demo.app',
-        version: '1.0.0',
-        versionCode: 7,
-        track: 'internal',
-        projectPath: '.',
+        ...DEMO_ANDROID_APP,
         countries: ['US'],
       },
     }),
@@ -526,15 +403,9 @@ test('a written settings file keepsthe store countries', function createCountrie
 test('a written settings file keepsthe accessibility labels', function createAccessibilitySettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       ios: {
-        name: 'Demo',
-        bundleId: 'com.demo.app',
-        version: '1.0.0',
-        buildNumber: 1,
-        scheme: 'Demo',
-        projectPath: '.',
+        ...DEMO_IOS_APP,
         accessibility: { IPHONE: ['supportsVoiceover'], IPAD: [] },
       },
     }),
@@ -548,15 +419,9 @@ test('a written settings file keepsthe accessibility labels', function createAcc
 test('a written settings file keepsthe Wallet IDs', function createWalletIdsSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       ios: {
-        name: 'Demo',
-        bundleId: 'com.demo.app',
-        version: '1.0.0',
-        buildNumber: 1,
-        scheme: 'Demo',
-        projectPath: '.',
+        ...DEMO_IOS_APP,
         walletIds: { passTypeIds: { 'pass.com.demo.app': 'Demo Pass' } },
       },
     }),
@@ -570,15 +435,9 @@ test('a written settings file keepsthe Wallet IDs', function createWalletIdsSett
 test('a written settings file keepsthe EU distribution settings', function createEuDistributionSettingsFileCode(): void {
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       ios: {
-        name: 'Demo',
-        bundleId: 'com.demo.app',
-        version: '1.0.0',
-        buildNumber: 1,
-        scheme: 'Demo',
-        projectPath: '.',
+        ...DEMO_IOS_APP,
         euDistribution: { catalogUrl: 'https://apps.demo.com/catalog.json' },
       },
     }),
@@ -605,15 +464,9 @@ test('a written settings file keepsthe in-app events', function createAppEventsS
   };
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       ios: {
-        name: 'Demo',
-        bundleId: 'com.demo.app',
-        version: '1.0.0',
-        buildNumber: 1,
-        scheme: 'Demo',
-        projectPath: '.',
+        ...DEMO_IOS_APP,
         appEvents: {
           'summer-cup': {
             badge: 'COMPETITION',
@@ -647,15 +500,9 @@ test('a written settings file keepsthe custom product pages', function createCus
   };
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       ios: {
-        name: 'Demo',
-        bundleId: 'com.demo.app',
-        version: '1.0.0',
-        buildNumber: 1,
-        scheme: 'Demo',
-        projectPath: '.',
+        ...DEMO_IOS_APP,
         customProductPages: plannedCustomProductPages,
       },
     }),
@@ -673,15 +520,9 @@ test('a written settings file keepsthe App Clip card', function createAppClipSet
   };
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       ios: {
-        name: 'Demo',
-        bundleId: 'com.demo.app',
-        version: '1.0.0',
-        buildNumber: 1,
-        scheme: 'Demo',
-        projectPath: '.',
+        ...DEMO_IOS_APP,
         appClip: plannedAppClip,
       },
     }),
@@ -710,15 +551,9 @@ test('a written settings file keepsthe Game Center achievements and leaderboards
   };
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       ios: {
-        name: 'Demo',
-        bundleId: 'com.demo.app',
-        version: '1.0.0',
-        buildNumber: 1,
-        scheme: 'Demo',
-        projectPath: '.',
+        ...DEMO_IOS_APP,
         gameCenter: plannedGameCenter,
       },
     }),
@@ -737,15 +572,9 @@ test('a written settings file keepsthe product page tests', function createExper
   };
   const settingsFileCode = createLaunchSettingsFileCode(
     defineConfig({
-      name: 'Demo',
-      projectPath: '.',
+      ...DEMO_PROJECT,
       ios: {
-        name: 'Demo',
-        bundleId: 'com.demo.app',
-        version: '1.0.0',
-        buildNumber: 1,
-        scheme: 'Demo',
-        projectPath: '.',
+        ...DEMO_IOS_APP,
         experiments: plannedExperiments,
       },
     }),
@@ -758,15 +587,9 @@ test('Play testers in the settings file must be lists', function rejectPlayTeste
   assert.throws(
     function defineBadPlayTesters() {
       return defineConfig({
-        name: 'Demo',
-        projectPath: '.',
+        ...DEMO_PROJECT,
         android: {
-          name: 'Demo',
-          packageName: 'com.demo.app',
-          version: '1.0.0',
-          versionCode: 7,
-          track: 'internal',
-          projectPath: '.',
+          ...DEMO_ANDROID_APP,
           testers: { internal: 'team' as unknown as string[] },
         },
       });
@@ -779,15 +602,9 @@ test('the path of the Play data safety file must be text', function rejectDataSa
   assert.throws(
     function defineBadDataSafety() {
       return defineConfig({
-        name: 'Demo',
-        projectPath: '.',
+        ...DEMO_PROJECT,
         android: {
-          name: 'Demo',
-          packageName: 'com.demo.app',
-          version: '1.0.0',
-          versionCode: 7,
-          track: 'internal',
-          projectPath: '.',
+          ...DEMO_ANDROID_APP,
           dataSafety: 42 as unknown as string,
         },
       });

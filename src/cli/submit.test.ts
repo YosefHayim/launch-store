@@ -8,6 +8,7 @@ import { runSubmitCommand } from '#src/cli/submit';
 import { createQuietUi, createRecordingUi } from '#src/cli/ui.fake';
 import type { PlayEditClient } from '#src/google-play/client';
 import type { SubmitDependencies } from '#src/release/submit';
+import { DEMO_ANDROID_APP, DEMO_IOS_APP } from '#src/settings/demo-app.fake';
 import { parseDocument, requireFields } from '#src/unknown-fields';
 
 /** An Android app whose beta track has version codes 7 and 9, and the promotions Play received. */
@@ -17,11 +18,8 @@ async function createAndroidAppInBeta(testContext: TestContext, rolloutFraction 
     name: 'Demo',
     projectPath: projectFolder,
     android: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
-      version: '1.0.0',
+      ...DEMO_ANDROID_APP,
       versionCode: 9,
-      track: 'production',
       rolloutFraction,
       projectPath: projectFolder,
     },
@@ -139,12 +137,11 @@ test('a rollout share of 0.07 shows as 7%', async function showRoundedShare(test
 /** An iOS app with build 4 in App Store Connect, and an Android app that Play refuses. */
 async function createSubmitThatStopsAtAndroid(testContext: TestContext) {
   const projectFolder = await createProjectFolder(testContext);
-  const app = { name: 'Demo', version: '1.0.0', projectPath: projectFolder };
   const settingsPath = await saveSettingsFile(projectFolder, {
     name: 'Demo',
     projectPath: projectFolder,
-    ios: { ...app, bundleId: 'com.demo.app', buildNumber: 4, scheme: 'Demo' },
-    android: { ...app, packageName: 'com.demo.app', versionCode: 9, track: 'production' },
+    ios: { ...DEMO_IOS_APP, buildNumber: 4, projectPath: projectFolder },
+    android: { ...DEMO_ANDROID_APP, versionCode: 9, projectPath: projectFolder },
   });
   const appleClient = createDemoAppStore({
     versions: [],
@@ -273,14 +270,7 @@ test('launch submit without --yes changes nothing in App Store Connect after a "
   const settingsPath = await saveSettingsFile(projectFolder, {
     name: 'Demo',
     projectPath: projectFolder,
-    ios: {
-      name: 'Demo',
-      bundleId: 'com.demo.app',
-      version: '1.0.0',
-      buildNumber: 4,
-      scheme: 'Demo',
-      projectPath: projectFolder,
-    },
+    ios: { ...DEMO_IOS_APP, buildNumber: 4, projectPath: projectFolder },
   });
   const storeChanges: string[] = [];
   const appleClient = createDemoAppStore({

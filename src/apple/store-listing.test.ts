@@ -6,6 +6,7 @@ import type { AppleDocument, AppleResource } from '#src/apple/documents';
 import type { AppleRequestClient } from '#src/apple/client';
 import { appleStoreListingSurface } from '#src/apple/store-listing/surface';
 import { parseAppleStoreListing } from '#src/apple/store-listing/settings';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 
@@ -20,20 +21,10 @@ interface FakeAppleStore {
   sentRequests: SentRequest[];
 }
 
-const iosApp = {
-  name: 'Demo',
-  bundleId: 'com.demo.app',
-  version: '1.0.0',
-  buildNumber: 1,
-  scheme: 'Demo',
-  projectPath: '.',
-};
-
 const listingSettings: LaunchSettings = {
-  name: 'Demo',
-  projectPath: '.',
+  ...DEMO_PROJECT,
   ios: {
-    ...iosApp,
+    ...DEMO_IOS_APP,
     listing: {
       'en-US': {
         appInfo: { name: 'Demo Puzzle', subtitle: 'Calm puzzles' },
@@ -176,9 +167,8 @@ test('apple store listing apply patches live localizations and creates new ones'
 test('apple store listing needs a name to add an app info locale', async function rejectNewLocaleWithoutName(): Promise<void> {
   const appleStore = createFakeAppleStore();
   const settingsWithoutName: LaunchSettings = {
-    name: 'Demo',
-    projectPath: '.',
-    ios: { ...iosApp, listing: { fr: { appInfo: { subtitle: 'Puzzles calmes' } } } },
+    ...DEMO_PROJECT,
+    ios: { ...DEMO_IOS_APP, listing: { fr: { appInfo: { subtitle: 'Puzzles calmes' } } } },
   };
 
   await assert.rejects(

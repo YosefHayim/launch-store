@@ -4,6 +4,7 @@ import test from 'node:test';
 import { createDemoAppStore } from '#src/apple/apple-api.fake';
 import type { AppleDocument, AppleResource } from '#src/apple/documents';
 import { type AppleRequestClient, AppleRequestError } from '#src/apple/client';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { parseSubmissionDetails } from '#src/apple/submission-details/settings';
@@ -27,15 +28,9 @@ interface FakeAppleStore {
 }
 
 const settings: LaunchSettings = {
-  name: 'Demo',
-  projectPath: '.',
+  ...DEMO_PROJECT,
   ios: {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
-    version: '1.0.0',
-    buildNumber: 1,
-    scheme: 'Demo',
-    projectPath: '.',
+    ...DEMO_IOS_APP,
     submissionDetails: {
       ageRating: { gambling: false, violenceCartoonOrFantasy: 'INFREQUENT_OR_MILD' },
       categories: { primary: 'GAMES', primarySubcategories: ['GAMES_PUZZLE'] },
@@ -334,7 +329,7 @@ test('submission details plan is null when the settings declare none', async fun
     appInfosDocument: editableAppInfosDocument,
     reviewDetailDocument: null,
   });
-  const settingsWithoutDetails: LaunchSettings = { name: 'Demo', projectPath: '.' };
+  const settingsWithoutDetails: LaunchSettings = DEMO_PROJECT;
   const surfacePlan = await submissionDetailsSurface.planChanges(
     settingsWithoutDetails,
     createFakeStoreAccess({ appleClient: appleStore.client }),

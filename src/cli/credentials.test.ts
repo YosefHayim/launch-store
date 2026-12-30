@@ -15,6 +15,7 @@ import { parseDocument, requireFields } from '#src/unknown-fields';
 import { runCredentialsCommand } from '#src/cli/credentials/command';
 import type { CredentialsTask } from '#src/cli/credentials/task';
 import { createQuietUi } from '#src/cli/ui.fake';
+import { DEMO_ANDROID_APP, DEMO_IOS_APP } from '#src/settings/demo-app.fake';
 
 const STORE_PASSWORD = 'store-password-secret';
 const SAVED_SIGNING = {
@@ -53,22 +54,8 @@ describe('runCredentialsCommand', function describeCredentialsCommand() {
     const launchSettings = {
       name: 'Demo',
       projectPath,
-      ios: {
-        name: 'Demo',
-        bundleId: 'com.demo.app',
-        version: '1.0.0',
-        buildNumber: 1,
-        scheme: 'Demo',
-        projectPath,
-      },
-      android: {
-        name: 'Demo',
-        packageName: 'com.demo.app',
-        version: '1.0.0',
-        versionCode: 1,
-        track: 'internal',
-        projectPath,
-      },
+      ios: { ...DEMO_IOS_APP, projectPath },
+      android: { ...DEMO_ANDROID_APP, projectPath },
     };
 
     await writeFile(settingsPath, `export default ${JSON.stringify(launchSettings)};\n`);

@@ -5,6 +5,7 @@ import { runReviewsCommand } from '#src/cli/reviews';
 import { createProjectFolder, saveSettingsFile } from '#src/cli/settings-folder.fake';
 import { createQuietUi } from '#src/cli/ui.fake';
 import type { PlayReviewsClient } from '#src/google-play/reviews';
+import { DEMO_ANDROID_APP } from '#src/settings/demo-app.fake';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 
 test('a Google Play reply goes to the chosen review with the written text', async function replyOnPlay(testContext: TestContext) {
@@ -12,14 +13,7 @@ test('a Google Play reply goes to the chosen review with the written text', asyn
   const settingsPath = await saveSettingsFile(projectFolder, {
     name: 'Demo',
     projectPath: projectFolder,
-    android: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
-      version: '1.0.0',
-      versionCode: 4,
-      track: 'production',
-      projectPath: projectFolder,
-    },
+    android: { ...DEMO_ANDROID_APP, projectPath: projectFolder },
   });
   const sentReplies: unknown[] = [];
   const playReviewsClient: PlayReviewsClient = {
@@ -61,14 +55,7 @@ test('a Google Play reply over 350 characters is refused before the user is aske
   const settingsPath = await saveSettingsFile(projectFolder, {
     name: 'Demo',
     projectPath: projectFolder,
-    android: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
-      version: '1.0.0',
-      versionCode: 4,
-      track: 'production',
-      projectPath: projectFolder,
-    },
+    android: { ...DEMO_ANDROID_APP, projectPath: projectFolder },
   });
   let isUserAsked = false;
 

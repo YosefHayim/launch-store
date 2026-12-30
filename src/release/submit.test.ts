@@ -6,19 +6,12 @@ import type { AppleRequestClient } from '#src/apple/client';
 import type { AppleDocument, AppleResource } from '#src/apple/documents';
 import type { PlayEditClient, PlayRelease } from '#src/google-play/client';
 import { submitApp } from '#src/release/submit';
+import { DEMO_ANDROID_APP, DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 
 const iosSettings: LaunchSettings = {
-  name: 'Demo',
-  projectPath: '.',
-  ios: {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
-    version: '1.0.0',
-    buildNumber: 4,
-    scheme: 'Demo',
-    projectPath: '.',
-  },
+  ...DEMO_PROJECT,
+  ios: { ...DEMO_IOS_APP, version: '1.0.0', buildNumber: 4 },
 };
 
 interface SentChange {
@@ -236,15 +229,11 @@ test('submit ios leaves an approved version for launch release', async function 
 
 function createAndroidSettings(track: string): LaunchSettings {
   return {
-    name: 'Demo',
-    projectPath: '.',
+    ...DEMO_PROJECT,
     android: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
-      version: '1.0.0',
+      ...DEMO_ANDROID_APP,
       versionCode: 7,
       track,
-      projectPath: '.',
       rolloutFraction: 0.2,
     },
   };

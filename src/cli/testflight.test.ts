@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
 import { AppleClient } from '#src/apple/client';
+import { DEMO_IOS_APP } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { parseDocument, requireFields } from '#src/unknown-fields';
@@ -13,12 +14,9 @@ const settings: LaunchSettings = {
   name: 'Demo',
   projectPath: '/unused',
   ios: {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
+    ...DEMO_IOS_APP,
     version: '1.2.0',
     buildNumber: 7,
-    scheme: 'Demo',
-    projectPath: 'ios/Demo.xcodeproj',
     testflight: { whatToTest: { 'en-US': 'Try paying with a card.' } },
   },
 };
@@ -165,12 +163,9 @@ describe('runTestFlightCommand', function describeTestFlightCommand() {
         name: 'Demo',
         projectPath: '/unused',
         ios: {
-          name: 'Demo',
-          bundleId: 'com.demo.app',
+          ...DEMO_IOS_APP,
           version: '1.2.0',
           buildNumber: 7,
-          scheme: 'Demo',
-          projectPath: 'ios/Demo.xcodeproj',
           testflight: { whatToTest: { 'en-US': 'Try the new cart.' }, groups: ['Friends'] },
         },
       },

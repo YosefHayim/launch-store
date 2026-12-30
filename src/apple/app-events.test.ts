@@ -10,6 +10,7 @@ import {
 } from '#src/apple/app-events/settings';
 import { AppleClient } from '#src/apple/client';
 import type { IosAppSettings } from '#src/settings/ios-app';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
@@ -46,21 +47,14 @@ function createSummerCup(): AppleAppEvent {
 }
 
 function createAppEventSettings(appEvents: AppleAppEvents | null): LaunchSettings {
-  const iosApp: IosAppSettings = {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
-    version: '1.0.0',
-    buildNumber: 1,
-    scheme: 'Demo',
-    projectPath: '.',
-  };
+  const iosApp: IosAppSettings = { ...DEMO_IOS_APP };
   const hasAppEvents = appEvents != null;
 
   if (hasAppEvents) {
     iosApp.appEvents = appEvents;
   }
 
-  return { name: 'Demo', projectPath: '.', ios: iosApp };
+  return { ...DEMO_PROJECT, ios: iosApp };
 }
 
 function createLiveSummerCup(eventStatus: string): unknown {

@@ -10,6 +10,7 @@ import {
   type SubscriptionOfferCodes,
 } from '#src/apple/subscriptions/settings';
 import type { IosAppSettings } from '#src/settings/ios-app';
+import { DEMO_IOS_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
@@ -53,12 +54,7 @@ const LIVE_SUBSCRIPTION = {
 
 function createOfferCodeSettings(offerCodes: SubscriptionOfferCodes | null): LaunchSettings {
   const iosApp: IosAppSettings = {
-    name: 'Demo',
-    bundleId: 'com.demo.app',
-    version: '1.0.0',
-    buildNumber: 1,
-    scheme: 'Demo',
-    projectPath: '.',
+    ...DEMO_IOS_APP,
     subscriptionGroups: {
       Pro: {
         localizations: { 'en-US': { name: 'Pro' } },
@@ -83,7 +79,7 @@ function createOfferCodeSettings(offerCodes: SubscriptionOfferCodes | null): Lau
     plannedSubscription.offerCodes = offerCodes;
   }
 
-  return { name: 'Demo', projectPath: '.', ios: iosApp };
+  return { ...DEMO_PROJECT, ios: iosApp };
 }
 
 describe('Apple subscription offer codes', function describeAppleOfferCodes() {

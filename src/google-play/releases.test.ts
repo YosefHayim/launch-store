@@ -7,6 +7,7 @@ import test from 'node:test';
 import { getPlayTrack, listPlayTracks } from '#src/google-play/tracks';
 import { promotePlayRelease, releaseToPlay, setPlayRollout } from '#src/google-play/releases';
 import type { PlayEditClient, PlayRelease } from '#src/google-play/client';
+import { DEMO_ANDROID_APP } from '#src/settings/demo-app.fake';
 
 test('a new Play build goes to the internal track, and is checked before it is published', async function release(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-play-'));
@@ -63,14 +64,7 @@ test('a new Play build goes to the internal track, and is checked before it is p
     },
   };
   const versionCode = await releaseToPlay(client, {
-    app: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
-      version: '1.0.0',
-      versionCode: 1,
-      track: 'production',
-      projectPath: '.',
-    },
+    app: { ...DEMO_ANDROID_APP, version: '1.0.0' },
     aabPath,
     mappingPath: null,
     versionCode: 12,
@@ -124,12 +118,9 @@ test('an internal release has release notes but no rollout fraction', async func
   };
   const versionCode = await releaseToPlay(client, {
     app: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
+      ...DEMO_ANDROID_APP,
       version: '1.1.0',
       versionCode: 13,
-      track: 'production',
-      projectPath: '.',
       releaseNotes: { 'en-US': 'Faster startup.' },
       rolloutFraction: 0.1,
     },
@@ -196,14 +187,7 @@ test('the R8 mapping file is uploaded for the new version code', async function 
   };
 
   await releaseToPlay(client, {
-    app: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
-      version: '1.2.0',
-      versionCode: 1,
-      track: 'production',
-      projectPath: '.',
-    },
+    app: { ...DEMO_ANDROID_APP, version: '1.2.0' },
     aabPath,
     mappingPath,
     versionCode: 14,
@@ -604,12 +588,9 @@ function promotionClient(internalReleases: PlayRelease[]): {
 }
 
 const promotedApp = {
-  name: 'Demo',
-  packageName: 'com.demo.app',
+  ...DEMO_ANDROID_APP,
   version: '1.1.0',
   versionCode: 13,
-  track: 'production',
-  projectPath: '.',
   releaseNotes: { 'en-US': 'Faster startup.' },
   rolloutFraction: 0.1,
 };

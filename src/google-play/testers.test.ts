@@ -6,19 +6,14 @@ import {
   playTestersSurface,
   type PlayTestersClient,
 } from '#src/google-play/testers';
+import { DEMO_ANDROID_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 
 const testersSettings: LaunchSettings = {
-  name: 'Demo',
-  projectPath: '.',
+  ...DEMO_PROJECT,
   android: {
-    name: 'Demo',
-    packageName: 'com.demo.app',
-    version: '1.0.0',
-    versionCode: 1,
-    track: 'production',
-    projectPath: '.',
+    ...DEMO_ANDROID_APP,
     testers: {
       internal: ['team@googlegroups.com', 'qa@googlegroups.com'],
       alpha: ['friends@googlegroups.com'],
@@ -99,17 +94,8 @@ test('an empty list of testers is not a change when Play has none either', async
   const playStore = createFakePlayStore();
   const surfacePlan = await playTestersSurface.planChanges(
     {
-      name: 'Demo',
-      projectPath: '.',
-      android: {
-        name: 'Demo',
-        packageName: 'com.demo.app',
-        version: '1.0.0',
-        versionCode: 1,
-        track: 'production',
-        projectPath: '.',
-        testers: { alpha: [], internal: [] },
-      },
+      ...DEMO_PROJECT,
+      android: { ...DEMO_ANDROID_APP, testers: { alpha: [], internal: [] } },
     },
     createFakeStoreAccess({ playTestersClient: playStore.client }),
   );

@@ -6,20 +6,15 @@ import {
   playCountriesSurface,
   type PlayCountriesClient,
 } from '#src/google-play/countries';
+import { DEMO_ANDROID_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 
 function createCountriesSettings(countries: string[]): LaunchSettings {
   return {
-    name: 'Demo',
-    projectPath: '.',
+    ...DEMO_PROJECT,
     android: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
-      version: '1.0.0',
-      versionCode: 1,
-      track: 'production',
-      projectPath: '.',
+      ...DEMO_ANDROID_APP,
       countries,
     },
   };

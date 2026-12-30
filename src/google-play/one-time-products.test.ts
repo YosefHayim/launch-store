@@ -9,20 +9,15 @@ import {
 } from '#src/google-play/one-time-products/settings';
 import { playOneTimeProductsSurface } from '#src/google-play/one-time-products/surface';
 import type { PlayOneTimeProductsClient } from '#src/google-play/one-time-products/live-state';
+import { DEMO_ANDROID_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 
 function createProductSettings(oneTimeProducts: PlayOneTimeProducts): LaunchSettings {
   return {
-    name: 'Demo',
-    projectPath: '.',
+    ...DEMO_PROJECT,
     android: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
-      version: '1.0.0',
-      versionCode: 1,
-      track: 'production',
-      projectPath: '.',
+      ...DEMO_ANDROID_APP,
       oneTimeProducts,
     },
   };

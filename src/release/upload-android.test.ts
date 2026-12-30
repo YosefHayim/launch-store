@@ -8,6 +8,7 @@ import type { CommandRunner } from '#src/command-runner';
 import type { PlayEditClient } from '#src/google-play/client';
 import type { KeychainRunner } from '#src/keychain';
 import { uploadApp } from '#src/release/upload';
+import { DEMO_ANDROID_APP } from '#src/settings/demo-app.fake';
 
 const SAVED_KEYSTORE = {
   keystore: Buffer.from('made-up-keystore').toString('base64'),
@@ -118,14 +119,7 @@ test('an Android upload builds the version code after the highest on Google Play
     settings: {
       name: 'Demo',
       projectPath,
-      android: {
-        name: 'Demo',
-        projectPath,
-        version: '1.2.0',
-        packageName: 'com.demo.app',
-        track: 'internal',
-        versionCode: 1,
-      },
+      android: { ...DEMO_ANDROID_APP, projectPath, version: '1.2.0', track: 'internal' },
     },
     platforms: ['android'],
     dependencies: {

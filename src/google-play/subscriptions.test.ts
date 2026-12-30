@@ -10,21 +10,16 @@ import {
 } from '#src/google-play/subscriptions/settings';
 import { playSubscriptionsSurface } from '#src/google-play/subscriptions/surface';
 import type { PlaySubscriptionsClient } from '#src/google-play/subscriptions/live-state';
+import { DEMO_ANDROID_APP, DEMO_PROJECT } from '#src/settings/demo-app.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import type { SurfacePlan } from '#src/store-sync/store-surface';
 
 function createSubscriptionSettings(subscriptions: PlaySubscriptions): LaunchSettings {
   return {
-    name: 'Demo',
-    projectPath: '.',
+    ...DEMO_PROJECT,
     android: {
-      name: 'Demo',
-      packageName: 'com.demo.app',
-      version: '1.0.0',
-      versionCode: 1,
-      track: 'production',
-      projectPath: '.',
+      ...DEMO_ANDROID_APP,
       subscriptions,
     },
   };
