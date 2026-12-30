@@ -5,7 +5,7 @@ import { appleAccessibilitySurface } from '#src/apple/accessibility-declarations
 import { getLiveAppClipExperience } from '#src/apple/app-clips/live-state';
 import { listEventLocalizations } from '#src/apple/app-events/live-state';
 import { findEditableVersion } from '#src/apple/versions/app-versions';
-import { appleTestersSurface } from '#src/apple/beta-testers';
+import { appleTestersSurface } from '#src/apple/testflight/testers';
 import { listBetaGroupIds } from '#src/apple/testflight/groups';
 import type { AppleRequestClient } from '#src/apple/connection/client';
 import { getLiveCustomProductPage } from '#src/apple/custom-product-pages/live-state';

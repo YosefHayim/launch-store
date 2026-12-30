@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createDemoAppStore } from '#src/apple/connection/apple-api.fake';
-import { appleTestersSurface, parseAppleBetaTesters } from '#src/apple/beta-testers';
+import { appleTestersSurface, parseAppleBetaTesters } from '#src/apple/testflight/testers';
 import type { AppleDocument } from '#src/apple/connection/documents';
 import type { AppleRequestClient } from '#src/apple/connection/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';

@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import { createAppleReply, createTestAppleCredentials } from '#src/apple/connection/apple-api.fake';
 import { AppleClient } from '#src/apple/connection/client';
-import { getBetaCrashLog, listBetaFeedback } from '#src/apple/testflight-feedback';
+import { getBetaCrashLog, listBetaFeedback } from '#src/apple/testflight/feedback';
 import {
   getTestFlightStatus,
   parseTestFlightSettings,
   submitToTestFlight,
-} from '#src/apple/testflight';
+} from '#src/apple/testflight/submit';
 import { parseDocument } from '#src/unknown-fields';
 
 interface SentAppleChange {

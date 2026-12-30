@@ -2,7 +2,7 @@
 // then apply the differences after one confirmation.
 
 import { appleScreenshotsSurface } from '#src/apple/app-screenshots/surface';
-import { appleTestersSurface } from '#src/apple/beta-testers';
+import { appleTestersSurface } from '#src/apple/testflight/testers';
 import { appleInAppPurchasesSurface } from '#src/apple/in-app-purchases/surface';
 import { appleSubscriptionsSurface } from '#src/apple/subscriptions/surface';
 import { appleOfferCodesSurface } from '#src/apple/offer-codes/surface';
