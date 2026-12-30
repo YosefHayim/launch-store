@@ -33,6 +33,7 @@ export interface PricesCommandRequest {
   platform: Platform;
   basePrice: BasePrice;
   isAgentReportRequested?: boolean;
+  storeAccess?: StoreAccess;
 }
 
 /** One region and what a buyer there pays, such as { region: 'GBR', price: '0.99 GBP' }. */
@@ -83,7 +84,7 @@ export async function runPricesCommand(pricesCommand: PricesCommandRequest): Pro
     pricesCommand.ui.intro('launch prices');
   }
 
-  const storeAccess = createStoreAccess();
+  const storeAccess = pricesCommand.storeAccess ?? createStoreAccess();
   let regionPrices: RegionPrice[] = [];
 
   switch (pricesCommand.platform) {

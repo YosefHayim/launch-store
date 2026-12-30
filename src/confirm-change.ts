@@ -17,7 +17,9 @@ export async function confirmChange(approval: ChangeApproval, message: string): 
   const confirmation = approval.confirmation;
 
   if (confirmation == null) {
-    throw new Error('Confirmation is required. Pass --yes or inject a confirmation handler.');
+    throw new Error(
+      'This change needs your approval. Run the command in a terminal, or add --yes.',
+    );
   }
 
   const isApproved = await confirmation.confirm(message);
