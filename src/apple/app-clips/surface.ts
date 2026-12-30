@@ -7,7 +7,7 @@
 
 import { findApp } from '#src/apple/apps';
 import { findEditableVersion } from '#src/apple/app-versions';
-import { listVersionEditBlockers } from '#src/apple/submission-details/changes';
+import { listVersionEditBlockers } from '#src/apple/versions/editing';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess, StoreSurface, SurfacePlan } from '#src/store-sync/store-surface';
 import { findAppClip, getLiveAppClipExperience } from '#src/apple/app-clips/live-state';

@@ -12,12 +12,12 @@ import type {
   SurfacePlan,
 } from '#src/store-sync/store-surface';
 import { pickAttribute, type AppleResource } from '#src/apple/documents';
-import { getAppInfoSnapshot, getVersionIdToEdit } from '#src/apple/submission-details/live-state';
+import { getAppInfoSnapshot, requireEditableAppInfo } from '#src/apple/versions/app-info';
 import {
+  getVersionIdToEdit,
   listNewVersionChanges,
   listVersionEditBlockers,
-} from '#src/apple/submission-details/changes';
-import { requireEditableAppInfo } from '#src/apple/submission-details/surface';
+} from '#src/apple/versions/editing';
 import {
   listAppInfoLocalizations,
   listVersionLocalizations,

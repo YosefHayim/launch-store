@@ -6,20 +6,21 @@ import { findApp } from '#src/apple/apps';
 import { findEditableVersion } from '#src/apple/app-versions';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess, StoreSurface, SurfacePlan } from '#src/store-sync/store-surface';
+import { getAppInfoSnapshot, requireEditableAppInfo } from '#src/apple/versions/app-info';
 import {
-  getAppInfoSnapshot,
+  getVersionIdToEdit,
+  listNewVersionChanges,
+  listVersionEditBlockers,
+} from '#src/apple/versions/editing';
+import {
   loadRequiredDemoAccountPassword,
   findReviewDetail,
-  getVersionIdToEdit,
-  type AppInfoSnapshot,
 } from '#src/apple/submission-details/live-state';
 import {
   listAgeRatingAttributes,
   listCategoryAttributes,
   listReviewAttributes,
   listChangedAttributes,
-  listNewVersionChanges,
-  listVersionEditBlockers,
 } from '#src/apple/submission-details/changes';
 import {
   updateAgeRating,
@@ -126,12 +127,4 @@ async function planSubmissionDetails(
     manualBlockers,
     applyChanges,
   };
-}
-
-export function requireEditableAppInfo(appInfo: AppInfoSnapshot): void {
-  if (!appInfo.isEditable) {
-    throw new Error(
-      'App Store Connect has no editable app info. Create a new version, then run launch sync again.',
-    );
-  }
 }

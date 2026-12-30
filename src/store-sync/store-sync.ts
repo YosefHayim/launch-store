@@ -17,7 +17,7 @@ import { appleAppClipSurface } from '#src/apple/app-clips/surface';
 import { appleGameCenterSurface } from '#src/apple/game-center/surface';
 import { appleExperimentsSurface } from '#src/apple/version-experiments/surface';
 import { appleStoreListingSurface } from '#src/apple/store-listing/surface';
-import { NEW_VERSION_FIELD } from '#src/apple/submission-details/changes';
+import { NEW_VERSION_FIELD } from '#src/apple/versions/editing';
 import { submissionDetailsSurface } from '#src/apple/submission-details/surface';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
 import { playStoreImagesSurface } from '#src/google-play/store-images';
