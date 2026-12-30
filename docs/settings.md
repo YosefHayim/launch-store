@@ -98,9 +98,53 @@ export default {
 
 ## General
 
-`releaseType`, `releaseNotes`, `price`, `countries`, `accessibility`, `walletIds`, `euDistribution`, `appEvents`, `customProductPages`, `appClip`, `gameCenter`, `experiments`, `rolloutFraction`, `listing`, `screenshots`, `images`, `testers`, `testflight`, `vendorNumber`, `inAppPurchases`, `subscriptionGroups`, `oneTimeProducts`, and `subscriptions` are optional. Image paths are relative to the top-level `projectPath`, and their order is the store order. `screenshots` keys are Apple placement groups such as `APP_IPHONE_67`, up to 10 files each. `images` keys are Play image types: `phoneScreenshots`, `sevenInchScreenshots`, `tenInchScreenshots`, `tvScreenshots`, `wearScreenshots` (up to 8 each), `icon`, `featureGraphic`, and `tvBanner` (1 each), as PNG or JPEG. `listing` sets only the fields you write; fields you leave out keep their store value. Adding a new Apple locale needs its `appInfo.name`. Omit `rolloutFraction` for a full rollout; omit `releaseNotes` if the listing already has them.
+These settings are required. Every other one is optional.
+
+| Setting | What it is |
+| --- | --- |
+| `name` | The app name, at the top and in each app block. |
+| `projectPath` | The app folder, seen from the folder where you run launch. |
+| `ios.bundleId` | The bundle ID, such as `com.example.demo`. |
+| `ios.version`, `android.version` | The version users see. You raise it by hand. |
+| `ios.buildNumber`, `android.versionCode` | The lowest number an upload may use. See `appVersionSource`. |
+| `ios.scheme` | The Xcode scheme to build. |
+| `android.packageName` | The package name, such as `com.example.demo`. |
+| `android.track` | The Play track `launch submit` promotes to, such as `production`. |
+
+`appVersionSource` is `'remote'` (the default: launch takes the next free number from the stores) or `'local'` (launch uses the numbers as written). `ios.releaseType` is `'afterApproval'` (the default) or `'manual'`, which waits for `launch release`. `android.rolloutFraction` is a share between 0 and 1, such as `0.1` for 10%.
+
+Image paths are relative to the top-level `projectPath`, and their order is the store order. `screenshots` keys are Apple placement groups such as `APP_IPHONE_67`, up to 10 files each. `images` keys are Play image types: `phoneScreenshots`, `sevenInchScreenshots`, `tenInchScreenshots`, `tvScreenshots`, `wearScreenshots` (up to 8 each), `icon`, `featureGraphic`, and `tvBanner` (1 each), as PNG or JPEG. `listing` sets only the fields you write; fields you leave out keep their store value. Adding a new Apple locale needs its `appInfo.name`. Omit `rolloutFraction` for a full rollout; omit `releaseNotes` if the listing already has them.
 
 ## App Store
+
+### `ios.submissionDetails`
+
+`ios.submissionDetails` holds what App Review asks for. Each part is optional:
+
+```ts
+submissionDetails: {
+  ageRating: { violenceCartoonOrFantasy: 'NONE', gambling: false },
+  categories: { primary: 'GAMES', primarySubcategories: ['GAMES_PUZZLE'], secondary: 'LIFESTYLE' },
+  reviewContact: { firstName: 'Dana', lastName: 'Levi', phone: '+1 555 0100', email: 'dana@example.com' },
+  demoAccount: { required: true, name: 'reviewer@example.com' },
+  reviewNotes: 'Tap Skip on the first screen.',
+},
+```
+
+- `ageRating` keys are Apple's age rating questions.
+  - `true` or `false`: `advertising`, `ageAssurance`, `datingAndRelationships`, `gambling`, `healthOrWellnessTopics`, `lootBox`, `messagingAndChat`, `parentalControls`, `sharedLocation`, `socialMedia`, `socialMediaAgeRestricted`, `unrestrictedWebAccess`, `userGeneratedContent`.
+  - `NONE`, `INFREQUENT_OR_MILD`, `FREQUENT_OR_INTENSE`, `INFREQUENT`, or `FREQUENT`: `alcoholTobaccoOrDrugUseOrReferences`, `contests`, `gamblingSimulated`, `gunsOrOtherWeapons`, `horrorOrFearThemes`, `matureOrSuggestiveThemes`, `medicalOrTreatmentInformation`, `profanityOrCrudeHumor`, `sexualContentGraphicAndNudity`, `sexualContentOrNudity`, `violenceCartoonOrFantasy`, `violenceRealistic`, `violenceRealisticProlongedGraphicOrSadistic`.
+  - `kidsAgeBand`: `FIVE_AND_UNDER`, `SIX_TO_EIGHT`, or `NINE_TO_ELEVEN`.
+  - `ageRatingOverrideV2`: `NONE`, `NINE_PLUS`, `THIRTEEN_PLUS`, `SIXTEEN_PLUS`, `EIGHTEEN_PLUS`, or `UNRATED`.
+  - `koreaAgeRatingOverride`: `NONE`, `ALL`, `TWELVE_PLUS`, `FIFTEEN_PLUS`, or `NINETEEN_PLUS`.
+  - `developerAgeRatingInfoUrl` is a web address, and `gracRatingClassificationNumber` is the Korean rating number.
+- `categories` needs `primary`. Each category can have up to two subcategories. This part replaces all category slots in the store, so a slot you leave out is cleared.
+- `reviewContact` needs all four fields.
+- `demoAccount` is the account Apple signs in with. With `required: true`, launch also sends the password. It never goes in this file: set `LAUNCH_APPLE_DEMO_ACCOUNT_PASSWORD`, or save it in the keychain with `security add-generic-password -s launch -a "apple:demo-account-password:<bundle ID>" -w`, which asks for it.
+
+### `ios.listing`
+
+`ios.listing` keys are locales. `appInfo` has `name`, `subtitle`, `privacyPolicyUrl`, and `privacyChoicesUrl`; `appStoreVersion` has `description`, `keywords`, `promotionalText`, `marketingUrl`, `supportUrl`, and `whatsNew`.
 
 ### `ios.price`
 
