@@ -3,7 +3,7 @@ import { basename } from 'node:path';
 
 import { pickCreatedResource, type AppleResource } from '#src/apple/documents';
 import type { AppleRequestClient } from '#src/apple/client';
-import { pickUploadOperations, putUploadParts } from '#src/apple/upload';
+import { pickUploadOperations, putUploadParts } from '#src/apple/connection/part-upload';
 import {
   type AssetLibraryUpload,
   type PlannedScreenshotGroup,

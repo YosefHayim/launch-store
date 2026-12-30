@@ -9,7 +9,8 @@ import { inspect } from 'node:util';
 import { pickErrorMessage, requireFields, pickString } from '#src/unknown-fields';
 import type { AppleDocument } from '#src/apple/documents';
 import type { AppleRequestClient } from '#src/apple/client';
-import { putUploadParts, uploadIpa, waitForBuild } from '#src/apple/upload';
+import { putUploadParts } from '#src/apple/connection/part-upload';
+import { uploadIpa, waitForBuild } from '#src/apple/upload';
 
 test('uploadIpa sends reserved chunks and commits the checksum', async function upload(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'launch-upload-'));
