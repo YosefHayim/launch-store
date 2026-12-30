@@ -1,6 +1,6 @@
 import { pickCreatedResource } from '#src/apple/documents';
 import type { AppleRequestClient } from '#src/apple/client';
-import type { EqualPricePoint } from '#src/apple/subscriptions/prices';
+import type { EqualPricePoint } from '#src/apple/subscription-pricing';
 import type { CustomOfferCode } from '#src/apple/subscriptions/settings';
 import type { OfferCodeUpsert } from '#src/apple/offer-codes/changes';
 import { listOfferPrices, type PlannedOfferCode } from '#src/apple/offer-codes/live-state';

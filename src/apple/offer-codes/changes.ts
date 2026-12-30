@@ -1,5 +1,4 @@
-import { createOfferTermsLabel } from '#src/apple/subscriptions/changes';
-import type { EqualPricePoint } from '#src/apple/subscriptions/prices';
+import { createOfferTermsLabel, type EqualPricePoint } from '#src/apple/subscription-pricing';
 import type { StoreChange } from '#src/store-sync/store-surface';
 import {
   type PlannedOfferCode,

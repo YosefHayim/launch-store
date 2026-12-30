@@ -10,12 +10,12 @@ import {
   listAllAppleResources,
 } from '#src/apple/client';
 import type { ApplePrice } from '#src/apple/prices';
-import { createOfferTermsLabel } from '#src/apple/subscriptions/changes';
 import {
+  createOfferTermsLabel,
+  type EqualPricePoint,
   findPricePointId,
   listEqualPricePoints,
-  type EqualPricePoint,
-} from '#src/apple/subscriptions/prices';
+} from '#src/apple/subscription-pricing';
 import type { CustomOfferCode, SubscriptionOfferCode } from '#src/apple/subscriptions/settings';
 import { pickFields } from '#src/unknown-fields';
 
