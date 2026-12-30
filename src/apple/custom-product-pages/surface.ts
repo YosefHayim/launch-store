@@ -20,13 +20,16 @@ import {
   listCustomProductPages,
   type LiveCustomProductPage,
   getLiveCustomProductPage,
-  EDITABLE_VERSION_STATES,
+  EDITABLE_PAGE_STATES,
 } from '#src/apple/custom-product-pages/live-state';
 import {
   type CustomProductPageWrite,
   saveCustomProductPage,
 } from '#src/apple/custom-product-pages/save';
-import { listVisibleChanges, listVersionChanges } from '#src/apple/custom-product-pages/changes';
+import {
+  findPageVersionChanges,
+  listVisibleChanges,
+} from '#src/apple/custom-product-pages/changes';
 
 export const appleCustomProductPagesSurface: StoreSurface = {
   name: 'custom product pages',
@@ -64,23 +67,23 @@ async function planAppleCustomProductPages(
     }
 
     const visibleChanges = listVisibleChanges(pageName, plannedPage, livePage);
-    const versionChanges = listVersionChanges(pageName, plannedPage, livePage);
-    const hasNoPageChanges = visibleChanges.length == 0 && versionChanges.length == 0;
+    const versionChanges = findPageVersionChanges(pageName, plannedPage, livePage);
+    const pageChanges = [...visibleChanges, ...versionChanges.changes];
 
-    if (hasNoPageChanges) {
+    if (pageChanges.length == 0) {
       continue;
     }
 
     const liveVersionStatus = pickAttribute(livePage?.version, 'state');
     const isLockedVersion =
       hasLivePage &&
-      versionChanges.length > 0 &&
-      !EDITABLE_VERSION_STATES.some(function isLiveVersionState(editableStatus) {
+      versionChanges.changes.length > 0 &&
+      !EDITABLE_PAGE_STATES.some(function isLiveVersionState(editableStatus) {
         return editableStatus == liveVersionStatus;
       });
 
     if (isLockedVersion) {
-      const changedFields = joinChangedFields([...visibleChanges, ...versionChanges]);
+      const changedFields = joinChangedFields(pageChanges);
 
       manualBlockers.push({
         code: 'APPLE_PRODUCT_PAGE_LOCKED',
@@ -96,8 +99,14 @@ async function planAppleCustomProductPages(
       continue;
     }
 
-    changes.push(...visibleChanges, ...versionChanges);
-    pageWrites.push({ pageName, plannedPage, livePage });
+    changes.push(...pageChanges);
+    pageWrites.push({
+      pageName,
+      plannedPage,
+      livePage,
+      isVisibleChanged: visibleChanges.length > 0,
+      versionChanges,
+    });
   }
 
   async function applyChanges(): Promise<void> {

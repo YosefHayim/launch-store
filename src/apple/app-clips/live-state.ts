@@ -1,14 +1,9 @@
 import {
   type AppleRequestClient,
-  isMissingResource,
+  findAppleResource,
   listAllAppleResources,
 } from '#src/apple/client';
-import {
-  pickAttribute,
-  pickResources,
-  pickSingleResource,
-  type AppleResource,
-} from '#src/apple/documents';
+import { mapByAttribute, pickResources, type AppleResource } from '#src/apple/documents';
 
 /** What App Store Connect has now for the version's default App Clip experience. */
 export interface LiveAppClipExperience {
@@ -48,7 +43,10 @@ export async function getLiveAppClipExperience(
   client: AppleRequestClient,
   versionId: string,
 ): Promise<LiveAppClipExperience> {
-  const experience = await findVersionExperience(client, versionId);
+  const experience = await findAppleResource(
+    client,
+    `/appStoreVersions/${versionId}/appClipDefaultExperience?fields[appClipDefaultExperiences]=action`,
+  );
 
   if (experience == null) {
     return { experience: null, localizations: new Map() };
@@ -57,27 +55,6 @@ export async function getLiveAppClipExperience(
   const localizations = await listExperienceLocalizations(client, experience.id);
 
   return { experience, localizations };
-}
-
-/** The version's default App Clip experience, or null when Apple has none for it. */
-async function findVersionExperience(
-  client: AppleRequestClient,
-  versionId: string,
-): Promise<AppleResource | null> {
-  try {
-    const experienceDocument = await client.request(
-      'GET',
-      `/appStoreVersions/${versionId}/appClipDefaultExperience?fields[appClipDefaultExperiences]=action`,
-    );
-
-    return pickSingleResource(experienceDocument);
-  } catch (error) {
-    if (isMissingResource(error)) {
-      return null;
-    }
-
-    throw error;
-  }
 }
 
 /**
@@ -92,15 +69,6 @@ async function listExperienceLocalizations(
     client,
     `/appClipDefaultExperiences/${experienceId}/appClipDefaultExperienceLocalizations?fields[appClipDefaultExperienceLocalizations]=locale,subtitle&limit=50`,
   );
-  const liveLocalizations = new Map<string, AppleResource>();
 
-  for (const liveLocalization of listedLocalizations) {
-    const locale = pickAttribute(liveLocalization, 'locale');
-
-    if (locale != null) {
-      liveLocalizations.set(locale, liveLocalization);
-    }
-  }
-
-  return liveLocalizations;
+  return mapByAttribute(listedLocalizations, 'locale');
 }

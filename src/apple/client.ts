@@ -10,6 +10,7 @@ import {
   type AppleResource,
   parseAppleDocument,
   pickResources,
+  pickSingleResource,
   pickNextPageUrl,
 } from '#src/apple/documents';
 import { type AppleCredentials, signAppleToken, TOKEN_LIFETIME_SECONDS } from '#src/apple/token';
@@ -227,8 +228,22 @@ export async function listAllApplePages(
   return pages;
 }
 
-export function isMissingResource(error: unknown): boolean {
-  return error instanceof AppleRequestError && error.status == 404;
+/** One resource, or null when Apple does not have it. Every other refusal still stops the command. */
+export async function findAppleResource(
+  client: AppleRequestClient,
+  path: string,
+): Promise<AppleResource | null> {
+  try {
+    const resourceDocument = await client.request('GET', path);
+
+    return pickSingleResource(resourceDocument);
+  } catch (error) {
+    if (error instanceof AppleRequestError && error.status == 404) {
+      return null;
+    }
+
+    throw error;
+  }
 }
 
 /** After a server error Apple may have saved a create already, so sending it again could make a second one. */

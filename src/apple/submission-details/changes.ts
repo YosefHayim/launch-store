@@ -1,3 +1,4 @@
+import { EDITABLE_APP_VERSION_STATES } from '#src/apple/app-versions';
 import type { ManualBlocker } from '#src/preflight/manual-blockers';
 import type { StoreChange } from '#src/store-sync/store-surface';
 import { isAllowedChoice } from '#src/unknown-fields';
@@ -12,15 +13,6 @@ import {
   CATEGORY_SLOTS,
   type AppInfoSnapshot,
 } from '#src/apple/submission-details/live-state';
-
-/** @see https://developer.apple.com/documentation/appstoreconnectapi/appstoreversionstate */
-const EDITABLE_VERSION_STATES = [
-  'PREPARE_FOR_SUBMISSION',
-  'DEVELOPER_REJECTED',
-  'REJECTED',
-  'METADATA_REJECTED',
-  'INVALID_BINARY',
-] as const;
 
 const HIDDEN_SECRET = '(hidden)';
 
@@ -154,7 +146,8 @@ function hideSecret(secret: string | null): string | null {
   return HIDDEN_SECRET;
 }
 
-export function listVersionChanges(
+/** The plan line for the version, when launch has to create it. */
+export function listNewVersionChanges(
   editableVersion: AppleResource | null,
   version: string,
 ): StoreChange[] {
@@ -202,7 +195,7 @@ export function listVersionEditBlockers({
   }
 
   const versionStatus = pickAttribute(editableVersion, 'appStoreState');
-  const isVersionEditable = isAllowedChoice(versionStatus, EDITABLE_VERSION_STATES);
+  const isVersionEditable = isAllowedChoice(versionStatus, EDITABLE_APP_VERSION_STATES);
 
   if (!isVersionEditable || !appInfo.isEditable) {
     return [

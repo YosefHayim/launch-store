@@ -1,17 +1,20 @@
-import { pickAttribute, pickCreatedResource, type AppleResource } from '#src/apple/documents';
+import { pickCreatedResource } from '#src/apple/documents';
 import type { AppleRequestClient } from '#src/apple/client';
+import { saveAppleLocalization } from '#src/apple/localizations';
 import type { AppleCustomProductPage } from '#src/apple/custom-product-pages/settings';
 import type { LiveCustomProductPage } from '#src/apple/custom-product-pages/live-state';
-import { listVisibleChanges } from '#src/apple/custom-product-pages/changes';
+import type { PageVersionChanges } from '#src/apple/custom-product-pages/changes';
 
 /** The id that ties the new version to its localizations inside one create request. */
 const NEW_VERSION_LOCAL_ID = '${new-version}';
 
-/** One page to create or update, with what App Store Connect has now. */
+/** One page to create or update, with what App Store Connect has now and what the plan showed. */
 export interface CustomProductPageWrite {
   pageName: string;
   plannedPage: AppleCustomProductPage;
   livePage: LiveCustomProductPage | null;
+  isVisibleChanged: boolean;
+  versionChanges: PageVersionChanges;
 }
 
 /**
@@ -28,14 +31,12 @@ export async function saveCustomProductPage(
 
   if (livePage != null) {
     pageId = livePage.page.id;
-    await saveVersionChanges(client, plannedPage, livePage);
+    await saveVersionChanges(client, livePage, pageWrite.versionChanges);
   } else {
     pageId = await createCustomProductPage({ client, appId, pageName, plannedPage });
   }
 
-  const visibleChanges = listVisibleChanges(pageName, plannedPage, livePage);
-
-  if (visibleChanges.length > 0) {
+  if (pageWrite.isVisibleChanged) {
     await client.request('PATCH', `/appCustomProductPages/${pageId}`, {
       data: {
         type: 'appCustomProductPages',
@@ -108,11 +109,13 @@ async function createCustomProductPage({
 /**
  * Updates the deep link and the text of the version being prepared.
  * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appcustomproductpageversions-_id_
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appcustomproductpagelocalizations
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appcustomproductpagelocalizations-_id_
  */
 async function saveVersionChanges(
   client: AppleRequestClient,
-  plannedPage: AppleCustomProductPage,
   livePage: LiveCustomProductPage,
+  { changedDeepLink, changedPromotionalTexts }: PageVersionChanges,
 ): Promise<void> {
   const liveVersion = livePage.version;
 
@@ -122,77 +125,28 @@ async function saveVersionChanges(
     );
   }
 
-  const plannedDeepLink = plannedPage.deepLink;
-  const isDeepLinkChanged =
-    plannedDeepLink != null && plannedDeepLink != pickAttribute(liveVersion, 'deepLink');
-
-  if (isDeepLinkChanged) {
+  if (changedDeepLink != null) {
     await client.request('PATCH', `/appCustomProductPageVersions/${liveVersion.id}`, {
       data: {
         type: 'appCustomProductPageVersions',
         id: liveVersion.id,
-        attributes: { deepLink: plannedDeepLink },
+        attributes: { deepLink: changedDeepLink },
       },
     });
   }
 
-  for (const [locale, plannedLocalization] of Object.entries(plannedPage.localizations)) {
+  for (const { locale, promotionalText, liveLocalization } of changedPromotionalTexts) {
     // biome-ignore lint/performance/noAwaitInLoops: one locale at a time keeps a failure easy to trace.
-    await saveVersionLocalization({
-      client,
-      versionId: liveVersion.id,
+    await saveAppleLocalization(client, {
+      type: 'appCustomProductPageLocalizations',
       locale,
-      localizationWrite: {
-        promotionalText: plannedLocalization.promotionalText,
-        liveLocalization: livePage.localizations.get(locale) ?? null,
+      liveLocalization,
+      attributes: { promotionalText },
+      parent: {
+        relationshipName: 'appCustomProductPageVersion',
+        type: 'appCustomProductPageVersions',
+        id: liveVersion.id,
       },
     });
   }
-}
-
-interface SaveVersionLocalizationOptions {
-  client: AppleRequestClient;
-  versionId: string;
-  locale: string;
-  localizationWrite: { promotionalText: string; liveLocalization: AppleResource | null };
-}
-
-/**
- * Creates a missing localization or updates changed text.
- * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appcustomproductpagelocalizations
- * @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appcustomproductpagelocalizations-_id_
- */
-async function saveVersionLocalization({
-  client,
-  versionId,
-  locale,
-  localizationWrite,
-}: SaveVersionLocalizationOptions): Promise<void> {
-  const { promotionalText: promotionalMessage, liveLocalization } = localizationWrite;
-
-  if (liveLocalization != null) {
-    if (promotionalMessage != pickAttribute(liveLocalization, 'promotionalText')) {
-      await client.request('PATCH', `/appCustomProductPageLocalizations/${liveLocalization.id}`, {
-        data: {
-          type: 'appCustomProductPageLocalizations',
-          id: liveLocalization.id,
-          attributes: { promotionalText: promotionalMessage },
-        },
-      });
-    }
-
-    return;
-  }
-
-  await client.request('POST', '/appCustomProductPageLocalizations', {
-    data: {
-      type: 'appCustomProductPageLocalizations',
-      attributes: { locale, promotionalText: promotionalMessage },
-      relationships: {
-        appCustomProductPageVersion: {
-          data: { type: 'appCustomProductPageVersions', id: versionId },
-        },
-      },
-    },
-  });
 }

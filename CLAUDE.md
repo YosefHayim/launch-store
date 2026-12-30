@@ -31,7 +31,11 @@ Look here before you write a new helper.
 | Read a settings block and refuse typos | `requireKnownFields` | `unknown-fields.ts` |
 | Read a value from outside: text, lists, choices, numbers | `requireString`, `requireStringList`, `requireChoice`, `requireWholeNumber` | `unknown-fields.ts` |
 | Read a full list from Apple, page after page | `listAllAppleResources` | `apple/client.ts` |
-| Tell a 404 from Apple apart from other errors | `isMissingResource` | `apple/client.ts` |
+| Read one thing Apple may not have (404 becomes null) | `findAppleResource` | `apple/client.ts` |
+| Look up Apple's answers by locale, name or another field | `mapByAttribute` | `apple/documents.ts` |
+| Add or update one translated text at Apple | `saveAppleLocalization` | `apple/localizations.ts` |
+| Apple prices: did it change, which tier, does it count today | `priceRules` | `apple/price-rules.ts` |
+| Know if an App Store version can still change | `EDITABLE_APP_VERSION_STATES` | `apple/app-versions.ts` |
 | Ask before a store changes, with `--yes` | `confirmChange` | `confirm-change.ts` |
 | Change a settings file the user already has | `rewriteSettingsFile` | `settings/settings-file.ts` |
 | Print a `--json` report | `printAgentReport` | `cli/ui.ts` |

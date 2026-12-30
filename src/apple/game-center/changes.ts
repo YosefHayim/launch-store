@@ -7,8 +7,11 @@ import { APPLE_GAME_CENTER_LABEL } from '#src/apple/game-center/settings';
 const GAME_CENTER_DOC_URL =
   'https://developer.apple.com/documentation/appstoreconnectapi/gamecenterversionstate';
 
-/** The version states in which the text can still change; see GAME_CENTER_DOC_URL. */
-const EDITABLE_VERSION_STATES = ['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED'];
+/**
+ * The version states in which the text can still change; see GAME_CENTER_DOC_URL. Game Center has
+ * no METADATA_REJECTED or INVALID_BINARY, so the list is shorter than the one of an app version.
+ */
+const EDITABLE_GAME_CENTER_STATES = ['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED'];
 
 /** The version states after which changed text needs a new version. */
 const RELEASED_VERSION_STATES = ['LIVE', 'REPLACED_WITH_NEW_VERSION'];
@@ -109,9 +112,11 @@ export function planResourceWrite({
     RELEASED_VERSION_STATES.some(function isLiveVersionState(releasedStatus) {
       return releasedStatus == liveVersionStatus;
     });
-  const canEditVersion = EDITABLE_VERSION_STATES.some(function isLiveVersionState(editableStatus) {
-    return editableStatus == liveVersionStatus;
-  });
+  const canEditVersion = EDITABLE_GAME_CENTER_STATES.some(
+    function isLiveVersionState(editableStatus) {
+      return editableStatus == liveVersionStatus;
+    },
+  );
   const needsVersionChange = live != null && localizationChanges.length > 0;
   const isLockedVersion = needsVersionChange && !canEditVersion && !isReleasedVersion;
 

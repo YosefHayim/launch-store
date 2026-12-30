@@ -1,5 +1,5 @@
 import { APPLE_API_V2, type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
-import { pickAttribute, type AppleResource } from '#src/apple/documents';
+import { mapByAttribute, pickAttribute, type AppleResource } from '#src/apple/documents';
 
 /** launch.config.ts ios settings describe the iOS app, so launch only reads and writes iOS tests. */
 export const IOS_PLATFORM = 'IOS';
@@ -22,19 +22,11 @@ export async function listIosExperiments(
     client,
     `/apps/${appId}/appStoreVersionExperimentsV2?limit=200`,
   );
-  const liveExperiments = new Map<string, AppleResource>();
+  const iosExperiments = listedExperiments.filter(function isIosExperiment(liveExperiment) {
+    return pickAttribute(liveExperiment, 'platform') == IOS_PLATFORM;
+  });
 
-  for (const liveExperiment of listedExperiments) {
-    const experimentName = pickAttribute(liveExperiment, 'name');
-    const isIosExperiment =
-      experimentName != null && pickAttribute(liveExperiment, 'platform') == IOS_PLATFORM;
-
-    if (isIosExperiment) {
-      liveExperiments.set(experimentName, liveExperiment);
-    }
-  }
-
-  return liveExperiments;
+  return mapByAttribute(iosExperiments, 'name');
 }
 
 /**
@@ -49,15 +41,6 @@ export async function listTreatments(
     client,
     `${APPLE_API_V2}/appStoreVersionExperiments/${experimentId}/appStoreVersionExperimentTreatments?limit=200`,
   );
-  const liveTreatments = new Map<string, AppleResource>();
 
-  for (const liveTreatment of listedTreatments) {
-    const treatmentName = pickAttribute(liveTreatment, 'name');
-
-    if (treatmentName != null) {
-      liveTreatments.set(treatmentName, liveTreatment);
-    }
-  }
-
-  return liveTreatments;
+  return mapByAttribute(listedTreatments, 'name');
 }
