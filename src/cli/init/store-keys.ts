@@ -1,6 +1,6 @@
 import { basename } from 'node:path';
 
-import type { AppleCredentials } from '#src/apple/token';
+import type { AppleCredentials } from '#src/apple/connection/token';
 import { CAPITAL_LETTERS, DIGITS, hasOnlyCharacters } from '#src/character-checks';
 import { getKeychainSecret, KEYCHAIN_SERVICE } from '#src/keychain';
 import {

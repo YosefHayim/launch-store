@@ -1,5 +1,9 @@
-import { APPLE_API_V2, type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
-import { mapByAttribute, pickAttribute, type AppleResource } from '#src/apple/documents';
+import {
+  APPLE_API_V2,
+  type AppleRequestClient,
+  listAllAppleResources,
+} from '#src/apple/connection/client';
+import { mapByAttribute, pickAttribute, type AppleResource } from '#src/apple/connection/documents';
 
 /** launch.config.ts ios settings describe the iOS app, so launch only reads and writes iOS tests. */
 export const IOS_PLATFORM = 'IOS';

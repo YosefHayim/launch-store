@@ -1,5 +1,5 @@
-import type { AppleRequestClient } from '#src/apple/client';
-import { type AppleResource, pickResources } from '#src/apple/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import { type AppleResource, pickResources } from '#src/apple/connection/documents';
 
 interface FindBuildOptions {
   client: AppleRequestClient;

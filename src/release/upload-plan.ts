@@ -1,5 +1,5 @@
-import type { AppleRequestClient } from '#src/apple/client';
-import type { AppleCredentials } from '#src/apple/token';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import type { AppleCredentials } from '#src/apple/connection/token';
 import type { IpaUploadDependencies } from '#src/apple/upload';
 import type { ChangeConfirmation } from '#src/confirm-change';
 import type { CommandRunner } from '#src/command-runner';

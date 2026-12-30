@@ -9,8 +9,8 @@ import {
   type AppleClient,
   type AppleRequestClient,
   type AppleReportsClient,
-} from '#src/apple/client';
-import type { AppleCredentials } from '#src/apple/token';
+} from '#src/apple/connection/client';
+import type { AppleCredentials } from '#src/apple/connection/token';
 import {
   createPlayDataSafetyClient,
   type PlayDataSafetyClient,

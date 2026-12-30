@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createDemoAppStore } from '#src/apple/apple-api.fake';
-import type { AppleRequestClient } from '#src/apple/client';
-import type { AppleDocument, AppleResource } from '#src/apple/documents';
+import { createDemoAppStore } from '#src/apple/connection/apple-api.fake';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import type { AppleDocument, AppleResource } from '#src/apple/connection/documents';
 import type { PlayEditClient, PlayRelease } from '#src/google-play/client';
 import { submitApp } from '#src/release/submit';
 import type { LaunchSettings } from '#src/settings/launch-settings';

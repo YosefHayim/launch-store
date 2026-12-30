@@ -3,8 +3,8 @@ import {
   type AppleRequestClient,
   findAppleResource,
   listAllAppleResources,
-} from '#src/apple/client';
-import { mapByAttribute, type AppleResource } from '#src/apple/documents';
+} from '#src/apple/connection/client';
+import { mapByAttribute, type AppleResource } from '#src/apple/connection/documents';
 import type { GAME_CENTER_FIELDS } from '#src/apple/game-center/settings';
 
 /** The App Store Connect resource types of one kind: the parent, its versions, and their text. */

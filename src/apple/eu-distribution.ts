@@ -10,8 +10,8 @@ import {
   type AppleRequestClient,
   findAppleResource,
   listAllAppleResources,
-} from '#src/apple/client';
-import { pickAttribute, type AppleResource } from '#src/apple/documents';
+} from '#src/apple/connection/client';
+import { pickAttribute, type AppleResource } from '#src/apple/connection/documents';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   CapturedStoreSettings,

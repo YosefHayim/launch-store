@@ -1,8 +1,8 @@
 // Preflight checks. Everything automatable is checked; unavoidable UI steps are named.
 
 import { findApp } from '#src/apple/apps';
-import { createAppleClient, type AppleClient } from '#src/apple/client';
-import type { AppleCredentials } from '#src/apple/token';
+import { createAppleClient, type AppleClient } from '#src/apple/connection/client';
+import type { AppleCredentials } from '#src/apple/connection/token';
 import { childProcessRunner } from '#src/command-runner';
 import type { CommandRunner } from '#src/command-runner';
 import type { PlayEditClient } from '#src/google-play/client';

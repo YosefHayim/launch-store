@@ -12,8 +12,12 @@ import {
   pickResources,
   pickSingleResource,
   pickNextPageUrl,
-} from '#src/apple/documents';
-import { type AppleCredentials, signAppleToken, TOKEN_LIFETIME_SECONDS } from '#src/apple/token';
+} from '#src/apple/connection/documents';
+import {
+  type AppleCredentials,
+  signAppleToken,
+  TOKEN_LIFETIME_SECONDS,
+} from '#src/apple/connection/token';
 
 const APPLE_API = 'https://api.appstoreconnect.apple.com/v1';
 

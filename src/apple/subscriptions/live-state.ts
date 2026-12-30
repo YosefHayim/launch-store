@@ -6,12 +6,12 @@ import {
   pickAttribute,
   pickListedAttribute,
   pickRelationshipId,
-} from '#src/apple/documents';
+} from '#src/apple/connection/documents';
 import {
   type AppleRequestClient,
   listAllApplePages,
   listAllAppleResources,
-} from '#src/apple/client';
+} from '#src/apple/connection/client';
 import { getTodayDate, priceRules } from '#src/apple/price-rules';
 import type { OfferTerms } from '#src/apple/subscription-pricing';
 import { pickFields } from '#src/unknown-fields';

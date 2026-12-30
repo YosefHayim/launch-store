@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import { createAppleReply, createTestAppleCredentials } from '#src/apple/connection/apple-api.fake';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { getLiveStatus } from '#src/release/live-status';
 import type { PlayEditClient } from '#src/google-play/client';

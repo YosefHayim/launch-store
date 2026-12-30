@@ -7,8 +7,8 @@ import test from 'node:test';
 import { inspect } from 'node:util';
 
 import { pickErrorMessage, requireFields, pickString } from '#src/unknown-fields';
-import type { AppleDocument } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+import type { AppleDocument } from '#src/apple/connection/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
 import { putUploadParts } from '#src/apple/connection/part-upload';
 import { uploadIpa, waitForBuild } from '#src/apple/upload';
 

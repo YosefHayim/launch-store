@@ -1,4 +1,4 @@
-import { pickAttribute, type AppleResource } from '#src/apple/documents';
+import { pickAttribute, type AppleResource } from '#src/apple/connection/documents';
 import type { StoreChange } from '#src/store-sync/store-surface';
 import { pickString, requireFields, requireStringList } from '#src/unknown-fields';
 import {

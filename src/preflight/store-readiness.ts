@@ -1,8 +1,8 @@
 // Store review readiness: what App Store and Play review need that the build alone does not prove.
 // Every gap is a warning, so `launch upload` still runs; the store itself rejects an incomplete submission.
 
-import type { AppleRequestClient } from '#src/apple/client';
-import { pickAttribute, pickResources } from '#src/apple/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import { pickAttribute, pickResources } from '#src/apple/connection/documents';
 import { listPlayTracks } from '#src/google-play/tracks';
 import type { PlayEditClient } from '#src/google-play/client';
 import type { DoctorCheck } from '#src/preflight/doctor';

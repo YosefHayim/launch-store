@@ -7,9 +7,9 @@ import { setTimeout } from 'node:timers/promises';
 
 import { findBuildUploadFailure } from '#src/apple/build-upload-failure';
 import { findBuild } from '#src/apple/builds';
-import type { AppleRequestClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/connection/client';
 import { pickUploadOperations, putUploadParts } from '#src/apple/connection/part-upload';
-import { pickCreatedResource } from '#src/apple/documents';
+import { pickCreatedResource } from '#src/apple/connection/documents';
 import { pickErrorMessage } from '#src/unknown-fields';
 
 const BUILD_POLL_INTERVAL_MILLISECONDS = 5000;

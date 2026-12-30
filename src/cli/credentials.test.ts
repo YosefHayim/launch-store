@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
-import { AppleClient } from '#src/apple/client';
+import { createAppleReply, createTestAppleCredentials } from '#src/apple/connection/apple-api.fake';
+import { AppleClient } from '#src/apple/connection/client';
 import type { CommandRunner } from '#src/command-runner';
 import { getKeychainSecret, type KeychainRunner } from '#src/keychain';
 import { createMemoryKeychain } from '#src/keychain.fake';

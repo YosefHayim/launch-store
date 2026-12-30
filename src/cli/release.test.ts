@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 
-import { createDemoAppStore } from '#src/apple/apple-api.fake';
-import type { AppleDocument } from '#src/apple/documents';
+import { createDemoAppStore } from '#src/apple/connection/apple-api.fake';
+import type { AppleDocument } from '#src/apple/connection/documents';
 import { runReleaseCommand } from '#src/cli/release';
 import { createProjectFolder, saveSettingsFile } from '#src/cli/settings-folder.fake';
 import { createQuietUi, createRecordingUi } from '#src/cli/ui.fake';

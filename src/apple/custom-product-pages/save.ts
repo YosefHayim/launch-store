@@ -1,6 +1,6 @@
-import { pickCreatedResource } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
-import { saveAppleLocalization } from '#src/apple/localizations';
+import { pickCreatedResource } from '#src/apple/connection/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import { saveAppleLocalization } from '#src/apple/connection/localizations';
 import type { AppleCustomProductPage } from '#src/apple/custom-product-pages/settings';
 import type { LiveCustomProductPage } from '#src/apple/custom-product-pages/live-state';
 import type { PageVersionChanges } from '#src/apple/custom-product-pages/changes';

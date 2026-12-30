@@ -1,5 +1,5 @@
-import type { AppleRequestClient } from '#src/apple/client';
-import { pickCreatedResource } from '#src/apple/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import { pickCreatedResource } from '#src/apple/connection/documents';
 
 /**
  * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-reviewsubmissions

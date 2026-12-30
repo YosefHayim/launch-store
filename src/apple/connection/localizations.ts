@@ -1,6 +1,6 @@
 // Saves one translated text, such as the subtitle of an App Clip in French.
 
-import type { AppleRequestClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/connection/client';
 
 /** What the text belongs to, such as the app info of a store listing. */
 export interface LocalizationParent {

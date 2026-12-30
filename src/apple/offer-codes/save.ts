@@ -1,5 +1,5 @@
-import { pickCreatedResource } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+import { pickCreatedResource } from '#src/apple/connection/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
 import type { EqualPricePoint } from '#src/apple/subscription-pricing';
 import type { CustomOfferCode } from '#src/apple/subscriptions/settings';
 import type { OfferCodeUpsert } from '#src/apple/offer-codes/changes';

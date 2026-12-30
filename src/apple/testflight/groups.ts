@@ -1,7 +1,7 @@
 // The TestFlight groups of an app, which get testers and builds.
 
-import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
-import { pickAttribute } from '#src/apple/documents';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/connection/client';
+import { pickAttribute } from '#src/apple/connection/documents';
 
 /** The beta group list allows at most 200 per page. */
 const GROUPS_PAGE_SIZE = 200;

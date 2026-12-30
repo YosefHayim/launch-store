@@ -6,7 +6,7 @@
 // treatment, and treatment screenshots and the review submission stay in App Store Connect.
 
 import { findApp } from '#src/apple/apps';
-import { pickAttribute, type AppleResource } from '#src/apple/documents';
+import { pickAttribute, type AppleResource } from '#src/apple/connection/documents';
 import type { ManualBlocker } from '#src/manual-blocker';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import {

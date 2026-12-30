@@ -5,11 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { createDemoAppStore } from '#src/apple/apple-api.fake';
+import { createDemoAppStore } from '#src/apple/connection/apple-api.fake';
 import { appleScreenshotsSurface } from '#src/apple/app-screenshots/surface';
 import { parseAppleScreenshots } from '#src/apple/app-screenshots/settings';
-import type { AppleDocument } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+import type { AppleDocument } from '#src/apple/connection/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 import { getShortFileHash } from '#src/store-sync/store-images';

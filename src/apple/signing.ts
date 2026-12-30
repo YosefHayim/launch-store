@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { AppleRequestClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/connection/client';
 import {
   findOrCreateBundleId,
   createCertificate,

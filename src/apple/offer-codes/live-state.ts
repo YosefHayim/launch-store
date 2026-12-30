@@ -3,12 +3,12 @@ import {
   listDocumentResources,
   pickAttribute,
   pickListedAttribute,
-} from '#src/apple/documents';
+} from '#src/apple/connection/documents';
 import {
   type AppleRequestClient,
   listAllApplePages,
   listAllAppleResources,
-} from '#src/apple/client';
+} from '#src/apple/connection/client';
 import type { ApplePrice } from '#src/apple/prices';
 import {
   createOfferTermsLabel,

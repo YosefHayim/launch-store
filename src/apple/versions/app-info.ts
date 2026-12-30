@@ -1,7 +1,11 @@
 // The app info of an app: its age rating and categories, and whether it can still change.
 
-import type { AppleRequestClient } from '#src/apple/client';
-import { type AppleDocument, findIncludedResource, pickRelationshipId } from '#src/apple/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import {
+  type AppleDocument,
+  findIncludedResource,
+  pickRelationshipId,
+} from '#src/apple/connection/documents';
 import { isAllowedChoice, pickFields, pickString } from '#src/unknown-fields';
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-appinfos-_id_ */

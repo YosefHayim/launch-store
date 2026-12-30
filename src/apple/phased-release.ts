@@ -1,12 +1,12 @@
 // Apple's phased release: an update reaches more users each day for seven days.
 
-import { type AppleRequestClient, findAppleResource } from '#src/apple/client';
+import { type AppleRequestClient, findAppleResource } from '#src/apple/connection/client';
 import {
   type AppleResource,
   pickAttribute,
   pickCreatedResource,
   pickSingleResource,
-} from '#src/apple/documents';
+} from '#src/apple/connection/documents';
 
 export interface ApplePhasedRelease {
   id: string;

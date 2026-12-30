@@ -5,8 +5,8 @@ import {
   type AppleRequestClient,
   listAllApplePages,
   listAllAppleResources,
-} from '#src/apple/client';
-import { listDocumentResources, pickRelationshipId } from '#src/apple/documents';
+} from '#src/apple/connection/client';
+import { listDocumentResources, pickRelationshipId } from '#src/apple/connection/documents';
 import { priceRules } from '#src/apple/price-rules';
 import type { ApplePrice } from '#src/apple/prices';
 

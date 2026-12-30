@@ -2,15 +2,15 @@
 // the beta groups that get the build, beta review, and the feedback testers send back.
 
 import { listBetaGroupIds } from '#src/apple/testflight/groups';
-import { saveAppleLocalization } from '#src/apple/localizations';
+import { saveAppleLocalization } from '#src/apple/connection/localizations';
 import {
   mapByAttribute,
   pickAttribute,
   pickCreatedResource,
   pickResources,
   type AppleResource,
-} from '#src/apple/documents';
-import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
+} from '#src/apple/connection/documents';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/connection/client';
 import {
   requireFields,
   requireKnownFields,

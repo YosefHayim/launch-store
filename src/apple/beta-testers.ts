@@ -3,8 +3,8 @@
 // removes a tester, so a tester someone added by hand stays.
 
 import { findApp } from '#src/apple/apps';
-import { pickAttribute, pickCreatedResource, pickResources } from '#src/apple/documents';
-import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
+import { pickAttribute, pickCreatedResource, pickResources } from '#src/apple/connection/documents';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/connection/client';
 import { listBetaGroupIds } from '#src/apple/testflight/groups';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {

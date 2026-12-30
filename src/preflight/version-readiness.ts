@@ -1,5 +1,5 @@
-import { findAppleResource, type AppleRequestClient } from '#src/apple/client';
-import { pickAttribute, pickResources, type AppleResource } from '#src/apple/documents';
+import { findAppleResource, type AppleRequestClient } from '#src/apple/connection/client';
+import { pickAttribute, pickResources, type AppleResource } from '#src/apple/connection/documents';
 import { listVersionLocalizations } from '#src/apple/versions/editing';
 import { getAppInfoSnapshot } from '#src/apple/versions/app-info';
 import type { DoctorCheck } from '#src/preflight/doctor';

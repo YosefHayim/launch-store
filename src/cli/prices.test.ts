@@ -4,8 +4,8 @@ import test, { type TestContext } from 'node:test';
 import { runPricesCommand } from '#src/cli/prices';
 import { createProjectFolder, saveSettingsFile } from '#src/cli/settings-folder.fake';
 import { createRecordingUi } from '#src/cli/ui.fake';
-import type { AppleRequestClient } from '#src/apple/client';
-import type { AppleDocument } from '#src/apple/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import type { AppleDocument } from '#src/apple/connection/documents';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
 
 /** The App Store with one price tier of 0.99 in the USA, which costs 0.99 GBP in Great Britain. */

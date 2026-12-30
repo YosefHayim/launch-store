@@ -1,5 +1,5 @@
 import type { StoreChange } from '#src/store-sync/store-surface';
-import { pickAttribute, type AppleResource } from '#src/apple/documents';
+import { pickAttribute, type AppleResource } from '#src/apple/connection/documents';
 
 /** The listing fields launch.config.ts declares for one locale of one resource. */
 export interface PlannedLocaleListing {

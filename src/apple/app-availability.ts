@@ -9,8 +9,8 @@ import {
   findAppleResource,
   listAllApplePages,
   listAllAppleResources,
-} from '#src/apple/client';
-import { listDocumentResources, pickRelationshipId } from '#src/apple/documents';
+} from '#src/apple/connection/client';
+import { listDocumentResources, pickRelationshipId } from '#src/apple/connection/documents';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   StoreAccess,

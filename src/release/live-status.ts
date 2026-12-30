@@ -2,7 +2,7 @@
 
 import { findApp } from '#src/apple/apps';
 import { getStoreStatus, type AppleLiveStatus } from '#src/apple/store-status';
-import type { AppleCredentials } from '#src/apple/token';
+import type { AppleCredentials } from '#src/apple/connection/token';
 import type { PlayEditClient, PlayTrackStatus } from '#src/google-play/client';
 import { listPlayTracks } from '#src/google-play/tracks';
 import { openAppleClient, openPlayClient } from '#src/release/sign-in';

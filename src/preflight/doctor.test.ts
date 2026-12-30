@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock, type Mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import { createAppleReply, createTestAppleCredentials } from '#src/apple/connection/apple-api.fake';
 import type { CommandRunner } from '#src/command-runner';
 import type { PlayEditClient } from '#src/google-play/client';
 import { runDoctor, type DoctorCheck } from '#src/preflight/doctor';

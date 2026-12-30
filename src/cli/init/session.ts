@@ -1,4 +1,4 @@
-import type { AppleCredentials } from '#src/apple/token';
+import type { AppleCredentials } from '#src/apple/connection/token';
 import type { KeychainRunner } from '#src/keychain';
 import { loadExpoAppFields } from '#src/migrate/migrated-setup';
 import { pickFields, pickOptionalString, pickString } from '#src/unknown-fields';

@@ -11,10 +11,10 @@ import {
   updatePhasedRelease,
   getPhasedRelease,
 } from '#src/apple/phased-release';
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import { createAppleReply, createTestAppleCredentials } from '#src/apple/connection/apple-api.fake';
 import { parseDocument, requireFields } from '#src/unknown-fields';
-import { AppleClient } from '#src/apple/client';
-import { signAppleToken } from '#src/apple/token';
+import { AppleClient } from '#src/apple/connection/client';
+import { signAppleToken } from '#src/apple/connection/token';
 
 const credentials = createTestAppleCredentials();
 

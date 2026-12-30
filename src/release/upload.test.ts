@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { createDemoAppStore } from '#src/apple/apple-api.fake';
-import type { AppleDocument } from '#src/apple/documents';
+import { createDemoAppStore } from '#src/apple/connection/apple-api.fake';
+import type { AppleDocument } from '#src/apple/connection/documents';
 import { SECURITY_TOOL_PATH, type KeychainRunner } from '#src/keychain';
 import { planUpload } from '#src/release/upload-plan';
 import { uploadApp } from '#src/release/upload';

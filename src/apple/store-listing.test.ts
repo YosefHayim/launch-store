@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createDemoAppStore } from '#src/apple/apple-api.fake';
-import type { AppleDocument, AppleResource } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+import { createDemoAppStore } from '#src/apple/connection/apple-api.fake';
+import type { AppleDocument, AppleResource } from '#src/apple/connection/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
 import { appleStoreListingSurface } from '#src/apple/store-listing/surface';
 import { parseAppleStoreListing } from '#src/apple/store-listing/settings';
 import type { LaunchSettings } from '#src/settings/launch-settings';

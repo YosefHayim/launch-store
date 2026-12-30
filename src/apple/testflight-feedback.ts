@@ -3,9 +3,9 @@ import {
   pickResources,
   pickSingleResource,
   type AppleResource,
-} from '#src/apple/documents';
+} from '#src/apple/connection/documents';
 import { pickFields, pickString } from '#src/unknown-fields';
-import type { AppleRequestClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/connection/client';
 
 /** Newest tester feedback launch shows from each feedback list. */
 const BETA_FEEDBACK_PAGE_SIZE = 50;

@@ -11,7 +11,7 @@ import type {
   StoreSurface,
   SurfacePlan,
 } from '#src/store-sync/store-surface';
-import { pickAttribute, type AppleResource } from '#src/apple/documents';
+import { pickAttribute, type AppleResource } from '#src/apple/connection/documents';
 import { getAppInfoSnapshot, requireEditableAppInfo } from '#src/apple/versions/app-info';
 import {
   getVersionIdToEdit,

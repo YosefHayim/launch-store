@@ -1,7 +1,11 @@
 // The App Store versions of an app, such as 1.2.0, that a build is attached to for review.
 
-import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
-import { type AppleResource, pickAttribute, pickCreatedResource } from '#src/apple/documents';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/connection/client';
+import {
+  type AppleResource,
+  pickAttribute,
+  pickCreatedResource,
+} from '#src/apple/connection/documents';
 import type { AppReleaseType } from '#src/settings/ios-app';
 
 /**

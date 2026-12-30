@@ -2,8 +2,8 @@
 // the plan line when launch has to create it, and the reasons why it cannot change now.
 
 import { EDITABLE_APP_VERSION_STATES, ensureVersion } from '#src/apple/app-versions';
-import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
-import { type AppleResource, mapByAttribute, pickAttribute } from '#src/apple/documents';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/connection/client';
+import { type AppleResource, mapByAttribute, pickAttribute } from '#src/apple/connection/documents';
 import type { AppInfoSnapshot } from '#src/apple/versions/app-info';
 import type { ManualBlocker } from '#src/manual-blocker';
 import type { LaunchSettings } from '#src/settings/launch-settings';

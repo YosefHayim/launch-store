@@ -1,7 +1,7 @@
 // Where one app version stands in the App Store right now: state, build, review and rollout.
 
-import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
-import { pickAttribute, pickResources, pickSingleResource } from '#src/apple/documents';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/connection/client';
+import { pickAttribute, pickResources, pickSingleResource } from '#src/apple/connection/documents';
 import { getPhasedRelease } from '#src/apple/phased-release';
 
 export interface AppleLiveStatus {

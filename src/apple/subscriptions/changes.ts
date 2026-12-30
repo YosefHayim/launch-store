@@ -1,5 +1,5 @@
-import type { AppleRequestClient } from '#src/apple/client';
-import { pickAttribute } from '#src/apple/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import { pickAttribute } from '#src/apple/connection/documents';
 import { priceRules } from '#src/apple/price-rules';
 import type { StoreChange } from '#src/store-sync/store-surface';
 import { createOfferTermsLabel } from '#src/apple/subscription-pricing';

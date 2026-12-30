@@ -9,9 +9,9 @@ import {
   type ApplePhasedRelease,
   type PhasedReleaseChange,
 } from '#src/apple/phased-release';
-import type { AppleRequestClient } from '#src/apple/client';
-import { pickAttribute } from '#src/apple/documents';
-import type { AppleCredentials } from '#src/apple/token';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import { pickAttribute } from '#src/apple/connection/documents';
+import type { AppleCredentials } from '#src/apple/connection/token';
 import type { PlayEditClient, PlayRelease } from '#src/google-play/client';
 import {
   setPlayRollout,

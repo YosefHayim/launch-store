@@ -5,9 +5,9 @@
 import { findApp } from '#src/apple/apps';
 import { findEditableVersion, ensureVersion } from '#src/apple/app-versions';
 import { submitForReview } from '#src/apple/review-submission';
-import type { AppleRequestClient } from '#src/apple/client';
-import { pickAttribute } from '#src/apple/documents';
-import type { AppleCredentials } from '#src/apple/token';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import { pickAttribute } from '#src/apple/connection/documents';
+import type { AppleCredentials } from '#src/apple/connection/token';
 import { confirmChange, type ChangeApproval } from '#src/confirm-change';
 import type { PlayEditClient } from '#src/google-play/client';
 import { getPlayTrack, PLAY_INTERNAL_TRACK } from '#src/google-play/tracks';

@@ -1,6 +1,10 @@
 // The rules every Apple price follows: the app price, in-app purchases, subscriptions and offers.
 
-import { type AppleResource, pickAttribute, pickListedAttribute } from '#src/apple/documents';
+import {
+  type AppleResource,
+  pickAttribute,
+  pickListedAttribute,
+} from '#src/apple/connection/documents';
 import type { ApplePrice } from '#src/apple/prices';
 
 /** The live and the planned price as the text a plan shows, such as "4.99 USA". */

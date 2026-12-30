@@ -6,8 +6,8 @@ import {
   parseAppleAccessibility,
   type AppleAccessibility,
 } from '#src/apple/accessibility-declarations';
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
-import { AppleClient } from '#src/apple/client';
+import { createAppleReply, createTestAppleCredentials } from '#src/apple/connection/apple-api.fake';
+import { AppleClient } from '#src/apple/connection/client';
 import type { IosAppSettings } from '#src/settings/ios-app';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';

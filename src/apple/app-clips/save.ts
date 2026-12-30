@@ -1,7 +1,7 @@
-import { pickCreatedResource, type AppleResource } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+import { pickCreatedResource, type AppleResource } from '#src/apple/connection/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
 import type { AppClipChanges } from '#src/apple/app-clips/changes';
-import { saveAppleLocalization } from '#src/apple/localizations';
+import { saveAppleLocalization } from '#src/apple/connection/localizations';
 
 /** Where the App Clip card is written: the App Clip and the version it is released with. */
 interface AppClipWrite {

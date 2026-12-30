@@ -4,7 +4,7 @@
 import { open } from 'node:fs/promises';
 import { setTimeout } from 'node:timers/promises';
 
-import type { AppleResource } from '#src/apple/documents';
+import type { AppleResource } from '#src/apple/connection/documents';
 import { pickFields, pickString, requireFields } from '#src/unknown-fields';
 
 // Apple throttles upload parts, so at most this many go up together.

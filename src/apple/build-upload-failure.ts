@@ -1,12 +1,12 @@
 // Tells whether Apple refused an uploaded build, and why.
 
-import type { AppleRequestClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/connection/client';
 import {
   type AppleDocument,
   findIncludedResource,
   pickRelationshipId,
   pickSingleResource,
-} from '#src/apple/documents';
+} from '#src/apple/connection/documents';
 import { pickFields, pickString } from '#src/unknown-fields';
 
 /**

@@ -1,5 +1,5 @@
-import type { AppleRequestClient } from '#src/apple/client';
-import type { AppleResource } from '#src/apple/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import type { AppleResource } from '#src/apple/connection/documents';
 import type { AppInfoSnapshot } from '#src/apple/versions/app-info';
 import type { PlannedAttribute } from '#src/apple/submission-details/changes';
 

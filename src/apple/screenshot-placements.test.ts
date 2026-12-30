@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { waitForReadyImage } from '#src/apple/app-screenshots/live-state';
 import { replacePlacements } from '#src/apple/app-screenshots/save';
-import type { AppleRequestClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/connection/client';
 import { requireFields } from '#src/unknown-fields';
 
 const SCREENSHOT_LIMIT = 10;

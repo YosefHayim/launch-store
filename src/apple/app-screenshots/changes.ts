@@ -1,5 +1,5 @@
-import type { AppleRequestClient } from '#src/apple/client';
-import type { AppleResource } from '#src/apple/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import type { AppleResource } from '#src/apple/connection/documents';
 import { listImageGroupChanges } from '#src/store-sync/store-images';
 import type { StoreChange } from '#src/store-sync/store-surface';
 import {

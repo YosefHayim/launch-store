@@ -1,4 +1,4 @@
-import type { AppleRequestClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/connection/client';
 import type { SigningAssets, SigningDependencies } from '#src/apple/signing';
 import { childProcessRunner } from '#src/command-runner';
 import { macosKeychainRunner } from '#src/keychain';

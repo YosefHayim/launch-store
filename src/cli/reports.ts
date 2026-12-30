@@ -9,7 +9,7 @@ import {
   getSalesReport,
   type AppStoreReport,
 } from '#src/apple/app-store-reports';
-import type { AppleReportsClient } from '#src/apple/client';
+import type { AppleReportsClient } from '#src/apple/connection/client';
 import { getPlayVitals, type PlayDailyRate } from '#src/google-play/vitals';
 import {
   loadLaunchSettings,

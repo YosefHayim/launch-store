@@ -7,9 +7,9 @@ import { listEventLocalizations } from '#src/apple/app-events/live-state';
 import { findEditableVersion } from '#src/apple/app-versions';
 import { appleTestersSurface } from '#src/apple/beta-testers';
 import { listBetaGroupIds } from '#src/apple/testflight/groups';
-import type { AppleRequestClient } from '#src/apple/client';
+import type { AppleRequestClient } from '#src/apple/connection/client';
 import { getLiveCustomProductPage } from '#src/apple/custom-product-pages/live-state';
-import type { AppleDocument, AppleResource } from '#src/apple/documents';
+import type { AppleDocument, AppleResource } from '#src/apple/connection/documents';
 import {
   findLatestVersion,
   type GameCenterKind,

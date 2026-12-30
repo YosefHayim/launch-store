@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import type { AppleDocument } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+import type { AppleDocument } from '#src/apple/connection/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
 import { getAppleReview, listAppleReviews, replyToAppleReview } from '#src/apple/customer-reviews';
 
 const repliedReview = {

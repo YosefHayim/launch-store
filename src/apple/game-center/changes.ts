@@ -1,4 +1,4 @@
-import { pickAttribute, type AppleResource } from '#src/apple/documents';
+import { pickAttribute, type AppleResource } from '#src/apple/connection/documents';
 import type { ManualBlocker } from '#src/manual-blocker';
 import { joinChangedFields, type StoreChange } from '#src/store-sync/store-surface';
 import type { GameCenterKind, LiveGameCenterResource } from '#src/apple/game-center/live-state';

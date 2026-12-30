@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
+import { createAppleReply, createTestAppleCredentials } from '#src/apple/connection/apple-api.fake';
 import { appleAppClipSurface } from '#src/apple/app-clips/surface';
 import { parseAppleAppClip, type AppleAppClip } from '#src/apple/app-clips/settings';
-import { AppleClient } from '#src/apple/client';
+import { AppleClient } from '#src/apple/connection/client';
 import type { IosAppSettings } from '#src/settings/ios-app';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';

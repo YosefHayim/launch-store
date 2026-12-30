@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock, type Mock } from 'node:test';
 
 import { appleCountriesSurface, parseAppleCountries } from '#src/apple/app-availability';
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
-import { AppleClient } from '#src/apple/client';
+import { createAppleReply, createTestAppleCredentials } from '#src/apple/connection/apple-api.fake';
+import { AppleClient } from '#src/apple/connection/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';

@@ -1,5 +1,5 @@
-import { type AppleRequestClient, findAppleResource } from '#src/apple/client';
-import type { AppleResource } from '#src/apple/documents';
+import { type AppleRequestClient, findAppleResource } from '#src/apple/connection/client';
+import type { AppleResource } from '#src/apple/connection/documents';
 import type { DemoAccount } from '#src/apple/submission-details/settings';
 import type { StoreAccess } from '#src/store-sync/store-surface';
 

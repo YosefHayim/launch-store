@@ -3,8 +3,8 @@
 // features left out are published as not supported. Families left out stay as they are.
 
 import { findApp } from '#src/apple/apps';
-import { pickCreatedResource, type AppleResource } from '#src/apple/documents';
-import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
+import { pickCreatedResource, type AppleResource } from '#src/apple/connection/documents';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/connection/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   CapturedStoreSettings,

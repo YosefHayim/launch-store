@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createDemoAppStore } from '#src/apple/apple-api.fake';
-import type { AppleDocument, AppleResource } from '#src/apple/documents';
+import { createDemoAppStore } from '#src/apple/connection/apple-api.fake';
+import type { AppleDocument, AppleResource } from '#src/apple/connection/documents';
 import { getStoreStatus } from '#src/apple/store-status';
 
 const newerVersion: AppleResource = {

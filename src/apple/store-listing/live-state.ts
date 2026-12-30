@@ -1,5 +1,5 @@
-import { mapByAttribute, type AppleResource } from '#src/apple/documents';
-import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
+import { mapByAttribute, type AppleResource } from '#src/apple/connection/documents';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/connection/client';
 
 /** The list endpoint allows at most 200 localizations per page. */
 const LOCALIZATION_PAGE_SIZE = 200;

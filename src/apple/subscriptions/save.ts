@@ -1,6 +1,6 @@
-import { pickAttribute, pickCreatedResource } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
-import { saveAppleLocalization } from '#src/apple/localizations';
+import { pickAttribute, pickCreatedResource } from '#src/apple/connection/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import { saveAppleLocalization } from '#src/apple/connection/localizations';
 import type { EqualPricePoint } from '#src/apple/subscription-pricing';
 import {
   type GroupUpsert,

@@ -7,8 +7,8 @@ import test from 'node:test';
 import { getKeychainSecret, saveKeychainSecret, SECURITY_TOOL_PATH } from '#src/keychain';
 import { createMemoryKeychain } from '#src/keychain.fake';
 import type { CommandRunner } from '#src/command-runner';
-import type { AppleRequestClient } from '#src/apple/client';
-import type { AppleDocument } from '#src/apple/documents';
+import type { AppleRequestClient } from '#src/apple/connection/client';
+import type { AppleDocument } from '#src/apple/connection/documents';
 import { ensureSigning, hasStoredIdentity } from '#src/apple/signing';
 import { parseDocument } from '#src/unknown-fields';
 

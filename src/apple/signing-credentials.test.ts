@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
-import { createAppleReply, createTestAppleCredentials } from '#src/apple/apple-api.fake';
-import { AppleClient, type AppleRequestClient } from '#src/apple/client';
+import { createAppleReply, createTestAppleCredentials } from '#src/apple/connection/apple-api.fake';
+import { AppleClient, type AppleRequestClient } from '#src/apple/connection/client';
 import {
   createCertificate,
   createProfile,
