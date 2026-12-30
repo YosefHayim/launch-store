@@ -105,7 +105,7 @@ async function planPlayCountries(
     track: PLAY_PRODUCTION_TRACK,
   });
   const liveList = listLiveCountries(liveAvailability.data).join(', ');
-  const plannedList = [...plannedCountries].sort().join(', ');
+  const plannedList = plannedCountries.map(normalizeCountry).sort().join(', ');
 
   if (liveList == plannedList) {
     return {
@@ -130,6 +130,15 @@ async function planPlayCountries(
     manualBlockers: [PLAY_COUNTRIES],
     applyChanges: rejectCountriesChange,
   };
+}
+
+/** Play names countries in upper case, and rest of world is not a country code. */
+function normalizeCountry(plannedCountry: string): string {
+  if (plannedCountry == REST_OF_WORLD) {
+    return plannedCountry;
+  }
+
+  return plannedCountry.toUpperCase();
 }
 
 /** Sorted country codes, with rest of world last when Play also offers the app in new countries. */

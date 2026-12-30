@@ -1,4 +1,8 @@
-import { isMissingResource, type AppleRequestClient } from '#src/apple/client';
+import {
+  type AppleRequestClient,
+  isMissingResource,
+  listAllAppleResources,
+} from '#src/apple/client';
 import {
   pickAttribute,
   pickResources,
@@ -84,13 +88,13 @@ async function listExperienceLocalizations(
   client: AppleRequestClient,
   experienceId: string,
 ): Promise<Map<string, AppleResource>> {
-  const localizationsDocument = await client.request(
-    'GET',
+  const listedLocalizations = await listAllAppleResources(
+    client,
     `/appClipDefaultExperiences/${experienceId}/appClipDefaultExperienceLocalizations?fields[appClipDefaultExperienceLocalizations]=locale,subtitle&limit=50`,
   );
   const liveLocalizations = new Map<string, AppleResource>();
 
-  for (const liveLocalization of pickResources(localizationsDocument)) {
+  for (const liveLocalization of listedLocalizations) {
     const locale = pickAttribute(liveLocalization, 'locale');
 
     if (locale != null) {

@@ -13,6 +13,7 @@ import {
   type PlacedScreenshot,
   PLACEMENT_TYPE,
 } from '#src/apple/app-screenshots/live-state';
+import { SCREENSHOTS_PER_GROUP } from '#src/apple/app-screenshots/settings';
 
 interface GetLocalizationIdToEditOptions {
   client: AppleRequestClient;
@@ -166,10 +167,16 @@ interface ReplacePlacementsOptions {
   placementSwap: { placedScreenshots: readonly PlacedScreenshot[]; imageIds: readonly string[] };
 }
 
+/** The screenshots of one placement group on one version localization. */
+interface ScreenshotGroup {
+  client: AppleRequestClient;
+  localizationId: string;
+  placementGroup: string;
+}
+
 /**
- * @see https://developer.apple.com/documentation/appstoreconnectapi/delete-v1-appassetlibraryplacements-_id_
- * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appassetlibraryplacements
- * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appassetlibraryplacementorderingrequests
+ * Places the new screenshots before it removes the old ones, so the page is never empty. In a full
+ * group each new one first takes the place of one old one, which comes back if Apple refuses it.
  */
 export async function replacePlacements({
   client,
@@ -177,36 +184,171 @@ export async function replacePlacements({
   placementGroup,
   placementSwap,
 }: ReplacePlacementsOptions): Promise<void> {
-  const localizationLink = {
-    data: { type: 'appStoreVersionLocalizations', id: localizationId },
-  };
+  const screenshotGroup: ScreenshotGroup = { client, localizationId, placementGroup };
+  const { keptPlacements, outdatedPlacements, newImageIds } = splitPlacements(placementSwap);
+  const placementCountWithNew = placementSwap.placedScreenshots.length + newImageIds.length;
+  const placementsOverLimit = Math.max(0, placementCountWithNew - SCREENSHOTS_PER_GROUP);
+  const placementsInTheWay = outdatedPlacements.slice(0, placementsOverLimit);
+  const removedAtTheEnd = outdatedPlacements.slice(placementsOverLimit);
+  const removedForRoom: PlacedScreenshot[] = [];
+  const newPlacements: PlacedScreenshot[] = [];
 
-  for (const placedScreenshot of placementSwap.placedScreenshots) {
-    // biome-ignore lint/performance/noAwaitInLoops: placements change one at a time, in order.
-    await client.request('DELETE', `/appAssetLibraryPlacements/${placedScreenshot.placementId}`);
-  }
+  try {
+    for (const [position, imageId] of newImageIds.entries()) {
+      const placementInTheWay = placementsInTheWay[position];
 
-  const placementIds: string[] = [];
+      if (placementInTheWay != null) {
+        // biome-ignore lint/performance/noAwaitInLoops: placements change one at a time, in order.
+        await deletePlacements(client, [placementInTheWay]);
+        removedForRoom.push(placementInTheWay);
+      }
 
-  for (const imageId of placementSwap.imageIds) {
-    // biome-ignore lint/performance/noAwaitInLoops: placements change one at a time, in order.
-    const created = await client.request('POST', '/appAssetLibraryPlacements', {
-      data: {
-        type: 'appAssetLibraryPlacements',
-        attributes: { placementType: PLACEMENT_TYPE, placementGroup },
-        relationships: {
-          image: { data: { type: 'appAssetLibraryImages', id: imageId } },
-          appStoreVersionLocalization: localizationLink,
-        },
-      },
+      newPlacements.push(await createPlacement(screenshotGroup, imageId));
+    }
+  } catch (error) {
+    await restorePlacements(screenshotGroup, placementSwap.placedScreenshots, {
+      newPlacements,
+      removedForRoom,
+      failure: error,
     });
 
-    placementIds.push(pickCreatedResource(created).id);
+    throw error;
   }
 
-  if (placementIds.length == 0) {
+  await deletePlacements(client, removedAtTheEnd);
+  await orderPlacements(
+    screenshotGroup,
+    [...keptPlacements, ...newPlacements],
+    placementSwap.imageIds,
+  );
+}
+
+interface SplitPlacements {
+  keptPlacements: PlacedScreenshot[];
+  outdatedPlacements: PlacedScreenshot[];
+  newImageIds: string[];
+}
+
+/** A screenshot that is already on the page keeps its placement; only the others change. */
+function splitPlacements({
+  placedScreenshots,
+  imageIds,
+}: ReplacePlacementsOptions['placementSwap']): SplitPlacements {
+  const outdatedPlacements = [...placedScreenshots];
+  const keptPlacements: PlacedScreenshot[] = [];
+  const newImageIds: string[] = [];
+
+  for (const imageId of imageIds) {
+    const livePlacement = outdatedPlacements.find(function showsImage(placement) {
+      return placement.imageId == imageId;
+    });
+
+    if (livePlacement == null) {
+      newImageIds.push(imageId);
+    } else {
+      keptPlacements.push(livePlacement);
+      outdatedPlacements.splice(outdatedPlacements.indexOf(livePlacement), 1);
+    }
+  }
+
+  return { keptPlacements, outdatedPlacements, newImageIds };
+}
+
+interface FailedReplacement {
+  newPlacements: PlacedScreenshot[];
+  removedForRoom: PlacedScreenshot[];
+  failure: unknown;
+}
+
+/** Takes the new screenshots off again and puts back the ones that made room, in their old order. */
+async function restorePlacements(
+  screenshotGroup: ScreenshotGroup,
+  oldPlacements: readonly PlacedScreenshot[],
+  { newPlacements, removedForRoom, failure }: FailedReplacement,
+): Promise<void> {
+  try {
+    await deletePlacements(screenshotGroup.client, newPlacements);
+
+    const livePlacements = oldPlacements.filter(function wasNotRemoved(placement) {
+      return !removedForRoom.includes(placement);
+    });
+
+    if (removedForRoom.length == 0) {
+      return;
+    }
+
+    for (const removedPlacement of removedForRoom) {
+      // biome-ignore lint/performance/noAwaitInLoops: placements change one at a time, in order.
+      livePlacements.push(await createPlacement(screenshotGroup, removedPlacement.imageId));
+    }
+
+    const oldImageIds = oldPlacements.map(function pickImageId(placement) {
+      return placement.imageId;
+    });
+
+    await orderPlacements(screenshotGroup, livePlacements, oldImageIds);
+  } catch {
+    let reason = String(failure);
+
+    if (failure instanceof Error) {
+      reason = failure.message;
+    }
+
+    throw new Error(
+      `Placing the new screenshots in ${screenshotGroup.placementGroup} failed, and so did putting the old ones back. Check this group in App Store Connect, then run launch sync again. Reason: ${reason}`,
+      { cause: failure },
+    );
+  }
+}
+
+/** @see https://developer.apple.com/documentation/appstoreconnectapi/delete-v1-appassetlibraryplacements-_id_ */
+async function deletePlacements(
+  client: AppleRequestClient,
+  placements: readonly PlacedScreenshot[],
+): Promise<void> {
+  for (const placement of placements) {
+    // biome-ignore lint/performance/noAwaitInLoops: placements change one at a time, in order.
+    await client.request('DELETE', `/appAssetLibraryPlacements/${placement.placementId}`);
+  }
+}
+
+/** @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appassetlibraryplacements */
+async function createPlacement(
+  { client, localizationId, placementGroup }: ScreenshotGroup,
+  imageId: string,
+): Promise<PlacedScreenshot> {
+  const created = await client.request('POST', '/appAssetLibraryPlacements', {
+    data: {
+      type: 'appAssetLibraryPlacements',
+      attributes: { placementType: PLACEMENT_TYPE, placementGroup },
+      relationships: {
+        image: { data: { type: 'appAssetLibraryImages', id: imageId } },
+        appStoreVersionLocalization: {
+          data: { type: 'appStoreVersionLocalizations', id: localizationId },
+        },
+      },
+    },
+  });
+
+  return { placementId: pickCreatedResource(created).id, imageId, imageName: imageId };
+}
+
+/**
+ * Shows the placements in the order of the given images.
+ * @see https://developer.apple.com/documentation/appstoreconnectapi/post-v1-appassetlibraryplacementorderingrequests
+ */
+async function orderPlacements(
+  { client, localizationId, placementGroup }: ScreenshotGroup,
+  placements: readonly PlacedScreenshot[],
+  orderedImageIds: readonly string[],
+): Promise<void> {
+  if (placements.length == 0) {
     return;
   }
+
+  const orderedPlacements = [...placements].sort(function compareImageOrder(first, second) {
+    return orderedImageIds.indexOf(first.imageId) - orderedImageIds.indexOf(second.imageId);
+  });
 
   await client.request('POST', '/appAssetLibraryPlacementOrderingRequests', {
     data: {
@@ -214,11 +356,13 @@ export async function replacePlacements({
       attributes: { placementGroup },
       relationships: {
         orderedPlacements: {
-          data: placementIds.map(function linkPlacement(placementId) {
-            return { type: 'appAssetLibraryPlacements', id: placementId };
+          data: orderedPlacements.map(function linkPlacement(placement) {
+            return { type: 'appAssetLibraryPlacements', id: placement.placementId };
           }),
         },
-        appStoreVersionLocalization: localizationLink,
+        appStoreVersionLocalization: {
+          data: { type: 'appStoreVersionLocalizations', id: localizationId },
+        },
       },
     },
   });

@@ -1,5 +1,5 @@
-import { APPLE_API_V2, type AppleRequestClient } from '#src/apple/client';
-import { pickAttribute, pickResources } from '#src/apple/documents';
+import { APPLE_API_V2, type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
+import { pickAttribute } from '#src/apple/documents';
 import type { ApplePrice } from '#src/apple/prices';
 import type { InAppPurchaseUpsert } from '#src/apple/in-app-purchases/changes';
 import { IN_APP_PURCHASES_LABEL } from '#src/apple/in-app-purchases/settings';
@@ -47,12 +47,12 @@ async function findPricePointId({
   productId,
   plannedPrice,
 }: FindPricePointIdOptions): Promise<string> {
-  const pricePointsDocument = await client.request(
-    'GET',
+  const pricePoints = await listAllAppleResources(
+    client,
     `${APPLE_API_V2}/inAppPurchases/${inAppPurchaseId}/pricePoints?filter[territory]=${encodeURIComponent(plannedPrice.territory)}&fields[inAppPurchasePricePoints]=customerPrice&limit=${PRICE_POINTS_PAGE_SIZE}`,
   );
   const plannedAmount = Number(plannedPrice.amount);
-  const pricePoint = pickResources(pricePointsDocument).find(function isPlannedTier(candidate) {
+  const pricePoint = pricePoints.find(function isPlannedTier(candidate) {
     const customerPrice = pickAttribute(candidate, 'customerPrice');
 
     return customerPrice != null && Number(customerPrice) == plannedAmount;

@@ -3,8 +3,8 @@
 // Certificates, Identifiers & Profiles. launch creates missing IDs and renames
 // changed ones; it never deletes an ID, since passes and payments may still use it.
 
-import { pickResources, type AppleResource } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+import type { AppleResource } from '#src/apple/documents';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   CapturedStoreSettings,
@@ -198,12 +198,12 @@ async function listWalletIds(
     return liveWalletIds;
   }
 
-  const walletIdsDocument = await client.request(
-    'GET',
+  const listedWalletIds = await listAllAppleResources(
+    client,
     `/${kind}?filter[identifier]=${identifiers.join(',')}&fields[${kind}]=name,identifier&limit=200`,
   );
 
-  for (const walletId of pickResources(walletIdsDocument)) {
+  for (const walletId of listedWalletIds) {
     const liveIdentifier = walletId.attributes?.['identifier'];
     // The filter is Apple's to define, so keep only exact identifiers.
     const isConfiguredIdentifier =

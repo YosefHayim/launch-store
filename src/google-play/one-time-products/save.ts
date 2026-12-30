@@ -38,8 +38,15 @@ export async function saveProduct(
     requestBody: productToSave,
   });
 
-  if (liveProduct == null) {
-    await activateNewBuyOption(client, packageName, productId);
+  const liveBuyOption = findBuyOption(liveProduct?.purchaseOptions ?? []);
+  const isNotOnSaleYet = liveBuyOption == null || liveBuyOption.state == 'DRAFT';
+
+  if (isNotOnSaleYet) {
+    await activateBuyOption(client, {
+      packageName,
+      productId,
+      purchaseOptionId: liveBuyOption?.purchaseOptionId ?? NEW_BUY_OPTION_ID,
+    });
   }
 }
 
@@ -125,24 +132,13 @@ function setBuyOptionPrice(
 }
 
 /** A new purchase option starts as a draft; activating it puts it on sale. */
-async function activateNewBuyOption(
+async function activateBuyOption(
   client: PlayOneTimeProductsClient,
-  packageName: string,
-  productId: string,
+  buyOption: { packageName: string; productId: string; purchaseOptionId: string },
 ): Promise<void> {
   await client.monetization.onetimeproducts.purchaseOptions.batchUpdateStates({
-    packageName,
-    productId,
-    requestBody: {
-      requests: [
-        {
-          activatePurchaseOptionRequest: {
-            packageName,
-            productId,
-            purchaseOptionId: NEW_BUY_OPTION_ID,
-          },
-        },
-      ],
-    },
+    packageName: buyOption.packageName,
+    productId: buyOption.productId,
+    requestBody: { requests: [{ activatePurchaseOptionRequest: buyOption }] },
   });
 }

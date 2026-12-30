@@ -408,6 +408,142 @@ test('setPlayRollout resumes a halted staged release at its fraction', async fun
   ]);
 });
 
+/** A staged release with every detail Play can send. */
+const detailedRollout = {
+  name: '1.2.0 spring',
+  versionCodes: ['12'],
+  status: 'inProgress',
+  userFraction: 0.05,
+  releaseNotes: [{ language: 'en-US', text: 'Spring update.' }],
+  countryTargeting: { countries: ['US', 'GB'], includeRestOfWorld: false },
+  inAppUpdatePriority: 4,
+};
+
+/** Play leaves versionCodes out of a draft that has no bundle yet. */
+const draftWithoutBundle = { name: 'Summer', status: 'draft' };
+
+for (const { rolloutStatus, startStatus, savedRollout } of [
+  {
+    rolloutStatus: 'halted',
+    startStatus: 'inProgress',
+    savedRollout: { ...detailedRollout, status: 'halted' },
+  },
+  {
+    rolloutStatus: 'resume',
+    startStatus: 'halted',
+    savedRollout: { ...detailedRollout, status: 'inProgress' },
+  },
+] as const) {
+  test(`a rollout set to ${rolloutStatus} keeps its name, notes, countries, priority and the drafts next to it`, async function keepRolloutDetails(): Promise<void> {
+    const fixture = rolloutClient([]);
+
+    fixture.client.edits.tracks.get = async function getDetailedTrack() {
+      const releases = [{ ...detailedRollout, status: startStatus }, draftWithoutBundle];
+
+      return { data: { track: 'production', releases } };
+    };
+
+    await setPlayRollout(fixture.client, {
+      packageName: 'com.demo.app',
+      track: 'production',
+      status: rolloutStatus,
+    });
+
+    assert.deepEqual(fixture.updated, [savedRollout, { ...draftWithoutBundle, versionCodes: [] }]);
+  });
+}
+
+test('a completed rollout loses only its fraction and keeps every other detail', async function completeRollout(): Promise<void> {
+  const fixture = rolloutClient([detailedRollout]);
+
+  await setPlayRollout(fixture.client, {
+    packageName: 'com.demo.app',
+    track: 'production',
+    status: 'completed',
+  });
+
+  const { userFraction: _stagedFraction, ...rolloutWithoutFraction } = detailedRollout;
+
+  assert.deepEqual(fixture.updated, [{ ...rolloutWithoutFraction, status: 'completed' }]);
+});
+
+test('a promoted release keeps its name, update priority and notes', async function keepPromotedDetails(): Promise<void> {
+  const fixture = promotionClient([
+    {
+      name: '1.1.0 (13)',
+      versionCodes: ['13'],
+      status: 'completed',
+      releaseNotes: [{ language: 'en-US', text: 'Written in Play Console.' }],
+      inAppUpdatePriority: 5,
+    },
+  ]);
+  const { releaseNotes: _configuredNotes, ...appWithoutNotes } = promotedApp;
+
+  await promotePlayRelease(fixture.client, {
+    app: appWithoutNotes,
+    versionCode: '13',
+    fromTrack: 'internal',
+  });
+
+  assert.deepEqual(fixture.trackUpdates[0]?.releases, [
+    {
+      name: '1.1.0 (13)',
+      versionCodes: ['13'],
+      status: 'inProgress',
+      userFraction: 0.1,
+      releaseNotes: [{ language: 'en-US', text: 'Written in Play Console.' }],
+      inAppUpdatePriority: 5,
+    },
+  ]);
+});
+
+test('a promotion keeps the drafts that wait on the new track', async function keepWaitingDraft(): Promise<void> {
+  const waitingDraft = { name: 'Summer', versionCodes: ['20'], status: 'draft' };
+  const fixture = promotionClient([{ versionCodes: ['13'], status: 'completed' }]);
+
+  fixture.client.edits.tracks.list = async function listTracksWithDraft() {
+    const releases = [{ versionCodes: ['11'], status: 'completed' }, waitingDraft];
+
+    return { data: { tracks: [{ track: 'production', releases }] } };
+  };
+
+  await promotePlayRelease(fixture.client, {
+    app: promotedApp,
+    versionCode: '13',
+    fromTrack: 'internal',
+  });
+
+  const promotedReleases = fixture.trackUpdates[0]?.releases ?? [];
+
+  assert.equal(promotedReleases.length, 2);
+  assert.deepEqual(promotedReleases[0]?.versionCodes, ['13']);
+  assert.deepEqual(promotedReleases[1], waitingDraft);
+});
+
+test('an upload keeps the drafts that wait on the internal track', async function keepDraftOnUpload(): Promise<void> {
+  const waitingDraft = { name: 'Summer', versionCodes: [], status: 'draft' };
+  const fixture = promotionClient([]);
+
+  fixture.client.edits.bundles.upload = async function readUploadedVersion() {
+    return { data: { versionCode: 13 } };
+  };
+  fixture.client.edits.tracks.list = async function listTracksWithDraft() {
+    return { data: { tracks: [{ track: 'internal', releases: [waitingDraft] }] } };
+  };
+
+  await releaseToPlay(fixture.client, {
+    app: promotedApp,
+    aabPath: import.meta.filename,
+    mappingPath: null,
+    versionCode: 13,
+  });
+
+  const uploadedReleases = fixture.trackUpdates[0]?.releases ?? [];
+
+  assert.equal(uploadedReleases.length, 2);
+  assert.deepEqual(uploadedReleases[1], waitingDraft);
+});
+
 function promotionClient(internalReleases: PlayRelease[]): {
   client: PlayEditClient;
   calls: string[];

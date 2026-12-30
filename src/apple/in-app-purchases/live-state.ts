@@ -1,12 +1,17 @@
-import { APPLE_API_V2, isMissingResource, type AppleRequestClient } from '#src/apple/client';
+import {
+  APPLE_API_V2,
+  type AppleRequestClient,
+  isMissingResource,
+  listAllApplePages,
+  listAllAppleResources,
+} from '#src/apple/client';
 import {
   findIncludedCustomerPrice,
   listDocumentResources,
   pickAttribute,
-  pickListedAttribute,
-  pickResources,
   pickSingleResource,
 } from '#src/apple/documents';
+import { isPriceInForceToday } from '#src/apple/prices';
 import {
   type AppleInAppPurchase,
   IN_APP_PURCHASES_LABEL,
@@ -44,13 +49,13 @@ export async function listLiveProducts(
   const encodedProductIds = productIds.map(function encodeProductId(productId) {
     return encodeURIComponent(productId);
   });
-  const productsDocument = await client.request(
-    'GET',
+  const liveProducts = await listAllAppleResources(
+    client,
     `/apps/${appId}/inAppPurchasesV2?filter[productId]=${encodedProductIds.join(',')}&fields[inAppPurchases]=name,productId,inAppPurchaseType&limit=${LIST_PAGE_SIZE}`,
   );
   const liveProductsByProductId = new Map<string, LiveProductSummary>();
 
-  for (const liveProduct of pickResources(productsDocument)) {
+  for (const liveProduct of liveProducts) {
     const productId = pickAttribute(liveProduct, 'productId');
 
     if (productId != null) {
@@ -106,13 +111,13 @@ async function listLiveLocalizations(
   client: AppleRequestClient,
   inAppPurchaseId: string,
 ): Promise<Map<string, LiveLocalization>> {
-  const localizationsDocument = await client.request(
-    'GET',
+  const liveLocalizations = await listAllAppleResources(
+    client,
     `${APPLE_API_V2}/inAppPurchases/${inAppPurchaseId}/inAppPurchaseLocalizations?fields[inAppPurchaseLocalizations]=name,locale,description&limit=${LIST_PAGE_SIZE}`,
   );
   const localizationsByLocale = new Map<string, LiveLocalization>();
 
-  for (const liveLocalization of pickResources(localizationsDocument)) {
+  for (const liveLocalization of liveLocalizations) {
     const locale = pickAttribute(liveLocalization, 'locale');
 
     if (locale != null) {
@@ -143,32 +148,25 @@ async function getLivePrice(
     return null;
   }
 
-  const pricesDocument = await client.request(
-    'GET',
+  const pricesPages = await listAllApplePages(
+    client,
     `/inAppPurchasePriceSchedules/${priceSchedule.id}/manualPrices?filter[territory]=${encodeURIComponent(territory)}&include=inAppPurchasePricePoint&fields[inAppPurchasePricePoints]=customerPrice&limit=${LIST_PAGE_SIZE}`,
   );
-  const today = new Date().toISOString().slice(0, 10);
-  const currentPrice = listDocumentResources(pricesDocument).find(
-    function isPriceInForce(priceFields) {
-      const startDate = pickListedAttribute(priceFields, 'startDate');
-      const endDate = pickListedAttribute(priceFields, 'endDate');
-      const hasStarted = startDate == null || startDate <= today;
-      const hasNotEnded = endDate == null || endDate > today;
 
-      return hasStarted && hasNotEnded;
-    },
-  );
+  for (const pricesPage of pricesPages) {
+    const currentPrice = listDocumentResources(pricesPage).find(isPriceInForceToday);
 
-  if (currentPrice == null) {
-    return null;
+    if (currentPrice != null) {
+      return findIncludedCustomerPrice({
+        document: pricesPage,
+        priceResource: currentPrice,
+        relationshipName: 'inAppPurchasePricePoint',
+        pricePointType: 'inAppPurchasePricePoints',
+      });
+    }
   }
 
-  return findIncludedCustomerPrice({
-    document: pricesDocument,
-    priceResource: currentPrice,
-    relationshipName: 'inAppPurchasePricePoint',
-    pricePointType: 'inAppPurchasePricePoints',
-  });
+  return null;
 }
 
 async function getPriceSchedule(

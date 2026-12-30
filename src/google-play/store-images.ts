@@ -53,7 +53,7 @@ interface ImageListLookup {
 interface PlannedImageGroup {
   language: string;
   imageType: string;
-  filePaths: string[];
+  imageFiles: { filePath: string; mimeType: string }[];
   imageHashes: string[];
 }
 
@@ -182,11 +182,11 @@ async function planPlayStoreImages(
 
       await client.edits.images.deleteall(imageListLookup);
 
-      for (const filePath of plannedGroup.filePaths) {
+      for (const { filePath, mimeType } of plannedGroup.imageFiles) {
         // biome-ignore lint/performance/noAwaitInLoops: Play keeps images in upload order.
         await client.edits.images.upload({
           ...imageListLookup,
-          media: { mimeType: pickImageMimeType(filePath), body: createReadStream(filePath) },
+          media: { mimeType, body: createReadStream(filePath) },
         });
       }
     }
@@ -223,9 +223,13 @@ function listPlannedImageGroups(
       const filePaths = configuredPaths.map(function resolveFromProject(configuredPath) {
         return resolve(projectPath, configuredPath);
       });
+      // Checked while planning, so a wrong file stops before the user approves.
+      const imageFiles = filePaths.map(function checkImageFile(filePath) {
+        return { filePath, mimeType: pickImageMimeType(filePath) };
+      });
       const imageHashes = await Promise.all(filePaths.map(getFileHash));
 
-      return { language, imageType, filePaths, imageHashes };
+      return { language, imageType, imageFiles, imageHashes };
     });
   });
 

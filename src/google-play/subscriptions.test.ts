@@ -218,6 +218,57 @@ test('subscriptions apply creates a missing subscription with its base plan and 
   ]);
 });
 
+const draftPremiumSubscription: androidpublisher_v3.Schema$Subscription = {
+  ...livePremiumSubscription,
+  basePlans: [{ ...livePremiumSubscription.basePlans?.[0], state: 'DRAFT' }],
+};
+
+test('a base plan that is still a draft is shown as a change, put on sale and gets its missing free trial', async function finishDraftPlan(): Promise<void> {
+  const playStore = createFakePlayStore([draftPremiumSubscription], []);
+  const surfacePlan = await planSubscriptions(playStore, premiumSubscription);
+
+  assert.deepEqual(surfacePlan.changes, [
+    { field: 'premium.monthly.state', live: 'DRAFT', planned: 'ACTIVE' },
+    { field: 'premium.monthly.freeTrial', live: null, planned: 'P1W' },
+  ]);
+
+  await surfacePlan.applyChanges();
+
+  assert.deepEqual(playStore.calls.slice(-3), [
+    'activate premium monthly',
+    'create offer premium monthly free-trial',
+    'activate offer premium monthly free-trial',
+  ]);
+});
+
+test('a free trial that is still a draft is shown as a change and turned on without a second one', async function activateDraftTrial(): Promise<void> {
+  const playStore = createFakePlayStore(
+    [livePremiumSubscription],
+    [{ ...liveTrialOffer, state: 'DRAFT' }],
+  );
+  const surfacePlan = await planSubscriptions(playStore, premiumSubscription);
+
+  assert.deepEqual(surfacePlan.changes, [
+    { field: 'premium.monthly.freeTrial.state', live: 'DRAFT', planned: 'ACTIVE' },
+  ]);
+
+  await surfacePlan.applyChanges();
+
+  assert.equal(playStore.calls.at(-1), 'activate offer premium monthly free-trial');
+  assert.deepEqual(playStore.createdOffers, []);
+});
+
+test('a base plan that was turned off on purpose stays off', async function keepInactivePlan(): Promise<void> {
+  const inactivePremium = {
+    ...livePremiumSubscription,
+    basePlans: [{ ...livePremiumSubscription.basePlans?.[0], state: 'INACTIVE' }],
+  };
+  const playStore = createFakePlayStore([inactivePremium], [liveTrialOffer]);
+  const surfacePlan = await planSubscriptions(playStore, premiumSubscription);
+
+  assert.deepEqual(surfacePlan.changes, []);
+});
+
 test('subscriptions apply converts a changed price and keeps base plans launch does not list', async function applyPriceChange(): Promise<void> {
   const playStore = createFakePlayStore([livePremiumSubscription], [liveTrialOffer]);
   const pricierPremium: PlaySubscription = {

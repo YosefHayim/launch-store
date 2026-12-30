@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { createDemoAppStore } from '#src/apple/apple-api.fake';
 import type { AppleDocument } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+import { type AppleRequestClient, AppleRequestError } from '#src/apple/client';
 import {
   appleAppPriceSurface,
   findAppPricePointId,
@@ -109,7 +109,7 @@ function createFakeAppleStore(hasPriceSchedule: boolean): FakeAppleStore {
 
       if (isScheduleRead) {
         if (!hasPriceSchedule) {
-          throw new Error('App Store Connect request failed (404).');
+          throw new AppleRequestError('App Store Connect request failed (404).', 404);
         }
 
         return { data: { type: 'appPriceSchedules', id: 'app-1', attributes: {} } };

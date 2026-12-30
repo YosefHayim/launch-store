@@ -8,7 +8,7 @@ import {
   pickResources,
   type AppleResource,
 } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
 import {
   requireFields,
   requireKnownFields,
@@ -220,16 +220,14 @@ async function updateWhatToTest(
 }
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds-_id_-betabuildlocalizations */
-async function listBetaBuildLocalizations(
+function listBetaBuildLocalizations(
   client: AppleRequestClient,
   buildId: string,
 ): Promise<AppleResource[]> {
-  const localizationsDocument = await client.request(
-    'GET',
+  return listAllAppleResources(
+    client,
     `/builds/${buildId}/betaBuildLocalizations?fields[betaBuildLocalizations]=locale,whatsNew&limit=${WHAT_TO_TEST_PAGE_SIZE}`,
   );
-
-  return pickResources(localizationsDocument);
 }
 
 interface CreateBetaBuildLocalizationOptions {

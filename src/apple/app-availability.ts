@@ -3,12 +3,16 @@
 // every other one, and stays off sale in territories Apple adds later.
 
 import { findApp } from '#src/apple/apps';
-import { APPLE_API_V2, isMissingResource, type AppleRequestClient } from '#src/apple/client';
+import {
+  APPLE_API_V2,
+  type AppleRequestClient,
+  isMissingResource,
+  listAllApplePages,
+  listAllAppleResources,
+} from '#src/apple/client';
 import {
   listDocumentResources,
-  pickNextPageUrl,
   pickRelationshipId,
-  pickResources,
   pickSingleResource,
 } from '#src/apple/documents';
 import type { LaunchSettings } from '#src/settings/launch-settings';
@@ -196,27 +200,22 @@ async function listTerritoryAvailabilities(
 ): Promise<TerritoryAvailability[]> {
   const territoryAvailabilities: TerritoryAvailability[] = [];
   // Relationship ids appear only for relationships named in the include parameter.
-  let pageUrl: string | null =
-    `${APPLE_API_V2}/appAvailabilities/${appAvailabilityId}/territoryAvailabilities?include=territory&fields[territoryAvailabilities]=available,territory&fields[territories]=currency&limit=${LIST_PAGE_SIZE}`;
+  const availabilitiesPages = await listAllApplePages(
+    client,
+    `${APPLE_API_V2}/appAvailabilities/${appAvailabilityId}/territoryAvailabilities?include=territory&fields[territoryAvailabilities]=available,territory&fields[territories]=currency&limit=${LIST_PAGE_SIZE}`,
+  );
 
-  while (pageUrl != null) {
-    // biome-ignore lint/performance/noAwaitInLoops: each page needs the next link from the one before.
-    const availabilitiesDocument = await client.request('GET', pageUrl);
+  for (const availabilityFields of availabilitiesPages.flatMap(listDocumentResources)) {
+    const id = pickString(availabilityFields, 'id');
+    const territory = pickRelationshipId(availabilityFields, 'territory');
+    const hasTerritoryAvailability = id != null && territory != null;
 
-    for (const availabilityFields of listDocumentResources(availabilitiesDocument)) {
-      const id = pickString(availabilityFields, 'id');
-      const territory = pickRelationshipId(availabilityFields, 'territory');
-      const hasTerritoryAvailability = id != null && territory != null;
+    if (hasTerritoryAvailability) {
+      const attributes = pickFields(availabilityFields['attributes']);
+      const isOnSale = attributes?.['available'] == true;
 
-      if (hasTerritoryAvailability) {
-        const attributes = pickFields(availabilityFields['attributes']);
-        const isOnSale = attributes?.['available'] == true;
-
-        territoryAvailabilities.push({ id, territory, isOnSale });
-      }
+      territoryAvailabilities.push({ id, territory, isOnSale });
     }
-
-    pageUrl = pickNextPageUrl(availabilitiesDocument);
   }
 
   return territoryAvailabilities;
@@ -224,21 +223,14 @@ async function listTerritoryAvailabilities(
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/get-v1-territories */
 async function listTerritories(client: AppleRequestClient): Promise<string[]> {
-  const territories: string[] = [];
-  let pageUrl: string | null = `/territories?fields[territories]=currency&limit=${LIST_PAGE_SIZE}`;
+  const territories = await listAllAppleResources(
+    client,
+    `/territories?fields[territories]=currency&limit=${LIST_PAGE_SIZE}`,
+  );
 
-  while (pageUrl != null) {
-    // biome-ignore lint/performance/noAwaitInLoops: each page needs the next link from the one before.
-    const territoriesDocument = await client.request('GET', pageUrl);
-
-    for (const territory of pickResources(territoriesDocument)) {
-      territories.push(territory.id);
-    }
-
-    pageUrl = pickNextPageUrl(territoriesDocument);
-  }
-
-  return territories;
+  return territories.map(function pickTerritoryCode(territory) {
+    return territory.id;
+  });
 }
 
 /** @see https://developer.apple.com/documentation/appstoreconnectapi/patch-v1-territoryavailabilities-_id_ */

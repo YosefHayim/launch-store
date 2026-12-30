@@ -3,9 +3,12 @@ import {
   listDocumentResources,
   pickAttribute,
   pickListedAttribute,
-  pickResources,
 } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+import {
+  type AppleRequestClient,
+  listAllApplePages,
+  listAllAppleResources,
+} from '#src/apple/client';
 import type { ApplePrice } from '#src/apple/prices';
 import { createOfferTermsLabel } from '#src/apple/subscriptions/changes';
 import {
@@ -43,27 +46,25 @@ export async function listLiveSubscriptionIds(
   client: AppleRequestClient,
   appId: string,
 ): Promise<Map<string, string>> {
-  const groupsDocument = await client.request(
-    'GET',
+  const liveGroups = await listAllAppleResources(
+    client,
     `/apps/${appId}/subscriptionGroups?fields[subscriptionGroups]=referenceName&limit=${LIST_PAGE_SIZE}`,
   );
-  const subscriptionsDocuments = await Promise.all(
-    pickResources(groupsDocument).map(function getGroupSubscriptions(liveGroup) {
-      return client.request(
-        'GET',
+  const subscriptionsPerGroup = await Promise.all(
+    liveGroups.map(function listGroupSubscriptions(liveGroup) {
+      return listAllAppleResources(
+        client,
         `/subscriptionGroups/${liveGroup.id}/subscriptions?fields[subscriptions]=productId&limit=${LIST_PAGE_SIZE}`,
       );
     }),
   );
   const subscriptionIds = new Map<string, string>();
 
-  for (const subscriptionsDocument of subscriptionsDocuments) {
-    for (const liveSubscription of pickResources(subscriptionsDocument)) {
-      const productId = pickAttribute(liveSubscription, 'productId');
+  for (const liveSubscription of subscriptionsPerGroup.flat()) {
+    const productId = pickAttribute(liveSubscription, 'productId');
 
-      if (productId != null) {
-        subscriptionIds.set(productId, liveSubscription.id);
-      }
+    if (productId != null) {
+      subscriptionIds.set(productId, liveSubscription.id);
     }
   }
 
@@ -79,12 +80,13 @@ export async function listLiveOfferCodes(
   subscriptionId: string,
   basePrice: ApplePrice,
 ): Promise<Map<string, LiveOfferCode>> {
-  const offerCodesDocument = await client.request(
-    'GET',
+  const offerCodesPages = await listAllApplePages(
+    client,
     `/subscriptions/${subscriptionId}/offerCodes?fields[subscriptionOfferCodes]=name,customerEligibilities,offerEligibility,offerMode,duration,numberOfPeriods&limit=${LIST_PAGE_SIZE}`,
   );
+  const listedOfferCodes = offerCodesPages.flatMap(listDocumentResources);
   const liveOfferCodes = await Promise.all(
-    listDocumentResources(offerCodesDocument).map(async function getLiveOfferCode(offerCodeFields) {
+    listedOfferCodes.map(async function getLiveOfferCode(offerCodeFields) {
       const offerCodeId = String(offerCodeFields['id']);
       const offerMode = pickListedAttribute(offerCodeFields, 'offerMode');
       let amount: string | null = null;
@@ -167,13 +169,13 @@ export async function listLiveCustomCodes(
   client: AppleRequestClient,
   offerCodeId: string,
 ): Promise<[string, string][]> {
-  const customCodesDocument = await client.request(
-    'GET',
+  const customCodesPages = await listAllApplePages(
+    client,
     `/subscriptionOfferCodes/${offerCodeId}/customCodes?fields[subscriptionOfferCodeCustomCodes]=customCode,numberOfCodes,expirationDate&limit=${LIST_PAGE_SIZE}`,
   );
   const liveCustomCodes: [string, string][] = [];
 
-  for (const customCodeFields of listDocumentResources(customCodesDocument)) {
+  for (const customCodeFields of customCodesPages.flatMap(listDocumentResources)) {
     const customCode = pickListedAttribute(customCodeFields, 'customCode');
     const attributes = pickFields(customCodeFields['attributes']);
 

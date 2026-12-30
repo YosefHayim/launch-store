@@ -1,12 +1,12 @@
+import { listDocumentResources, pickAttribute, pickRelationshipId } from '#src/apple/documents';
 import {
-  listDocumentResources,
-  pickAttribute,
-  pickRelationshipId,
-  pickResources,
-  type AppleDocument,
-} from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+  type AppleRequestClient,
+  listAllApplePages,
+  listAllAppleResources,
+} from '#src/apple/client';
 import { type SubscriptionUpsert, hasFieldChange } from '#src/apple/subscriptions/changes';
+import { listRunningOffers, type RunningOffer } from '#src/apple/subscriptions/live-state';
+import type { IntroductoryOffer } from '#src/apple/subscriptions/settings';
 
 /** The price point and equalization lists allow at most 8000 per page, enough for every territory. */
 const PRICE_POINTS_PAGE_SIZE = 8000;
@@ -35,31 +35,49 @@ export async function listChangedEqualPrices(
     territory: plannedPrice.territory,
     amount: plannedPrice.amount,
   });
+  const equalPrices = await listEqualPricePoints(client, plannedPrice.territory, pricePointId);
 
-  return listEqualPricePoints(client, plannedPrice.territory, pricePointId);
+  return putBaseTerritoryLast(equalPrices, plannedPrice.territory);
 }
 
 /**
- * The price point of every territory for a new offer, or none when no offer is new. A free
- * trial has no price, so its territories come from the base price.
+ * The next sync reads only the base territory. Saving it last means that a save that
+ * stopped halfway still shows as a change, so the next sync finishes it.
+ */
+function putBaseTerritoryLast(
+  equalPrices: EqualPricePoint[],
+  baseTerritory: string,
+): EqualPricePoint[] {
+  const basePrices = equalPrices.filter(function isBasePrice(equalPrice) {
+    return equalPrice.territory == baseTerritory;
+  });
+  const otherPrices = equalPrices.filter(function isOtherPrice(equalPrice) {
+    return equalPrice.territory != baseTerritory;
+  });
+
+  return [...otherPrices, ...basePrices];
+}
+
+/**
+ * The price point of every territory that still misses the planned offer, or none when no
+ * offer is new. A free trial has no price, so its territories come from the base price.
  */
 export async function listNewOfferPrices(
   client: AppleRequestClient,
   subscriptionId: string,
   subscriptionUpsert: SubscriptionUpsert,
 ): Promise<EqualPricePoint[]> {
-  if (!hasFieldChange(subscriptionUpsert, 'introductoryOffer')) {
+  const plannedSubscription = subscriptionUpsert.plannedSubscription;
+  const plannedOffer = plannedSubscription.introductoryOffer;
+  const hasNoNewOffer =
+    plannedOffer == null || !hasFieldChange(subscriptionUpsert, 'introductoryOffer');
+
+  if (hasNoNewOffer) {
     return [];
   }
 
-  const plannedSubscription = subscriptionUpsert.plannedSubscription;
   const territory = plannedSubscription.price.territory;
-  let offerAmount = plannedSubscription.price.amount;
-  const plannedOfferAmount = plannedSubscription.introductoryOffer?.amount ?? null;
-
-  if (plannedOfferAmount != null) {
-    offerAmount = plannedOfferAmount;
-  }
+  const offerAmount = plannedOffer.amount ?? plannedSubscription.price.amount;
 
   const pricePointId = await findPricePointId({
     client,
@@ -68,8 +86,35 @@ export async function listNewOfferPrices(
     territory,
     amount: offerAmount,
   });
+  const equalPrices = await listEqualPricePoints(client, territory, pricePointId);
+  const runningOffers = await listRunningOffers(client, subscriptionId);
+  const missingOfferPrices = equalPrices.filter(function isOfferMissing(equalPrice) {
+    return !runningOffers.some(function isPlannedOffer(runningOffer) {
+      return (
+        runningOffer.territory == equalPrice.territory &&
+        hasPlannedTerms(runningOffer, plannedOffer, equalPrice.pricePointId)
+      );
+    });
+  });
 
-  return listEqualPricePoints(client, territory, pricePointId);
+  return putBaseTerritoryLast(missingOfferPrices, territory);
+}
+
+function hasPlannedTerms(
+  runningOffer: RunningOffer,
+  plannedOffer: IntroductoryOffer,
+  plannedPricePointId: string,
+): boolean {
+  const hasSameTerms =
+    runningOffer.mode == plannedOffer.mode &&
+    runningOffer.duration == plannedOffer.duration &&
+    runningOffer.periods == plannedOffer.periods;
+
+  if (plannedOffer.mode == 'FREE_TRIAL') {
+    return hasSameTerms;
+  }
+
+  return hasSameTerms && runningOffer.pricePointId == plannedPricePointId;
 }
 
 interface FindPricePointIdOptions {
@@ -91,12 +136,12 @@ export async function findPricePointId({
   territory,
   amount,
 }: FindPricePointIdOptions): Promise<string> {
-  const pricePointsDocument = await client.request(
-    'GET',
+  const pricePoints = await listAllAppleResources(
+    client,
     `/subscriptions/${subscriptionId}/pricePoints?filter[territory]=${encodeURIComponent(territory)}&fields[subscriptionPricePoints]=customerPrice&limit=${PRICE_POINTS_PAGE_SIZE}`,
   );
   const plannedAmount = Number(amount);
-  const pricePoint = pickResources(pricePointsDocument).find(function isPlannedTier(candidate) {
+  const pricePoint = pricePoints.find(function isPlannedTier(candidate) {
     const customerPrice = pickAttribute(candidate, 'customerPrice');
 
     return customerPrice != null && Number(customerPrice) == plannedAmount;
@@ -120,15 +165,15 @@ export async function listEqualPricePoints(
   baseTerritory: string,
   basePricePointId: string,
 ): Promise<EqualPricePoint[]> {
-  const equalizationsDocument: AppleDocument = await client.request(
-    'GET',
+  const equalizationsPages = await listAllApplePages(
+    client,
     `/subscriptionPricePoints/${basePricePointId}/equalizations?include=territory&fields[subscriptionPricePoints]=territory&fields[territories]=currency&limit=${PRICE_POINTS_PAGE_SIZE}`,
   );
   const equalPricePoints: EqualPricePoint[] = [
     { territory: baseTerritory, pricePointId: basePricePointId },
   ];
 
-  for (const pricePointFields of listDocumentResources(equalizationsDocument)) {
+  for (const pricePointFields of equalizationsPages.flatMap(listDocumentResources)) {
     const territory = pickRelationshipId(pricePointFields, 'territory');
     const pricePointId = pricePointFields['id'];
     const hasTerritory = territory != null && typeof pricePointId == 'string';

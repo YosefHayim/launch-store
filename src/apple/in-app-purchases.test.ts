@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { createDemoAppStore } from '#src/apple/apple-api.fake';
 import type { AppleDocument } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+import { type AppleRequestClient, AppleRequestError } from '#src/apple/client';
 import { appleInAppPurchasesSurface } from '#src/apple/in-app-purchases/surface';
 import {
   parseAppleInAppPurchases,
@@ -135,7 +135,7 @@ function createFakeAppleStore(liveCatalog: LiveCatalog): FakeAppleStore {
 
       if (isScheduleRead) {
         if (!liveCatalog.hasPriceSchedule) {
-          throw new Error('App Store Connect request failed (404).');
+          throw new AppleRequestError('App Store Connect request failed (404).', 404);
         }
 
         return { data: { type: 'inAppPurchasePriceSchedules', id: 'iap-1', attributes: {} } };

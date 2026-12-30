@@ -46,6 +46,7 @@ export interface PlannedScreenshotGroup {
 
 export interface PlacedScreenshot {
   placementId: string;
+  imageId: string;
   /** The image's reference name, which is its sha256 hash when launch uploaded it. */
   imageName: string;
 }
@@ -100,23 +101,23 @@ export async function listPlacedScreenshots(
   return placementList.flatMap(function pickPlacedScreenshot(candidate: unknown) {
     const placementFields = pickFields(candidate);
     const placementId = pickString(placementFields ?? {}, 'id');
-    const hasNoPlacement = placementFields == null || placementId == null;
+    const imageId = pickRelationshipId(placementFields ?? {}, 'image');
+    const hasNoPlacement = placementId == null || imageId == null;
 
     if (hasNoPlacement) {
       return [];
     }
 
-    const imageId = pickRelationshipId(placementFields, 'image');
     const image = findIncludedResource(placementsDocument, 'appAssetLibraryImages', imageId);
     const imageAttributes = pickFields(image?.['attributes']);
     const referenceName = pickString(imageAttributes ?? {}, 'referenceName');
-    let imageName = `image ${String(imageId)}`;
+    let imageName = `image ${imageId}`;
 
     if (referenceName != null) {
       imageName = referenceName;
     }
 
-    return [{ placementId, imageName }];
+    return [{ placementId, imageId, imageName }];
   });
 }
 
@@ -156,23 +157,10 @@ export async function waitForReadyImage(
   assetLibraryUpload: AssetLibraryUpload,
   libraryImage: AppleResource,
 ): Promise<void> {
-  let imageStatus = pickAttribute(libraryImage, 'state');
+  let imageStatus = pickAttribute(libraryImage, 'state') ?? '';
+  let pollCount = 0;
 
-  for (let attempt = 0; attempt < IMAGE_POLL_ATTEMPTS; attempt += 1) {
-    const isImageReady = READY_IMAGE_STATES.includes(imageStatus ?? '');
-
-    if (isImageReady) {
-      return;
-    }
-
-    const hasImageFailed = FAILED_IMAGE_STATES.includes(imageStatus ?? '');
-
-    if (hasImageFailed) {
-      throw new Error(
-        `App Store Connect could not process screenshot ${libraryImage.id} (${String(imageStatus)}).`,
-      );
-    }
-
+  while (isStillProcessing(imageStatus) && pollCount < IMAGE_POLL_ATTEMPTS) {
     // Each poll needs the previous state; parallel polling would not make sense.
     // biome-ignore lint/performance/noAwaitInLoops: polling is intentionally sequential.
     await assetLibraryUpload.appleUploads.waitBeforeNextPoll(IMAGE_POLL_INTERVAL_MILLISECONDS);
@@ -182,10 +170,25 @@ export async function waitForReadyImage(
       `/appAssetLibraryImages/${libraryImage.id}?fields[appAssetLibraryImages]=state`,
     );
 
-    imageStatus = pickAttribute(pickSingleResource(imageDocument), 'state');
+    imageStatus = pickAttribute(pickSingleResource(imageDocument), 'state') ?? '';
+    pollCount += 1;
   }
 
-  throw new Error(
-    `Timed out waiting for App Store Connect to process screenshot ${libraryImage.id}.`,
-  );
+  if (FAILED_IMAGE_STATES.includes(imageStatus)) {
+    throw new Error(
+      `App Store Connect could not process screenshot ${libraryImage.id} (${imageStatus}).`,
+    );
+  }
+
+  if (isStillProcessing(imageStatus)) {
+    throw new Error(
+      `Timed out waiting for App Store Connect to process screenshot ${libraryImage.id}.`,
+    );
+  }
+}
+
+function isStillProcessing(imageStatus: string): boolean {
+  const finishedStates = [...READY_IMAGE_STATES, ...FAILED_IMAGE_STATES];
+
+  return !finishedStates.includes(imageStatus);
 }

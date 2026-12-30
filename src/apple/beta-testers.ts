@@ -4,7 +4,7 @@
 
 import { findApp } from '#src/apple/apps';
 import { pickAttribute, pickCreatedResource, pickResources } from '#src/apple/documents';
-import type { AppleRequestClient } from '#src/apple/client';
+import { type AppleRequestClient, listAllAppleResources } from '#src/apple/client';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   StoreAccess,
@@ -99,13 +99,13 @@ export async function listBetaGroupIds(
   client: AppleRequestClient,
   appId: string,
 ): Promise<Map<string, string>> {
-  const groupsDocument = await client.request(
-    'GET',
+  const betaGroups = await listAllAppleResources(
+    client,
     `/apps/${appId}/betaGroups?limit=${BETA_PAGE_SIZE}&fields[betaGroups]=name`,
   );
   const groupIdsByName = new Map<string, string>();
 
-  for (const betaGroup of pickResources(groupsDocument)) {
+  for (const betaGroup of betaGroups) {
     const groupName = pickAttribute(betaGroup, 'name');
 
     if (groupName != null) {
@@ -127,12 +127,12 @@ async function listGroupEmails(
     return liveEmails;
   }
 
-  const testersDocument = await client.request(
-    'GET',
+  const betaTesters = await listAllAppleResources(
+    client,
     `/betaGroups/${groupId}/betaTesters?limit=${BETA_PAGE_SIZE}&fields[betaTesters]=email`,
   );
 
-  for (const betaTester of pickResources(testersDocument)) {
+  for (const betaTester of betaTesters) {
     const email = pickAttribute(betaTester, 'email');
 
     if (email != null) {

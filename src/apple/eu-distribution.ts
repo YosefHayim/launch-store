@@ -6,14 +6,12 @@
 // change stops the plan until it is removed in App Store Connect.
 
 import { findApp } from '#src/apple/apps';
-import { isMissingResource, type AppleRequestClient } from '#src/apple/client';
 import {
-  pickAttribute,
-  pickNextPageUrl,
-  pickResources,
-  pickSingleResource,
-  type AppleResource,
-} from '#src/apple/documents';
+  type AppleRequestClient,
+  isMissingResource,
+  listAllAppleResources,
+} from '#src/apple/client';
+import { pickAttribute, pickSingleResource, type AppleResource } from '#src/apple/documents';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import type {
   CapturedStoreSettings,
@@ -239,24 +237,19 @@ async function captureAppleEuDistribution(
  */
 async function listDistributionDomains(client: AppleRequestClient): Promise<Map<string, string>> {
   const liveDomains = new Map<string, string>();
-  let pageUrl: string | null =
-    '/alternativeDistributionDomains?fields[alternativeDistributionDomains]=domain,referenceName&limit=200';
+  const domainResources = await listAllAppleResources(
+    client,
+    '/alternativeDistributionDomains?fields[alternativeDistributionDomains]=domain,referenceName&limit=200',
+  );
 
-  while (pageUrl != null) {
-    // biome-ignore lint/performance/noAwaitInLoops: each page names the next one.
-    const pageDocument = await client.request('GET', pageUrl);
+  for (const domainResource of domainResources) {
+    const domain = pickAttribute(domainResource, 'domain');
+    const referenceName = pickAttribute(domainResource, 'referenceName');
+    const isNamedDomain = domain != null && referenceName != null;
 
-    for (const domainResource of pickResources(pageDocument)) {
-      const domain = pickAttribute(domainResource, 'domain');
-      const referenceName = pickAttribute(domainResource, 'referenceName');
-      const isNamedDomain = domain != null && referenceName != null;
-
-      if (isNamedDomain) {
-        liveDomains.set(domain, referenceName);
-      }
+    if (isNamedDomain) {
+      liveDomains.set(domain, referenceName);
     }
-
-    pageUrl = pickNextPageUrl(pageDocument);
   }
 
   return liveDomains;

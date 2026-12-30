@@ -11,6 +11,7 @@ import {
 } from '#src/apple/subscriptions/settings';
 import type { LaunchSettings } from '#src/settings/launch-settings';
 import { createFakeStoreAccess } from '#src/store-sync/store-access.fake';
+import { requireFields } from '#src/unknown-fields';
 
 interface SentRequest {
   method: string;
@@ -268,7 +269,7 @@ test('subscriptions apply creates a missing group and plan with prices and a fre
       relationships: { group: { data: { type: 'subscriptionGroups', id: 'group-new' } } },
     },
   });
-  assert.deepEqual(appleStore.sentRequests[5]?.document, {
+  assert.deepEqual(appleStore.sentRequests[4]?.document, {
     data: {
       type: 'subscriptionPrices',
       attributes: { startDate: null, preserveCurrentPrice: false },
@@ -279,7 +280,7 @@ test('subscriptions apply creates a missing group and plan with prices and a fre
       },
     },
   });
-  assert.deepEqual(appleStore.sentRequests[7]?.document, {
+  assert.deepEqual(appleStore.sentRequests[6]?.document, {
     data: {
       type: 'subscriptionIntroductoryOffers',
       attributes: { duration: 'ONE_WEEK', offerMode: 'FREE_TRIAL', numberOfPeriods: 1 },
@@ -309,7 +310,8 @@ test('subscriptions apply sets a changed price in every territory and keeps curr
     'POST /subscriptionPrices',
     'POST /subscriptionPrices',
   ]);
-  assert.deepEqual(appleStore.sentRequests[0]?.document, {
+  // The USA is the country the next sync checks, so its price is saved last.
+  assert.deepEqual(appleStore.sentRequests[1]?.document, {
     data: {
       type: 'subscriptionPrices',
       attributes: { startDate: null, preserveCurrentPrice: true },
@@ -321,6 +323,151 @@ test('subscriptions apply sets a changed price in every territory and keeps curr
     },
   });
 });
+
+/** A client that fails the given save, the way a lost connection would. */
+function failOnSave(
+  client: AppleRequestClient,
+  savedPath: string,
+  failingSave: number,
+): AppleRequestClient {
+  let saveCount = 0;
+
+  return {
+    async request(method, path, document) {
+      if (path == savedPath) {
+        saveCount += 1;
+      }
+
+      if (path == savedPath && saveCount == failingSave) {
+        throw new Error('The connection was lost.');
+      }
+
+      return client.request(method, path, document);
+    },
+  };
+}
+
+function pickSavedTerritory(sentRequest: SentRequest | undefined): unknown {
+  const savedDocument = requireFields(sentRequest?.document, 'saved document');
+  const savedResource = requireFields(savedDocument['data'], 'saved resource');
+  const relationships = requireFields(savedResource['relationships'], 'relationships');
+  const territory = requireFields(relationships['territory'], 'territory');
+
+  return requireFields(territory['data'], 'territory data')['id'];
+}
+
+test('a price save that stops halfway leaves the checked country unsaved, so the next sync goes on', async function stopPriceSave(): Promise<void> {
+  const appleStore = createFakeAppleStore(livePremiumDocuments);
+  const surfacePlan = await appleSubscriptionsSurface.planChanges(
+    createSubscriptionSettings({ ...monthlyPlan, price: { territory: 'USA', amount: '9.99' } }),
+    createFakeStoreAccess({ appleClient: failOnSave(appleStore.client, '/subscriptionPrices', 2) }),
+  );
+
+  assert.ok(surfacePlan != null);
+  await assert.rejects(surfacePlan.applyChanges(), { message: 'The connection was lost.' });
+
+  assert.equal(appleStore.sentRequests.length, 1);
+  assert.equal(pickSavedTerritory(appleStore.sentRequests[0]), 'GBR');
+});
+
+test('a free trial save that stops halfway leaves the checked country unsaved, so the next sync goes on', async function stopOfferSave(): Promise<void> {
+  const documentsWithoutOffer = new Map(livePremiumDocuments);
+
+  documentsWithoutOffer.delete('/subscriptions/sub-1/introductoryOffers?filter[territory]=USA&');
+
+  const appleStore = createFakeAppleStore(documentsWithoutOffer);
+  const surfacePlan = await appleSubscriptionsSurface.planChanges(
+    createSubscriptionSettings({ ...monthlyPlan, introductoryOffer: freeWeek }),
+    createFakeStoreAccess({
+      appleClient: failOnSave(appleStore.client, '/subscriptionIntroductoryOffers', 2),
+    }),
+  );
+
+  assert.ok(surfacePlan != null);
+  await assert.rejects(surfacePlan.applyChanges(), { message: 'The connection was lost.' });
+
+  assert.equal(appleStore.sentRequests.length, 1);
+  assert.equal(pickSavedTerritory(appleStore.sentRequests[0]), 'GBR');
+});
+
+/** App Store Connect with the Premium plan and one introductory offer, only in Great Britain. */
+function createStoreWithBritishOffer(britishOffer: {
+  offerMode: string;
+  endDate: string | null;
+  pricePointId: string | null;
+}): FakeAppleStore {
+  const liveDocuments = new Map(livePremiumDocuments);
+  const relationships: Record<string, unknown> = {
+    territory: { data: { type: 'territories', id: 'GBR' } },
+  };
+
+  if (britishOffer.pricePointId != null) {
+    relationships['subscriptionPricePoint'] = {
+      data: { type: 'subscriptionPricePoints', id: britishOffer.pricePointId },
+    };
+  }
+
+  liveDocuments.set('/subscriptions/sub-1/introductoryOffers?filter[territory]=USA&', { data: [] });
+  liveDocuments.set('/subscriptions/sub-1/introductoryOffers?include=', {
+    data: [
+      {
+        type: 'subscriptionIntroductoryOffers',
+        id: 'offer-gbr',
+        attributes: {
+          offerMode: britishOffer.offerMode,
+          duration: 'ONE_WEEK',
+          numberOfPeriods: 1,
+          endDate: britishOffer.endDate,
+        },
+        relationships,
+      },
+    ],
+  });
+
+  return createFakeAppleStore(liveDocuments);
+}
+
+const paidWeek = { ...freeWeek, mode: 'PAY_UP_FRONT', amount: '4.99' } as const;
+
+for (const { situation, britishOffer, plannedOffer, savedTerritories } of [
+  {
+    situation: 'a country that already has the free trial is skipped',
+    britishOffer: { offerMode: 'FREE_TRIAL', endDate: null, pricePointId: null },
+    plannedOffer: freeWeek,
+    savedTerritories: ['USA'],
+  },
+  {
+    situation: 'a country whose free trial has ended gets a new one',
+    britishOffer: { offerMode: 'FREE_TRIAL', endDate: '2020-01-01', pricePointId: null },
+    plannedOffer: freeWeek,
+    savedTerritories: ['GBR', 'USA'],
+  },
+  {
+    situation: 'a country that already has the paid offer at the same price is skipped',
+    britishOffer: { offerMode: 'PAY_UP_FRONT', endDate: null, pricePointId: 'point-gbr' },
+    plannedOffer: paidWeek,
+    savedTerritories: ['USA'],
+  },
+  {
+    situation: 'a country with the paid offer at another price is not skipped',
+    britishOffer: { offerMode: 'PAY_UP_FRONT', endDate: null, pricePointId: 'point-old' },
+    plannedOffer: paidWeek,
+    savedTerritories: ['GBR', 'USA'],
+  },
+]) {
+  test(situation, async function saveMissingOffers(): Promise<void> {
+    const appleStore = createStoreWithBritishOffer(britishOffer);
+    const surfacePlan = await appleSubscriptionsSurface.planChanges(
+      createSubscriptionSettings({ ...monthlyPlan, introductoryOffer: plannedOffer }),
+      createFakeStoreAccess({ appleClient: appleStore.client }),
+    );
+
+    assert.ok(surfacePlan != null);
+    await surfacePlan.applyChanges();
+
+    assert.deepEqual(appleStore.sentRequests.map(pickSavedTerritory), savedTerritories);
+  });
+}
 
 test('subscriptions plan has no changes when App Store Connect matches', async function planMatchingSubscription(): Promise<void> {
   const appleStore = createFakeAppleStore(livePremiumDocuments);
