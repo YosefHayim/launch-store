@@ -190,5 +190,8 @@ function describeRolloutPercent(fraction: number | undefined): string {
     return '100%';
   }
 
-  return `${String(fraction * 100)}%`;
+  // 0.07 * 100 is 7.000000000000001 in JavaScript; toFixed cuts that off.
+  const percent = Number((fraction * 100).toFixed(4));
+
+  return `${String(percent)}%`;
 }

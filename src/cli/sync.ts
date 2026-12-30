@@ -6,12 +6,18 @@ import { loadLaunchSettings, type LaunchSettings } from '#src/settings/launch-se
 import { saveStoreSnapshot } from '#src/store-sync/store-snapshots';
 import { createStoreAccess, type SurfacePlan } from '#src/store-sync/store-surface';
 import {
-  applyLaunchPlan,
+  applyPlansUntilFailure,
   approveLaunchPlan,
   planLaunch,
   storeSurfaces,
   type LaunchPlanDependencies,
 } from '#src/store-sync/store-sync';
+import {
+  createFailedArea,
+  createStoppedUpdateError,
+  listUndoLines,
+  warnAboutManualSteps,
+} from '#src/cli/store-update';
 import { type CliUi, printAgentReport } from '#src/cli/ui';
 
 export type SyncCommand = 'plan' | 'sync';
@@ -116,15 +122,28 @@ export async function runSyncCommand(syncCommand: SyncCommandRequest): Promise<v
   }
 
   if (hasNoApprovedPlans) {
-    syncCommand.ui.outro('No store changes needed.');
+    warnAboutManualSteps(syncCommand.ui, surfacePlans);
+    syncCommand.ui.outro('No store changes to send.');
 
     return;
   }
 
   // The snapshot is saved after approval, so a cancelled sync leaves none behind.
   const snapshot = await saveStoreSnapshot({ settings, approvedPlans, snapshotStores });
+  const { appliedPlans, failure } = await applyPlansUntilFailure(approvedPlans);
 
-  await applyLaunchPlan(approvedPlans);
+  if (failure != null) {
+    if (isAgentReportRequested) {
+      printAgentReport(out, 'sync', {
+        surfacePlans: listReportedPlans(surfacePlans),
+        applied: listReportedPlans(appliedPlans),
+        snapshot,
+        failed: createFailedArea(failure),
+      });
+    }
+
+    throw createStoppedUpdateError({ failure, appliedPlans, snapshot });
+  }
 
   if (isAgentReportRequested) {
     printAgentReport(out, 'sync', {
@@ -136,9 +155,11 @@ export async function runSyncCommand(syncCommand: SyncCommandRequest): Promise<v
     return;
   }
 
-  syncCommand.ui.outro(
-    `Store updated. Undo with launch snapshot restore ${snapshot.id} (saved in .launch/snapshots).`,
-  );
+  warnAboutManualSteps(syncCommand.ui, surfacePlans);
+
+  const undoLines = listUndoLines(snapshot);
+
+  syncCommand.ui.outro(['Store updated.', ...undoLines].join('\n'));
 }
 
 /** Drops applyChanges, which is not part of the report. */

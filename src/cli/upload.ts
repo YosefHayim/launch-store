@@ -1,10 +1,16 @@
 import { parseArgs } from 'node:util';
 
 import { loadLaunchSettings } from '#src/settings/launch-settings';
-import { planUpload } from '#src/release/upload-plan';
+import { runDoctor } from '#src/preflight/doctor';
+import {
+  planUpload,
+  selectPlatformSettings,
+  type UploadPlanDependencies,
+} from '#src/release/upload-plan';
 import { uploadApp } from '#src/release/upload';
 import type { LaunchSettings, Platform } from '#src/settings/launch-settings';
 import { parsePlatformFlag } from '#src/cli/command-arguments';
+import { printDoctorChecks } from '#src/cli/doctor';
 import type { CliUi } from '#src/cli/ui';
 
 export interface UploadCommandRequest {
@@ -13,6 +19,7 @@ export interface UploadCommandRequest {
   platform?: Platform | undefined;
   yes: boolean;
   dryRun?: boolean;
+  planDependencies?: UploadPlanDependencies;
 }
 
 export function parseUploadArguments(commandArguments: string[]) {
@@ -41,7 +48,19 @@ export async function runUploadCommand(uploadCommand: UploadCommandRequest): Pro
   if (uploadCommand.dryRun == true) {
     uploadCommand.ui.intro('launch upload --dry-run');
 
-    const plan = await planUpload(settings, platforms);
+    const planDependencies = uploadCommand.planDependencies ?? {};
+    const runChecks = planDependencies.doctor ?? runDoctor;
+    const checks = await runChecks(selectPlatformSettings(settings, platforms));
+
+    // The rest of the plan needs the store keys, so the checks show first, also when one is missing.
+    printDoctorChecks(uploadCommand.ui, checks);
+
+    const plan = await planUpload(settings, platforms, {
+      ...planDependencies,
+      async doctor() {
+        return checks;
+      },
+    });
 
     plan.steps.forEach(function printStep(step) {
       uploadCommand.ui.step(`${step.platform}: ${step.step} — ${step.detail}`);
